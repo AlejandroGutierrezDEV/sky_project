@@ -428,3 +428,45 @@ export interface MetadatosExportacionSesion {
   fecha: Date;
   timezone: string;
 }
+
+export type MultiplicadorBarlow = 1 | 2 | 3;
+
+export type FormaAstroVisor =
+  | 'luna'
+  | 'saturno'
+  | 'jupiter'
+  | 'planeta'
+  | 'galaxia'
+  | 'nebulosa'
+  | 'cumulo_globular'
+  | 'cumulo_abierto'
+  | 'estrella';
+
+export interface ConfiguracionTelescopio {
+  aperturaMm: number; // Rango válido: 30 - 600 mm
+  focalTuboMm: number; // Rango válido: 100 - 5000 mm
+  focalOcularMm: number; // Rango válido: 2 - 60 mm
+  fovAparenteGrados: number; // Rango válido: 30 - 100 grados
+  barlow: MultiplicadorBarlow;
+}
+
+export interface MetricasOpticas {
+  aumentos: number;
+  aumentoMaximoUtil: number; // 2 * aperturaMm
+  pupilaSalidaMm: number; // aperturaMm / aumentos
+  campoRealGrados: number; // fovAparenteGrados / aumentos
+  campoRealArcmin: number; // campoRealGrados * 60
+  relacionFocal: number; // focalTuboMm / aperturaMm
+  resolucionRayleighArcsec: number; // 138 / aperturaMm
+  magnitudLimiteEquipo: number; // ~2 + 5 * log10(aperturaMm)
+  excedeLimiteOptico: boolean; // aumentos > aumentoMaximoUtil
+}
+
+export interface ObjetivoVisorOptico {
+  id: string;
+  nombre: string;
+  subtitulo: string;
+  diametroArcmin: number;
+  magnitud: number | null;
+  forma: FormaAstroVisor;
+}

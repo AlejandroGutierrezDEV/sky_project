@@ -1,0 +1,386 @@
+import { CATALOGO_ESTRELLAS } from '../../data/estrellasMag4';
+import { CATALOGO_MESSIER } from '../../data/messier110';
+import {
+  CLAVE_CONFIGURACION_TELESCOPIO,
+  CONFIGURACION_TELESCOPIO_POR_DEFECTO,
+  DIAMETROS_SISTEMA_SOLAR_ARCMIN,
+  RANGOS_TELESCOPIO,
+} from '../../data/presetsTelescopio';
+import type {
+  AstroSeleccionado,
+  ConfiguracionTelescopio,
+  CuerpoCeleste,
+  FormaAstroVisor,
+  MetricasOpticas,
+  MultiplicadorBarlow,
+  ObjetivoVisorOptico,
+  ObjetoMessier,
+  TipoObjetoMessier,
+} from '../../types/astronomy';
+
+const DIAMETRO_ESTRELLA_ARCMIN = 0.05;
+const DIAMETRO_MESSIER_FALLBACK_ARCMIN = 5;
+export const RADIO_MINIMO_OBJETO_SVG_PX = 2.5;
+
+const NOMBRES_CUERPOS_ES: Readonly<Record<string, string>> = {
+  Moon: 'Luna',
+  Mercury: 'Mercurio',
+  Venus: 'Venus',
+  Mars: 'Marte',
+  Jupiter: 'Júpiter',
+  Saturn: 'Saturno',
+  Uranus: 'Urano',
+  Neptune: 'Neptuno',
+};
+
+const ETIQUETA_TIPO_MESSIER: Readonly<Record<TipoObjetoMessier, string>> = {
+  Galaxia: 'Galaxia',
+  Nebulosa: 'Nebulosa',
+  CumuloGlobular: 'Cúmulo globular',
+  CumuloAbierto: 'Cúmulo abierto',
+  RemanenteSupernova: 'Remanente de supernova',
+  Asterismo: 'Asterismo',
+};
+
+const MAPA_MESSIER_POR_ID: ReadonlyMap<string, ObjetoMessier> = new Map(
+  CATALOGO_MESSIER.map((obj) => [obj.id.toUpperCase(), obj])
+);
+
+const MAPA_ESTRELLAS_POR_ID = new Map(
+  CATALOGO_ESTRELLAS.map((estrella) => [estrella.id.toUpperCase(), estrella])
+);
+
+function acotarRango(valor: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, valor));
+}
+
+function estaEnRango(valor: unknown, min: number, max: number): valor is number {
+  return typeof valor === 'number' && Number.isFinite(valor) && valor >= min && valor <= max;
+}
+
+export function esMultiplicadorBarlowValido(valor: unknown): valor is MultiplicadorBarlow {
+  return valor === 1 || valor === 2 || valor === 3;
+}
+
+/**
+ * Type guard estricto para validar configuraciones ópticas desde localStorage o inputs externos.
+ */
+export function esConfiguracionTelescopioValida(
+  valor: unknown
+): valor is ConfiguracionTelescopio {
+  if (typeof valor !== 'object' || valor === null) return false;
+  const obj = valor as Record<string, unknown>;
+
+  return (
+    estaEnRango(
+      obj.aperturaMm,
+      RANGOS_TELESCOPIO.aperturaMm.min,
+      RANGOS_TELESCOPIO.aperturaMm.max
+    ) &&
+    estaEnRango(
+      obj.focalTuboMm,
+      RANGOS_TELESCOPIO.focalTuboMm.min,
+      RANGOS_TELESCOPIO.focalTuboMm.max
+    ) &&
+    estaEnRango(
+      obj.focalOcularMm,
+      RANGOS_TELESCOPIO.focalOcularMm.min,
+      RANGOS_TELESCOPIO.focalOcularMm.max
+    ) &&
+    estaEnRango(
+      obj.fovAparenteGrados,
+      RANGOS_TELESCOPIO.fovAparenteGrados.min,
+      RANGOS_TELESCOPIO.fovAparenteGrados.max
+    ) &&
+    esMultiplicadorBarlowValido(obj.barlow)
+  );
+}
+
+/**
+ * Normaliza y acota cualquier entrada desconocida a una ConfiguracionTelescopio segura.
+ */
+export function normalizarConfiguracionTelescopio(valor: unknown): ConfiguracionTelescopio {
+  if (typeof valor !== 'object' || valor === null) {
+    return { ...CONFIGURACION_TELESCOPIO_POR_DEFECTO };
+  }
+  const obj = valor as Record<string, unknown>;
+
+  const aperturaMm =
+    typeof obj.aperturaMm === 'number' && Number.isFinite(obj.aperturaMm)
+      ? acotarRango(
+          obj.aperturaMm,
+          RANGOS_TELESCOPIO.aperturaMm.min,
+          RANGOS_TELESCOPIO.aperturaMm.max
+        )
+      : CONFIGURACION_TELESCOPIO_POR_DEFECTO.aperturaMm;
+
+  const focalTuboMm =
+    typeof obj.focalTuboMm === 'number' && Number.isFinite(obj.focalTuboMm)
+      ? acotarRango(
+          obj.focalTuboMm,
+          RANGOS_TELESCOPIO.focalTuboMm.min,
+          RANGOS_TELESCOPIO.focalTuboMm.max
+        )
+      : CONFIGURACION_TELESCOPIO_POR_DEFECTO.focalTuboMm;
+
+  const focalOcularMm =
+    typeof obj.focalOcularMm === 'number' && Number.isFinite(obj.focalOcularMm)
+      ? acotarRango(
+          obj.focalOcularMm,
+          RANGOS_TELESCOPIO.focalOcularMm.min,
+          RANGOS_TELESCOPIO.focalOcularMm.max
+        )
+      : CONFIGURACION_TELESCOPIO_POR_DEFECTO.focalOcularMm;
+
+  const fovAparenteGrados =
+    typeof obj.fovAparenteGrados === 'number' && Number.isFinite(obj.fovAparenteGrados)
+      ? acotarRango(
+          obj.fovAparenteGrados,
+          RANGOS_TELESCOPIO.fovAparenteGrados.min,
+          RANGOS_TELESCOPIO.fovAparenteGrados.max
+        )
+      : CONFIGURACION_TELESCOPIO_POR_DEFECTO.fovAparenteGrados;
+
+  const barlow: MultiplicadorBarlow = esMultiplicadorBarlowValido(obj.barlow)
+    ? obj.barlow
+    : CONFIGURACION_TELESCOPIO_POR_DEFECTO.barlow;
+
+  return {
+    aperturaMm,
+    focalTuboMm,
+    focalOcularMm,
+    fovAparenteGrados,
+    barlow,
+  };
+}
+
+/**
+ * Lee la configuración del telescopio guardada en localStorage de forma segura.
+ */
+export function leerConfiguracionTelescopioGuardada(): ConfiguracionTelescopio {
+  try {
+    const raw = localStorage.getItem(CLAVE_CONFIGURACION_TELESCOPIO);
+    if (!raw) return { ...CONFIGURACION_TELESCOPIO_POR_DEFECTO };
+    const parsed: unknown = JSON.parse(raw);
+    if (esConfiguracionTelescopioValida(parsed)) {
+      return parsed;
+    }
+    return normalizarConfiguracionTelescopio(parsed);
+  } catch {
+    return { ...CONFIGURACION_TELESCOPIO_POR_DEFECTO };
+  }
+}
+
+/**
+ * Persiste la configuración del telescopio en localStorage ignorando errores de cuota/modo privado.
+ */
+export function guardarConfiguracionTelescopio(config: ConfiguracionTelescopio): void {
+  try {
+    const segura = normalizarConfiguracionTelescopio(config);
+    localStorage.setItem(CLAVE_CONFIGURACION_TELESCOPIO, JSON.stringify(segura));
+  } catch {
+    // Ignora fallos de escritura en navegación privada o cuota llena
+  }
+}
+
+/**
+ * Calcula todas las métricas ópticas del conjunto tubo + ocular + Barlow.
+ */
+export function calcularMetricasOpticas(config: ConfiguracionTelescopio): MetricasOpticas {
+  const segura = normalizarConfiguracionTelescopio(config);
+  const aumentos = (segura.focalTuboMm / segura.focalOcularMm) * segura.barlow;
+  const aumentoMaximoUtil = 2 * segura.aperturaMm;
+  const pupilaSalidaMm = segura.aperturaMm / aumentos;
+  const campoRealGrados = segura.fovAparenteGrados / aumentos;
+  const campoRealArcmin = campoRealGrados * 60;
+  const relacionFocal = segura.focalTuboMm / segura.aperturaMm;
+  const resolucionRayleighArcsec = 138 / segura.aperturaMm;
+  const magnitudLimiteEquipo = 2 + 5 * Math.log10(segura.aperturaMm);
+  const excedeLimiteOptico = aumentos > aumentoMaximoUtil;
+
+  return {
+    aumentos,
+    aumentoMaximoUtil,
+    pupilaSalidaMm,
+    campoRealGrados,
+    campoRealArcmin,
+    relacionFocal,
+    resolucionRayleighArcsec,
+    magnitudLimiteEquipo,
+    excedeLimiteOptico,
+  };
+}
+
+/**
+ * Extrae el eje mayor en minutos de arco (arcmin) a partir de la cadena `tamanoArcmin`
+ * del catálogo Messier (ej. "178×63" -> 178, "1.4×1.0" -> 1.4, "110" -> 110).
+ */
+export function parsearDiametroMessierArcmin(tamanoArcmin: string): number {
+  const coincidencias = tamanoArcmin.match(/\d+(?:[.,]\d+)?/g);
+  if (!coincidencias || coincidencias.length === 0) {
+    return DIAMETRO_MESSIER_FALLBACK_ARCMIN;
+  }
+
+  let mayor = 0;
+  for (const parte of coincidencias) {
+    const valor = Number(parte.replace(',', '.'));
+    if (Number.isFinite(valor) && valor > mayor) {
+      mayor = valor;
+    }
+  }
+
+  return mayor > 0 ? mayor : DIAMETRO_MESSIER_FALLBACK_ARCMIN;
+}
+
+function mapearFormaMessier(tipo: TipoObjetoMessier): FormaAstroVisor {
+  switch (tipo) {
+    case 'Galaxia':
+      return 'galaxia';
+    case 'Nebulosa':
+    case 'RemanenteSupernova':
+      return 'nebulosa';
+    case 'CumuloGlobular':
+      return 'cumulo_globular';
+    case 'CumuloAbierto':
+    case 'Asterismo':
+      return 'cumulo_abierto';
+  }
+}
+
+function mapearFormaCuerpo(id: string): FormaAstroVisor {
+  if (id === 'Moon') return 'luna';
+  if (id === 'Saturn') return 'saturno';
+  if (id === 'Jupiter') return 'jupiter';
+  return 'planeta';
+}
+
+function construirObjetivoMessier(objeto: ObjetoMessier): ObjetivoVisorOptico {
+  const diametroArcmin = parsearDiametroMessierArcmin(objeto.tamanoArcmin);
+  const nombre = objeto.nombreComun
+    ? `${objeto.id} · ${objeto.nombreComun}`
+    : `${objeto.id} · ${objeto.nombreNGC}`;
+  return {
+    id: objeto.id,
+    nombre,
+    subtitulo: `${ETIQUETA_TIPO_MESSIER[objeto.tipo]} · ${objeto.tamanoArcmin}'`,
+    diametroArcmin,
+    magnitud: objeto.magnitud,
+    forma: mapearFormaMessier(objeto.tipo),
+  };
+}
+
+function construirObjetivoCuerpo(
+  id: string,
+  cuerpos: readonly CuerpoCeleste[],
+  nombreAlternativo?: string
+): ObjetivoVisorOptico {
+  const cuerpoEncontrado = cuerpos.find((c) => c.id.toLowerCase() === id.toLowerCase());
+  const claveCanon = cuerpoEncontrado?.id ?? id;
+  const diametroArcmin =
+    DIAMETROS_SISTEMA_SOLAR_ARCMIN[claveCanon] ?? DIAMETROS_SISTEMA_SOLAR_ARCMIN.Moon;
+  const nombre =
+    cuerpoEncontrado?.nombre ?? NOMBRES_CUERPOS_ES[claveCanon] ?? nombreAlternativo ?? 'Luna';
+  const esLuna = claveCanon === 'Moon';
+  const subtitulo = esLuna
+    ? `Satélite natural · ${diametroArcmin.toFixed(1)}'`
+    : `Sistema Solar · ${diametroArcmin < 1 ? `${(diametroArcmin * 60).toFixed(0)}"` : `${diametroArcmin.toFixed(1)}'`}`;
+
+  return {
+    id: claveCanon,
+    nombre,
+    subtitulo,
+    diametroArcmin,
+    magnitud: cuerpoEncontrado ? cuerpoEncontrado.magnitud : null,
+    forma: mapearFormaCuerpo(claveCanon),
+  };
+}
+
+/**
+ * Resuelve el objetivo activo del visor óptico priorizando `astroSeleccionado`
+ * (si no es una constelación) y leyendo tamaños angulares reales desde los catálogos SSOT.
+ */
+export function resolverObjetivoVisor(
+  astroSeleccionado: AstroSeleccionado | null,
+  cuerpos: readonly CuerpoCeleste[],
+  objetivoManualId?: string
+): ObjetivoVisorOptico {
+  if (astroSeleccionado && astroSeleccionado.categoria !== 'constelacion') {
+    if (astroSeleccionado.categoria === 'cuerpo') {
+      return construirObjetivoCuerpo(astroSeleccionado.id, cuerpos, astroSeleccionado.nombre);
+    }
+
+    if (astroSeleccionado.categoria === 'messier') {
+      const messier = MAPA_MESSIER_POR_ID.get(astroSeleccionado.id.toUpperCase());
+      if (messier) {
+        return construirObjetivoMessier(messier);
+      }
+    }
+
+    if (astroSeleccionado.categoria === 'estrella') {
+      const estrella = MAPA_ESTRELLAS_POR_ID.get(astroSeleccionado.id.toUpperCase());
+      const nombre = estrella?.nombre
+        ? `${estrella.nombre} (${estrella.id})`
+        : astroSeleccionado.nombre;
+      return {
+        id: estrella?.id ?? astroSeleccionado.id,
+        nombre,
+        subtitulo: 'Estrella puntual · < 0.1"',
+        diametroArcmin: DIAMETRO_ESTRELLA_ARCMIN,
+        magnitud: estrella?.magnitud ?? null,
+        forma: 'estrella',
+      };
+    }
+  }
+
+  const idManual = objetivoManualId?.trim() || 'Moon';
+  const messierManual = MAPA_MESSIER_POR_ID.get(idManual.toUpperCase());
+  if (messierManual) {
+    return construirObjetivoMessier(messierManual);
+  }
+
+  if (idManual in DIAMETROS_SISTEMA_SOLAR_ARCMIN) {
+    return construirObjetivoCuerpo(idManual, cuerpos);
+  }
+
+  return construirObjetivoCuerpo('Moon', cuerpos);
+}
+
+export interface EscalaObjetoVisorSvg {
+  radioPx: number;
+  desbordaCampo: boolean;
+  esPuntual: boolean;
+}
+
+/**
+ * Calcula el radio en píxeles SVG del objeto dentro del círculo de campo real,
+ * garantizando un radio mínimo visible de 2.5 px y señalando desbordamiento de campo.
+ */
+export function calcularEscalaObjetoVisor(
+  diametroArcmin: number,
+  campoRealArcmin: number,
+  radioCampoSvgPx: number
+): EscalaObjetoVisorSvg {
+  if (
+    !Number.isFinite(diametroArcmin) ||
+    !Number.isFinite(campoRealArcmin) ||
+    campoRealArcmin <= 0 ||
+    radioCampoSvgPx <= 0
+  ) {
+    return {
+      radioPx: RADIO_MINIMO_OBJETO_SVG_PX,
+      desbordaCampo: false,
+      esPuntual: true,
+    };
+  }
+
+  const proporcion = diametroArcmin / campoRealArcmin;
+  const radioRealPx = proporcion * radioCampoSvgPx;
+  const desbordaCampo = diametroArcmin > campoRealArcmin;
+  const esPuntual = radioRealPx < RADIO_MINIMO_OBJETO_SVG_PX;
+
+  return {
+    radioPx: Math.max(RADIO_MINIMO_OBJETO_SVG_PX, radioRealPx),
+    desbordaCampo,
+    esPuntual,
+  };
+}

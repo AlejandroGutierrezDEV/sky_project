@@ -38,6 +38,7 @@ import { BarraFiltrosCatalogo } from './components/BarraFiltrosCatalogo';
 import { WeatherPanel } from './components/WeatherPanel';
 import { WeatherAlertsPanel } from './components/weather/WeatherAlertsPanel';
 import { EventsPanel } from './components/EventsPanel';
+import { SimuladorTelescopio } from './components/SimuladorTelescopio';
 import { StarfieldBackground } from './components/StarfieldBackground';
 import { MoonPhase3D } from './components/MoonPhase3D';
 import { Navbar } from './components/Navbar';
@@ -1367,6 +1368,19 @@ export function App() {
     toggleSheet(false);
     setBrujulaAbierta(true);
   }, [toggleSheet]);
+  const irASimuladorTelescopio = useCallback(() => {
+    toggleSheet(false);
+    const destino = document.getElementById('simulador-telescopio');
+    if (!destino || typeof destino.scrollIntoView !== 'function') return;
+    const prefiereMovimientoReducido =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    destino.scrollIntoView({
+      behavior: prefiereMovimientoReducido ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  }, [toggleSheet]);
   const abrirPlanificador = () => setPlanificadorAbierto(true);
   const cerrarPlanificador = useCallback(() => setPlanificadorAbierto(false), []);
 
@@ -2084,6 +2098,15 @@ export function App() {
                     desplazarAlMapa();
                   }}
                 />
+
+                <SimuladorTelescopio
+                  tema={tema}
+                  claseTarjeta={clasesTarjeta}
+                  astroSeleccionado={astroSeleccionado}
+                  cuerpos={cuerpos}
+                  magnitudLimiteCielo={calidadCielo.magnitudLimiteVisible}
+                  idSeccion="simulador-telescopio"
+                />
               </div>
 
               {/* Columna Derecha: Meteorología + Sistema Solar */}
@@ -2295,6 +2318,11 @@ export function App() {
           onCloseAll={clearFocus}
           onRetry={selectedBodyId ? () => enfocarAstro(selectedBodyId) : undefined}
           onApuntarEnBrujula={astroSeleccionado ? apuntarEnBrujulaDesdeFicha : undefined}
+          onSimularEnTelescopio={
+            astroSeleccionado && astroSeleccionado.categoria !== 'constelacion'
+              ? irASimuladorTelescopio
+              : undefined
+          }
           objetivoSesion={objetivoDetalleSeleccionado}
           esObjetivoEnSesion={
             objetivoDetalleSeleccionado ? idsEnSesion.has(objetivoDetalleSeleccionado.id) : false
