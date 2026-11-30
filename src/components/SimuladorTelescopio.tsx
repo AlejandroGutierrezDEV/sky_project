@@ -1,0 +1,1123 @@
+import { memo, useEffect, useId, useMemo, useState } from 'react';
+import { AlertTriangle, Eye, RotateCcw, Telescope } from 'lucide-react';
+import {
+  CONFIGURACION_TELESCOPIO_POR_DEFECTO,
+  MULTIPLICADORES_BARLOW,
+  OBJETIVOS_REFERENCIA_RAPIDA,
+  OCULARES_COMUNES,
+  PRESETS_TELESCOPIOS,
+  RANGOS_TELESCOPIO,
+} from '../data/presetsTelescopio';
+import type {
+  AstroSeleccionado,
+  ConfiguracionTelescopio,
+  CuerpoCeleste,
+  FormaAstroVisor,
+  MultiplicadorBarlow,
+  TemaVisual,
+} from '../types/astronomy';
+import {
+  calcularEscalaObjetoVisor,
+  calcularMetricasOpticas,
+  guardarConfiguracionTelescopio,
+  leerConfiguracionTelescopioGuardada,
+  resolverObjetivoVisor,
+} from '../utils/astronomia/opticaTelescopio';
+
+export interface SimuladorTelescopioProps {
+  tema: TemaVisual;
+  claseTarjeta: string;
+  astroSeleccionado: AstroSeleccionado | null;
+  cuerpos: readonly CuerpoCeleste[];
+  magnitudLimiteCielo?: number;
+  idSeccion?: string;
+}
+
+interface CamposTextoOptica {
+  aperturaMm: string;
+  focalTuboMm: string;
+  focalOcularMm: string;
+  fovAparenteGrados: string;
+}
+
+type CampoNumericoOptica = keyof CamposTextoOptica;
+
+interface PaletaVisorSvg {
+  fondoExterior: string;
+  fondoOcular: string;
+  bordeOcular: string;
+  reticula: string;
+  reticulaSuave: string;
+  textoEscala: string;
+  estrellaFondo: string;
+  lunaBase: string;
+  lunaCrater: string;
+  planetaBase: string;
+  planetaBanda: string;
+  planetaDetalle: string;
+  saturnoAnillo: string;
+  galaxiaHalo: string;
+  galaxiaNucleo: string;
+  nebulosaExterior: string;
+  nebulosaInterior: string;
+  cumuloEstrella: string;
+  estrellaPico: string;
+}
+
+const CENTRO_SVG = 120;
+const RADIO_CAMPO_SVG = 102;
+
+/** Estrellas de fondo deterministas dentro del campo ocular (coordenadas normalizadas [-1, 1]). */
+const ESTRELLAS_FONDO_VISOR: readonly { x: number; y: number; r: number; o: number }[] = [
+  { x: -0.72, y: -0.45, r: 0.9, o: 0.55 },
+  { x: -0.48, y: 0.62, r: 1.1, o: 0.65 },
+  { x: -0.25, y: -0.78, r: 0.8, o: 0.45 },
+  { x: 0.18, y: -0.64, r: 1.0, o: 0.5 },
+  { x: 0.58, y: -0.52, r: 1.2, o: 0.7 },
+  { x: 0.76, y: 0.15, r: 0.9, o: 0.5 },
+  { x: 0.44, y: 0.68, r: 0.85, o: 0.45 },
+  { x: -0.14, y: 0.81, r: 1.0, o: 0.6 },
+  { x: -0.81, y: 0.19, r: 0.8, o: 0.4 },
+  { x: 0.34, y: -0.22, r: 0.75, o: 0.35 },
+  { x: -0.36, y: 0.24, r: 0.75, o: 0.35 },
+  { x: 0.66, y: -0.18, r: 0.85, o: 0.45 },
+];
+
+/** Posiciones relativas deterministas para representar cúmulos abiertos y globulares. */
+const PUNTOS_CUMULO_ABIERTO: readonly { dx: number; dy: number; r: number; o: number }[] = [
+  { dx: 0.0, dy: -0.12, r: 1.7, o: 0.95 },
+  { dx: -0.34, dy: -0.22, r: 1.4, o: 0.9 },
+  { dx: 0.28, dy: -0.31, r: 1.5, o: 0.92 },
+  { dx: -0.18, dy: 0.29, r: 1.3, o: 0.85 },
+  { dx: 0.38, dy: 0.18, r: 1.4, o: 0.88 },
+  { dx: -0.52, dy: 0.06, r: 1.1, o: 0.75 },
+  { dx: 0.12, dy: 0.46, r: 1.2, o: 0.8 },
+  { dx: -0.08, dy: -0.52, r: 1.1, o: 0.72 },
+  { dx: 0.55, dy: -0.08, r: 1.0, o: 0.7 },
+  { dx: -0.44, dy: -0.45, r: 1.0, o: 0.68 },
+  { dx: 0.22, dy: 0.04, r: 1.2, o: 0.82 },
+  { dx: -0.28, dy: 0.52, r: 1.0, o: 0.65 },
+];
+
+const PUNTOS_CUMULO_GLOBULAR: readonly { dx: number; dy: number; r: number; o: number }[] = [
+  { dx: 0.15, dy: -0.1, r: 1.0, o: 0.9 },
+  { dx: -0.18, dy: 0.12, r: 1.0, o: 0.9 },
+  { dx: 0.08, dy: 0.22, r: 0.95, o: 0.85 },
+  { dx: -0.24, dy: -0.18, r: 0.9, o: 0.82 },
+  { dx: 0.32, dy: 0.08, r: 0.85, o: 0.78 },
+  { dx: -0.05, dy: -0.34, r: 0.85, o: 0.75 },
+  { dx: 0.28, dy: -0.28, r: 0.8, o: 0.72 },
+  { dx: -0.36, dy: 0.04, r: 0.8, o: 0.7 },
+  { dx: 0.16, dy: 0.42, r: 0.75, o: 0.65 },
+  { dx: -0.32, dy: 0.34, r: 0.75, o: 0.62 },
+  { dx: 0.48, dy: -0.12, r: 0.7, o: 0.55 },
+  { dx: -0.46, dy: -0.26, r: 0.7, o: 0.52 },
+  { dx: 0.04, dy: 0.58, r: 0.65, o: 0.48 },
+  { dx: -0.14, dy: -0.56, r: 0.65, o: 0.48 },
+  { dx: 0.52, dy: 0.28, r: 0.65, o: 0.45 },
+  { dx: -0.54, dy: 0.22, r: 0.65, o: 0.45 },
+];
+
+function obtenerPaletaVisor(tema: TemaVisual): PaletaVisorSvg {
+  if (tema === 'rojo') {
+    return {
+      fondoExterior: '#000000',
+      fondoOcular: '#000000',
+      bordeOcular: '#dc2626',
+      reticula: '#991b1b',
+      reticulaSuave: '#450a0a',
+      textoEscala: '#ef4444',
+      estrellaFondo: '#dc2626',
+      lunaBase: '#ef4444',
+      lunaCrater: '#7f1d1d',
+      planetaBase: '#ef4444',
+      planetaBanda: '#991b1b',
+      planetaDetalle: '#dc2626',
+      saturnoAnillo: '#f87171',
+      galaxiaHalo: '#991b1b',
+      galaxiaNucleo: '#ef4444',
+      nebulosaExterior: '#7f1d1d',
+      nebulosaInterior: '#ef4444',
+      cumuloEstrella: '#f87171',
+      estrellaPico: '#ef4444',
+    };
+  }
+
+  if (tema === 'claro') {
+    return {
+      fondoExterior: '#e2e8f0',
+      fondoOcular: '#0f172a',
+      bordeOcular: '#334155',
+      reticula: '#38bdf8',
+      reticulaSuave: '#1e293b',
+      textoEscala: '#bae6fd',
+      estrellaFondo: '#cbd5e1',
+      lunaBase: '#e2e8f0',
+      lunaCrater: '#94a3b8',
+      planetaBase: '#fdba74',
+      planetaBanda: '#c2410c',
+      planetaDetalle: '#ea580c',
+      saturnoAnillo: '#fde68a',
+      galaxiaHalo: '#93c5fd',
+      galaxiaNucleo: '#f8fafc',
+      nebulosaExterior: '#38bdf8',
+      nebulosaInterior: '#f472b6',
+      cumuloEstrella: '#e0f2fe',
+      estrellaPico: '#f8fafc',
+    };
+  }
+
+  return {
+    fondoExterior: '#020617',
+    fondoOcular: '#030712',
+    bordeOcular: '#0ea5e9',
+    reticula: '#38bdf8',
+    reticulaSuave: '#1e293b',
+    textoEscala: '#7dd3fc',
+    estrellaFondo: '#cbd5e1',
+    lunaBase: '#e2e8f0',
+    lunaCrater: '#94a3b8',
+    planetaBase: '#fdba74',
+    planetaBanda: '#c2410c',
+    planetaDetalle: '#ea580c',
+    saturnoAnillo: '#fde68a',
+    galaxiaHalo: '#60a5fa',
+    galaxiaNucleo: '#f8fafc',
+    nebulosaExterior: '#22d3ee',
+    nebulosaInterior: '#f472b6',
+    cumuloEstrella: '#bae6fd',
+    estrellaPico: '#f8fafc',
+  };
+}
+
+function configACamposTexto(config: ConfiguracionTelescopio): CamposTextoOptica {
+  return {
+    aperturaMm: String(config.aperturaMm),
+    focalTuboMm: String(config.focalTuboMm),
+    focalOcularMm: String(config.focalOcularMm),
+    fovAparenteGrados: String(config.fovAparenteGrados),
+  };
+}
+
+function obtenerClaseOptionSelect(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'bg-black text-red-500';
+  if (tema === 'claro') return 'bg-slate-50 text-slate-900';
+  return 'bg-slate-950 text-slate-100';
+}
+
+function obtenerClasePildora(tema: TemaVisual, activa: boolean): string {
+  if (!activa) {
+    if (tema === 'rojo') return 'border-red-900/80 text-red-400/90 hover:bg-red-950/50';
+    if (tema === 'claro') return 'border-slate-300 text-slate-700 hover:bg-slate-200/70';
+    return 'border-current/25 hover:bg-current/10';
+  }
+  if (tema === 'rojo') return 'border-red-500 bg-red-950 text-red-300 font-semibold';
+  if (tema === 'claro') return 'border-sky-700 bg-sky-700 text-white font-semibold';
+  return 'border-cyan-400/70 bg-cyan-500/20 text-cyan-200 font-semibold';
+}
+
+function obtenerClaseAlertaLimite(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'border-red-500 bg-red-950/60 text-red-400';
+  if (tema === 'claro') return 'border-amber-400 bg-amber-50 text-amber-900';
+  return 'border-amber-400/50 bg-amber-500/15 text-amber-200';
+}
+
+function obtenerClaseAvisoDesborde(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'border-red-700 bg-red-950/50 text-red-400';
+  if (tema === 'claro') return 'border-sky-300 bg-sky-50 text-sky-900';
+  return 'border-sky-500/40 bg-sky-500/10 text-sky-200';
+}
+
+function obtenerClaseTarjetaMetrica(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'border-red-900/80 bg-black';
+  if (tema === 'claro') return 'border-slate-200 bg-white/85';
+  return 'border-current/15 bg-current/5';
+}
+
+function formatearCampoAngular(campoGrados: number, campoArcmin: number): string {
+  if (campoGrados >= 1) {
+    return `${campoGrados.toFixed(2)}° (${campoArcmin.toFixed(0)}')`;
+  }
+  return `${campoArcmin.toFixed(1)}' (${campoGrados.toFixed(2)}°)`;
+}
+
+function formatearDiametroAngular(diametroArcmin: number): string {
+  if (diametroArcmin < 1) {
+    return `${(diametroArcmin * 60).toFixed(0)}"`;
+  }
+  if (diametroArcmin >= 10) {
+    return `${diametroArcmin.toFixed(0)}'`;
+  }
+  return `${diametroArcmin.toFixed(1)}'`;
+}
+
+function renderizarAstroVectorial(
+  forma: FormaAstroVisor,
+  radioPx: number,
+  paleta: PaletaVisorSvg,
+  idGradienteGalaxia: string,
+  idGradienteNebulosa: string,
+  idGradienteGlobular: string,
+  objetivoId: string
+) {
+  switch (forma) {
+    case 'luna':
+      return (
+        <g>
+          <circle cx={CENTRO_SVG} cy={CENTRO_SVG} r={radioPx} fill={paleta.lunaBase} />
+          {radioPx >= 8 && (
+            <>
+              <ellipse
+                cx={CENTRO_SVG - radioPx * 0.28}
+                cy={CENTRO_SVG - radioPx * 0.18}
+                rx={radioPx * 0.26}
+                ry={radioPx * 0.2}
+                fill={paleta.lunaCrater}
+                opacity="0.38"
+              />
+              <ellipse
+                cx={CENTRO_SVG + radioPx * 0.22}
+                cy={CENTRO_SVG + radioPx * 0.12}
+                rx={radioPx * 0.3}
+                ry={radioPx * 0.22}
+                fill={paleta.lunaCrater}
+                opacity="0.32"
+              />
+              <circle
+                cx={CENTRO_SVG - radioPx * 0.08}
+                cy={CENTRO_SVG + radioPx * 0.36}
+                r={radioPx * 0.14}
+                fill={paleta.lunaCrater}
+                opacity="0.28"
+              />
+            </>
+          )}
+        </g>
+      );
+
+    case 'saturno': {
+      const radioGlobo = Math.max(2.2, radioPx * 0.44);
+      const radioAnilloX = Math.max(4.5, radioPx);
+      const radioAnilloY = Math.max(1.5, radioPx * 0.3);
+      return (
+        <g transform={`rotate(-22 ${CENTRO_SVG} ${CENTRO_SVG})`}>
+          <ellipse
+            cx={CENTRO_SVG}
+            cy={CENTRO_SVG}
+            rx={radioAnilloX}
+            ry={radioAnilloY}
+            fill="none"
+            stroke={paleta.saturnoAnillo}
+            strokeWidth={Math.max(1.2, radioPx * 0.14)}
+            opacity="0.88"
+          />
+          <circle cx={CENTRO_SVG} cy={CENTRO_SVG} r={radioGlobo} fill={paleta.planetaBase} />
+          {radioGlobo >= 6 && (
+            <line
+              x1={CENTRO_SVG - radioGlobo * 0.9}
+              y1={CENTRO_SVG - radioGlobo * 0.18}
+              x2={CENTRO_SVG + radioGlobo * 0.9}
+              y2={CENTRO_SVG - radioGlobo * 0.18}
+              stroke={paleta.planetaBanda}
+              strokeWidth={Math.max(1, radioGlobo * 0.18)}
+              opacity="0.55"
+            />
+          )}
+        </g>
+      );
+    }
+
+    case 'jupiter':
+      return (
+        <g>
+          <circle cx={CENTRO_SVG} cy={CENTRO_SVG} r={radioPx} fill={paleta.planetaBase} />
+          {radioPx >= 5 && (
+            <>
+              <rect
+                x={CENTRO_SVG - radioPx * 0.92}
+                y={CENTRO_SVG - radioPx * 0.38}
+                width={radioPx * 1.84}
+                height={Math.max(1.2, radioPx * 0.2)}
+                rx={radioPx * 0.08}
+                fill={paleta.planetaBanda}
+                opacity="0.65"
+              />
+              <rect
+                x={CENTRO_SVG - radioPx * 0.94}
+                y={CENTRO_SVG + radioPx * 0.12}
+                width={radioPx * 1.88}
+                height={Math.max(1.2, radioPx * 0.22)}
+                rx={radioPx * 0.08}
+                fill={paleta.planetaBanda}
+                opacity="0.7"
+              />
+              {radioPx >= 10 && (
+                <ellipse
+                  cx={CENTRO_SVG + radioPx * 0.28}
+                  cy={CENTRO_SVG + radioPx * 0.24}
+                  rx={radioPx * 0.18}
+                  ry={radioPx * 0.11}
+                  fill={paleta.planetaDetalle}
+                  opacity="0.9"
+                />
+              )}
+            </>
+          )}
+        </g>
+      );
+
+    case 'planeta':
+      return (
+        <circle
+          cx={CENTRO_SVG}
+          cy={CENTRO_SVG}
+          r={radioPx}
+          fill={paleta.planetaBase}
+          opacity="0.95"
+        />
+      );
+
+    case 'galaxia':
+      return (
+        <g transform={`rotate(-32 ${CENTRO_SVG} ${CENTRO_SVG})`}>
+          <ellipse
+            cx={CENTRO_SVG}
+            cy={CENTRO_SVG}
+            rx={radioPx}
+            ry={Math.max(2.5, radioPx * 0.42)}
+            fill={`url(#${idGradienteGalaxia})`}
+            opacity="0.92"
+          />
+          <ellipse
+            cx={CENTRO_SVG}
+            cy={CENTRO_SVG}
+            rx={Math.max(2, radioPx * 0.24)}
+            ry={Math.max(1.5, radioPx * 0.16)}
+            fill={paleta.galaxiaNucleo}
+            opacity="0.95"
+          />
+        </g>
+      );
+
+    case 'nebulosa': {
+      const esAnillo = objetivoId.toUpperCase() === 'M57';
+      if (esAnillo) {
+        return (
+          <g>
+            <ellipse
+              cx={CENTRO_SVG}
+              cy={CENTRO_SVG}
+              rx={radioPx}
+              ry={Math.max(2.5, radioPx * 0.78)}
+              fill="none"
+              stroke={paleta.nebulosaExterior}
+              strokeWidth={Math.max(1.8, radioPx * 0.32)}
+              opacity="0.88"
+            />
+            <ellipse
+              cx={CENTRO_SVG}
+              cy={CENTRO_SVG}
+              rx={Math.max(1.5, radioPx * 0.72)}
+              ry={Math.max(1.2, radioPx * 0.56)}
+              fill="none"
+              stroke={paleta.nebulosaInterior}
+              strokeWidth={Math.max(1, radioPx * 0.14)}
+              opacity="0.7"
+            />
+          </g>
+        );
+      }
+      return (
+        <g>
+          <circle
+            cx={CENTRO_SVG}
+            cy={CENTRO_SVG}
+            r={radioPx}
+            fill={`url(#${idGradienteNebulosa})`}
+            opacity="0.9"
+          />
+          <ellipse
+            cx={CENTRO_SVG - radioPx * 0.18}
+            cy={CENTRO_SVG + radioPx * 0.1}
+            rx={Math.max(2, radioPx * 0.55)}
+            ry={Math.max(2, radioPx * 0.36)}
+            fill={paleta.nebulosaInterior}
+            opacity="0.35"
+          />
+        </g>
+      );
+    }
+
+    case 'cumulo_globular':
+      return (
+        <g>
+          <circle
+            cx={CENTRO_SVG}
+            cy={CENTRO_SVG}
+            r={radioPx}
+            fill={`url(#${idGradienteGlobular})`}
+            opacity="0.92"
+          />
+          {PUNTOS_CUMULO_GLOBULAR.map((p, idx) => (
+            <circle
+              key={idx}
+              cx={CENTRO_SVG + p.dx * radioPx}
+              cy={CENTRO_SVG + p.dy * radioPx}
+              r={Math.max(0.7, Math.min(1.6, p.r * (radioPx / 24)))}
+              fill={paleta.cumuloEstrella}
+              opacity={p.o}
+            />
+          ))}
+        </g>
+      );
+
+    case 'cumulo_abierto':
+      return (
+        <g>
+          <circle
+            cx={CENTRO_SVG}
+            cy={CENTRO_SVG}
+            r={radioPx}
+            fill="none"
+            stroke={paleta.reticula}
+            strokeDasharray="3 3"
+            strokeWidth="0.75"
+            opacity="0.35"
+          />
+          {PUNTOS_CUMULO_ABIERTO.map((p, idx) => (
+            <circle
+              key={idx}
+              cx={CENTRO_SVG + p.dx * radioPx}
+              cy={CENTRO_SVG + p.dy * radioPx}
+              r={Math.max(1.1, Math.min(2.4, p.r))}
+              fill={paleta.cumuloEstrella}
+              opacity={p.o}
+            />
+          ))}
+        </g>
+      );
+
+    case 'estrella': {
+      const brazo = Math.max(5, radioPx * 2.4);
+      return (
+        <g>
+          <line
+            x1={CENTRO_SVG - brazo}
+            y1={CENTRO_SVG}
+            x2={CENTRO_SVG + brazo}
+            y2={CENTRO_SVG}
+            stroke={paleta.estrellaPico}
+            strokeWidth="0.9"
+            opacity="0.7"
+          />
+          <line
+            x1={CENTRO_SVG}
+            y1={CENTRO_SVG - brazo}
+            x2={CENTRO_SVG}
+            y2={CENTRO_SVG + brazo}
+            stroke={paleta.estrellaPico}
+            strokeWidth="0.9"
+            opacity="0.7"
+          />
+          <circle cx={CENTRO_SVG} cy={CENTRO_SVG} r={radioPx} fill={paleta.estrellaPico} />
+        </g>
+      );
+    }
+  }
+}
+
+export const SimuladorTelescopio = memo(function SimuladorTelescopio({
+  tema,
+  claseTarjeta,
+  astroSeleccionado,
+  cuerpos,
+  magnitudLimiteCielo,
+  idSeccion,
+}: Readonly<SimuladorTelescopioProps>) {
+  const tituloId = useId();
+  const presetSelectId = useId();
+  const aperturaId = useId();
+  const focalTuboId = useId();
+  const focalOcularId = useId();
+  const fovAparenteId = useId();
+  const clipOcularId = useId();
+  const gradGalaxiaId = useId();
+  const gradNebulosaId = useId();
+  const gradGlobularId = useId();
+
+  const [config, setConfig] = useState<ConfiguracionTelescopio>(() =>
+    leerConfiguracionTelescopioGuardada()
+  );
+  const [camposTexto, setCamposTexto] = useState<CamposTextoOptica>(() =>
+    configACamposTexto(config)
+  );
+  const [objetivoManualId, setObjetivoManualId] = useState<string>('Moon');
+
+  useEffect(() => {
+    guardarConfiguracionTelescopio(config);
+  }, [config]);
+
+  const metricas = useMemo(() => calcularMetricasOpticas(config), [config]);
+
+  const sincronizadoConMapa =
+    astroSeleccionado !== null && astroSeleccionado.categoria !== 'constelacion';
+
+  const objetivo = useMemo(
+    () => resolverObjetivoVisor(astroSeleccionado, cuerpos, objetivoManualId),
+    [astroSeleccionado, cuerpos, objetivoManualId]
+  );
+
+  const escalaVisor = useMemo(
+    () =>
+      calcularEscalaObjetoVisor(
+        objetivo.diametroArcmin,
+        metricas.campoRealArcmin,
+        RADIO_CAMPO_SVG
+      ),
+    [objetivo.diametroArcmin, metricas.campoRealArcmin]
+  );
+
+  const paletaVisor = useMemo(() => obtenerPaletaVisor(tema), [tema]);
+
+  const presetActivoId = useMemo(() => {
+    const encontrado = PRESETS_TELESCOPIOS.find(
+      (p) =>
+        p.configuracion.aperturaMm === config.aperturaMm &&
+        p.configuracion.focalTuboMm === config.focalTuboMm
+    );
+    return encontrado?.id ?? 'personalizado';
+  }, [config.aperturaMm, config.focalTuboMm]);
+
+  const aplicarConfig = (nueva: ConfiguracionTelescopio) => {
+    setConfig(nueva);
+    setCamposTexto(configACamposTexto(nueva));
+  };
+
+  const manejarSeleccionPreset = (idPreset: string) => {
+    const preset = PRESETS_TELESCOPIOS.find((p) => p.id === idPreset);
+    if (!preset) return;
+    aplicarConfig({ ...preset.configuracion });
+  };
+
+  const manejarSeleccionOcular = (focalOcularMm: number, fovAparenteGrados: number) => {
+    aplicarConfig({
+      ...config,
+      focalOcularMm,
+      fovAparenteGrados,
+    });
+  };
+
+  const manejarSeleccionBarlow = (barlow: MultiplicadorBarlow) => {
+    setConfig((prev) => ({ ...prev, barlow }));
+  };
+
+  const manejarCambioCampoNumerico = (campo: CampoNumericoOptica, valorTexto: string) => {
+    setCamposTexto((prev) => ({ ...prev, [campo]: valorTexto }));
+    const limpio = valorTexto.trim().replace(',', '.');
+    if (limpio === '') return;
+    const numero = Number(limpio);
+    const rango = RANGOS_TELESCOPIO[campo];
+    if (!Number.isFinite(numero) || numero < rango.min || numero > rango.max) {
+      return;
+    }
+    setConfig((prev) => ({ ...prev, [campo]: numero }));
+  };
+
+  const manejarBlurCampoNumerico = (campo: CampoNumericoOptica) => {
+    setCamposTexto((prev) => ({ ...prev, [campo]: String(config[campo]) }));
+  };
+
+  const claseEsquemaInput = tema === 'claro' ? '[color-scheme:light]' : '[color-scheme:dark]';
+
+  const descripcionVisor = `${objetivo.nombre} (${formatearDiametroAngular(
+    objetivo.diametroArcmin
+  )}) visto a ${metricas.aumentos.toFixed(0)} aumentos con un campo visual real de ${formatearCampoAngular(
+    metricas.campoRealGrados,
+    metricas.campoRealArcmin
+  )}${
+    escalaVisor.desbordaCampo
+      ? '. El objeto supera el campo visual actual y aparece recortado.'
+      : ''
+  }`;
+
+  const alertaVisibilidadMagnitud =
+    objetivo.magnitud !== null && objetivo.magnitud > metricas.magnitudLimiteEquipo;
+
+  return (
+    <section
+      id={idSeccion}
+      aria-labelledby={tituloId}
+      className={`p-4 rounded-2xl border space-y-4 ${claseTarjeta}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2
+            id={tituloId}
+            className="font-semibold text-sm uppercase tracking-wider opacity-80 flex items-center gap-2"
+          >
+            <Telescope className="w-4 h-4 shrink-0" aria-hidden="true" />
+            Simulador de Telescopio y FOV Real
+          </h2>
+          <p className="text-xs opacity-70 mt-0.5">
+            Proporción angular real en ocular según tu tubo, ocular y lente Barlow.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => aplicarConfig({ ...CONFIGURACION_TELESCOPIO_POR_DEFECTO })}
+          className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+            tema,
+            false
+          )}`}
+          title="Restablecer equipo por defecto (Newton 130/650 · 25 mm)"
+        >
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Por defecto</span>
+        </button>
+      </div>
+
+      {/* Contenido principal: Visor ocular + Controles ópticos */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+        {/* Columna Visor Ocular SVG */}
+        <div className="md:col-span-5 flex flex-col items-center space-y-2.5">
+          <div className="w-full max-w-60 aspect-square relative">
+            <svg
+              viewBox="0 0 240 240"
+              role="img"
+              aria-label={descripcionVisor}
+              className="w-full h-full rounded-2xl border border-current/20"
+            >
+              <defs>
+                <clipPath id={clipOcularId}>
+                  <circle cx={CENTRO_SVG} cy={CENTRO_SVG} r={RADIO_CAMPO_SVG} />
+                </clipPath>
+                <radialGradient id={gradGalaxiaId} cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor={paletaVisor.galaxiaNucleo} stopOpacity="0.95" />
+                  <stop offset="45%" stopColor={paletaVisor.galaxiaHalo} stopOpacity="0.55" />
+                  <stop offset="100%" stopColor={paletaVisor.galaxiaHalo} stopOpacity="0" />
+                </radialGradient>
+                <radialGradient id={gradNebulosaId} cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor={paletaVisor.nebulosaInterior} stopOpacity="0.85" />
+                  <stop offset="55%" stopColor={paletaVisor.nebulosaExterior} stopOpacity="0.45" />
+                  <stop offset="100%" stopColor={paletaVisor.nebulosaExterior} stopOpacity="0" />
+                </radialGradient>
+                <radialGradient id={gradGlobularId} cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor={paletaVisor.cumuloEstrella} stopOpacity="0.95" />
+                  <stop offset="45%" stopColor={paletaVisor.cumuloEstrella} stopOpacity="0.45" />
+                  <stop offset="100%" stopColor={paletaVisor.cumuloEstrella} stopOpacity="0" />
+                </radialGradient>
+              </defs>
+
+              <rect width="240" height="240" fill={paletaVisor.fondoExterior} />
+              <circle
+                cx={CENTRO_SVG}
+                cy={CENTRO_SVG}
+                r={RADIO_CAMPO_SVG}
+                fill={paletaVisor.fondoOcular}
+              />
+
+              {/* Contenido recortado al diafragma de campo circular */}
+              <g clipPath={`url(#${clipOcularId})`}>
+                {/* Estrellas tenues de fondo */}
+                {ESTRELLAS_FONDO_VISOR.map((est, idx) => (
+                  <circle
+                    key={idx}
+                    cx={CENTRO_SVG + est.x * RADIO_CAMPO_SVG}
+                    cy={CENTRO_SVG + est.y * RADIO_CAMPO_SVG}
+                    r={est.r}
+                    fill={paletaVisor.estrellaFondo}
+                    opacity={est.o}
+                  />
+                ))}
+
+                {/* Anillos de retícula (50% del campo) y ejes */}
+                <circle
+                  cx={CENTRO_SVG}
+                  cy={CENTRO_SVG}
+                  r={RADIO_CAMPO_SVG * 0.5}
+                  fill="none"
+                  stroke={paletaVisor.reticula}
+                  strokeWidth="0.6"
+                  strokeDasharray="3 4"
+                  opacity="0.3"
+                />
+                <line
+                  x1={CENTRO_SVG - RADIO_CAMPO_SVG}
+                  y1={CENTRO_SVG}
+                  x2={CENTRO_SVG + RADIO_CAMPO_SVG}
+                  y2={CENTRO_SVG}
+                  stroke={paletaVisor.reticula}
+                  strokeWidth="0.5"
+                  opacity="0.22"
+                />
+                <line
+                  x1={CENTRO_SVG}
+                  y1={CENTRO_SVG - RADIO_CAMPO_SVG}
+                  x2={CENTRO_SVG}
+                  y2={CENTRO_SVG + RADIO_CAMPO_SVG}
+                  stroke={paletaVisor.reticula}
+                  strokeWidth="0.5"
+                  opacity="0.22"
+                />
+
+                {/* Objeto astronómico escalado a su tamaño angular real */}
+                {renderizarAstroVectorial(
+                  objetivo.forma,
+                  escalaVisor.radioPx,
+                  paletaVisor,
+                  gradGalaxiaId,
+                  gradNebulosaId,
+                  gradGlobularId,
+                  objetivo.id
+                )}
+              </g>
+
+              {/* Aro exterior del ocular */}
+              <circle
+                cx={CENTRO_SVG}
+                cy={CENTRO_SVG}
+                r={RADIO_CAMPO_SVG}
+                fill="none"
+                stroke={paletaVisor.bordeOcular}
+                strokeWidth="2"
+              />
+
+              {/* Etiquetas angulares del campo */}
+              <text
+                x={CENTRO_SVG}
+                y="13"
+                textAnchor="middle"
+                fill={paletaVisor.textoEscala}
+                fontSize="9"
+                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+              >
+                FOV {metricas.campoRealArcmin.toFixed(1)}&apos; · {metricas.aumentos.toFixed(0)}×
+              </text>
+              <text
+                x={CENTRO_SVG}
+                y="234"
+                textAnchor="middle"
+                fill={paletaVisor.textoEscala}
+                fontSize="8.5"
+                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+              >
+                Ø astro {formatearDiametroAngular(objetivo.diametroArcmin)}
+              </text>
+            </svg>
+          </div>
+
+          <div className="w-full text-center space-y-1">
+            <p className="text-xs font-semibold truncate">{objetivo.nombre}</p>
+            <p className="text-[11px] opacity-75">
+              {objetivo.subtitulo}
+              {objetivo.magnitud !== null ? ` · Mag ${objetivo.magnitud.toFixed(1)}` : ''}
+            </p>
+            {sincronizadoConMapa && (
+              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border border-current/25 opacity-80">
+                <Eye className="w-3 h-3" aria-hidden="true" />
+                Sincronizado con el mapa
+              </span>
+            )}
+          </div>
+
+          {escalaVisor.desbordaCampo && (
+            <p
+              role="status"
+              className={`w-full text-[11px] px-2.5 py-2 rounded-lg border leading-snug ${obtenerClaseAvisoDesborde(
+                tema
+              )}`}
+            >
+              El objeto ({formatearDiametroAngular(objetivo.diametroArcmin)}) desborda el campo
+              visual actual ({metricas.campoRealArcmin.toFixed(1)}&apos;). Prueba un ocular de mayor
+              focal o reduce el Barlow.
+            </p>
+          )}
+
+          {escalaVisor.esPuntual && !escalaVisor.desbordaCampo && (
+            <p className="w-full text-[11px] opacity-70 text-center leading-snug">
+              Disco angular muy pequeño a {metricas.aumentos.toFixed(0)}×; se muestra con tamaño
+              mínimo visible.
+            </p>
+          )}
+        </div>
+
+        {/* Columna Controles y Parámetros Ópticos */}
+        <div className="md:col-span-7 space-y-3.5">
+          {/* Selector rápido de objetivo cuando no hay astro compatible seleccionado */}
+          {!sincronizadoConMapa && (
+            <div className="space-y-1.5">
+              <span className="block text-[11px] font-medium uppercase tracking-wider opacity-70">
+                Objetivo de referencia rápida
+              </span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Objetivos de referencia rápida">
+                {OBJETIVOS_REFERENCIA_RAPIDA.map((item) => {
+                  const activo = objetivo.id.toUpperCase() === item.id.toUpperCase();
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={activo}
+                      onClick={() => setObjetivoManualId(item.id)}
+                      className={`min-h-11 sm:min-h-8 px-2.5 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                        tema,
+                        activo
+                      )}`}
+                    >
+                      {item.etiqueta}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Preset de telescopio */}
+          <div className="space-y-1">
+            <label
+              htmlFor={presetSelectId}
+              className="block text-[11px] font-medium uppercase tracking-wider opacity-70"
+            >
+              Equipo predefinido (tubo)
+            </label>
+            <select
+              id={presetSelectId}
+              value={presetActivoId}
+              onChange={(e) => manejarSeleccionPreset(e.target.value)}
+              className={`w-full min-h-11 sm:min-h-9 px-3 py-1.5 rounded-lg border border-current/25 bg-transparent text-xs cursor-pointer ${claseEsquemaInput}`}
+            >
+              {PRESETS_TELESCOPIOS.map((preset) => (
+                <option
+                  key={preset.id}
+                  value={preset.id}
+                  className={obtenerClaseOptionSelect(tema)}
+                >
+                  {preset.nombre} — {preset.resumen}
+                </option>
+              ))}
+              {presetActivoId === 'personalizado' && (
+                <option value="personalizado" className={obtenerClaseOptionSelect(tema)}>
+                  Personalizado ({config.aperturaMm} mm / {config.focalTuboMm} mm)
+                </option>
+              )}
+            </select>
+          </div>
+
+          {/* Píldoras de Ocular + Barlow */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <span className="block text-[11px] font-medium uppercase tracking-wider opacity-70">
+                Oculares rápidos
+              </span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Oculares comunes">
+                {OCULARES_COMUNES.map((ocular) => {
+                  const activo = config.focalOcularMm === ocular.focalOcularMm;
+                  return (
+                    <button
+                      key={ocular.focalOcularMm}
+                      type="button"
+                      aria-pressed={activo}
+                      title={ocular.descripcion}
+                      onClick={() =>
+                        manejarSeleccionOcular(ocular.focalOcularMm, ocular.fovAparenteGrados)
+                      }
+                      className={`min-h-11 sm:min-h-8 px-2.5 py-1 rounded-lg border text-xs font-mono cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                        tema,
+                        activo
+                      )}`}
+                    >
+                      {ocular.etiqueta}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-[11px] font-medium uppercase tracking-wider opacity-70">
+                Lente Barlow
+              </span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Multiplicador Barlow">
+                {MULTIPLICADORES_BARLOW.map((mult) => {
+                  const activo = config.barlow === mult;
+                  return (
+                    <button
+                      key={mult}
+                      type="button"
+                      aria-pressed={activo}
+                      onClick={() => manejarSeleccionBarlow(mult)}
+                      className={`min-h-11 sm:min-h-8 px-3 py-1 rounded-lg border text-xs font-mono cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                        tema,
+                        activo
+                      )}`}
+                    >
+                      {mult}×
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Inputs numéricos finos */}
+          <div className="grid grid-cols-2 gap-2.5 text-xs">
+            <div className="space-y-1">
+              <label htmlFor={aperturaId} className="block text-[11px] opacity-75">
+                Apertura (mm)
+              </label>
+              <input
+                id={aperturaId}
+                type="number"
+                inputMode="decimal"
+                min={RANGOS_TELESCOPIO.aperturaMm.min}
+                max={RANGOS_TELESCOPIO.aperturaMm.max}
+                step="1"
+                value={camposTexto.aperturaMm}
+                onChange={(e) => manejarCambioCampoNumerico('aperturaMm', e.target.value)}
+                onBlur={() => manejarBlurCampoNumerico('aperturaMm')}
+                className={`w-full min-h-11 sm:min-h-9 px-2.5 py-1 rounded-lg border border-current/25 bg-transparent font-mono ${claseEsquemaInput}`}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor={focalTuboId} className="block text-[11px] opacity-75">
+                Focal del tubo (mm)
+              </label>
+              <input
+                id={focalTuboId}
+                type="number"
+                inputMode="decimal"
+                min={RANGOS_TELESCOPIO.focalTuboMm.min}
+                max={RANGOS_TELESCOPIO.focalTuboMm.max}
+                step="10"
+                value={camposTexto.focalTuboMm}
+                onChange={(e) => manejarCambioCampoNumerico('focalTuboMm', e.target.value)}
+                onBlur={() => manejarBlurCampoNumerico('focalTuboMm')}
+                className={`w-full min-h-11 sm:min-h-9 px-2.5 py-1 rounded-lg border border-current/25 bg-transparent font-mono ${claseEsquemaInput}`}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor={focalOcularId} className="block text-[11px] opacity-75">
+                Focal ocular (mm)
+              </label>
+              <input
+                id={focalOcularId}
+                type="number"
+                inputMode="decimal"
+                min={RANGOS_TELESCOPIO.focalOcularMm.min}
+                max={RANGOS_TELESCOPIO.focalOcularMm.max}
+                step="0.5"
+                value={camposTexto.focalOcularMm}
+                onChange={(e) => manejarCambioCampoNumerico('focalOcularMm', e.target.value)}
+                onBlur={() => manejarBlurCampoNumerico('focalOcularMm')}
+                className={`w-full min-h-11 sm:min-h-9 px-2.5 py-1 rounded-lg border border-current/25 bg-transparent font-mono ${claseEsquemaInput}`}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor={fovAparenteId} className="block text-[11px] opacity-75">
+                FOV aparente (°)
+              </label>
+              <input
+                id={fovAparenteId}
+                type="number"
+                inputMode="decimal"
+                min={RANGOS_TELESCOPIO.fovAparenteGrados.min}
+                max={RANGOS_TELESCOPIO.fovAparenteGrados.max}
+                step="1"
+                value={camposTexto.fovAparenteGrados}
+                onChange={(e) => manejarCambioCampoNumerico('fovAparenteGrados', e.target.value)}
+                onBlur={() => manejarBlurCampoNumerico('fovAparenteGrados')}
+                className={`w-full min-h-11 sm:min-h-9 px-2.5 py-1 rounded-lg border border-current/25 bg-transparent font-mono ${claseEsquemaInput}`}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Alerta de límite óptico excedido */}
+      {metricas.excedeLimiteOptico && (
+        <div
+          role="alert"
+          className={`flex items-start gap-2 px-3 py-2 rounded-xl border text-xs ${obtenerClaseAlertaLimite(
+            tema
+          )}`}
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            <strong>Aumento por encima del límite útil ({metricas.aumentoMaximoUtil}×):</strong> a{' '}
+            <span className="font-mono">{metricas.aumentos.toFixed(0)}×</span> la imagen perderá
+            nitidez y contraste por difracción (máximo recomendado: 2× apertura).
+          </span>
+        </div>
+      )}
+
+      {/* Panel de métricas ópticas */}
+      <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs">
+        <div className={`p-2.5 rounded-xl border ${obtenerClaseTarjetaMetrica(tema)}`}>
+          <dt className="text-[10px] uppercase tracking-wider opacity-70">Aumentos</dt>
+          <dd className="font-mono font-bold text-sm mt-0.5">
+            {metricas.aumentos.toFixed(0)}×
+          </dd>
+          <dd className="font-mono text-[10px] opacity-70">
+            Máx {metricas.aumentoMaximoUtil.toFixed(0)}×
+          </dd>
+        </div>
+
+        <div className={`p-2.5 rounded-xl border ${obtenerClaseTarjetaMetrica(tema)}`}>
+          <dt className="text-[10px] uppercase tracking-wider opacity-70">Campo real</dt>
+          <dd className="font-mono font-bold text-sm mt-0.5">
+            {metricas.campoRealGrados.toFixed(2)}°
+          </dd>
+          <dd className="font-mono text-[10px] opacity-70">
+            {metricas.campoRealArcmin.toFixed(1)}&apos;
+          </dd>
+        </div>
+
+        <div className={`p-2.5 rounded-xl border ${obtenerClaseTarjetaMetrica(tema)}`}>
+          <dt className="text-[10px] uppercase tracking-wider opacity-70">Pupila salida</dt>
+          <dd className="font-mono font-bold text-sm mt-0.5">
+            {metricas.pupilaSalidaMm.toFixed(1)} mm
+          </dd>
+          <dd className="font-mono text-[10px] opacity-70">
+            Rayleigh {metricas.resolucionRayleighArcsec.toFixed(2)}&quot;
+          </dd>
+        </div>
+
+        <div className={`p-2.5 rounded-xl border ${obtenerClaseTarjetaMetrica(tema)}`}>
+          <dt className="text-[10px] uppercase tracking-wider opacity-70">Relación focal</dt>
+          <dd className="font-mono font-bold text-sm mt-0.5">
+            f/{metricas.relacionFocal.toFixed(1)}
+          </dd>
+          <dd className="font-mono text-[10px] opacity-70">
+            {config.aperturaMm}/{config.focalTuboMm} mm
+          </dd>
+        </div>
+
+        <div
+          className={`p-2.5 rounded-xl border col-span-2 sm:col-span-1 ${obtenerClaseTarjetaMetrica(
+            tema
+          )}`}
+        >
+          <dt className="text-[10px] uppercase tracking-wider opacity-70">Mag. límite</dt>
+          <dd className="font-mono font-bold text-sm mt-0.5">
+            {metricas.magnitudLimiteEquipo.toFixed(1)}
+          </dd>
+          <dd className="font-mono text-[10px] opacity-70">
+            {typeof magnitudLimiteCielo === 'number' && Number.isFinite(magnitudLimiteCielo)
+              ? `Cielo ${magnitudLimiteCielo.toFixed(1)}`
+              : 'Límite teórico'}
+          </dd>
+        </div>
+      </dl>
+
+      {alertaVisibilidadMagnitud && (
+        <p className="text-[11px] opacity-75">
+          Nota: la magnitud aparente de este objeto ({objetivo.magnitud?.toFixed(1)}) supera la
+          magnitud límite teórica del equipo ({metricas.magnitudLimiteEquipo.toFixed(1)}).
+        </p>
+      )}
+    </section>
+  );
+});

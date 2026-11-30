@@ -9,6 +9,7 @@ import {
   Map as MapIcon,
   RotateCcw,
   Sparkles,
+  Telescope,
   X,
 } from 'lucide-react';
 import { CelestialPreview } from './CelestialPreview';
@@ -36,6 +37,7 @@ export interface CelestialDetailSheetProps {
   onCloseAll: () => void;
   onRetry?: () => void;
   onApuntarEnBrujula?: () => void;
+  onSimularEnTelescopio?: () => void;
   objetivoSesion?: EntradaObjetivoSesion | null;
   esObjetivoEnSesion?: boolean;
   onToggleObjetivo?: (astro: EntradaObjetivoSesion) => void;
@@ -181,6 +183,7 @@ export function CelestialDetailSheet({
   onCloseAll,
   onRetry,
   onApuntarEnBrujula,
+  onSimularEnTelescopio,
   objetivoSesion = null,
   esObjetivoEnSesion = false,
   onToggleObjetivo,
@@ -261,6 +264,20 @@ export function CelestialDetailSheet({
               >
                 <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Apuntar en Brújula 3D</span>
+              </button>
+            )}
+
+            {onSimularEnTelescopio && (
+              <button
+                type="button"
+                onClick={onSimularEnTelescopio}
+                aria-label={`Simular ${tituloVisible} en el visor de telescopio`}
+                className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasesBotonSecundario(
+                  tema
+                )}`}
+              >
+                <Telescope className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Ver en telescopio</span>
               </button>
             )}
 
