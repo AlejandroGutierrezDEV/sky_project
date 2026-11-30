@@ -86,6 +86,10 @@ export interface ValorContextoObservatorio extends EstadoObservatorio {
   planificadorAbierto: boolean;
   abrirPlanificador: () => void;
   cerrarPlanificador: () => void;
+  cuadernoAbierto: boolean;
+  abrirCuaderno: () => void;
+  cerrarCuaderno: () => void;
+  abrirCuadernoDesdeFicha: () => void;
   irASimuladorTelescopio: () => void;
   pantallaActiva: boolean;
   pantallaActivaSoportada: boolean;

@@ -484,6 +484,34 @@ export interface OpcionesVibracionAlineacion {
   precisionAlta: boolean; // true cuando acimut y altitud están alineados
 }
 
+export type ValoracionSeeing = 1 | 2 | 3 | 4 | 5;
+
+export interface RegistroObservacion {
+  id: string;
+  astroId: string;
+  nombreAstro: string;
+  categoriaAstro: 'planeta' | 'estrella' | 'messier' | 'constelacion' | 'luna';
+  fechaIso: string; // Instante ISO 8601 de la observación
+  claveDiaCivil: string; // YYYY-MM-DD en la zona horaria IANA del observatorio
+  timezone: string; // Zona horaria IANA explícita
+  observatorioNombre: string;
+  latitud: number;
+  longitud: number;
+  bortle: number;
+  seeing: ValoracionSeeing;
+  equipoUsado?: string; // Ej. "Newton 150/750 · Ocular 10 mm (75x)"
+  notas: string;
+}
+
+export interface NuevoRegistroObservacion {
+  astroId: string;
+  nombreAstro: string;
+  categoriaAstro: RegistroObservacion['categoriaAstro'];
+  seeing: ValoracionSeeing;
+  equipoUsado?: string;
+  notas: string;
+}
+
 export type {
   EstadoObservatorio,
   ItemResultadoBuscadorAstros,

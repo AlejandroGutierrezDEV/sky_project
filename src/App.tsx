@@ -6,6 +6,7 @@ import { BarraFiltrosCatalogo } from './components/BarraFiltrosCatalogo';
 import { BuscadorAstrosCombobox } from './components/BuscadorAstrosCombobox';
 import { CelestialDetailSheet } from './components/CelestialDetailSheet';
 import { Compass3DModal } from './components/Compass3DModal';
+import { CuadernoObservacionModal } from './components/CuadernoObservacionModal';
 import { EventsPanel } from './components/EventsPanel';
 import { Navbar } from './components/Navbar';
 import { PanelConfiguracionUbicacion } from './components/PanelConfiguracionUbicacion';
@@ -22,6 +23,7 @@ import { WeatherAlertsPanel } from './components/weather/WeatherAlertsPanel';
 import { WeatherPanel } from './components/WeatherPanel';
 import { TodayHighlightsWidget } from './components/widgets/TodayHighlightsWidget';
 import { useObservatorio } from './context/ObservatoryContext';
+import { useCuadernoObservacion } from './hooks/useCuadernoObservacion';
 import type { TemaVisual } from './types/astronomy';
 
 const CLASES_CONTENEDOR: Record<TemaVisual, string> = {
@@ -72,6 +74,9 @@ export function App() {
     apuntarEnBrujulaDesdeFicha,
     planificadorAbierto,
     abrirPlanificador,
+    cuadernoAbierto,
+    abrirCuaderno,
+    abrirCuadernoDesdeFicha,
     irASimuladorTelescopio,
     pantallaActiva,
     pantallaActivaSoportada,
@@ -115,6 +120,7 @@ export function App() {
     toggleObjetivo,
   } = useObservatorio();
 
+  const { registros: registrosCuaderno, estaObservado } = useCuadernoObservacion();
   const [editandoUbicacion, setEditandoUbicacion] = useState(false);
   const mapaContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -149,6 +155,8 @@ export function App() {
           onAbrirBrujula={abrirBrujula}
           onAbrirPlanificador={abrirPlanificador}
           totalObjetivosSesion={totalObjetivosSesion}
+          onAbrirCuaderno={abrirCuaderno}
+          totalRegistrosCuaderno={registrosCuaderno.length}
           ubicacion={ubicacion}
           panelUbicacionAbierto={editandoUbicacion}
           onAlternarUbicacion={() => setEditandoUbicacion((prev) => !prev)}
@@ -349,11 +357,18 @@ export function App() {
                 : false
             }
             onToggleObjetivo={toggleObjetivo}
+            observadoEnCuaderno={
+              astroSeleccionadoId ? estaObservado(astroSeleccionadoId) : false
+            }
+            onRegistrarEnCuaderno={
+              astroSeleccionado ? abrirCuadernoDesdeFicha : undefined
+            }
           />
         )}
 
         {brujulaAbierta && <Compass3DModal />}
         {planificadorAbierto && <PlanificadorSesionModal />}
+        {cuadernoAbierto && <CuadernoObservacionModal />}
       </div>
 
       <HojaImpresionSesion />
