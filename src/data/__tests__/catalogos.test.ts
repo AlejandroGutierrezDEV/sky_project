@@ -94,6 +94,7 @@ describe('Integridad de catálogos offline', () => {
     }
 
     // Ningún par de estrellas debe tener separación angular < 0.05°
+    let separacionMinima = Number.POSITIVE_INFINITY;
     for (let i = 0; i < CATALOGO_ESTRELLAS.length; i++) {
       for (let j = i + 1; j < CATALOGO_ESTRELLAS.length; j++) {
         const a = CATALOGO_ESTRELLAS[i];
@@ -104,9 +105,12 @@ describe('Integridad de catálogos offline', () => {
           b.raHoras,
           b.decGrados
         );
-        expect(sep).toBeGreaterThanOrEqual(0.05);
+        if (sep < separacionMinima) {
+          separacionMinima = sep;
+        }
       }
     }
+    expect(separacionMinima).toBeGreaterThanOrEqual(0.05);
 
     // Coordenadas saneadas de Kap Phe y Bet Cam
     const kapPhe = CATALOGO_ESTRELLAS.find((e) => e.id === 'Kap Phe');

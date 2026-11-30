@@ -57,6 +57,7 @@ import { useLunarData } from './hooks/useLunarData';
 import { useTodayHighlights } from './hooks/useTodayHighlights';
 import { usePreferenciasMapa } from './hooks/usePreferenciasMapa';
 import { useTemaVisual } from './hooks/useTemaVisual';
+import { usePantallaActiva } from './hooks/usePantallaActiva';
 import {
   usePlanificadorSesion,
   type EntradaObjetivoSesion,
@@ -468,6 +469,12 @@ export function App() {
   const mapaContainerRef = useRef<HTMLDivElement | null>(null);
 
   const { tema, setTema, restablecerTema } = useTemaVisual();
+  const {
+    pantallaActiva,
+    soportada: pantallaActivaSoportada,
+    errorPantallaActiva,
+    alternarPantallaActiva,
+  } = usePantallaActiva();
   const [vistaActiva, setVistaActiva] = useState<VistaActiva>('observatorio');
   const [brujulaAbierta, setBrujulaAbierta] = useState(false);
   const [planificadorAbierto, setPlanificadorAbierto] = useState(false);
@@ -1432,6 +1439,11 @@ export function App() {
           onAlternarUbicacion={() => setEditandoUbicacion((prev) => !prev)}
           onDetectarGPS={detectarGPS}
           cargandoGPS={cargandoGPS}
+          pantallaActiva={pantallaActiva}
+          pantallaActivaSoportada={pantallaActivaSoportada}
+          onAlternarPantallaActiva={() => {
+            void alternarPantallaActiva();
+          }}
         />
       <div className="max-w-7xl mx-auto space-y-6 p-4 md:p-6">
         {errorGPS && !editandoUbicacion && (
@@ -1440,6 +1452,15 @@ export function App() {
             className={`text-xs px-3 py-2 rounded-lg border ${obtenerClaseErrorInline(tema)}`}
           >
             {errorGPS}
+          </p>
+        )}
+
+        {errorPantallaActiva && (
+          <p
+            role="alert"
+            className={`text-xs px-3 py-2 rounded-lg border ${obtenerClaseErrorInline(tema)}`}
+          >
+            {errorPantallaActiva}
           </p>
         )}
 

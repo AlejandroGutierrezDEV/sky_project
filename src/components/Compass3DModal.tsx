@@ -22,6 +22,13 @@ import {
   esObjetivoSeleccionadoSobreHorizonte,
   useCompassFilter,
 } from '../hooks/useCompassFilter';
+import { usePantallaActiva } from '../hooks/usePantallaActiva';
+import {
+  crearEstadoHapticaInicial,
+  dispararVibracionAlineacion,
+  evaluarTransicionHapticaAlineacion,
+  type EstadoHapticaAlineacion,
+} from '../utils/hapticaBrujula';
 import { CompassFilter } from './CompassFilter';
 
 interface Compass3DModalProps {
@@ -331,6 +338,8 @@ export function Compass3DModal({
   const paleta = PALETAS[tema];
   const idTitulo = useId();
   const idDescripcion = useId();
+  const { pantallaActiva } = usePantallaActiva({ activarAlMontar: true });
+  const estadoHapticaRef = useRef<EstadoHapticaAlineacion>(crearEstadoHapticaInicial());
 
   const claveDiaDeclinacion =
     fecha instanceof Date && !Number.isNaN(fecha.getTime())
@@ -747,6 +756,21 @@ export function Compass3DModal({
   const difElevacion =
     alineado && !alineadoBajoHorizonte ? alineado.altitud - visual.altitudApuntado : null;
   const alturaAlineada = difElevacion !== null && Math.abs(difElevacion) <= MARGEN_ALINEACION;
+  const idAlineadoSobreHorizonte =
+    alineado && !alineadoBajoHorizonte ? alineado.id : null;
+
+  useEffect(() => {
+    const evaluacion = evaluarTransicionHapticaAlineacion(
+      estadoHapticaRef.current,
+      idAlineadoSobreHorizonte,
+      alturaAlineada,
+      Date.now()
+    );
+    estadoHapticaRef.current = evaluacion.siguienteEstado;
+    if (evaluacion.debeVibrar) {
+      void dispararVibracionAlineacion(evaluacion.opciones);
+    }
+  }, [idAlineadoSobreHorizonte, alturaAlineada]);
   const gradosElevacion = difElevacion !== null ? Math.round(Math.abs(difElevacion)) : 0;
   const direccionElevacion: 'alineada' | 'subir' | 'bajar' | null =
     difElevacion === null ? null : alturaAlineada ? 'alineada' : difElevacion > 0 ? 'subir' : 'bajar';
@@ -796,10 +820,16 @@ export function Compass3DModal({
               Gira con tu dispositivo o arrastra el disco. Los marcadores del anillo exterior son la
               Luna, los planetas y el astro seleccionado sobre el horizonte.
             </p>
-            <p className="inline-flex items-center gap-1.5 mt-1.5 px-2 py-0.5 rounded-md border border-current/20 bg-current/5 font-mono text-[11px] opacity-80">
+            <p className="inline-flex flex-wrap items-center gap-1.5 mt-1.5 px-2 py-0.5 rounded-md border border-current/20 bg-current/5 font-mono text-[11px] opacity-80">
               <span>Decl. Mag: {etiquetaDeclinacion}</span>
               <span aria-hidden="true">·</span>
               <span>Norte geográfico</span>
+              {pantallaActiva && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>Pantalla activa</span>
+                </>
+              )}
             </p>
           </div>
           <button
