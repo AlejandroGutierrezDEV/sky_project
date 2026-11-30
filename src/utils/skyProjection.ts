@@ -1,3 +1,4 @@
+import * as Astronomy from 'astronomy-engine';
 import type { EstrellaCatalogo } from '../types/astronomy';
 import type {
   HorizontalCoordinates,
@@ -9,10 +10,8 @@ import type {
 } from '../types/starChart';
 
 const DEG_TO_RAD = Math.PI / 180;
-const RAD_TO_DEG = 180 / Math.PI;
 const MS_PER_DAY = 86_400_000;
 const UNIX_EPOCH_JD = 2_440_587.5;
-const J2000_JD = 2_451_545.0;
 
 /** Altitud mínima segura para evitar la singularidad en el nadir (-90°) en proyección estereográfica. */
 export const ALTITUD_MINIMA_ESTEREOGRAFICA = -85;
@@ -69,50 +68,50 @@ export function toJulianDate(date: Date): number {
 
 /**
  * Calcula el Tiempo Sidéreo Local (LST) en grados [0, 360)
- * usando la aproximación IAU/Meeus para GMST + longitud del observador (Este positivo).
+ * delegando el Tiempo Sidéreo Aparente de Greenwich a `astronomy-engine`
+ * y sumando la longitud del observador (Este positivo).
  */
 export function getLocalSiderealTimeDeg(date: Date, longitudeDeg: number): number {
-  const jd = toJulianDate(date);
-  const d = jd - J2000_JD;
-  const t = d / 36_525;
-  const gmstDeg =
-    280.46061837 +
-    360.98564736629 * d +
-    0.000387933 * t * t -
-    (t * t * t) / 38_710_000;
-
-  return normalizeDegrees(gmstDeg + longitudeDeg);
+  if (!(date instanceof Date) || Number.isNaN(date.getTime()) || !Number.isFinite(longitudeDeg)) {
+    return 0;
+  }
+  const gastHoras = Astronomy.SiderealTime(date);
+  return normalizeDegrees(gastHoras * 15 + longitudeDeg);
 }
 
 /**
- * Transforma coordenadas ecuatoriales (RA en horas, Dec en grados)
- * a coordenadas horizontales (Altitud en [-90, 90], Azimut en [0, 360) desde N hacia E).
- * Usa clamping defensivo en [-1, 1] y atan2 para evitar NaN en los polos o en el cenit.
+ * Transforma coordenadas ecuatoriales J2000 (RA en horas, Dec en grados)
+ * a coordenadas horizontales (Altitud en [-90, 90], Azimut en [0, 360) desde N hacia E)
+ * aplicando precesión J2000 → fecha y refracción estándar mediante `astronomy-engine`.
+ * Garantiza valores finitos sin NaN en los polos celestes (dec = ±90°) y geográficos (lat = ±90°).
  */
 export function equatorialToHorizontal(
   raHours: number,
   decDeg: number,
   observer: StarChartObserver
 ): HorizontalCoordinates {
-  const latRad = clamp(observer.latitude, -90, 90) * DEG_TO_RAD;
-  const decRad = clamp(decDeg, -90, 90) * DEG_TO_RAD;
-  const lstDeg = getLocalSiderealTimeDeg(observer.date, observer.longitude);
-  const haRad = normalizeDegrees(lstDeg - raHours * 15) * DEG_TO_RAD;
+  if (
+    !Number.isFinite(raHours) ||
+    !Number.isFinite(decDeg) ||
+    !isValidStarChartObserver(observer)
+  ) {
+    return { altitudeDeg: 0, azimuthDeg: 0 };
+  }
 
-  const sinDec = Math.sin(decRad);
-  const cosDec = Math.cos(decRad);
-  const sinLat = Math.sin(latRad);
-  const cosLat = Math.cos(latRad);
-  const sinHa = Math.sin(haRad);
-  const cosHa = Math.cos(haRad);
+  const latAcotada = clamp(observer.latitude, -90, 90);
+  const lonAcotada = clamp(observer.longitude, -180, 180);
+  const decAcotada = clamp(decDeg, -90, 90);
+  const raNormalizadaGrados = normalizeDegrees(raHours * 15);
 
-  const sinAlt = clamp(sinDec * sinLat + cosDec * cosLat * cosHa, -1, 1);
-  const altitudeDeg = Math.asin(sinAlt) * RAD_TO_DEG;
+  const observador = new Astronomy.Observer(latAcotada, lonAcotada, 0);
+  const rotacion = Astronomy.Rotation_EQJ_HOR(observer.date, observador);
+  const esferaJ2000 = new Astronomy.Spherical(decAcotada, raNormalizadaGrados, 1);
+  const vectorJ2000 = Astronomy.VectorFromSphere(esferaJ2000, observer.date);
+  const vectorHor = Astronomy.RotateVector(rotacion, vectorJ2000);
+  const horizontal = Astronomy.HorizonFromVector(vectorHor, 'normal');
 
-  // Componentes locales Norte y Este en el plano del horizonte
-  const north = sinDec * cosLat - cosDec * sinLat * cosHa;
-  const east = -cosDec * sinHa;
-  const azimuthDeg = normalizeDegrees(Math.atan2(east, north) * RAD_TO_DEG);
+  const altitudeDeg = Number.isFinite(horizontal.lat) ? clamp(horizontal.lat, -90, 90) : 0;
+  const azimuthDeg = Number.isFinite(horizontal.lon) ? normalizeDegrees(horizontal.lon) : 0;
 
   return { altitudeDeg, azimuthDeg };
 }

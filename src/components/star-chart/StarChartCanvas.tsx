@@ -126,6 +126,24 @@ function getRedFilterStarColor(magnitude: number): string {
   return '#dc2626';
 }
 
+function colorConAlfa(colorHex: string, alfa: number): string {
+  const alfaAcotada = clamp(alfa, 0, 1);
+  const limpio = colorHex.trim().replace(/^#/, '');
+  if (/^[0-9a-fA-F]{6}$/.test(limpio)) {
+    const r = Number.parseInt(limpio.slice(0, 2), 16);
+    const g = Number.parseInt(limpio.slice(2, 4), 16);
+    const b = Number.parseInt(limpio.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alfaAcotada})`;
+  }
+  if (/^[0-9a-fA-F]{3}$/.test(limpio)) {
+    const r = Number.parseInt(limpio[0] + limpio[0], 16);
+    const g = Number.parseInt(limpio[1] + limpio[1], 16);
+    const b = Number.parseInt(limpio[2] + limpio[2], 16);
+    return `rgba(${r}, ${g}, ${b}, ${alfaAcotada})`;
+  }
+  return colorHex;
+}
+
 export function StarChartCanvas({
   projectedStars,
   constellations,
@@ -346,7 +364,10 @@ export function StarChartCanvas({
           glowRadius
         );
         glow.addColorStop(0, starColor);
-        glow.addColorStop(0.35, palette.redMode ? 'rgba(239, 68, 68, 0.32)' : `${starColor}55`);
+        glow.addColorStop(
+          0.35,
+          palette.redMode ? 'rgba(239, 68, 68, 0.32)' : colorConAlfa(starColor, 0.33)
+        );
         glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = glow;
         ctx.beginPath();

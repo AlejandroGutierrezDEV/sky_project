@@ -1,7 +1,7 @@
 /**
  * Modelo geomagnético esférico armónico simplificado basado en los coeficientes
  * de Gauss del World Magnetic Model 2025 (WMM2025, grado y orden N = 4),
- * proyectados a época media 2026.5 (válido para la ventana 2025–2030).
+ * con desplazamiento secular acotado a la ventana de validez [2025.0, 2030.0].
  *
  * Referencia de signos:
  * - Positivo (+): Norte magnético al Este del Norte geográfico (E).
@@ -18,7 +18,10 @@ interface CoeficienteGauss {
 }
 
 const GRADO_MAXIMO = 4;
-const ANIOS_DESDE_EPOCA_2025 = 1.5; // Época de referencia 2026.5
+const EPOCA_BASE_WMM2025_MS = Date.UTC(2025, 0, 1, 0, 0, 0, 0);
+const MS_POR_ANIO_JULIANO = 365.25 * 86_400_000;
+const ANIOS_VENTANA_WMM2025_MIN = 0;
+const ANIOS_VENTANA_WMM2025_MAX = 5;
 const LATITUD_LIMITE_POLAR = 89.99;
 
 /** Coeficientes principales y variación secular WMM2025 (n = 1..4). */
@@ -67,17 +70,33 @@ function normalizarLongitud(longitud: number): number {
 }
 
 /**
+ * Calcula los años transcurridos desde la época 2025.0 y los acota al rango [0, 5]
+ * para evitar extrapolaciones seculares inestables fuera de la ventana WMM2025.
+ */
+function calcularAniosDesdeEpoca2025(fecha: Date): number {
+  const timestampMs =
+    fecha instanceof Date && !Number.isNaN(fecha.getTime()) ? fecha.getTime() : Date.now();
+  const anios = (timestampMs - EPOCA_BASE_WMM2025_MS) / MS_POR_ANIO_JULIANO;
+  return Math.min(ANIOS_VENTANA_WMM2025_MAX, Math.max(ANIOS_VENTANA_WMM2025_MIN, anios));
+}
+
+/**
  * Calcula la declinación magnética aproximada en grados [-180, 180]
- * para las coordenadas geográficas proporcionadas.
+ * para las coordenadas geográficas y fecha proporcionadas (ventana WMM2025: 2025.0–2030.0).
  *
  * Devuelve un valor finito acotado incluso en latitudes polares extremas,
  * en `(0, 0)` o ante entradas no finitas (fallback seguro `0`).
  */
-export function calcularDeclinacionMagnetica(latitud: number, longitud: number): number {
+export function calcularDeclinacionMagnetica(
+  latitud: number,
+  longitud: number,
+  fecha: Date = new Date()
+): number {
   if (!Number.isFinite(latitud) || !Number.isFinite(longitud)) {
     return 0;
   }
 
+  const aniosDesdeEpoca = calcularAniosDesdeEpoca2025(fecha);
   const latAcotada = Math.min(LATITUD_LIMITE_POLAR, Math.max(-LATITUD_LIMITE_POLAR, latitud));
   const lonNormalizada = normalizarLongitud(longitud);
 
@@ -126,8 +145,8 @@ export function calcularDeclinacionMagnetica(latitud: number, longitud: number):
   let campoY = 0;
 
   for (const coef of COEFICIENTES_WMM2025) {
-    const gActual = coef.g + coef.dg * ANIOS_DESDE_EPOCA_2025;
-    const hActual = coef.h + coef.dh * ANIOS_DESDE_EPOCA_2025;
+    const gActual = coef.g + coef.dg * aniosDesdeEpoca;
+    const hActual = coef.h + coef.dh * aniosDesdeEpoca;
     const schmidt = FACTORES_SCHMIDT[coef.n][coef.m];
     const cosMLon = Math.cos(coef.m * lonRad);
     const sinMLon = Math.sin(coef.m * lonRad);
