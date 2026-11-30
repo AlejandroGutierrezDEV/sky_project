@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import type { TemaVisual, Ubicacion } from '../../types/astronomy';
+import { useObservatorio } from '../../context/ObservatoryContext';
 import { obtenerNombreConstelacionIAU } from '../../data/constelacionesIAU';
 import {
   DEFAULT_CANVAS_PADDING,
@@ -127,15 +128,19 @@ function getErrorClass(tema: TemaVisual): string {
 }
 
 export function StarChartTab({
-  tema = 'oscuro',
+  tema: temaProp,
   claseTarjeta,
-  ubicacion,
-  fechaSeleccionada,
+  ubicacion: ubicacionProp,
+  fechaSeleccionada: fechaSeleccionadaProp,
   initialLatitude = DEFAULT_STAR_CHART_LOCATION.latitude,
   initialLongitude = DEFAULT_STAR_CHART_LOCATION.longitude,
   initialLocationName = DEFAULT_STAR_CHART_LOCATION.name,
   initialTimezone,
-}: StarChartTabProps) {
+}: StarChartTabProps = {}) {
+  const obs = useObservatorio();
+  const tema = temaProp ?? obs.tema;
+  const ubicacion = ubicacionProp ?? obs.ubicacion;
+  const fechaSeleccionada = fechaSeleccionadaProp ?? obs.fechaSeleccionada;
   const idEncabezado = useId();
   const idDeslizadorMag = useId();
   const latitudGlobal = ubicacion?.latitud ?? initialLatitude;

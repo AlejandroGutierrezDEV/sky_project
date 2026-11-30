@@ -26,23 +26,24 @@ import {
   imprimirHojaObservacionPDF,
 } from '../utils/exportarSesion';
 import { normalizarZonaHoraria, obtenerClaveDiaCivil } from '../utils/lunarCalculations';
+import { useObservatorio } from '../context/ObservatoryContext';
 import { MAX_LONGITUD_NOTA } from '../hooks/usePlanificadorSesion';
 
 interface PlanificadorSesionModalProps {
-  tema: TemaVisual;
-  objetivos: ObjetivoPlanificado[];
-  metadatos: MetadatosExportacionSesion;
-  onMarcarObservado: (id: string) => void;
-  onActualizarNota: (id: string, texto: string) => void;
-  onEliminarObjetivo: (objetivo: ObjetivoPlanificado) => void;
-  onLimpiarSesion: () => void;
+  tema?: TemaVisual;
+  objetivos?: ObjetivoPlanificado[];
+  metadatos?: MetadatosExportacionSesion;
+  onMarcarObservado?: (id: string) => void;
+  onActualizarNota?: (id: string, texto: string) => void;
+  onEliminarObjetivo?: (objetivo: ObjetivoPlanificado) => void;
+  onLimpiarSesion?: () => void;
   onLocalizarEnMapa?: (objetivo: ObjetivoPlanificado) => void;
-  onCerrar: () => void;
+  onCerrar?: () => void;
 }
 
 interface HojaImpresionSesionProps {
-  objetivos: ObjetivoPlanificado[];
-  metadatos: MetadatosExportacionSesion;
+  objetivos?: ObjetivoPlanificado[];
+  metadatos?: MetadatosExportacionSesion;
 }
 
 const ETIQUETA_CATEGORIA: Readonly<Record<CategoriaAstroObjetivo, string>> = {
@@ -141,16 +142,26 @@ function formatearFechaEncabezado(fecha: Date, timezone: string): string {
 }
 
 export function PlanificadorSesionModal({
-  tema,
-  objetivos,
-  metadatos,
-  onMarcarObservado,
-  onActualizarNota,
-  onEliminarObjetivo,
-  onLimpiarSesion,
-  onLocalizarEnMapa,
-  onCerrar,
-}: PlanificadorSesionModalProps) {
+  tema: temaProp,
+  objetivos: objetivosProp,
+  metadatos: metadatosProp,
+  onMarcarObservado: onMarcarProp,
+  onActualizarNota: onActualizarProp,
+  onEliminarObjetivo: onEliminarProp,
+  onLimpiarSesion: onLimpiarProp,
+  onLocalizarEnMapa: onLocalizarProp,
+  onCerrar: onCerrarProp,
+}: PlanificadorSesionModalProps = {}) {
+  const obs = useObservatorio();
+  const tema = temaProp ?? obs.tema;
+  const objetivos = objetivosProp ?? obs.objetivosPlanificados;
+  const metadatos = metadatosProp ?? obs.metadatosSesion;
+  const onMarcarObservado = onMarcarProp ?? obs.marcarObservado;
+  const onActualizarNota = onActualizarProp ?? obs.actualizarNota;
+  const onEliminarObjetivo = onEliminarProp ?? obs.toggleObjetivo;
+  const onLimpiarSesion = onLimpiarProp ?? obs.limpiarSesion;
+  const onLocalizarEnMapa = onLocalizarProp ?? obs.localizarObjetivoEnMapa;
+  const onCerrar = onCerrarProp ?? obs.cerrarPlanificador;
   const idTitulo = useId();
   const idDescripcion = useId();
   const botonCerrarRef = useRef<HTMLButtonElement | null>(null);
@@ -485,7 +496,13 @@ export function PlanificadorSesionModal({
  * Vista dedicada para exportación PDF mediante `@media print` y `window.print()`.
  * Permanece oculta en pantalla y se renderiza en alto contraste vectorial al imprimir.
  */
-export function HojaImpresionSesion({ objetivos, metadatos }: HojaImpresionSesionProps) {
+export function HojaImpresionSesion({
+  objetivos: objetivosProp,
+  metadatos: metadatosProp,
+}: HojaImpresionSesionProps = {}) {
+  const obs = useObservatorio();
+  const objetivos = objetivosProp ?? obs.objetivosPlanificados;
+  const metadatos = metadatosProp ?? obs.metadatosSesion;
   const observados = objetivos.filter((o) => o.observado).length;
 
   return (

@@ -483,3 +483,10 @@ export interface OpcionesVibracionAlineacion {
   habilitada: boolean;
   precisionAlta: boolean; // true cuando acimut y altitud están alineados
 }
+
+export type {
+  EstadoObservatorio,
+  ItemResultadoBuscadorAstros,
+  ResultadoBuscadorAstros,
+  VelocidadTimeLapse,
+} from './observatorio';

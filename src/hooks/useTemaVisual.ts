@@ -5,7 +5,7 @@ export const CLAVE_TEMA_STORAGE = 'skyproject_tema';
 
 export const COLOR_TEMA_META: Readonly<Record<TemaVisual, string>> = {
   oscuro: '#020617',
-  claro: '#e2e8f0',
+  claro: '#dbeafe',
   rojo: '#000000',
 };
 
