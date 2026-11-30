@@ -2,3 +2,6 @@ npx repomix --include "src/App.tsx,src/components/SkyMap.tsx,src/components/Comp
 
 
 npx repomix --config repomix.config.json
+
+
+El proyecto Android queda listo para abrir y compilar el APK en Android Studio mediante npx cap open android.

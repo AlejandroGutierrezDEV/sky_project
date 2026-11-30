@@ -470,3 +470,16 @@ export interface ObjetivoVisorOptico {
   magnitud: number | null;
   forma: FormaAstroVisor;
 }
+
+export type PlataformaEjecucion = 'android' | 'ios' | 'web';
+
+export interface EstadoPantallaActiva {
+  activa: boolean;
+  soportada: boolean;
+  error: string | null;
+}
+
+export interface OpcionesVibracionAlineacion {
+  habilitada: boolean;
+  precisionAlta: boolean; // true cuando acimut y altitud están alineados
+}

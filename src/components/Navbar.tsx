@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { BookOpen, ClipboardList, Compass, Crosshair, Eye, MapPin, Menu, Moon, Sparkles, Sun, Telescope, X } from 'lucide-react';
+import { BookOpen, ClipboardList, Compass, Crosshair, Eye, Lightbulb, MapPin, Menu, Moon, Sparkles, Sun, Telescope, X } from 'lucide-react';
 import type { TemaVisual, Ubicacion, VistaActiva } from '../types/astronomy';
 
 interface NavbarProps {
@@ -15,6 +15,9 @@ interface NavbarProps {
   onAlternarUbicacion: () => void;
   onDetectarGPS: () => void;
   cargandoGPS: boolean;
+  pantallaActiva?: boolean;
+  pantallaActivaSoportada?: boolean;
+  onAlternarPantallaActiva?: () => void;
 }
 
 interface ElementoNavegacion {
@@ -95,6 +98,22 @@ function obtenerClaseBotonBrujula(tema: TemaVisual): string {
   return 'border-cyan-400/40 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20 hover:border-cyan-300/70';
 }
 
+function obtenerClaseBotonPantallaActiva(tema: TemaVisual, activa: boolean): string {
+  if (tema === 'rojo') {
+    return activa
+      ? 'border-red-500 bg-red-950/80 text-red-400'
+      : 'border-red-900/80 text-red-500/85 hover:bg-red-950/40';
+  }
+  if (tema === 'claro') {
+    return activa
+      ? 'border-sky-700 bg-sky-700 text-slate-50 hover:bg-sky-800'
+      : 'border-slate-300 text-slate-800 hover:bg-slate-200/70';
+  }
+  return activa
+    ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30'
+    : 'border-current/20 opacity-80 hover:opacity-100 hover:bg-current/10';
+}
+
 export function Navbar({
   tema,
   onCambiarTema,
@@ -108,9 +127,14 @@ export function Navbar({
   onAlternarUbicacion,
   onDetectarGPS,
   cargandoGPS,
+  pantallaActiva = false,
+  pantallaActivaSoportada = false,
+  onAlternarPantallaActiva,
 }: NavbarProps) {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const idMenu = useId();
+  const idPantallaActivaEscritorio = useId();
+  const idPantallaActivaMovil = useId();
   const claseAcento = CLASE_ACENTO[tema];
 
   // Cierra el menú móvil con Escape
@@ -203,7 +227,7 @@ export function Navbar({
   return (
     <nav
       aria-label="Navegación principal"
-      className={`sticky top-0 z-30 transition-colors duration-300 ${CLASES_BARRA[tema]}`}
+      className={`sticky top-0 z-30 pt-[env(safe-area-inset-top)] transition-colors duration-300 ${CLASES_BARRA[tema]}`}
     >
       <div className="max-w-7xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-3">
         {/* Marca */}
@@ -303,6 +327,31 @@ export function Navbar({
 
           {/* Controles de escritorio */}
           <div className="hidden md:flex items-center gap-2">
+            {pantallaActivaSoportada && onAlternarPantallaActiva && (
+              <button
+                id={idPantallaActivaEscritorio}
+                type="button"
+                onClick={onAlternarPantallaActiva}
+                aria-pressed={pantallaActiva}
+                aria-label={
+                  pantallaActiva
+                    ? 'Desactivar pantalla activa durante la observación'
+                    : 'Mantener pantalla activa durante la observación'
+                }
+                title={
+                  pantallaActiva
+                    ? 'Pantalla activa activada (evita el bloqueo automático)'
+                    : 'Mantener la pantalla encendida en sesión de campo'
+                }
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 min-h-11 sm:min-h-8 md:min-h-9 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${obtenerClaseBotonPantallaActiva(
+                  tema,
+                  pantallaActiva
+                )}`}
+              >
+                <Lightbulb className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden xl:inline">Pantalla activa</span>
+              </button>
+            )}
             {botonUbicacion}
             {selectorTema(true)}
           </div>
@@ -366,6 +415,31 @@ export function Navbar({
             <p className="text-[10px] uppercase tracking-[0.2em] font-mono opacity-60">Tema visual</p>
             {selectorTema(false)}
           </div>
+          {pantallaActivaSoportada && onAlternarPantallaActiva && (
+            <div className="space-y-2">
+              <p className="text-[10px] uppercase tracking-[0.2em] font-mono opacity-60">
+                Sesión de campo
+              </p>
+              <button
+                id={idPantallaActivaMovil}
+                type="button"
+                onClick={onAlternarPantallaActiva}
+                aria-pressed={pantallaActiva}
+                className={`w-full flex items-center justify-between gap-2 px-3 min-h-11 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${obtenerClaseBotonPantallaActiva(
+                  tema,
+                  pantallaActiva
+                )}`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Lightbulb className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Mantener pantalla activa</span>
+                </span>
+                <span className="font-mono text-[11px]">
+                  {pantallaActiva ? 'Activa' : 'Inactiva'}
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </nav>
