@@ -28,6 +28,7 @@ interface Compass3DModalProps {
   tema: TemaVisual;
   cuerpos: CuerpoCeleste[];
   ubicacion: Pick<Ubicacion, 'latitud' | 'longitud'>;
+  fecha?: Date;
   objetivoSeleccionado?: ObjetivoBrujula | null;
   cargandoCuerpos?: boolean;
   errorCuerpos?: string | null;
@@ -321,6 +322,7 @@ export function Compass3DModal({
   tema,
   cuerpos,
   ubicacion,
+  fecha,
   objetivoSeleccionado = null,
   cargandoCuerpos = false,
   errorCuerpos = null,
@@ -330,10 +332,16 @@ export function Compass3DModal({
   const idTitulo = useId();
   const idDescripcion = useId();
 
-  const declinacionMagnetica = useMemo(
-    () => calcularDeclinacionMagnetica(ubicacion.latitud, ubicacion.longitud),
-    [ubicacion.latitud, ubicacion.longitud]
-  );
+  const claveDiaDeclinacion =
+    fecha instanceof Date && !Number.isNaN(fecha.getTime())
+      ? fecha.toISOString().slice(0, 10)
+      : null;
+
+  const declinacionMagnetica = useMemo(() => {
+    const fechaReferencia =
+      claveDiaDeclinacion !== null ? new Date(`${claveDiaDeclinacion}T12:00:00Z`) : new Date();
+    return calcularDeclinacionMagnetica(ubicacion.latitud, ubicacion.longitud, fechaReferencia);
+  }, [ubicacion.latitud, ubicacion.longitud, claveDiaDeclinacion]);
   const etiquetaDeclinacion = useMemo(
     () => formatearDeclinacionMagnetica(declinacionMagnetica),
     [declinacionMagnetica]

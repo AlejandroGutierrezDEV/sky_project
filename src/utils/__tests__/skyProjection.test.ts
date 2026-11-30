@@ -110,6 +110,23 @@ describe('Motor de proyección celeste (skyProjection)', () => {
     const polaris = ESTRELLAS_CARTA.find((s) => s.id === 'Alp UMi')!;
     expect(equatorialToHorizontal(acrux.raHours, acrux.decDeg, buenosAires).altitudeDeg).toBeGreaterThan(0);
     expect(equatorialToHorizontal(polaris.raHours, polaris.decDeg, buenosAires).altitudeDeg).toBeLessThan(0);
+
+    // Polos celestes exactos (dec = ±90°) desde polos geográficos (±90°) sin NaN
+    for (const decPolo of [90, -90]) {
+      for (const latPolo of [90, -90]) {
+        const res = equatorialToHorizontal(0, decPolo, {
+          latitude: latPolo,
+          longitude: 0,
+          date: new Date('2026-06-21T00:00:00Z'),
+        });
+        expect(Number.isFinite(res.altitudeDeg)).toBe(true);
+        expect(Number.isFinite(res.azimuthDeg)).toBe(true);
+        expect(res.altitudeDeg).toBeGreaterThanOrEqual(-90);
+        expect(res.altitudeDeg).toBeLessThanOrEqual(90);
+        expect(res.azimuthDeg).toBeGreaterThanOrEqual(0);
+        expect(res.azimuthDeg).toBeLessThan(360);
+      }
+    }
   });
 
   it('proyecta con orientación celeste correcta y protege contra la singularidad del nadir (alt <= -85°)', () => {

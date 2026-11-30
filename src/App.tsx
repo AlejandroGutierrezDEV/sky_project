@@ -392,6 +392,12 @@ function obtenerClaseAvisoExito(tema: TemaVisual): string {
   return 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
 }
 
+function obtenerClaseAvisoInformativo(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'border-red-700 bg-red-950/50 text-red-400';
+  if (tema === 'claro') return 'border-sky-300 bg-sky-50 text-sky-900';
+  return 'border-sky-500/40 bg-sky-500/10 text-sky-200';
+}
+
 function obtenerClaseBotonObjetivoPlaneta(tema: TemaVisual, activo: boolean): string {
   if (!activo) return 'border-current/25 hover:bg-current/10';
   if (tema === 'rojo') return 'border-red-500 bg-red-950/80 text-red-300';
@@ -497,6 +503,7 @@ export function App() {
   );
   const [confirmandoReset, setConfirmandoReset] = useState(false);
   const [avisoReset, setAvisoReset] = useState<string | null>(null);
+  const [avisoBortleGPS, setAvisoBortleGPS] = useState<string | null>(null);
   const timeoutResetRef = useRef<number | null>(null);
   const omitirGuardadoFavoritosRef = useRef(true);
 
@@ -1072,6 +1079,8 @@ export function App() {
     setFormUbicacion((prev) => ({ ...prev, [campo]: valorSanitizado }));
     limpiarErrorGPS();
     setAvisoFavorito(null);
+    setAvisoReset(null);
+    setAvisoBortleGPS(null);
   };
 
   const actualizarBortleUbicacion = (valor: string) => {
@@ -1080,12 +1089,16 @@ export function App() {
     setFormUbicacion((prev) => ({ ...prev, bortle: numero }));
     limpiarErrorGPS();
     setAvisoFavorito(null);
+    setAvisoReset(null);
+    setAvisoBortleGPS(null);
   };
 
   const aplicarUbicacionManual = (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
     limpiarErrorGPS();
     setAvisoFavorito(null);
+    setAvisoReset(null);
+    setAvisoBortleGPS(null);
     const { ubicacionValida } = validarFormularioUbicacion(formUbicacion);
     if (!ubicacionValida) return;
 
@@ -1157,6 +1170,8 @@ export function App() {
   const cargarUbicacionFavorita = (fav: UbicacionFavorita) => {
     limpiarErrorGPS();
     setAvisoFavorito(null);
+    setAvisoReset(null);
+    setAvisoBortleGPS(null);
     const bortle = normalizarEscalaBortle(fav.bortle);
     const timezone = normalizarZonaHoraria(fav.timezone, fav.latitud, fav.longitud);
     const seleccionada: Ubicacion = {
@@ -1208,6 +1223,7 @@ export function App() {
     limpiarSesion();
 
     setAvisoFavorito(null);
+    setAvisoBortleGPS(null);
     const defecto = restablecerUbicacion();
     setFormUbicacion({
       nombre: defecto.nombre,
@@ -1279,6 +1295,8 @@ export function App() {
   };
 
   const detectarGPS = () => {
+    setAvisoReset(null);
+    setAvisoBortleGPS(null);
     detectarGPSHook({
       onResuelta: (nuevaUbicacion) => {
         setFormUbicacion({
@@ -1293,6 +1311,9 @@ export function App() {
             nuevaUbicacion.longitud
           ),
         });
+        setAvisoBortleGPS(
+          'Ubicación fijada por GPS. Revisa la escala Bortle (1–9) si has cambiado de entorno lumínico.'
+        );
       },
     });
   };
@@ -1408,6 +1429,34 @@ export function App() {
           </p>
         )}
 
+        {avisoBortleGPS && !editandoUbicacion && (
+          <div
+            role="status"
+            className={`text-xs px-3 py-2 rounded-lg border flex flex-wrap items-center justify-between gap-2 ${obtenerClaseAvisoInformativo(
+              tema
+            )}`}
+          >
+            <span>{avisoBortleGPS}</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEditandoUbicacion(true)}
+                className="underline underline-offset-2 font-medium cursor-pointer"
+              >
+                Ajustar Bortle
+              </button>
+              <button
+                type="button"
+                onClick={() => setAvisoBortleGPS(null)}
+                aria-label="Cerrar aviso de escala Bortle"
+                className="p-0.5 rounded opacity-75 hover:opacity-100 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Panel desplegable de Ubicación */}
         {editandoUbicacion && (
           <section id="panel-ubicacion" className={`p-4 rounded-2xl border ${clasesTarjeta} space-y-3`}>
@@ -1452,6 +1501,25 @@ export function App() {
               >
                 {avisoFavorito}
               </p>
+            )}
+
+            {avisoBortleGPS && (
+              <div
+                role="status"
+                className={`text-xs px-3 py-2 rounded-lg border flex items-center justify-between gap-2 ${obtenerClaseAvisoInformativo(
+                  tema
+                )}`}
+              >
+                <span>{avisoBortleGPS}</span>
+                <button
+                  type="button"
+                  onClick={() => setAvisoBortleGPS(null)}
+                  aria-label="Cerrar aviso de escala Bortle"
+                  className="p-0.5 rounded opacity-75 hover:opacity-100 cursor-pointer shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
             )}
 
             <form onSubmit={aplicarUbicacionManual} className="space-y-3" noValidate>
@@ -2240,6 +2308,7 @@ export function App() {
           tema={tema}
           cuerpos={cuerpos}
           ubicacion={ubicacion}
+          fecha={fechaMediodiaCivil}
           objetivoSeleccionado={objetivoBrujula}
           onCerrar={cerrarBrujula}
         />

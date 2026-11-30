@@ -16,13 +16,20 @@ export function useLunarData(
   referenceDate?: Date,
   altitudMetros = 0
 ): UseLunarDataResult {
+  const { latitude, longitude, timezone } = coordinates;
   const timestampValido =
     referenceDate instanceof Date && !Number.isNaN(referenceDate.getTime())
       ? referenceDate.getTime()
       : null;
 
   return useMemo<UseLunarDataResult>(() => {
-    if (!esGeoCoordinatesValido(coordinates)) {
+    const coordenadasActuales: GeoCoordinates = {
+      latitude,
+      longitude,
+      timezone,
+    };
+
+    if (!esGeoCoordinatesValido(coordenadasActuales)) {
       return {
         lunarData: null,
         error: 'Coordenadas o zona horaria inválidas para calcular efemérides lunares.',
@@ -30,7 +37,7 @@ export function useLunarData(
     }
 
     const fechaCalculo = timestampValido !== null ? new Date(timestampValido) : new Date();
-    const datos = calcularDatosLunares(fechaCalculo, coordinates, altitudMetros);
+    const datos = calcularDatosLunares(fechaCalculo, coordenadasActuales, altitudMetros);
 
     if (!datos) {
       return {
@@ -44,7 +51,9 @@ export function useLunarData(
       error: null,
     };
   }, [
-    coordinates,
+    latitude,
+    longitude,
+    timezone,
     timestampValido,
     altitudMetros,
   ]);

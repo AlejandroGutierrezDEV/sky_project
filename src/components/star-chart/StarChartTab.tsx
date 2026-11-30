@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useId, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   AlertTriangle,
   Calendar,
@@ -136,6 +136,8 @@ export function StarChartTab({
   initialLocationName = DEFAULT_STAR_CHART_LOCATION.name,
   initialTimezone,
 }: StarChartTabProps) {
+  const idEncabezado = useId();
+  const idDeslizadorMag = useId();
   const latitudGlobal = ubicacion?.latitud ?? initialLatitude;
   const longitudGlobal = ubicacion?.longitud ?? initialLongitude;
   const nombreGlobal = ubicacion?.nombre ?? initialLocationName;
@@ -263,7 +265,7 @@ export function StarChartTab({
   const activeHoverOrSelected = selectedStar ?? hoveredStar;
 
   return (
-    <section aria-labelledby="star-chart-heading" className="space-y-6">
+    <section aria-labelledby={idEncabezado} className="space-y-6">
       {/* Cabecera de la pestaña */}
       <header
         className={`p-4 md:p-5 rounded-2xl border ${cardClass} flex flex-wrap items-center justify-between gap-4`}
@@ -272,7 +274,7 @@ export function StarChartTab({
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 opacity-85" aria-hidden="true" />
             <h1
-              id="star-chart-heading"
+              id={idEncabezado}
               className="font-display text-xl md:text-2xl font-bold tracking-tight"
             >
               Carta Astronómica
@@ -523,7 +525,7 @@ export function StarChartTab({
 
             <div className="space-y-1 pt-1">
               <div className="flex items-center justify-between text-xs">
-                <label htmlFor="star-chart-mag-slider" className="opacity-80">
+                <label htmlFor={idDeslizadorMag} className="opacity-80">
                   Magnitud límite
                 </label>
                 <span className="font-mono font-semibold">
@@ -531,7 +533,7 @@ export function StarChartTab({
                 </span>
               </div>
               <input
-                id="star-chart-mag-slider"
+                id={idDeslizadorMag}
                 type="range"
                 min={MIN_MAGNITUDE_LIMIT}
                 max={MAX_MAGNITUDE_LIMIT}

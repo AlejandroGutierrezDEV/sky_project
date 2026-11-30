@@ -50,6 +50,18 @@ describe('Declinación magnética aproximada (WMM2025)', () => {
     }
   });
 
+  it('acota el desplazamiento secular WMM2025 al rango [0, 5] años fuera de [2025.0, 2030.0]', () => {
+    const epoca2025 = calcularDeclinacionMagnetica(40.42, -3.7, new Date('2025-01-01T00:00:00Z'));
+    const historica = calcularDeclinacionMagnetica(40.42, -3.7, new Date('1990-06-15T00:00:00Z'));
+    const epoca2030 = calcularDeclinacionMagnetica(40.42, -3.7, new Date('2030-01-01T00:00:00Z'));
+    const lejana = calcularDeclinacionMagnetica(40.42, -3.7, new Date('2085-06-15T00:00:00Z'));
+
+    expect(historica).toBe(epoca2025);
+    expect(lejana).toBe(epoca2030);
+    // La variación secular en Madrid entre 2025 y 2030 avanza hacia el Este (> 0°)
+    expect(epoca2030).toBeGreaterThan(epoca2025);
+  });
+
   it('formatea correctamente el indicador discreto con orientación E/O', () => {
     expect(formatearDeclinacionMagnetica(0.84)).toBe('+0.8° E');
     expect(formatearDeclinacionMagnetica(-12.52)).toBe('-12.5° O');
