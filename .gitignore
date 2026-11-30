@@ -37,6 +37,7 @@ MOVIL.md
 PORTFOLIO.md
 resumen_*.md
 repomix-output.*
+AUDITRIA.txt
 
 # Compilación nativa Android (Capacitor)
 android/.gradle

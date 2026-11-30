@@ -1,0 +1,4 @@
+npx repomix --include "src/App.tsx,src/components/SkyMap.tsx,src/components/Compass3DModal.tsx,src/core/**,vite.config.ts" -o resumen_nucleo.md
+
+
+npx repomix --config repomix.config.json
