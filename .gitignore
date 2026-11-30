@@ -7,12 +7,20 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencias y builds web
 node_modules
 dist
 dist-ssr
+coverage
+*.tsbuildinfo
 *.local
 
-# Editor directories and files
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# Editores y Sistema Operativo
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -22,8 +30,19 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-# Archivos personales y temporales (no subir a GitHub)
+
+# Archivos temporales y volcados de IA (no subir a GitHub)
 NOTAS.md
 MOVIL.md
 PORTFOLIO.md
-resumen_codigo.md
+resumen_*.md
+repomix-output.*
+
+# Compilación nativa Android (Capacitor)
+android/.gradle
+android/build
+android/app/build
+android/local.properties
+android/captures
+*.keystore
+*.jks

@@ -1,0 +1,26 @@
+{
+  "output": {
+    "filePath": "resumen_codigo.md",
+    "style": "markdown",
+    "removeComments": false,
+    "removeEmptyLines": true,
+    "showLineNumbers": false
+  },
+  "ignore": {
+    "useGitignore": true,
+    "useDefaultPatterns": true,
+    "customPatterns": [
+      "resumen_*.md",
+      "repomix-output.*",
+      "package-lock.json",
+      "public/**",
+      "android/**",
+      "docs/**",
+      "**/*.test.ts",
+      "**/*.test.tsx",
+      "src/data/estrellasMag4.ts",
+      "src/data/constelacionesIAU.ts",
+      "src/data/messier110.ts"
+    ]
+  }
+}
