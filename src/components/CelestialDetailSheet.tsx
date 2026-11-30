@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   Bookmark,
   BookmarkCheck,
+  BookText,
+  Check,
   Compass,
   Eye,
   EyeOff,
@@ -41,6 +43,8 @@ export interface CelestialDetailSheetProps {
   objetivoSesion?: EntradaObjetivoSesion | null;
   esObjetivoEnSesion?: boolean;
   onToggleObjetivo?: (astro: EntradaObjetivoSesion) => void;
+  observadoEnCuaderno?: boolean;
+  onRegistrarEnCuaderno?: () => void;
 }
 
 const ETIQUETA_CATEGORIA: Readonly<Record<CelestialCategory, string>> = {
@@ -187,6 +191,8 @@ export function CelestialDetailSheet({
   objetivoSesion = null,
   esObjetivoEnSesion = false,
   onToggleObjetivo,
+  observadoEnCuaderno = false,
+  onRegistrarEnCuaderno,
 }: Readonly<CelestialDetailSheetProps>) {
   const tituloId = useId();
   const encabezadoFocoRef = useRef<HTMLDivElement | null>(null);
@@ -249,9 +255,34 @@ export function CelestialDetailSheet({
             <span className="text-xs font-semibold uppercase tracking-wider opacity-75 truncate">
               Ficha técnica · Modo Foco
             </span>
+            {observadoEnCuaderno && (
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold shrink-0 ${obtenerClasesBadgeHorizonte(
+                  tema,
+                  true
+                )}`}
+              >
+                <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Observado</span>
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onRegistrarEnCuaderno && (
+              <button
+                type="button"
+                onClick={onRegistrarEnCuaderno}
+                aria-haspopup="dialog"
+                aria-label={`Registrar ${tituloVisible} en el Cuaderno de Campo`}
+                className={`min-h-11 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasesBotonSecundario(
+                  tema
+                )}`}
+              >
+                <BookText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Registrar en Cuaderno</span>
+              </button>
+            )}
             {onApuntarEnBrujula && (
               <button
                 type="button"

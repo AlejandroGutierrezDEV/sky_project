@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { BookOpen, ClipboardList, Compass, Crosshair, Eye, Lightbulb, MapPin, Menu, Moon, Sparkles, Sun, Telescope, X } from 'lucide-react';
+import { BookOpen, BookText, ClipboardList, Compass, Crosshair, Eye, Lightbulb, MapPin, Menu, Moon, Sparkles, Sun, Telescope, X } from 'lucide-react';
 import type { TemaVisual, Ubicacion, VistaActiva } from '../types/astronomy';
 
 interface NavbarProps {
@@ -10,6 +10,8 @@ interface NavbarProps {
   onAbrirBrujula: () => void;
   onAbrirPlanificador: () => void;
   totalObjetivosSesion: number;
+  onAbrirCuaderno?: () => void;
+  totalRegistrosCuaderno?: number;
   ubicacion: Ubicacion;
   panelUbicacionAbierto: boolean;
   onAlternarUbicacion: () => void;
@@ -122,6 +124,8 @@ export function Navbar({
   onAbrirBrujula,
   onAbrirPlanificador,
   totalObjetivosSesion,
+  onAbrirCuaderno,
+  totalRegistrosCuaderno = 0,
   ubicacion,
   panelUbicacionAbierto,
   onAlternarUbicacion,
@@ -160,6 +164,11 @@ export function Navbar({
   const abrirPlanificador = () => {
     setMenuAbierto(false);
     onAbrirPlanificador();
+  };
+
+  const abrirCuaderno = () => {
+    setMenuAbierto(false);
+    onAbrirCuaderno?.();
   };
 
   const selectorTema = (compacto: boolean) => (
@@ -305,6 +314,32 @@ export function Navbar({
               </span>
             )}
           </button>
+
+          {/* Acceso directo al Cuaderno de Campo Astronómico */}
+          {onAbrirCuaderno && (
+            <button
+              type="button"
+              onClick={abrirCuaderno}
+              aria-haspopup="dialog"
+              aria-label={
+                totalRegistrosCuaderno > 0
+                  ? `Abrir cuaderno de campo astronómico (${totalRegistrosCuaderno} registros)`
+                  : 'Abrir cuaderno de campo astronómico'
+              }
+              title="Abrir el Cuaderno de Campo Astronómico"
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 min-h-11 md:min-h-9 rounded-full border text-xs font-semibold cursor-pointer transition-colors ${obtenerClaseBotonBrujula(
+                tema
+              )}`}
+            >
+              <BookText className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="font-display hidden sm:inline">Cuaderno</span>
+              {totalRegistrosCuaderno > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-current/15 font-mono text-[10px] leading-none">
+                  {totalRegistrosCuaderno}
+                </span>
+              )}
+            </button>
+          )}
 
           {/* Acceso directo a la Brújula 3D (siempre visible) */}
           <button

@@ -142,6 +142,7 @@ export function ObservatoryProvider({
   const [vistaActiva, setVistaActiva] = useState<VistaActiva>('observatorio');
   const [brujulaAbierta, setBrujulaAbierta] = useState(false);
   const [planificadorAbierto, setPlanificadorAbierto] = useState(false);
+  const [cuadernoAbierto, setCuadernoAbierto] = useState(false);
   const [filtrosCatalogo, setFiltrosCatalogo] = useState<FiltrosCatalogo>(
     FILTROS_CATALOGO_POR_DEFECTO
   );
@@ -305,7 +306,7 @@ export function ObservatoryProvider({
     toggleSheet,
     clearFocus,
   } = useCelestialFocus({
-    disableEscapeKey: brujulaAbierta || planificadorAbierto,
+    disableEscapeKey: brujulaAbierta || planificadorAbierto || cuadernoAbierto,
   });
 
   const seleccionarAstro = useCallback(
@@ -740,6 +741,14 @@ export function ObservatoryProvider({
   const abrirPlanificador = useCallback(() => setPlanificadorAbierto(true), []);
   const cerrarPlanificador = useCallback(() => setPlanificadorAbierto(false), []);
 
+  const abrirCuaderno = useCallback(() => setCuadernoAbierto(true), []);
+  const cerrarCuaderno = useCallback(() => setCuadernoAbierto(false), []);
+
+  const abrirCuadernoDesdeFicha = useCallback(() => {
+    toggleSheet(false);
+    setCuadernoAbierto(true);
+  }, [toggleSheet]);
+
   const irASimuladorTelescopio = useCallback(() => {
     toggleSheet(false);
     setVistaActiva('observatorio');
@@ -832,6 +841,10 @@ export function ObservatoryProvider({
       planificadorAbierto,
       abrirPlanificador,
       cerrarPlanificador,
+      cuadernoAbierto,
+      abrirCuaderno,
+      cerrarCuaderno,
+      abrirCuadernoDesdeFicha,
       irASimuladorTelescopio,
       pantallaActiva,
       pantallaActivaSoportada,
@@ -934,6 +947,10 @@ export function ObservatoryProvider({
       planificadorAbierto,
       abrirPlanificador,
       cerrarPlanificador,
+      cuadernoAbierto,
+      abrirCuaderno,
+      cerrarCuaderno,
+      abrirCuadernoDesdeFicha,
       irASimuladorTelescopio,
       pantallaActiva,
       pantallaActivaSoportada,

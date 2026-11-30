@@ -1,0 +1,1072 @@
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  BookText,
+  Check,
+  Download,
+  MapPin,
+  Plus,
+  Search,
+  Star,
+  Telescope,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useObservatorio } from '../context/ObservatoryContext';
+import { CONSTELACIONES_IAU, obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
+import { CATALOGO_ESTRELLAS } from '../data/estrellasMag4';
+import { CATALOGO_MESSIER } from '../data/messier110';
+import {
+  CLAVE_CONFIGURACION_TELESCOPIO,
+  PRESETS_TELESCOPIOS,
+} from '../data/presetsTelescopio';
+import { normalizarTextoBusqueda } from '../hooks/useBuscadorAstros';
+import {
+  MAX_LONGITUD_EQUIPO_CUADERNO,
+  MAX_LONGITUD_NOTAS_CUADERNO,
+  useCuadernoObservacion,
+} from '../hooks/useCuadernoObservacion';
+import type {
+  CuerpoCeleste,
+  RegistroObservacion,
+  TemaVisual,
+  ValoracionSeeing,
+} from '../types/astronomy';
+import {
+  calcularMetricasOpticas,
+  esConfiguracionTelescopioValida,
+  normalizarConfiguracionTelescopio,
+} from '../utils/astronomia/opticaTelescopio';
+import {
+  exportarCuadernoMarkdown,
+  formatearFechaHoraRegistroIANA,
+} from '../utils/exportarSesion';
+
+type CategoriaRegistro = RegistroObservacion['categoriaAstro'];
+type FiltroCategoriaCuaderno = 'todas' | CategoriaRegistro;
+
+interface OpcionAstroCuaderno {
+  id: string;
+  nombre: string;
+  categoria: CategoriaRegistro;
+  subtitulo: string;
+}
+
+const ETIQUETA_CATEGORIA: Readonly<Record<CategoriaRegistro, string>> = {
+  planeta: 'Planeta',
+  luna: 'Luna',
+  estrella: 'Estrella',
+  messier: 'Messier',
+  constelacion: 'Constelación',
+};
+
+const FILTROS_CATEGORIA: readonly { id: FiltroCategoriaCuaderno; etiqueta: string }[] = [
+  { id: 'todas', etiqueta: 'Todas' },
+  { id: 'messier', etiqueta: 'Messier' },
+  { id: 'planeta', etiqueta: 'Planetas' },
+  { id: 'luna', etiqueta: 'Luna' },
+  { id: 'estrella', etiqueta: 'Estrellas' },
+  { id: 'constelacion', etiqueta: 'Constelaciones' },
+];
+
+const VALORES_SEEING: readonly { valor: ValoracionSeeing; etiqueta: string }[] = [
+  { valor: 1, etiqueta: 'Muy malo' },
+  { valor: 2, etiqueta: 'Malo' },
+  { valor: 3, etiqueta: 'Aceptable' },
+  { valor: 4, etiqueta: 'Bueno' },
+  { valor: 5, etiqueta: 'Excelente' },
+];
+
+const MAX_SUGERENCIAS_CATALOGO = 12;
+
+const CLASE_PANEL_MODAL: Record<TemaVisual, string> = {
+  oscuro: 'bg-slate-950/95 border-cyan-400/25 text-slate-100 shadow-2xl shadow-black/80',
+  claro: 'bg-slate-50 border-slate-300 text-slate-900 shadow-2xl shadow-slate-900/20',
+  rojo: 'bg-black border-red-800 text-red-500 shadow-2xl shadow-black',
+};
+
+const CLASE_ACENTO: Record<TemaVisual, string> = {
+  oscuro: 'text-cyan-300',
+  claro: 'text-sky-700',
+  rojo: 'text-red-500',
+};
+
+const CLASE_FOCO: Record<TemaVisual, string> = {
+  oscuro: 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+  claro: 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600',
+  rojo: 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500',
+};
+
+function obtenerClaseBotonPrimario(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'border-red-600 bg-red-950/80 text-red-400 hover:bg-red-950';
+  }
+  if (tema === 'claro') {
+    return 'border-sky-600 bg-sky-600 text-white hover:bg-sky-700';
+  }
+  return 'border-cyan-400/50 bg-cyan-600/90 text-white hover:bg-cyan-500';
+}
+
+function obtenerClaseBotonSecundario(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'border-red-800 bg-black text-red-400 hover:bg-red-950/60';
+  }
+  if (tema === 'claro') {
+    return 'border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100';
+  }
+  return 'border-slate-700 bg-slate-900/80 text-slate-100 hover:bg-slate-800';
+}
+
+function obtenerClaseBotonPeligro(tema: TemaVisual, confirmando: boolean): string {
+  if (confirmando) {
+    if (tema === 'rojo') return 'border-red-500 bg-red-950 text-red-300 hover:bg-red-900/80';
+    if (tema === 'claro') return 'border-rose-600 bg-rose-600 text-white hover:bg-rose-700';
+    return 'border-rose-500 bg-rose-600 text-white hover:bg-rose-500';
+  }
+  if (tema === 'rojo') return 'border-red-800/80 text-red-400 hover:bg-red-950/60';
+  if (tema === 'claro') return 'border-rose-300 text-rose-700 hover:bg-rose-50';
+  return 'border-rose-500/40 text-rose-300 hover:bg-rose-500/15';
+}
+
+function obtenerClaseFiltroChip(tema: TemaVisual, activo: boolean): string {
+  if (!activo) {
+    if (tema === 'rojo') return 'border-red-900/80 bg-black text-red-500/80 hover:bg-red-950/40';
+    if (tema === 'claro') return 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100';
+    return 'border-slate-700 bg-slate-900/60 text-slate-300 hover:bg-slate-800';
+  }
+  if (tema === 'rojo') return 'border-red-500 bg-red-950/80 text-red-300';
+  if (tema === 'claro') return 'border-sky-700 bg-sky-700 text-slate-50';
+  return 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200';
+}
+
+function obtenerClaseBotonSeeing(tema: TemaVisual, seleccionado: boolean): string {
+  if (!seleccionado) {
+    if (tema === 'rojo') return 'border-red-900/80 bg-black text-red-500/80 hover:bg-red-950/40';
+    if (tema === 'claro') return 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100';
+    return 'border-slate-700 bg-slate-900/70 text-slate-300 hover:bg-slate-800';
+  }
+  if (tema === 'rojo') return 'border-red-500 bg-red-950/90 text-red-300';
+  if (tema === 'claro') return 'border-amber-500 bg-amber-100 text-amber-900';
+  return 'border-amber-400/70 bg-amber-500/20 text-amber-200';
+}
+
+function obtenerClaseEstrellaSeeing(tema: TemaVisual, activa: boolean): string {
+  if (!activa) {
+    if (tema === 'rojo') return 'text-red-950';
+    return 'opacity-25';
+  }
+  if (tema === 'rojo') return 'text-red-500 fill-red-500';
+  if (tema === 'claro') return 'text-amber-600 fill-amber-500';
+  return 'text-amber-400 fill-amber-400';
+}
+
+function obtenerClaseTarjetaInterna(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'border-red-900/80 bg-red-950/15';
+  if (tema === 'claro') return 'border-slate-200 bg-white';
+  return 'border-slate-800 bg-slate-900/55';
+}
+
+function obtenerClaseInput(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'border-red-800/80 bg-black text-red-400 placeholder:text-red-700 [color-scheme:dark]';
+  }
+  if (tema === 'claro') {
+    return 'border-slate-300 bg-white text-slate-900 placeholder:text-slate-400';
+  }
+  return 'border-slate-700 bg-slate-900/80 text-slate-100 placeholder:text-slate-400 [color-scheme:dark]';
+}
+
+function obtenerClaseInsigniaCategoria(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'border-red-700/80 bg-red-950/60 text-red-400';
+  if (tema === 'claro') return 'border-sky-300 bg-sky-50 text-sky-900';
+  return 'border-cyan-400/35 bg-cyan-500/15 text-cyan-200';
+}
+
+function obtenerClaseConfirmacionExito(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'border-red-600 bg-red-950/70 text-red-300';
+  if (tema === 'claro') return 'border-emerald-300 bg-emerald-50 text-emerald-900';
+  return 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200';
+}
+
+function leerEquipoTelescopioGuardado(): string {
+  try {
+    const raw = localStorage.getItem(CLAVE_CONFIGURACION_TELESCOPIO);
+    if (!raw) return '';
+    const parsed: unknown = JSON.parse(raw);
+    const config = esConfiguracionTelescopioValida(parsed)
+      ? parsed
+      : normalizarConfiguracionTelescopio(parsed);
+    const metricas = calcularMetricasOpticas(config);
+    const preset = PRESETS_TELESCOPIOS.find(
+      (p) =>
+        p.configuracion.aperturaMm === config.aperturaMm &&
+        p.configuracion.focalTuboMm === config.focalTuboMm
+    );
+    const nombreTubo = preset
+      ? preset.nombre
+      : `Telescopio ${config.aperturaMm}/${config.focalTuboMm}`;
+    const barlowTexto = config.barlow > 1 ? ` · Barlow ${config.barlow}x` : '';
+    return `${nombreTubo} · Ocular ${config.focalOcularMm} mm${barlowTexto} (${Math.round(metricas.aumentos)}x)`.slice(
+      0,
+      MAX_LONGITUD_EQUIPO_CUADERNO
+    );
+  } catch {
+    return '';
+  }
+}
+
+function resolverOpcionDesdeCatalogos(
+  id: string | null,
+  cuerpos: readonly CuerpoCeleste[]
+): OpcionAstroCuaderno | null {
+  if (!id) return null;
+
+  const cuerpo = cuerpos.find((c) => c.id === id);
+  if (cuerpo) {
+    return {
+      id: cuerpo.id,
+      nombre: cuerpo.nombre,
+      categoria: cuerpo.tipo === 'luna' ? 'luna' : 'planeta',
+      subtitulo: cuerpo.tipo === 'luna' ? 'Luna · Sistema Solar' : 'Planeta · Sistema Solar',
+    };
+  }
+
+  const objMessier = CATALOGO_MESSIER.find((m) => m.id === id);
+  if (objMessier) {
+    const nombre = objMessier.nombreComun
+      ? `${objMessier.id} · ${objMessier.nombreComun}`
+      : `${objMessier.id} · ${objMessier.nombreNGC}`;
+    return {
+      id: objMessier.id,
+      nombre,
+      categoria: 'messier',
+      subtitulo: `${objMessier.tipo} · ${obtenerNombreConstelacionIAU(objMessier.constelacionIAU)}`,
+    };
+  }
+
+  const estrella = CATALOGO_ESTRELLAS.find((e) => e.id === id);
+  if (estrella) {
+    return {
+      id: estrella.id,
+      nombre: estrella.nombre ?? estrella.id,
+      categoria: 'estrella',
+      subtitulo: estrella.nombre
+        ? `Estrella (${estrella.id}) · Mag ${estrella.magnitud}`
+        : `Estrella · Mag ${estrella.magnitud}`,
+    };
+  }
+
+  const constelacion = CONSTELACIONES_IAU.find((c) => c.codigo === id);
+  if (constelacion) {
+    return {
+      id: constelacion.codigo,
+      nombre: constelacion.nombreEs,
+      categoria: 'constelacion',
+      subtitulo: `Constelación (${constelacion.codigo}) · ${constelacion.nombreLatin}`,
+    };
+  }
+
+  return null;
+}
+
+function buscarOpcionesCatalogoSSOT(
+  consultaCruda: string,
+  cuerpos: readonly CuerpoCeleste[]
+): OpcionAstroCuaderno[] {
+  const consulta = normalizarTextoBusqueda(consultaCruda);
+  const resultados: OpcionAstroCuaderno[] = [];
+
+  for (const cuerpo of cuerpos) {
+    const texto = normalizarTextoBusqueda(`${cuerpo.nombre} ${cuerpo.id}`);
+    if (!consulta || texto.includes(consulta)) {
+      resultados.push({
+        id: cuerpo.id,
+        nombre: cuerpo.nombre,
+        categoria: cuerpo.tipo === 'luna' ? 'luna' : 'planeta',
+        subtitulo: cuerpo.tipo === 'luna' ? 'Luna · Sistema Solar' : 'Planeta · Sistema Solar',
+      });
+      if (resultados.length >= MAX_SUGERENCIAS_CATALOGO) return resultados;
+    }
+  }
+
+  for (const obj of CATALOGO_MESSIER) {
+    const nombre = obj.nombreComun
+      ? `${obj.id} · ${obj.nombreComun}`
+      : `${obj.id} · ${obj.nombreNGC}`;
+    const constEs = obtenerNombreConstelacionIAU(obj.constelacionIAU);
+    const texto = normalizarTextoBusqueda(`${obj.id} ${obj.nombreNGC} ${obj.nombreComun ?? ''} ${constEs}`);
+    if (!consulta || texto.includes(consulta)) {
+      resultados.push({
+        id: obj.id,
+        nombre,
+        categoria: 'messier',
+        subtitulo: `${obj.tipo} (${obj.nombreNGC}) · ${constEs}`,
+      });
+      if (resultados.length >= MAX_SUGERENCIAS_CATALOGO) return resultados;
+    }
+  }
+
+  for (const estrella of CATALOGO_ESTRELLAS) {
+    const nombre = estrella.nombre ?? estrella.id;
+    const texto = normalizarTextoBusqueda(`${nombre} ${estrella.id}`);
+    if (!consulta || texto.includes(consulta)) {
+      resultados.push({
+        id: estrella.id,
+        nombre,
+        categoria: 'estrella',
+        subtitulo: estrella.nombre
+          ? `Estrella (${estrella.id}) · Mag ${estrella.magnitud}`
+          : `Estrella · Mag ${estrella.magnitud}`,
+      });
+      if (resultados.length >= MAX_SUGERENCIAS_CATALOGO) return resultados;
+    }
+  }
+
+  for (const constelacion of CONSTELACIONES_IAU) {
+    const texto = normalizarTextoBusqueda(
+      `${constelacion.nombreEs} ${constelacion.nombreLatin} ${constelacion.codigo}`
+    );
+    if (!consulta || texto.includes(consulta)) {
+      resultados.push({
+        id: constelacion.codigo,
+        nombre: constelacion.nombreEs,
+        categoria: 'constelacion',
+        subtitulo: `Constelación (${constelacion.codigo}) · ${constelacion.nombreLatin}`,
+      });
+      if (resultados.length >= MAX_SUGERENCIAS_CATALOGO) return resultados;
+    }
+  }
+
+  return resultados;
+}
+
+export interface CuadernoObservacionModalProps {
+  onCerrar?: () => void;
+}
+
+export function CuadernoObservacionModal({
+  onCerrar: onCerrarProp,
+}: Readonly<CuadernoObservacionModalProps> = {}) {
+  const {
+    tema,
+    ubicacion,
+    bortleActual,
+    cuerpos,
+    astroSeleccionadoId,
+    cerrarCuaderno,
+  } = useObservatorio();
+
+  const onCerrar = onCerrarProp ?? cerrarCuaderno;
+
+  const {
+    registros,
+    registrarObservacion,
+    eliminarRegistro,
+    limpiarCuaderno,
+    totalObservadosUnicos,
+  } = useCuadernoObservacion();
+
+  const idTitulo = useId();
+  const idDescripcion = useId();
+  const idInputCatalogo = useId();
+  const idInputEquipo = useId();
+  const idInputNotas = useId();
+  const idInputBusquedaHistorial = useId();
+
+  const botonCerrarRef = useRef<HTMLButtonElement | null>(null);
+  const timeoutLimpiarRef = useRef<number | null>(null);
+  const timeoutEliminarRegistroRef = useRef<number | null>(null);
+  const timeoutAvisoGuardadoRef = useRef<number | null>(null);
+
+  const astroInicial = useMemo(
+    () => resolverOpcionDesdeCatalogos(astroSeleccionadoId, cuerpos),
+    [astroSeleccionadoId, cuerpos]
+  );
+
+  const [astroElegido, setAstroElegido] = useState<OpcionAstroCuaderno | null>(astroInicial);
+  const [consultaCatalogo, setConsultaCatalogo] = useState('');
+  const [selectorCatalogoAbierto, setSelectorCatalogoAbierto] = useState(astroInicial === null);
+  const [seeing, setSeeing] = useState<ValoracionSeeing>(3);
+  const [equipoUsado, setEquipoUsado] = useState<string>(() => leerEquipoTelescopioGuardado());
+  const [notas, setNotas] = useState('');
+  const [errorFormulario, setErrorFormulario] = useState<string | null>(null);
+  const [avisoGuardado, setAvisoGuardado] = useState<string | null>(null);
+
+  const [filtroCategoria, setFiltroCategoria] = useState<FiltroCategoriaCuaderno>('todas');
+  const [busquedaHistorial, setBusquedaHistorial] = useState('');
+
+  const [confirmandoLimpiar, setConfirmandoLimpiar] = useState(false);
+  const [idConfirmandoEliminar, setIdConfirmandoEliminar] = useState<string | null>(null);
+
+  useEffect(() => {
+    botonCerrarRef.current?.focus();
+    const overflowPrevio = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const manejarTecla = (evento: globalThis.KeyboardEvent) => {
+      if (evento.key === 'Escape') {
+        onCerrar();
+      }
+    };
+
+    document.addEventListener('keydown', manejarTecla);
+    return () => {
+      document.body.style.overflow = overflowPrevio;
+      document.removeEventListener('keydown', manejarTecla);
+      if (timeoutLimpiarRef.current !== null) {
+        window.clearTimeout(timeoutLimpiarRef.current);
+      }
+      if (timeoutEliminarRegistroRef.current !== null) {
+        window.clearTimeout(timeoutEliminarRegistroRef.current);
+      }
+      if (timeoutAvisoGuardadoRef.current !== null) {
+        window.clearTimeout(timeoutAvisoGuardadoRef.current);
+      }
+    };
+  }, [onCerrar]);
+
+  const sugerenciasCatalogo = useMemo(
+    () => buscarOpcionesCatalogoSSOT(consultaCatalogo, cuerpos),
+    [consultaCatalogo, cuerpos]
+  );
+
+  const totalMessierUnicos = useMemo(() => {
+    const idsMessier = new Set<string>();
+    for (const registro of registros) {
+      if (registro.categoriaAstro === 'messier') {
+        idsMessier.add(registro.astroId.trim().toUpperCase());
+      }
+    }
+    return idsMessier.size;
+  }, [registros]);
+
+  const registrosFiltrados = useMemo(() => {
+    const consulta = normalizarTextoBusqueda(busquedaHistorial);
+    return registros.filter((registro) => {
+      if (filtroCategoria !== 'todas' && registro.categoriaAstro !== filtroCategoria) {
+        return false;
+      }
+      if (!consulta) return true;
+      const texto = normalizarTextoBusqueda(
+        `${registro.nombreAstro} ${registro.astroId} ${registro.notas} ${registro.observatorioNombre} ${registro.equipoUsado ?? ''}`
+      );
+      return texto.includes(consulta);
+    });
+  }, [registros, filtroCategoria, busquedaHistorial]);
+
+  const manejarSeleccionarAstroCatalogo = useCallback((opcion: OpcionAstroCuaderno) => {
+    setAstroElegido(opcion);
+    setConsultaCatalogo('');
+    setSelectorCatalogoAbierto(false);
+    setErrorFormulario(null);
+  }, []);
+
+  const manejarGuardarObservacion = useCallback(
+    (evento: React.FormEvent<HTMLFormElement>) => {
+      evento.preventDefault();
+      if (!astroElegido) {
+        setErrorFormulario('Selecciona un astro del catálogo antes de guardar la observación.');
+        return;
+      }
+
+      const creado = registrarObservacion({
+        astroId: astroElegido.id,
+        nombreAstro: astroElegido.nombre,
+        categoriaAstro: astroElegido.categoria,
+        seeing,
+        equipoUsado,
+        notas,
+      });
+
+      if (!creado) {
+        setErrorFormulario('No se pudo registrar la observación. Revisa los datos introducidos.');
+        return;
+      }
+
+      setErrorFormulario(null);
+      setNotas('');
+      setAvisoGuardado(`Observación de ${creado.nombreAstro} guardada en el cuaderno.`);
+      if (timeoutAvisoGuardadoRef.current !== null) {
+        window.clearTimeout(timeoutAvisoGuardadoRef.current);
+      }
+      timeoutAvisoGuardadoRef.current = window.setTimeout(() => {
+        setAvisoGuardado(null);
+        timeoutAvisoGuardadoRef.current = null;
+      }, 3000);
+    },
+    [astroElegido, registrarObservacion, seeing, equipoUsado, notas]
+  );
+
+  const manejarClickEliminarRegistro = useCallback(
+    (id: string) => {
+      if (idConfirmandoEliminar !== id) {
+        setIdConfirmandoEliminar(id);
+        if (timeoutEliminarRegistroRef.current !== null) {
+          window.clearTimeout(timeoutEliminarRegistroRef.current);
+        }
+        timeoutEliminarRegistroRef.current = window.setTimeout(() => {
+          setIdConfirmandoEliminar(null);
+          timeoutEliminarRegistroRef.current = null;
+        }, 3000);
+        return;
+      }
+
+      if (timeoutEliminarRegistroRef.current !== null) {
+        window.clearTimeout(timeoutEliminarRegistroRef.current);
+        timeoutEliminarRegistroRef.current = null;
+      }
+      setIdConfirmandoEliminar(null);
+      eliminarRegistro(id);
+    },
+    [idConfirmandoEliminar, eliminarRegistro]
+  );
+
+  const manejarClickLimpiar = useCallback(() => {
+    if (!confirmandoLimpiar) {
+      setConfirmandoLimpiar(true);
+      if (timeoutLimpiarRef.current !== null) {
+        window.clearTimeout(timeoutLimpiarRef.current);
+      }
+      timeoutLimpiarRef.current = window.setTimeout(() => {
+        setConfirmandoLimpiar(false);
+        timeoutLimpiarRef.current = null;
+      }, 3000);
+      return;
+    }
+
+    if (timeoutLimpiarRef.current !== null) {
+      window.clearTimeout(timeoutLimpiarRef.current);
+      timeoutLimpiarRef.current = null;
+    }
+    setConfirmandoLimpiar(false);
+    limpiarCuaderno();
+  }, [confirmandoLimpiar, limpiarCuaderno]);
+
+  const manejarTeclaSeeing = useCallback(
+    (evento: React.KeyboardEvent<HTMLButtonElement>, indiceActual: number) => {
+      if (evento.key === 'ArrowRight' || evento.key === 'ArrowDown') {
+        evento.preventDefault();
+        const siguiente = VALORES_SEEING[(indiceActual + 1) % VALORES_SEEING.length];
+        if (siguiente) setSeeing(siguiente.valor);
+      } else if (evento.key === 'ArrowLeft' || evento.key === 'ArrowUp') {
+        evento.preventDefault();
+        const anterior =
+          VALORES_SEEING[(indiceActual - 1 + VALORES_SEEING.length) % VALORES_SEEING.length];
+        if (anterior) setSeeing(anterior.valor);
+      }
+    },
+    []
+  );
+
+  const claseAcento = CLASE_ACENTO[tema];
+  const claseFoco = CLASE_FOCO[tema];
+
+  return (
+    <div
+      className="no-imprimir fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-sm"
+      onPointerDown={(evento) => {
+        if (evento.target === evento.currentTarget) {
+          onCerrar();
+        }
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={idTitulo}
+        aria-describedby={idDescripcion}
+        className={`hud-esquinas hud-${tema} relative w-full max-w-4xl max-h-[92dvh] flex flex-col rounded-3xl border overflow-hidden transition-colors motion-reduce:transition-none ${CLASE_PANEL_MODAL[tema]}`}
+      >
+        {/* Cabecera */}
+        <header className="p-4 sm:p-6 pb-4 border-b border-current/15 shrink-0 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className={`text-[10px] uppercase tracking-[0.25em] font-mono ${claseAcento}`}>
+                Bitácora astronómica offline
+              </p>
+              <h2
+                id={idTitulo}
+                className="text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2 mt-0.5"
+              >
+                <BookText className={`w-5 h-5 shrink-0 ${claseAcento}`} aria-hidden="true" />
+                Cuaderno de Campo Astronómico
+              </h2>
+              <p id={idDescripcion} className="text-xs opacity-75 mt-1">
+                Registra observaciones con coordenadas, escala Bortle ({bortleActual}) y hora IANA
+                explícita de {ubicacion.nombre}.
+              </p>
+            </div>
+
+            <button
+              ref={botonCerrarRef}
+              type="button"
+              onClick={onCerrar}
+              aria-label="Cerrar cuaderno de campo astronómico"
+              className={`grid place-items-center min-w-11 min-h-11 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                tema
+              )} ${claseFoco}`}
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Resumen de contadores y acciones globales */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 flex-1 min-w-[260px]">
+              <div className={`px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
+                <span className="block text-[10px] uppercase tracking-wider opacity-70">
+                  Observaciones
+                </span>
+                <span className="font-mono text-base sm:text-lg font-bold">
+                  {registros.length}
+                </span>
+              </div>
+              <div className={`px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
+                <span className="block text-[10px] uppercase tracking-wider opacity-70">
+                  Astros únicos
+                </span>
+                <span className="font-mono text-base sm:text-lg font-bold">
+                  {totalObservadosUnicos}
+                </span>
+              </div>
+              <div className={`px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
+                <span className="block text-[10px] uppercase tracking-wider opacity-70">
+                  Messier
+                </span>
+                <span className="font-mono text-base sm:text-lg font-bold">
+                  {totalMessierUnicos}{' '}
+                  <span className="text-xs font-normal opacity-70">/ 110</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => exportarCuadernoMarkdown(registros)}
+                disabled={registros.length === 0}
+                className={`min-h-11 inline-flex items-center gap-1.5 px-3.5 rounded-xl border text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                  tema
+                )} ${claseFoco}`}
+              >
+                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Exportar .md</span>
+              </button>
+
+              {registros.length > 0 && (
+                <button
+                  type="button"
+                  onClick={manejarClickLimpiar}
+                  className={`min-h-11 inline-flex items-center gap-1.5 px-3.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPeligro(
+                    tema,
+                    confirmandoLimpiar
+                  )} ${claseFoco}`}
+                >
+                  <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{confirmandoLimpiar ? '¿Confirmar borrado?' : 'Vaciar cuaderno'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Cuerpo con scroll interno */}
+        <div className="overflow-y-auto p-4 sm:p-6 space-y-6">
+          {/* Formulario de nueva observación */}
+          <form
+            onSubmit={manejarGuardarObservacion}
+            className={`p-4 rounded-2xl border space-y-4 ${obtenerClaseTarjetaInterna(tema)}`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold uppercase tracking-wider opacity-85 flex items-center gap-1.5">
+                <Plus className={`w-4 h-4 ${claseAcento}`} aria-hidden="true" />
+                Nueva observación
+              </h3>
+              {astroInicial && astroElegido?.id !== astroInicial.id && (
+                <button
+                  type="button"
+                  onClick={() => manejarSeleccionarAstroCatalogo(astroInicial)}
+                  className={`min-h-11 sm:min-h-8 px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                    tema
+                  )} ${claseFoco}`}
+                >
+                  Usar astro activo: {astroInicial.nombre}
+                </button>
+              )}
+            </div>
+
+            {/* Selector de astro */}
+            <div className="space-y-2">
+              <label htmlFor={idInputCatalogo} className="block text-xs font-medium opacity-80">
+                Astro observado
+              </label>
+
+              {astroElegido && !selectorCatalogoAbierto ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-current/20">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold truncate">{astroElegido.nombre}</span>
+                      <span
+                        className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${obtenerClaseInsigniaCategoria(
+                          tema
+                        )}`}
+                      >
+                        {ETIQUETA_CATEGORIA[astroElegido.categoria]}
+                      </span>
+                    </div>
+                    <p className="text-xs opacity-70 truncate mt-0.5">{astroElegido.subtitulo}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectorCatalogoAbierto(true)}
+                    className={`min-h-11 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                      tema
+                    )} ${claseFoco}`}
+                  >
+                    Cambiar astro
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="relative">
+                    <Search
+                      className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-60 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id={idInputCatalogo}
+                      type="text"
+                      value={consultaCatalogo}
+                      onChange={(e) => setConsultaCatalogo(e.target.value)}
+                      placeholder="Buscar planeta, Luna, estrella, Messier (ej. M31) o constelación..."
+                      className={`w-full min-h-11 pl-9 pr-3 rounded-xl border text-sm transition-colors motion-reduce:transition-none ${obtenerClaseInput(
+                        tema
+                      )} ${claseFoco}`}
+                    />
+                  </div>
+                  <div
+                    role="listbox"
+                    aria-label="Resultados del catálogo astronómico"
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto pr-1"
+                  >
+                    {sugerenciasCatalogo.length === 0 ? (
+                      <p className="text-xs opacity-70 col-span-full py-2">
+                        No hay coincidencias en los catálogos para esa búsqueda.
+                      </p>
+                    ) : (
+                      sugerenciasCatalogo.map((opcion) => (
+                        <button
+                          key={`${opcion.categoria}-${opcion.id}`}
+                          type="button"
+                          role="option"
+                          aria-selected={astroElegido?.id === opcion.id}
+                          onClick={() => manejarSeleccionarAstroCatalogo(opcion)}
+                          className={`min-h-11 px-3 py-2 rounded-xl border text-left cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                            tema
+                          )} ${claseFoco}`}
+                        >
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold truncate">{opcion.nombre}</span>
+                            <span className="text-[10px] opacity-70 shrink-0">
+                              {ETIQUETA_CATEGORIA[opcion.categoria]}
+                            </span>
+                          </span>
+                          <span className="block text-[11px] opacity-70 truncate">
+                            {opcion.subtitulo}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Valoración de Seeing (1-5) */}
+            <div className="space-y-2">
+              <span className="block text-xs font-medium opacity-80">
+                Calidad del seeing (1 = muy malo · 5 = excelente)
+              </span>
+              <div
+                role="radiogroup"
+                aria-label="Valoración de seeing atmosférico"
+                className="grid grid-cols-5 gap-2"
+              >
+                {VALORES_SEEING.map(({ valor, etiqueta }, indice) => {
+                  const seleccionado = seeing === valor;
+                  return (
+                    <button
+                      key={valor}
+                      type="button"
+                      role="radio"
+                      aria-checked={seleccionado}
+                      tabIndex={seleccionado ? 0 : -1}
+                      onClick={() => setSeeing(valor)}
+                      onKeyDown={(e) => manejarTeclaSeeing(e, indice)}
+                      aria-label={`Seeing ${valor} de 5: ${etiqueta}`}
+                      className={`min-h-11 px-2 py-1.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSeeing(
+                        tema,
+                        seleccionado
+                      )} ${claseFoco}`}
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        <Star
+                          className={`w-3.5 h-3.5 ${obtenerClaseEstrellaSeeing(tema, seleccionado)}`}
+                          aria-hidden="true"
+                        />
+                        <span className="font-mono">{valor}</span>
+                      </span>
+                      <span className="text-[10px] font-normal opacity-80 hidden sm:inline truncate max-w-full">
+                        {etiqueta}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Equipo usado + Notas */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor={idInputEquipo}
+                  className="flex items-center justify-between text-xs font-medium opacity-80"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Telescope className="w-3.5 h-3.5" aria-hidden="true" />
+                    Equipo usado (opcional)
+                  </span>
+                  <span className="font-mono text-[10px] opacity-70">
+                    {equipoUsado.length}/{MAX_LONGITUD_EQUIPO_CUADERNO}
+                  </span>
+                </label>
+                <input
+                  id={idInputEquipo}
+                  type="text"
+                  maxLength={MAX_LONGITUD_EQUIPO_CUADERNO}
+                  value={equipoUsado}
+                  onChange={(e) => setEquipoUsado(e.target.value)}
+                  placeholder="Ej. Newton 150/750 · Ocular 10 mm (75x)"
+                  className={`w-full min-h-11 px-3 rounded-xl border text-sm transition-colors motion-reduce:transition-none ${obtenerClaseInput(
+                    tema
+                  )} ${claseFoco}`}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor={idInputNotas}
+                  className="flex items-center justify-between text-xs font-medium opacity-80"
+                >
+                  <span>Notas de campo</span>
+                  <span className="font-mono text-[10px] opacity-70">
+                    {notas.length}/{MAX_LONGITUD_NOTAS_CUADERNO}
+                  </span>
+                </label>
+                <textarea
+                  id={idInputNotas}
+                  rows={2}
+                  maxLength={MAX_LONGITUD_NOTAS_CUADERNO}
+                  value={notas}
+                  onChange={(e) => setNotas(e.target.value)}
+                  placeholder="Detalles percibidos, transparencia, visión lateral, filtros..."
+                  className={`w-full min-h-11 px-3 py-2 rounded-xl border text-sm resize-y transition-colors motion-reduce:transition-none ${obtenerClaseInput(
+                    tema
+                  )} ${claseFoco}`}
+                />
+              </div>
+            </div>
+
+            {errorFormulario && (
+              <p
+                role="alert"
+                className={`text-xs px-3 py-2 rounded-xl border ${obtenerClaseBotonPeligro(
+                  tema,
+                  false
+                )}`}
+              >
+                {errorFormulario}
+              </p>
+            )}
+
+            {avisoGuardado && (
+              <p
+                role="status"
+                aria-live="polite"
+                className={`text-xs px-3 py-2 rounded-xl border flex items-center gap-2 ${obtenerClaseConfirmacionExito(
+                  tema
+                )}`}
+              >
+                <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{avisoGuardado}</span>
+              </p>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                className={`min-h-11 inline-flex items-center gap-2 px-4 rounded-xl border text-xs sm:text-sm font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPrimario(
+                  tema
+                )} ${claseFoco}`}
+              >
+                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Guardar observación</span>
+              </button>
+            </div>
+          </form>
+
+          {/* Filtros e historial */}
+          <section aria-label="Historial de observaciones" className="space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold uppercase tracking-wider opacity-85">
+                Historial ({registrosFiltrados.length})
+              </h3>
+              <div className="relative sm:w-72">
+                <Search
+                  className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-60 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  id={idInputBusquedaHistorial}
+                  type="search"
+                  value={busquedaHistorial}
+                  onChange={(e) => setBusquedaHistorial(e.target.value)}
+                  aria-label="Buscar en el historial del cuaderno"
+                  placeholder="Filtrar por astro, notas o lugar..."
+                  className={`w-full min-h-11 pl-9 pr-3 rounded-xl border text-xs sm:text-sm transition-colors motion-reduce:transition-none ${obtenerClaseInput(
+                    tema
+                  )} ${claseFoco}`}
+                />
+              </div>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Filtrar historial por categoría"
+              className="flex flex-wrap gap-1.5"
+            >
+              {FILTROS_CATEGORIA.map(({ id, etiqueta }) => {
+                const activo = filtroCategoria === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={activo}
+                    onClick={() => setFiltroCategoria(id)}
+                    className={`min-h-11 sm:min-h-9 px-3 rounded-full border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseFiltroChip(
+                      tema,
+                      activo
+                    )} ${claseFoco}`}
+                  >
+                    {etiqueta}
+                  </button>
+                );
+              })}
+            </div>
+
+            {registrosFiltrados.length === 0 ? (
+              <div
+                className={`p-6 rounded-2xl border text-center text-xs sm:text-sm opacity-75 ${obtenerClaseTarjetaInterna(
+                  tema
+                )}`}
+              >
+                {registros.length === 0
+                  ? 'Todavía no has registrado ninguna observación. Usa el formulario superior para comenzar tu bitácora.'
+                  : 'No hay registros que coincidan con el filtro seleccionado.'}
+              </div>
+            ) : (
+              <ul className="space-y-2.5">
+                {registrosFiltrados.map((registro) => {
+                  const confirmandoEste = idConfirmandoEliminar === registro.id;
+                  const fechaFormateada = formatearFechaHoraRegistroIANA(
+                    registro.fechaIso,
+                    registro.timezone,
+                    registro.latitud,
+                    registro.longitud
+                  );
+
+                  return (
+                    <li
+                      key={registro.id}
+                      className={`p-3.5 rounded-2xl border space-y-2 ${obtenerClaseTarjetaInterna(
+                        tema
+                      )}`}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-sm">{registro.nombreAstro}</span>
+                            <span
+                              className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${obtenerClaseInsigniaCategoria(
+                                tema
+                              )}`}
+                            >
+                              {ETIQUETA_CATEGORIA[registro.categoriaAstro]}
+                            </span>
+                            <span
+                              className="inline-flex items-center gap-0.5"
+                              aria-label={`Seeing ${registro.seeing} de 5`}
+                              title={`Seeing ${registro.seeing}/5`}
+                            >
+                              {([1, 2, 3, 4, 5] as const).map((estrella) => (
+                                <Star
+                                  key={estrella}
+                                  className={`w-3.5 h-3.5 ${obtenerClaseEstrellaSeeing(
+                                    tema,
+                                    estrella <= registro.seeing
+                                  )}`}
+                                  aria-hidden="true"
+                                />
+                              ))}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] opacity-75 font-mono">
+                            <span>{fechaFormateada}</span>
+                            <span className="inline-flex items-center gap-1 font-sans">
+                              <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              {registro.observatorioNombre} · Bortle {Math.round(registro.bortle)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => manejarClickEliminarRegistro(registro.id)}
+                          aria-label={
+                            confirmandoEste
+                              ? `Confirmar borrado de la observación de ${registro.nombreAstro}`
+                              : `Eliminar observación de ${registro.nombreAstro}`
+                          }
+                          className={`min-h-11 sm:min-h-9 inline-flex items-center gap-1.5 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPeligro(
+                            tema,
+                            confirmandoEste
+                          )} ${claseFoco}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>{confirmandoEste ? '¿Confirmar borrado?' : 'Eliminar'}</span>
+                        </button>
+                      </div>
+
+                      {registro.equipoUsado && (
+                        <p className="text-xs opacity-80 flex items-center gap-1.5">
+                          <Telescope className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
+                          <span>{registro.equipoUsado}</span>
+                        </p>
+                      )}
+
+                      {registro.notas.length > 0 && (
+                        <p className="text-xs sm:text-sm leading-relaxed opacity-90 whitespace-pre-wrap break-words">
+                          {registro.notas}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

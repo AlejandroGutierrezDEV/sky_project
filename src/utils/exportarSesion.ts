@@ -2,6 +2,7 @@ import type {
   CategoriaAstroObjetivo,
   MetadatosExportacionSesion,
   ObjetivoPlanificado,
+  RegistroObservacion,
 } from '../types/astronomy';
 import {
   formatearHoraEnZona,
@@ -13,6 +14,16 @@ const ETIQUETA_CATEGORIA: Readonly<Record<CategoriaAstroObjetivo, string>> = {
   messier: 'Messier',
   estrella: 'Estrella',
   planeta: 'Planeta',
+};
+
+const ETIQUETA_CATEGORIA_CUADERNO: Readonly<
+  Record<RegistroObservacion['categoriaAstro'], string>
+> = {
+  planeta: 'Planeta',
+  estrella: 'Estrella',
+  messier: 'Messier',
+  constelacion: 'Constelación',
+  luna: 'Luna',
 };
 
 /**
@@ -221,5 +232,140 @@ export function imprimirHojaObservacionPDF(): void {
   } finally {
     // Garantiza limpieza incluso en entornos donde afterprint no se dispara de forma síncrona
     window.setTimeout(restaurar, 500);
+  }
+}
+
+/**
+ * Formatea la fecha y hora de un registro del cuaderno usando siempre su zona horaria IANA.
+ */
+export function formatearFechaHoraRegistroIANA(
+  fechaIso: string,
+  timezone: string,
+  latitud?: number,
+  longitud?: number
+): string {
+  const fecha = new Date(fechaIso);
+  const tzSegura = normalizarZonaHoraria(timezone, latitud, longitud);
+  if (Number.isNaN(fecha.getTime())) {
+    return `— (${tzSegura})`;
+  }
+
+  try {
+    const formateado = new Intl.DateTimeFormat('es-ES', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: tzSegura,
+    }).format(fecha);
+    return `${formateado} (${tzSegura})`;
+  } catch {
+    return `${obtenerClaveDiaCivil(fecha, tzSegura)} ${formatearHoraEnZona(fecha, tzSegura)} (${tzSegura})`;
+  }
+}
+
+/**
+ * Genera el contenido Markdown (.md) de la bitácora completa del Cuaderno de Campo Astronómico.
+ */
+export function generarMarkdownCuaderno(
+  registros: readonly RegistroObservacion[]
+): string {
+  const unicos = new Set<string>();
+  const messierUnicos = new Set<string>();
+
+  for (const registro of registros) {
+    unicos.add(registro.astroId.trim().toLowerCase());
+    if (registro.categoriaAstro === 'messier') {
+      messierUnicos.add(registro.astroId.trim().toUpperCase());
+    }
+  }
+
+  const lineas: string[] = [
+    '# Cuaderno de Campo Astronómico — SkyProject',
+    '',
+    `- **Total de observaciones:** ${registros.length}`,
+    `- **Objetos distintos observados:** ${unicos.size}`,
+    `- **Progreso Messier:** ${messierUnicos.size} / 110`,
+    '',
+  ];
+
+  if (registros.length === 0) {
+    lineas.push('_Aún no hay observaciones registradas en el cuaderno._', '');
+    return lineas.join('\n');
+  }
+
+  lineas.push(
+    '## Bitácora de observaciones',
+    '',
+    '| Fecha y hora (IANA) | Astro | Categoría | Observatorio | Bortle | Seeing | Equipo | Notas |',
+    '| --- | --- | --- | --- | ---: | ---: | --- | --- |'
+  );
+
+  for (const registro of registros) {
+    const fechaFormateada = formatearFechaHoraRegistroIANA(
+      registro.fechaIso,
+      registro.timezone,
+      registro.latitud,
+      registro.longitud
+    );
+    const categoria = ETIQUETA_CATEGORIA_CUADERNO[registro.categoriaAstro];
+    const observatorio = `${registro.observatorioNombre} (${registro.latitud.toFixed(2)}°, ${registro.longitud.toFixed(2)}°)`;
+    const seeingTexto = `${registro.seeing}/5`;
+    const equipo =
+      registro.equipoUsado && registro.equipoUsado.trim().length > 0
+        ? registro.equipoUsado
+        : '—';
+    const notas = registro.notas.trim().length > 0 ? registro.notas : '—';
+
+    lineas.push(
+      `| ${escaparCeldaMarkdown(fechaFormateada)} | ${escaparCeldaMarkdown(registro.nombreAstro)} | ${categoria} | ${escaparCeldaMarkdown(observatorio)} | ${Math.round(registro.bortle)} | ${seeingTexto} | ${escaparCeldaMarkdown(equipo)} | ${escaparCeldaMarkdown(notas)} |`
+    );
+  }
+
+  lineas.push('');
+  return lineas.join('\n');
+}
+
+/**
+ * Descarga el Cuaderno de Campo Astronómico como archivo Markdown (.md),
+ * difiriendo la revocación de `URL.revokeObjectURL` 1500 ms para WebView/Capacitor.
+ */
+export function exportarCuadernoMarkdown(
+  registros: readonly RegistroObservacion[]
+): void {
+  const contenido = generarMarkdownCuaderno(registros);
+  const blob = new Blob([contenido], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+
+  const registroReciente = registros[0];
+  const sufijoFecha = registroReciente
+    ? registroReciente.claveDiaCivil
+    : obtenerClaveDiaCivil(new Date(), 'UTC');
+
+  let descargaDisparada = false;
+  try {
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = `cuaderno-campo-astronomico-${sufijoFecha}.md`;
+    enlace.rel = 'noopener';
+    document.body.appendChild(enlace);
+    enlace.click();
+    document.body.removeChild(enlace);
+    descargaDisparada = true;
+  } finally {
+    if (descargaDisparada) {
+      const revocar = () => {
+        URL.revokeObjectURL(url);
+      };
+      if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
+        window.setTimeout(revocar, 1500);
+      } else {
+        globalThis.setTimeout(revocar, 1500);
+      }
+    } else {
+      URL.revokeObjectURL(url);
+    }
   }
 }
