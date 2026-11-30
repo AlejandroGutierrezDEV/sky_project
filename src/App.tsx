@@ -6,6 +6,7 @@ import { BarraFiltrosCatalogo } from './components/BarraFiltrosCatalogo';
 import { BuscadorAstrosCombobox } from './components/BuscadorAstrosCombobox';
 import { CelestialDetailSheet } from './components/CelestialDetailSheet';
 import { Compass3DModal } from './components/Compass3DModal';
+import { ContadorMeteorosModal } from './components/ContadorMeteorosModal';
 import { CuadernoObservacionModal } from './components/CuadernoObservacionModal';
 import { EventsPanel } from './components/EventsPanel';
 import { Navbar } from './components/Navbar';
@@ -23,6 +24,7 @@ import { WeatherAlertsPanel } from './components/weather/WeatherAlertsPanel';
 import { WeatherPanel } from './components/WeatherPanel';
 import { TodayHighlightsWidget } from './components/widgets/TodayHighlightsWidget';
 import { useObservatorio } from './context/ObservatoryContext';
+import { useContadorMeteoros } from './hooks/useContadorMeteoros';
 import { useCuadernoObservacion } from './hooks/useCuadernoObservacion';
 import type { TemaVisual } from './types/astronomy';
 
@@ -77,6 +79,8 @@ export function App() {
     cuadernoAbierto,
     abrirCuaderno,
     abrirCuadernoDesdeFicha,
+    contadorMeteorosAbierto,
+    abrirContadorMeteoros,
     irASimuladorTelescopio,
     pantallaActiva,
     pantallaActivaSoportada,
@@ -121,6 +125,8 @@ export function App() {
   } = useObservatorio();
 
   const { registros: registrosCuaderno, estaObservado } = useCuadernoObservacion();
+  const { activo: sesionMeteorosActiva, totalAvistamientos: totalMeteorosSesion } =
+    useContadorMeteoros();
   const [editandoUbicacion, setEditandoUbicacion] = useState(false);
   const mapaContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -157,6 +163,9 @@ export function App() {
           totalObjetivosSesion={totalObjetivosSesion}
           onAbrirCuaderno={abrirCuaderno}
           totalRegistrosCuaderno={registrosCuaderno.length}
+          onAbrirContadorMeteoros={() => abrirContadorMeteoros()}
+          sesionMeteorosActiva={sesionMeteorosActiva}
+          totalMeteorosSesion={totalMeteorosSesion}
           ubicacion={ubicacion}
           panelUbicacionAbierto={editandoUbicacion}
           onAlternarUbicacion={() => setEditandoUbicacion((prev) => !prev)}
@@ -289,6 +298,7 @@ export function App() {
                       establecerFecha(fechaEvento);
                       desplazarAlMapa();
                     }}
+                    onContarMeteoros={(lluviaId) => abrirContadorMeteoros(lluviaId)}
                   />
 
                   <SimuladorTelescopio
@@ -369,6 +379,7 @@ export function App() {
         {brujulaAbierta && <Compass3DModal />}
         {planificadorAbierto && <PlanificadorSesionModal />}
         {cuadernoAbierto && <CuadernoObservacionModal />}
+        {contadorMeteorosAbierto && <ContadorMeteorosModal />}
       </div>
 
       <HojaImpresionSesion />

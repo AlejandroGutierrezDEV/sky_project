@@ -12,6 +12,7 @@ interface EventsPanelProps {
   claseTarjeta: string;
   timezone?: string;
   onSeleccionarFecha: (fecha: Date) => void;
+  onContarMeteoros?: (lluviaId?: string) => void;
 }
 
 function formatearBadgeDias(dias: number): string {
@@ -39,6 +40,7 @@ export function EventsPanel({
   claseTarjeta,
   timezone = ZONA_HORARIA_POR_DEFECTO,
   onSeleccionarFecha,
+  onContarMeteoros,
 }: Readonly<EventsPanelProps>) {
   const headingId = useId();
   return (
@@ -95,14 +97,32 @@ export function EventsPanel({
                 <span>
                   {fechaTexto} · {ev.resumen}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => onSeleccionarFecha(ev.fechaPico)}
-                  aria-label={`Ver ${ev.titulo} en el mapa celeste`}
-                  className="inline-flex items-center gap-1 min-h-11 sm:min-h-9 px-3 sm:px-2.5 py-1 rounded-lg border border-current/25 hover:bg-current/10 no-underline hover:opacity-100 cursor-pointer font-sans font-medium transition-colors"
-                >
-                  Ver en mapa <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {ev.tipo === 'lluvia' && onContarMeteoros && (
+                    <button
+                      type="button"
+                      onClick={() => onContarMeteoros(ev.lluviaId)}
+                      aria-label={`Contar meteoros de ${ev.titulo}`}
+                      className={`inline-flex items-center gap-1 min-h-11 sm:min-h-9 px-3 sm:px-2.5 py-1 rounded-lg border cursor-pointer font-sans font-medium transition-colors ${
+                        tema === 'rojo'
+                          ? 'border-red-600 bg-red-950/60 text-red-400 hover:bg-red-950'
+                          : tema === 'claro'
+                            ? 'border-sky-700/40 bg-sky-50 text-sky-900 hover:bg-sky-100'
+                            : 'border-cyan-400/40 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20'
+                      }`}
+                    >
+                      <Sparkles className="w-3 h-3" aria-hidden="true" /> Contar meteoros
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onSeleccionarFecha(ev.fechaPico)}
+                    aria-label={`Ver ${ev.titulo} en el mapa celeste`}
+                    className="inline-flex items-center gap-1 min-h-11 sm:min-h-9 px-3 sm:px-2.5 py-1 rounded-lg border border-current/25 hover:bg-current/10 no-underline hover:opacity-100 cursor-pointer font-sans font-medium transition-colors"
+                  >
+                    Ver en mapa <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
               <p className="text-[11px] opacity-65">{ev.detalle}</p>
             </div>

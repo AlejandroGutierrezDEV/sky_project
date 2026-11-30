@@ -243,6 +243,7 @@ export interface EventoCeleste {
   id: string;
   titulo: string;
   tipo: 'lluvia' | 'eclipse';
+  lluviaId?: string;
   fechaPico: Date;
   diasRestantes: number;
   resumen: string;
@@ -250,12 +251,30 @@ export interface EventoCeleste {
 }
 
 export interface LluviaAnual {
+  readonly id: string;
+  readonly nombre: string;
+  readonly mesPico: number; // 1-12
+  readonly diaPico: number;
+  readonly thz: number; // Meteoros por hora en condiciones ideales
+  readonly radiante: string;
+  readonly raRadiante: number; // Ascensión Recta J2000 (horas, 0 a 24)
+  readonly decRadiante: number; // Declinación J2000 (grados, -90 a +90)
+}
+
+export type CategoriaMeteoro = 'esporadico' | 'lluvia_activa' | 'bolido';
+
+export interface AvistamientoMeteoro {
   id: string;
-  nombre: string;
-  mesPico: number; // 1-12
-  diaPico: number;
-  thz: number; // Meteoros por hora en condiciones ideales
-  radiante: string;
+  instanteIso: string;
+  categoria: CategoriaMeteoro;
+  lluviaId?: string;
+}
+
+export interface ResultadoTasaHorariaReal {
+  zhrNominal: number;
+  tasaEstimadaHora: number; // Ajustada por altitud del radiante, magnitud límite visible (Bortle + Luna) y nubosidad
+  altitudRadianteGrados: number;
+  factorVisibilidad: number; // 0 a 1
 }
 
 export type FaseCrepusculo =
