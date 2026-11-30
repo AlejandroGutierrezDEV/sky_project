@@ -33,6 +33,7 @@ import type {
   TemaVisual,
   TipoObjetoMessier,
 } from '../types/astronomy';
+import { useObservatorio } from '../context/ObservatoryContext';
 import { obtenerEstrellasDeConstelacion } from '../data/celestialDetails';
 import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
 import type { EntradaObjetivoSesion } from '../hooks/usePlanificadorSesion';
@@ -1135,37 +1136,59 @@ function dibujarReticulaSeleccion(
   ctx.restore();
 }
 
-export function SkyMap({
-  cuerpos,
-  estrellas,
-  messier,
-  constelaciones,
-  estrellasCompletas,
-  messierCompletos,
-  constelacionesCompletas,
-  tema,
-  modoMapa,
-  onCambiarModoMapa,
-  mostrarConstelaciones,
-  mostrarEstrellas,
-  mostrarMessier,
-  soloPorEncimaHorizonte = true,
-  astroSeleccionado,
-  focusedBodyId = null,
-  focusedBodyName,
-  isSheetOpen = false,
-  onToggleSheet,
-  onClearFocus,
-  trayectoria,
-  onSeleccionarAstro,
-  contadorFoco = 0,
-  magnitudLimiteVisible,
-  bortle,
-  instrumentoActivo = 'Todos',
-  objetivoDetalleSeleccionado = null,
-  esObjetivoEnSesion = false,
-  onToggleObjetivo,
-}: Readonly<SkyMapProps>) {
+export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
+  const obs = useObservatorio();
+  const cuerpos = props.cuerpos ?? obs.cuerpos;
+  const estrellas = props.estrellas ?? obs.estrellas;
+  const messier = props.messier ?? obs.messier;
+  const constelaciones = props.constelaciones ?? obs.constelaciones;
+  const estrellasCompletas = props.estrellasCompletas ?? obs.estrellasCompletas;
+  const messierCompletos = props.messierCompletos ?? obs.messierCompletos;
+  const constelacionesCompletas =
+    props.constelacionesCompletas ?? obs.constelacionesCompletas;
+  const tema = props.tema ?? obs.tema;
+  const modoMapa = props.modoMapa ?? obs.preferencias.modoMapa;
+  const onCambiarModoMapa = props.onCambiarModoMapa ?? obs.setModoMapa;
+  const mostrarConstelaciones =
+    props.mostrarConstelaciones ?? obs.preferencias.capas.constelaciones;
+  const mostrarEstrellas = props.mostrarEstrellas ?? obs.preferencias.capas.estrellas;
+  const mostrarMessier = props.mostrarMessier ?? obs.preferencias.capas.messier;
+  const soloPorEncimaHorizonte =
+    props.soloPorEncimaHorizonte ?? obs.filtrosCatalogo.soloPorEncimaHorizonte;
+  const astroSeleccionado =
+    props.astroSeleccionado !== undefined ? props.astroSeleccionado : obs.astroSeleccionado;
+  const focusedBodyId =
+    props.focusedBodyId !== undefined
+      ? props.focusedBodyId
+      : obs.isFocusActive
+        ? obs.astroSeleccionadoId
+        : null;
+  const focusedBodyName =
+    props.focusedBodyName ?? obs.sheetData?.name ?? obs.contextoSeleccionado.fallbackName;
+  const isSheetOpen = props.isSheetOpen ?? obs.isSheetOpen;
+  const onToggleSheet = props.onToggleSheet ?? obs.toggleSheet;
+  const onClearFocus = props.onClearFocus ?? obs.clearFocus;
+  const trayectoria = props.trayectoria ?? obs.trayectoriaAstro;
+  const onSeleccionarAstro =
+    props.onSeleccionarAstro ??
+    ((astro: AstroSeleccionado | null) => {
+      obs.seleccionarAstro(astro ? astro.id : null);
+    });
+  const contadorFoco = props.contadorFoco ?? obs.contadorFoco;
+  const magnitudLimiteVisible = props.magnitudLimiteVisible ?? obs.magnitudLimiteEfectiva;
+  const bortle = props.bortle ?? obs.bortleActual;
+  const instrumentoActivo = props.instrumentoActivo ?? obs.filtrosCatalogo.instrumento;
+  const objetivoDetalleSeleccionado =
+    props.objetivoDetalleSeleccionado !== undefined
+      ? props.objetivoDetalleSeleccionado
+      : obs.objetivoDetalleSeleccionado;
+  const esObjetivoEnSesion =
+    props.esObjetivoEnSesion ??
+    (objetivoDetalleSeleccionado
+      ? obs.idsEnSesion.has(objetivoDetalleSeleccionado.id)
+      : false);
+  const onToggleObjetivo = props.onToggleObjetivo ?? obs.toggleObjetivo;
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const escenaBaseRef = useRef<CacheEscenaCanvas | null>(null);
   const [camara, setCamara] = useState<Camara3D>(CAMARA_INICIAL);

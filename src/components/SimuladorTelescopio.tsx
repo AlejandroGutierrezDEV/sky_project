@@ -1,5 +1,6 @@
 import { memo, useEffect, useId, useMemo, useState } from 'react';
 import { AlertTriangle, Eye, RotateCcw, Telescope } from 'lucide-react';
+import { useObservatorio } from '../context/ObservatoryContext';
 import {
   CONFIGURACION_TELESCOPIO_POR_DEFECTO,
   MULTIPLICADORES_BARLOW,
@@ -25,13 +26,19 @@ import {
 } from '../utils/astronomia/opticaTelescopio';
 
 export interface SimuladorTelescopioProps {
-  tema: TemaVisual;
-  claseTarjeta: string;
-  astroSeleccionado: AstroSeleccionado | null;
-  cuerpos: readonly CuerpoCeleste[];
+  tema?: TemaVisual;
+  claseTarjeta?: string;
+  astroSeleccionado?: AstroSeleccionado | null;
+  cuerpos?: readonly CuerpoCeleste[];
   magnitudLimiteCielo?: number;
   idSeccion?: string;
 }
+
+const CLASES_TARJETA_RESPALDO: Record<TemaVisual, string> = {
+  oscuro: 'hud-esquinas hud-oscuro bg-slate-900/55 backdrop-blur-md border-cyan-400/15',
+  claro: 'hud-esquinas hud-claro bg-slate-50/92 backdrop-blur-md border-slate-300 shadow-md shadow-slate-900/8',
+  rojo: 'hud-esquinas hud-rojo bg-black/90 border-red-900/70',
+};
 
 interface CamposTextoOptica {
   aperturaMm: string;
@@ -527,13 +534,21 @@ function renderizarAstroVectorial(
 }
 
 export const SimuladorTelescopio = memo(function SimuladorTelescopio({
-  tema,
-  claseTarjeta,
-  astroSeleccionado,
-  cuerpos,
-  magnitudLimiteCielo,
+  tema: temaProp,
+  claseTarjeta: claseTarjetaProp,
+  astroSeleccionado: astroProp,
+  cuerpos: cuerposProp,
+  magnitudLimiteCielo: magnitudProp,
   idSeccion,
 }: Readonly<SimuladorTelescopioProps>) {
+  const obs = useObservatorio();
+  const tema = temaProp ?? obs.tema;
+  const claseTarjeta = claseTarjetaProp ?? CLASES_TARJETA_RESPALDO[tema];
+  const astroSeleccionado =
+    astroProp !== undefined ? astroProp : obs.astroSeleccionado;
+  const cuerpos = cuerposProp ?? obs.cuerpos;
+  const magnitudLimiteCielo =
+    magnitudProp ?? obs.calidadCielo.magnitudLimiteVisible;
   const tituloId = useId();
   const presetSelectId = useId();
   const aperturaId = useId();

@@ -22,6 +22,7 @@ import {
   esObjetivoSeleccionadoSobreHorizonte,
   useCompassFilter,
 } from '../hooks/useCompassFilter';
+import { useObservatorio } from '../context/ObservatoryContext';
 import { usePantallaActiva } from '../hooks/usePantallaActiva';
 import {
   crearEstadoHapticaInicial,
@@ -32,14 +33,14 @@ import {
 import { CompassFilter } from './CompassFilter';
 
 interface Compass3DModalProps {
-  tema: TemaVisual;
-  cuerpos: CuerpoCeleste[];
-  ubicacion: Pick<Ubicacion, 'latitud' | 'longitud'>;
+  tema?: TemaVisual;
+  cuerpos?: CuerpoCeleste[];
+  ubicacion?: Pick<Ubicacion, 'latitud' | 'longitud'>;
   fecha?: Date;
   objetivoSeleccionado?: ObjetivoBrujula | null;
   cargandoCuerpos?: boolean;
   errorCuerpos?: string | null;
-  onCerrar: () => void;
+  onCerrar?: () => void;
 }
 
 /* ── Utilidades angulares ─────────────────────────────────────────── */
@@ -49,7 +50,6 @@ function normalizarAngulo(angulo: number): number {
 }
 
 /** Convierte rumbo magnético a acimut geográfico verdadero aplicando la declinación local. */
-// eslint-disable-next-line react-refresh/only-export-components
 export function aplicarDeclinacionMagnetica(
   rumboMagnetico: number,
   declinacionGrados: number
@@ -103,7 +103,6 @@ function obtenerAnguloPantalla(): number {
  * de la cámara trasera (0, 0, -1) al marco terrestre ENU (Este-Norte-Arriba),
  * compensando la rotación de pantalla (0°, 90°, 180°, 270°).
  */
-// eslint-disable-next-line react-refresh/only-export-components
 export function calcularOrientacionDesdeSensores(
   alpha: number,
   beta: number,
@@ -326,15 +325,23 @@ const SELECTOR_ENFOCABLES =
   'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function Compass3DModal({
-  tema,
-  cuerpos,
-  ubicacion,
-  fecha,
-  objetivoSeleccionado = null,
+  tema: temaProp,
+  cuerpos: cuerposProp,
+  ubicacion: ubicacionProp,
+  fecha: fechaProp,
+  objetivoSeleccionado: objetivoProp,
   cargandoCuerpos = false,
   errorCuerpos = null,
-  onCerrar,
-}: Compass3DModalProps) {
+  onCerrar: onCerrarProp,
+}: Compass3DModalProps = {}) {
+  const obs = useObservatorio();
+  const tema = temaProp ?? obs.tema;
+  const cuerpos = cuerposProp ?? obs.cuerpos;
+  const ubicacion = ubicacionProp ?? obs.ubicacion;
+  const fecha = fechaProp ?? obs.fechaMediodiaCivil;
+  const objetivoSeleccionado =
+    objetivoProp !== undefined ? objetivoProp : obs.objetivoBrujula;
+  const onCerrar = onCerrarProp ?? obs.cerrarBrujula;
   const paleta = PALETAS[tema];
   const idTitulo = useId();
   const idDescripcion = useId();

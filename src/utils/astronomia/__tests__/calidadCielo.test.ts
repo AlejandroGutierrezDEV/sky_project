@@ -7,7 +7,7 @@ import {
   esEscalaBortleValida,
   normalizarEscalaBortle,
 } from '../calidadCielo';
-import { parsearFavoritosGuardados } from '../../../App';
+import { parsearFavoritosGuardados } from '../../../hooks/useFavoritosUbicacion';
 
 describe('Calidad del cielo (Bortle + Luna + nubosidad)', () => {
   it('mapea EscalaBortle (1–9) de forma monótona decreciente entre 7.6 y 4.0', () => {

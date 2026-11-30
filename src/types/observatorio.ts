@@ -1,0 +1,160 @@
+import type { EntradaObjetivoSesion } from '../hooks/usePlanificadorSesion';
+import type { LiveEphemerisSnapshot, SheetLoadStatus, CelestialTechnicalSheet } from './celestialDetails';
+import type { WeatherAlertCoordinates } from './weatherAlerts';
+import type {
+  AstroSeleccionado,
+  CalidadCieloCalculada,
+  CapasMapa,
+  CondicionesMeteo,
+  ConstelacionCalculada,
+  CuerpoCeleste,
+  DailyHighlightItem,
+  DatosLunares,
+  EfemeridesTransito,
+  EscalaBortle,
+  EstadoCieloSolar,
+  EstrellaCalculada,
+  EventoCeleste,
+  FiltrosCatalogo,
+  GeoCoordinates,
+  LunarData,
+  MessierCalculado,
+  MetadatosExportacionSesion,
+  ModoMapa,
+  ObjetivoBrujula,
+  ObjetivoPlanificado,
+  PreferenciasVisualizacion,
+  PuntoTrayectoria,
+  TemaVisual,
+  Ubicacion,
+  UbicacionFavorita,
+  VistaActiva,
+} from './astronomy';
+
+export interface EstadoObservatorio {
+  ubicacion: Ubicacion;
+  actualizarUbicacion: (nueva: Ubicacion) => void;
+  fechaSeleccionada: Date;
+  establecerFecha: (nuevaFecha: Date) => void;
+  timeLapseActivo: boolean;
+  alternarTimeLapse: () => void;
+  tema: TemaVisual;
+  cambiarTema: (nuevoTema: TemaVisual) => void;
+  astroSeleccionadoId: string | null;
+  seleccionarAstro: (id: string | null) => void;
+  claveDiaCivil: string; // Formato YYYY-MM-DD calculado explícitamente en ubicacion.timezone (IANA)
+}
+
+export interface ResultadoBuscadorAstros {
+  id: string;
+  nombre: string;
+  categoria: 'planeta' | 'estrella' | 'messier' | 'constelacion';
+  magnitud?: number;
+  subtitulo: string;
+}
+
+export interface ItemResultadoBuscadorAstros extends ResultadoBuscadorAstros {
+  altitud: number;
+  sobreHorizonte: boolean;
+}
+
+export type VelocidadTimeLapse = 15 | 60;
+
+export interface ContextoSeleccionadoDetalle {
+  astro: AstroSeleccionado | null;
+  ephemeris: LiveEphemerisSnapshot | null;
+  fallbackName: string;
+  fallbackSubtitle: string;
+}
+
+export interface ValorContextoObservatorio extends EstadoObservatorio {
+  coordinates: GeoCoordinates;
+  coordenadasEstables: Ubicacion;
+  coordenadasAvisosMeteo: WeatherAlertCoordinates;
+  bortleActual: EscalaBortle;
+  fechaInicioDiaCivil: Date;
+  fechaMediodiaCivil: Date;
+  velocidadTimeLapse: VelocidadTimeLapse;
+  cambiarVelocidadTimeLapse: (velocidad: VelocidadTimeLapse) => void;
+  ajustarTiempoRapido: (modo: 'ahora' | 'noche' | 'mas1h') => void;
+  vistaActiva: VistaActiva;
+  cambiarVista: (vista: VistaActiva) => void;
+  brujulaAbierta: boolean;
+  abrirBrujula: () => void;
+  cerrarBrujula: () => void;
+  apuntarEnBrujulaDesdeFicha: () => void;
+  planificadorAbierto: boolean;
+  abrirPlanificador: () => void;
+  cerrarPlanificador: () => void;
+  irASimuladorTelescopio: () => void;
+  pantallaActiva: boolean;
+  pantallaActivaSoportada: boolean;
+  errorPantallaActiva: string | null;
+  alternarPantallaActiva: () => Promise<void>;
+  cargandoGPS: boolean;
+  errorGPS: string | null;
+  detectarGPS: (onUbicacionResuelta?: (nueva: Ubicacion) => void) => void;
+  limpiarErrorGPS: () => void;
+  avisoBortleGPS: string | null;
+  cerrarAvisoBortleGPS: () => void;
+  avisoReset: string | null;
+  limpiarAvisosUbicacion: () => void;
+  restablecerDatosObservatorio: () => Ubicacion;
+  favoritos: UbicacionFavorita[];
+  avisoFavorito: string | null;
+  guardarFavorito: (candidata: Ubicacion | null) => boolean;
+  eliminarFavorito: (id: string) => void;
+  seleccionarFavorito: (favoritoOId: UbicacionFavorita | string) => Ubicacion | null;
+  restablecerFavoritos: () => void;
+  preferencias: PreferenciasVisualizacion;
+  toggleCapa: (capa: keyof CapasMapa, valor?: boolean) => void;
+  setModoMapa: (modo: ModoMapa) => void;
+  filtrosCatalogo: FiltrosCatalogo;
+  actualizarFiltrosCatalogo: (actualizacion: Partial<FiltrosCatalogo>) => void;
+  resetearFiltrosCatalogo: () => void;
+  estadoSolar: EstadoCieloSolar | null;
+  cuerpos: CuerpoCeleste[];
+  lunarData: LunarData | null;
+  datosLunares: DatosLunares;
+  calidadCielo: CalidadCieloCalculada;
+  meteo: CondicionesMeteo | null;
+  avisoMeteo: string | null;
+  cargandoMeteo: boolean;
+  destacadosHoy: DailyHighlightItem[];
+  cargandoDestacados: boolean;
+  errorDestacados: string | null;
+  destacadosActualizadosEn: Date | null;
+  recargarDestacados: () => void;
+  estrellas: EstrellaCalculada[];
+  messier: MessierCalculado[];
+  constelaciones: ConstelacionCalculada[];
+  estrellasCompletas: EstrellaCalculada[];
+  messierCompletos: MessierCalculado[];
+  constelacionesCompletas: ConstelacionCalculada[];
+  magnitudLimiteEfectiva: number;
+  totalMessierSobreHorizonte: number;
+  astroSeleccionado: AstroSeleccionado | null;
+  contextoSeleccionado: ContextoSeleccionadoDetalle;
+  contadorFoco: number;
+  isFocusActive: boolean;
+  isSheetOpen: boolean;
+  sheetStatus: SheetLoadStatus;
+  sheetData: CelestialTechnicalSheet | null;
+  errorMessage: string | null;
+  toggleSheet: (open?: boolean) => void;
+  clearFocus: () => void;
+  trayectoriaAstro: PuntoTrayectoria[];
+  transitoSeleccionado: EfemeridesTransito | null;
+  eventos: EventoCeleste[];
+  objetivoBrujula: ObjetivoBrujula | null;
+  objetivoDetalleSeleccionado: EntradaObjetivoSesion | null;
+  objetivosPlanificados: ObjetivoPlanificado[];
+  idsEnSesion: ReadonlySet<string>;
+  totalObjetivosSesion: number;
+  metadatosSesion: MetadatosExportacionSesion;
+  toggleObjetivo: (objetivo: EntradaObjetivoSesion | ObjetivoPlanificado) => void;
+  marcarObservado: (id: string) => void;
+  actualizarNota: (id: string, texto: string) => void;
+  limpiarSesion: () => void;
+  localizarObjetivoEnMapa: (objetivo: ObjetivoPlanificado) => void;
+}
