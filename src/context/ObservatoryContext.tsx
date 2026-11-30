@@ -143,6 +143,8 @@ export function ObservatoryProvider({
   const [brujulaAbierta, setBrujulaAbierta] = useState(false);
   const [planificadorAbierto, setPlanificadorAbierto] = useState(false);
   const [cuadernoAbierto, setCuadernoAbierto] = useState(false);
+  const [contadorMeteorosAbierto, setContadorMeteorosAbierto] = useState(false);
+  const [lluviaPreseleccionadaId, setLluviaPreseleccionadaId] = useState<string | null>(null);
   const [filtrosCatalogo, setFiltrosCatalogo] = useState<FiltrosCatalogo>(
     FILTROS_CATALOGO_POR_DEFECTO
   );
@@ -306,7 +308,8 @@ export function ObservatoryProvider({
     toggleSheet,
     clearFocus,
   } = useCelestialFocus({
-    disableEscapeKey: brujulaAbierta || planificadorAbierto || cuadernoAbierto,
+    disableEscapeKey:
+      brujulaAbierta || planificadorAbierto || cuadernoAbierto || contadorMeteorosAbierto,
   });
 
   const seleccionarAstro = useCallback(
@@ -749,6 +752,15 @@ export function ObservatoryProvider({
     setCuadernoAbierto(true);
   }, [toggleSheet]);
 
+  const abrirContadorMeteoros = useCallback((lluviaId?: string) => {
+    setLluviaPreseleccionadaId(lluviaId ?? null);
+    setContadorMeteorosAbierto(true);
+  }, []);
+
+  const cerrarContadorMeteoros = useCallback(() => {
+    setContadorMeteorosAbierto(false);
+  }, []);
+
   const irASimuladorTelescopio = useCallback(() => {
     toggleSheet(false);
     setVistaActiva('observatorio');
@@ -845,6 +857,10 @@ export function ObservatoryProvider({
       abrirCuaderno,
       cerrarCuaderno,
       abrirCuadernoDesdeFicha,
+      contadorMeteorosAbierto,
+      lluviaPreseleccionadaId,
+      abrirContadorMeteoros,
+      cerrarContadorMeteoros,
       irASimuladorTelescopio,
       pantallaActiva,
       pantallaActivaSoportada,
@@ -951,6 +967,10 @@ export function ObservatoryProvider({
       abrirCuaderno,
       cerrarCuaderno,
       abrirCuadernoDesdeFicha,
+      contadorMeteorosAbierto,
+      lluviaPreseleccionadaId,
+      abrirContadorMeteoros,
+      cerrarContadorMeteoros,
       irASimuladorTelescopio,
       pantallaActiva,
       pantallaActivaSoportada,

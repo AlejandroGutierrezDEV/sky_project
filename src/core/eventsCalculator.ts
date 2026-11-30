@@ -52,6 +52,7 @@ function obtenerProximasLluvias(fechaBase: Date, timezone: string): EventoCelest
       id: `lluvia-${lluvia.id}-${anioPico}`,
       titulo: lluvia.nombre,
       tipo: 'lluvia' as const,
+      lluviaId: lluvia.id,
       fechaPico,
       diasRestantes: calcularDiasRestantesEnZona(fechaBase, fechaPico, timezone),
       resumen: `Máximo ~${lluvia.thz} meteoros/h`,

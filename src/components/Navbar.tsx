@@ -12,6 +12,9 @@ interface NavbarProps {
   totalObjetivosSesion: number;
   onAbrirCuaderno?: () => void;
   totalRegistrosCuaderno?: number;
+  onAbrirContadorMeteoros?: () => void;
+  sesionMeteorosActiva?: boolean;
+  totalMeteorosSesion?: number;
   ubicacion: Ubicacion;
   panelUbicacionAbierto: boolean;
   onAlternarUbicacion: () => void;
@@ -126,6 +129,9 @@ export function Navbar({
   totalObjetivosSesion,
   onAbrirCuaderno,
   totalRegistrosCuaderno = 0,
+  onAbrirContadorMeteoros,
+  sesionMeteorosActiva = false,
+  totalMeteorosSesion = 0,
   ubicacion,
   panelUbicacionAbierto,
   onAlternarUbicacion,
@@ -169,6 +175,11 @@ export function Navbar({
   const abrirCuaderno = () => {
     setMenuAbierto(false);
     onAbrirCuaderno?.();
+  };
+
+  const abrirContadorMeteoros = () => {
+    setMenuAbierto(false);
+    onAbrirContadorMeteoros?.();
   };
 
   const selectorTema = (compacto: boolean) => (
@@ -336,6 +347,50 @@ export function Navbar({
               {totalRegistrosCuaderno > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full bg-current/15 font-mono text-[10px] leading-none">
                   {totalRegistrosCuaderno}
+                </span>
+              )}
+            </button>
+          )}
+
+          {/* Acceso directo al Contador de Meteoros en Vivo */}
+          {onAbrirContadorMeteoros && (
+            <button
+              type="button"
+              onClick={abrirContadorMeteoros}
+              aria-haspopup="dialog"
+              aria-label={
+                sesionMeteorosActiva
+                  ? `Abrir contador de meteoros (sesión activa, ${totalMeteorosSesion} registrados)`
+                  : 'Abrir contador de meteoros en vivo'
+              }
+              title="Abrir el Contador de Meteoros y temporizador de adaptación ocular"
+              className={`relative flex items-center gap-1.5 px-2.5 sm:px-3 min-h-11 md:min-h-9 rounded-full border text-xs font-semibold cursor-pointer transition-colors ${obtenerClaseBotonBrujula(
+                tema
+              )}`}
+            >
+              <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="font-display hidden sm:inline">Meteoros</span>
+              {sesionMeteorosActiva && (
+                <span
+                  aria-hidden="true"
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-mono text-[10px] leading-none ${
+                    tema === 'rojo'
+                      ? 'bg-red-900/80 text-red-300 border border-red-600'
+                      : tema === 'claro'
+                        ? 'bg-amber-100 text-amber-900 border border-amber-400'
+                        : 'bg-amber-400/20 text-amber-200 border border-amber-400/50'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      tema === 'rojo'
+                        ? 'bg-red-500'
+                        : tema === 'claro'
+                          ? 'bg-amber-600'
+                          : 'bg-amber-400'
+                    }`}
+                  />
+                  {totalMeteorosSesion}
                 </span>
               )}
             </button>

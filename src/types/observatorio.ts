@@ -90,6 +90,10 @@ export interface ValorContextoObservatorio extends EstadoObservatorio {
   abrirCuaderno: () => void;
   cerrarCuaderno: () => void;
   abrirCuadernoDesdeFicha: () => void;
+  contadorMeteorosAbierto: boolean;
+  lluviaPreseleccionadaId: string | null;
+  abrirContadorMeteoros: (lluviaId?: string) => void;
+  cerrarContadorMeteoros: () => void;
   irASimuladorTelescopio: () => void;
   pantallaActiva: boolean;
   pantallaActivaSoportada: boolean;
