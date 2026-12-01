@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import {
   ArrowLeft,
   BookOpen,
+  BookText,
   ClipboardList,
   Cloud,
   Compass,
@@ -9,6 +10,7 @@ import {
   Eye,
   FileDown,
   Filter,
+  Flame,
   Layers,
   Map as IconoMapa,
   Moon,
@@ -16,7 +18,9 @@ import {
   Sparkles,
   Sunset,
   Telescope,
+  Timer,
   Wind,
+  Zap,
 } from 'lucide-react';
 import type { TemaVisual } from '../types/astronomy';
 
@@ -407,7 +411,8 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
         <p className="mt-3 max-w-3xl text-sm md:text-base opacity-80 leading-relaxed">
           Manual práctico para exprimir todas las herramientas de SkyProject sin conexión: lectura de
           coordenadas horizontales, escala Bortle e impacto lunar, catálogos completos por instrumento,
-          Brújula 3D con modelo magnético WMM2025, planificador exportable y avisos meteorológicos a 48 h.
+          Brújula 3D con modelo magnético WMM2025, planificador exportable, cuaderno de campo, contador
+          de meteoros en vivo y avisos meteorológicos a 48 h.
         </p>
         <nav aria-label="Índice de la guía" className="mt-5 flex flex-wrap gap-2 text-xs">
           {[
@@ -418,6 +423,8 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             { href: '#guia-catalogos', texto: 'Catálogos y filtros' },
             { href: '#guia-planificador', texto: 'Planificador y Carta' },
             { href: '#guia-campo', texto: 'Brújula 3D y campo' },
+            { href: '#guia-cuaderno', texto: 'Cuaderno de campo' },
+            { href: '#guia-meteoros', texto: 'Contador de meteoros' },
           ].map(({ href, texto }) => (
             <a
               key={href}
@@ -774,6 +781,108 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             Consejo de campo: aleja el móvil de monturas metálicas o baterías y traza un «8» en el
             aire para calibrar el magnetómetro si las lecturas de la Brújula 3D oscilan.
           </p>
+        </SeccionGuia>
+
+        {/* 8 · Cuaderno de Campo Astronómico */}
+        <SeccionGuia
+          id="guia-cuaderno"
+          numero="08"
+          titulo="Cuaderno de Campo Astronómico"
+          Icono={BookText}
+          claseTarjeta={claseTarjeta}
+          claseAcento={paleta.claseAcento}
+        >
+          <p>
+            Lleva tu bitácora de observación <strong>100 % offline</strong> sin perder el contexto
+            de cada noche: cada entrada guarda automáticamente tu observatorio, coordenadas, escala
+            Bortle y fecha en la zona horaria IANA activa.
+          </p>
+          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <Dato etiqueta="Progreso Messier" valor="0–110 / 110" />
+            <Dato etiqueta="Valoración seeing" valor="Escala 1–5" />
+            <Dato etiqueta="Exportación" valor="Markdown (.md)" />
+          </dl>
+          <ul className="space-y-2.5">
+            <li className="flex gap-2.5">
+              <BookText className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Registro rápido desde fichas o barra superior:</strong> pulsa{' '}
+                <em>«Registrar en cuaderno»</em> dentro de la ficha de cualquier planeta, estrella,
+                constelación, Luna u objeto Messier, o abre el <em>Cuaderno</em> desde la barra
+                superior para añadir entradas manuales y consultar tu historial.
+              </span>
+            </li>
+            <li className="flex gap-2.5">
+              <Telescope className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Seeing y equipo óptico:</strong> valora la estabilidad atmosférica (del{' '}
+                <span className="font-mono">1</span> muy turbulento al{' '}
+                <span className="font-mono">5</span> excelente) y documenta el equipo usado
+                (telescopio, ocular, prismáticos u ojo desnudo) junto con tus notas visuales.
+              </span>
+            </li>
+            <li className="flex gap-2.5">
+              <FileDown className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Progreso Messier y exportación (.md):</strong> el cuaderno contabiliza
+                automáticamente cuántos de los <span className="font-mono">110</span> objetos
+                Messier distintos has observado y permite exportar toda la bitácora en un archivo{' '}
+                <strong>Markdown (.md)</strong> listo para archivar o compartir.
+              </span>
+            </li>
+          </ul>
+        </SeccionGuia>
+
+        {/* 9 · Contador de Meteoros en Vivo y Adaptación Ocular */}
+        <SeccionGuia
+          id="guia-meteoros"
+          numero="09"
+          titulo="Contador de Meteoros en Vivo y Adaptación Ocular"
+          Icono={Zap}
+          claseTarjeta={claseTarjeta}
+          claseAcento={paleta.claseAcento}
+        >
+          <p>
+            Diseñado para sesiones nocturnas de lluvias de estrellas sin apartar la vista del cielo:
+            combina un temporizador de adaptación a la oscuridad con un contador táctil de grandes
+            botones y respuesta háptica.
+          </p>
+          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <Dato etiqueta="Adaptación ocular" valor="20 min" />
+            <Dato etiqueta="Categorías" valor="Lluvia / Esp. / Bólido" />
+            <Dato etiqueta="Guardado" valor="Volcado al cuaderno" />
+          </dl>
+          <ul className="space-y-2.5">
+            <li className="flex gap-2.5">
+              <Timer className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Temporizador de adaptación ocular (20 min):</strong> activa el{' '}
+                <em>Filtro Rojo</em> e inicia el temporizador al salir al campo. Al completar los
+                20 minutos, tu retina habrá regenerado la rodopsina necesaria para distinguir trazos
+                débiles que al principio pasan inadvertidos.
+              </span>
+            </li>
+            <li className="flex gap-2.5">
+              <Flame className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Tasa observable real vs. THZ teórica:</strong> la THZ publicada asume un
+                radiante en el cenit (<span className="font-mono">90°</span>) y un cielo despejado de
+                magnitud límite <span className="font-mono">6,5</span>. SkyProject calcula la tasa
+                horaria real esperada corrigiendo por la <strong>altura del radiante</strong>, tu{' '}
+                <strong>escala Bortle</strong>, el <strong>brillo lunar</strong> y la{' '}
+                <strong>nubosidad</strong> actual.
+              </span>
+            </li>
+            <li className="flex gap-2.5">
+              <Zap className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Conteo sin mirar y volcado al cuaderno:</strong> registra cada avistamiento
+                como <em>lluvia activa</em>, <em>esporádico</em> o <em>bólido</em> con confirmación
+                por vibración y, al terminar la vigilancia, pulsa <em>«Guardar en cuaderno»</em> para
+                volcar el resumen completo de la sesión a tu bitácora.
+              </span>
+            </li>
+          </ul>
         </SeccionGuia>
       </div>
 
