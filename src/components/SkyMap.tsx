@@ -1669,7 +1669,19 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
     const manejarTecladoExpandida = (evento: globalThis.KeyboardEvent) => {
       if (evento.key === 'Escape') {
-        if (obs.brujulaAbierta || isSheetOpen) return;
+        const hayDialogoSuperior = Boolean(
+          document.querySelector('[data-modal-superior="true"]')
+        );
+        if (
+          obs.brujulaAbierta ||
+          isSheetOpen ||
+          obs.cuadernoAbierto ||
+          obs.contadorMeteorosAbierto ||
+          obs.planificadorAbierto ||
+          hayDialogoSuperior
+        ) {
+          return;
+        }
         evento.preventDefault();
         evento.stopPropagation();
         alternarBovedaExpandida(false);
@@ -1701,6 +1713,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     bovedaExpandida,
     obs.brujulaAbierta,
     isSheetOpen,
+    obs.cuadernoAbierto,
+    obs.contadorMeteorosAbierto,
+    obs.planificadorAbierto,
     alternarBovedaExpandida,
     ajustarZoomDelta,
     restablecerZoom,

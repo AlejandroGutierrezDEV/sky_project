@@ -37,8 +37,29 @@ vi.mock('@capacitor-community/keep-awake', () => ({
   },
 }));
 
-import { ObservatoryProvider } from '../../context/ObservatoryContext';
+import { ObservatoryProvider, useObservatorio } from '../../context/ObservatoryContext';
 import { SkyMap } from '../SkyMap';
+
+function BotonAbrirModalesPrueba() {
+  const { abrirCuaderno, cerrarCuaderno, abrirContadorMeteoros, cerrarContadorMeteoros } =
+    useObservatorio();
+  return (
+    <div>
+      <button type="button" onClick={abrirCuaderno}>
+        Abrir cuaderno prueba
+      </button>
+      <button type="button" onClick={cerrarCuaderno}>
+        Cerrar cuaderno prueba
+      </button>
+      <button type="button" onClick={() => abrirContadorMeteoros()}>
+        Abrir meteoros prueba
+      </button>
+      <button type="button" onClick={cerrarContadorMeteoros}>
+        Cerrar meteoros prueba
+      </button>
+    </div>
+  );
+}
 
 function renderizarSkyMap() {
   return render(
@@ -212,5 +233,39 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     fireEvent.keyDown(window, { key: '0' });
     expect(botonRestablecer.textContent).toBe('1.0×');
     expect((botonAlejar as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('no contrae la Bóveda Expandida al pulsar Escape mientras hay un modal global abierto encima', () => {
+    render(
+      <ObservatoryProvider fechaInicial={new Date('2026-12-01T21:00:00Z')}>
+        <BotonAbrirModalesPrueba />
+        <SkyMap />
+      </ObservatoryProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Expandir bóveda/i }));
+    expect(
+      screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i })
+    ).toBeTruthy();
+
+    // Con Cuaderno abierto encima, Escape no debe contraer la bóveda
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir cuaderno prueba' }));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(
+      screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i })
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar cuaderno prueba' }));
+
+    // Con Contador de Meteoros abierto encima, Escape no debe contraer la bóveda
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir meteoros prueba' }));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(
+      screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i })
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar meteoros prueba' }));
+
+    // Al no quedar modales encima, Escape vuelve a contraer la bóveda normalmente
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
   });
 });

@@ -225,7 +225,8 @@ export function App() {
             role="dialog"
             aria-modal="true"
             aria-label="Configuración de punto de observación y favoritos"
-            className="fixed inset-0 z-40 flex items-start sm:items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm"
+            data-modal-superior="true"
+            className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm"
             onPointerDown={(evento) => {
               if (evento.target === evento.currentTarget) {
                 setEditandoUbicacion(false);
