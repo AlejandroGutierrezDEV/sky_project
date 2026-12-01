@@ -14,59 +14,83 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* Encabezados de precisión: Space Grotesk con tracking ajustado */
   h1,
   h2,
-  h3 {
+  h3,
+  .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
   }
 
-  /* Tokens semánticos por tema visual */
-  .tema-oscuro {
-    --superficie-base: #020617;
-    --superficie-tarjeta: rgb(15 23 42 / 0.55);
-    --borde-tarjeta: rgb(34 211 238 / 0.15);
-    --texto-primario: #f1f5f9;
-    --texto-secundario: #cbd5e1;
-    --texto-atenuado: #94a3b8;
+  /* ── Tokens visuales de precisión (inspiración Linear) ──────────────
+     Superficies, bordes finos de 1px, texto y un único acento sobrio.
+     Se activan mediante el atributo data-tema del contenedor raíz. */
+  [data-tema='oscuro'] {
+    color-scheme: dark;
+    --superficie-lienzo: #08090a;
+    --superficie-panel: #0f1011;
+    --superficie-elevada: #16181a;
+    --borde-sutil: rgb(255 255 255 / 0.08);
+    --borde-activo: rgb(255 255 255 / 0.16);
+    --texto-principal: #f7f8f8;
+    --texto-secundario: #8a8f98;
+    --acento-principal: #5e6ad2;
+    --acento-suave: rgb(94 106 210 / 0.16);
+    --acento-texto: #a4adf2;
+    accent-color: #5e6ad2;
   }
 
-  /* Modo Claro: pizarra/papel astronómico suave con alto contraste WCAG AA */
-  .tema-claro {
-    --superficie-base: #e2e8f0;
-    --superficie-tarjeta: #f8fafc;
-    --borde-tarjeta: #cbd5e1;
-    --texto-primario: #0f172a;
-    --texto-secundario: #334155;
-    --texto-atenuado: #64748b;
-    accent-color: #0369a1;
+  [data-tema='oscuro'] *:focus-visible {
+    outline-color: #7c87e0;
   }
 
-  .tema-claro *:focus-visible {
-    outline-color: #0369a1;
+  /* Modo Claro: superficies limpias con contraste mínimo WCAG AA (≥ 4.5:1) */
+  [data-tema='claro'] {
+    color-scheme: light;
+    --superficie-lienzo: #f8fafc;
+    --superficie-panel: #ffffff;
+    --superficie-elevada: #f1f5f9;
+    --borde-sutil: rgb(15 23 42 / 0.08);
+    --borde-activo: rgb(15 23 42 / 0.18);
+    --texto-principal: #0f172a;
+    --texto-secundario: #475569;
+    --acento-principal: #4f46e5;
+    --acento-suave: rgb(79 70 229 / 0.1);
+    --acento-texto: #4338ca;
+    accent-color: #4f46e5;
   }
 
-  .tema-claro ::selection {
-    background-color: #bae6fd;
+  [data-tema='claro'] *:focus-visible {
+    outline-color: #4338ca;
+  }
+
+  [data-tema='claro'] ::selection {
+    background-color: #c7d2fe;
     color: #0f172a;
   }
 
-  /* Filtro Rojo: ningún acento del navegador puede salir del espectro rojo */
-  .tema-rojo {
-    --superficie-base: #000000;
-    --superficie-tarjeta: rgb(0 0 0 / 0.9);
-    --borde-tarjeta: rgb(127 29 29 / 0.7);
-    --texto-primario: #ef4444;
-    --texto-secundario: #dc2626;
-    --texto-atenuado: #b91c1c;
+  /* Filtro Rojo: negro puro y exclusivamente espectro rojo (cero blancos, azules, verdes o amarillos) */
+  [data-tema='rojo'] {
+    color-scheme: dark;
+    --superficie-lienzo: #000000;
+    --superficie-panel: #0d0202;
+    --superficie-elevada: #1a0505;
+    --borde-sutil: rgb(239 68 68 / 0.2);
+    --borde-activo: rgb(239 68 68 / 0.45);
+    --texto-principal: #fca5a5;
+    --texto-secundario: #f87171;
+    --acento-principal: #ef4444;
+    --acento-suave: rgb(239 68 68 / 0.15);
+    --acento-texto: #fca5a5;
     accent-color: #dc2626;
   }
 
-  .tema-rojo *:focus-visible {
+  [data-tema='rojo'] *:focus-visible {
     outline-color: #dc2626;
   }
 
-  .tema-rojo ::selection {
+  [data-tema='rojo'] ::selection {
     background-color: #7f1d1d;
     color: #f87171;
   }
@@ -206,6 +230,41 @@
 
   .ocultar-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+
+  /* ── Utilidades del sistema visual de precisión ─────────────────── */
+  /* Panel base del observatorio: superficie sólida y borde fino de 1px */
+  .panel-observatorio {
+    background-color: var(--superficie-panel);
+    border-color: var(--borde-sutil);
+    box-shadow: 0 1px 0 0 rgb(0 0 0 / 0.04);
+    transition: border-color 160ms ease, background-color 160ms ease;
+  }
+
+  /* Superficie elevada (tarjetas internas, menús y popovers) */
+  .superficie-elevada {
+    background-color: var(--superficie-elevada);
+    border-color: var(--borde-sutil);
+  }
+
+  /* Borde ultrafino semántico, compatible con los tres temas */
+  .borde-fino {
+    border-width: 1px;
+    border-style: solid;
+    border-color: var(--borde-sutil);
+  }
+
+  /* Cifras de ancho fijo para datos astronómicos (coordenadas, magnitudes, horas) */
+  .dato-tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .texto-principal {
+    color: var(--texto-principal);
+  }
+
+  .texto-secundario {
+    color: var(--texto-secundario);
   }
 }
 

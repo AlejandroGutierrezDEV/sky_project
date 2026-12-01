@@ -80,11 +80,7 @@ export function StarfieldBackground({ tema }: Readonly<StarfieldBackgroundProps>
     };
 
     const dibujarClaro = () => {
-      const grad = ctx.createLinearGradient(0, 0, 0, alto);
-      grad.addColorStop(0, '#e2e8f0');
-      grad.addColorStop(0.45, '#e8eef7');
-      grad.addColorStop(1, '#f1f5f9');
-      ctx.fillStyle = grad;
+      ctx.fillStyle = '#f8fafc';
       ctx.fillRect(0, 0, ancho, alto);
     };
 
@@ -104,23 +100,23 @@ export function StarfieldBackground({ tema }: Readonly<StarfieldBackgroundProps>
 
     const dibujarOscuro = (tiempoMs: number, deltaMs: number, reducirMovimiento: boolean) => {
       const grad = ctx.createLinearGradient(0, 0, 0, alto);
-      grad.addColorStop(0, '#020617');
-      grad.addColorStop(0.5, '#070e24');
-      grad.addColorStop(1, '#020617');
+      grad.addColorStop(0, '#08090a');
+      grad.addColorStop(0.5, '#0b0d10');
+      grad.addColorStop(1, '#08090a');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, ancho, alto);
 
-      // Nebulosas sutiles de fondo
+      // Resplandor ambiental muy sutil coherente con el acento del observatorio
       const neb1 = ctx.createRadialGradient(
         ancho * 0.18,
-        alto * 0.22,
+        alto * 0.2,
         10,
         ancho * 0.18,
-        alto * 0.22,
+        alto * 0.2,
         Math.max(ancho, alto) * 0.45
       );
-      neb1.addColorStop(0, 'rgba(30, 58, 138, 0.14)');
-      neb1.addColorStop(1, 'rgba(2, 6, 23, 0)');
+      neb1.addColorStop(0, 'rgba(94, 106, 210, 0.06)');
+      neb1.addColorStop(1, 'rgba(8, 9, 10, 0)');
       ctx.fillStyle = neb1;
       ctx.fillRect(0, 0, ancho, alto);
 
@@ -132,8 +128,8 @@ export function StarfieldBackground({ tema }: Readonly<StarfieldBackgroundProps>
         alto * 0.72,
         Math.max(ancho, alto) * 0.42
       );
-      neb2.addColorStop(0, 'rgba(49, 46, 129, 0.12)');
-      neb2.addColorStop(1, 'rgba(2, 6, 23, 0)');
+      neb2.addColorStop(0, 'rgba(94, 106, 210, 0.04)');
+      neb2.addColorStop(1, 'rgba(8, 9, 10, 0)');
       ctx.fillStyle = neb2;
       ctx.fillRect(0, 0, ancho, alto);
 

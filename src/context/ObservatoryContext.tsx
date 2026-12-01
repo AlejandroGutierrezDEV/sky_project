@@ -43,10 +43,12 @@ import type {
   MetadatosExportacionSesion,
   ObjetivoBrujula,
   ObjetivoPlanificado,
+  SeccionActiva,
+  SeccionHeredada,
   TemaVisual,
   Ubicacion,
-  VistaActiva,
 } from '../types/astronomy';
+import { normalizarSeccionActiva } from '../types/astronomy';
 import type {
   ContextoSeleccionadoDetalle,
   ValorContextoObservatorio,
@@ -139,7 +141,10 @@ export function ObservatoryProvider({
     alternarPantallaActiva,
   } = usePantallaActiva();
 
-  const [vistaActiva, setVistaActiva] = useState<VistaActiva>('observatorio');
+  const [seccionActiva, setSeccionActivaEstado] = useState<SeccionActiva>('cielo');
+  const [solicitudDesplazamiento, setSolicitudDesplazamiento] = useState<{
+    idDestino: string;
+  } | null>(null);
   const [brujulaAbierta, setBrujulaAbierta] = useState(false);
   const [planificadorAbierto, setPlanificadorAbierto] = useState(false);
   const [cuadernoAbierto, setCuadernoAbierto] = useState(false);
@@ -150,6 +155,8 @@ export function ObservatoryProvider({
   );
   const [avisoReset, setAvisoReset] = useState<string | null>(null);
   const [avisoBortleGPS, setAvisoBortleGPS] = useState<string | null>(null);
+  const hayModalAbierto =
+    brujulaAbierta || planificadorAbierto || cuadernoAbierto || contadorMeteorosAbierto;
 
   // Sincronización explícita de <meta name="theme-color"> (#020617, #dbeafe, #000000)
   useEffect(() => {
@@ -308,8 +315,7 @@ export function ObservatoryProvider({
     toggleSheet,
     clearFocus,
   } = useCelestialFocus({
-    disableEscapeKey:
-      brujulaAbierta || planificadorAbierto || cuadernoAbierto || contadorMeteorosAbierto,
+    disableEscapeKey: hayModalAbierto,
   });
 
   const seleccionarAstro = useCallback(
@@ -723,8 +729,11 @@ export function ObservatoryProvider({
     };
   }, [astroSeleccionado, cuerpos, constelacionesCompletas, estrellasCompletas, messierCompletos]);
 
-  const cambiarVista = useCallback((vista: VistaActiva) => {
-    setVistaActiva(vista);
+  const setSeccionActiva = useCallback((seccion: SeccionActiva | SeccionHeredada) => {
+    // Migra identificadores heredados de v1.3.0 ('observatorio' → 'cielo', 'carta' → 'explorar')
+    const normalizada = normalizarSeccionActiva(seccion);
+    if (normalizada === null) return;
+    setSeccionActivaEstado(normalizada);
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
       window.scrollTo({
         top: 0,
@@ -732,6 +741,18 @@ export function ObservatoryProvider({
       });
     }
   }, []);
+
+  // Desplaza a un destino tras el commit en que se monta la sección que lo contiene.
+  // Cada solicitud es un objeto nuevo, por lo que el efecto se ejecuta una sola vez por petición.
+  useEffect(() => {
+    if (solicitudDesplazamiento === null || typeof document === 'undefined') return;
+    const destino = document.getElementById(solicitudDesplazamiento.idDestino);
+    if (!destino || typeof destino.scrollIntoView !== 'function') return;
+    destino.scrollIntoView({
+      behavior: prefiereMovimientoReducido() ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  }, [solicitudDesplazamiento]);
 
   const abrirBrujula = useCallback(() => setBrujulaAbierta(true), []);
   const cerrarBrujula = useCallback(() => setBrujulaAbierta(false), []);
@@ -763,19 +784,13 @@ export function ObservatoryProvider({
 
   const irASimuladorTelescopio = useCallback(() => {
     toggleSheet(false);
-    setVistaActiva('observatorio');
-    if (typeof document === 'undefined') return;
-    const destino = document.getElementById('simulador-telescopio');
-    if (!destino || typeof destino.scrollIntoView !== 'function') return;
-    destino.scrollIntoView({
-      behavior: prefiereMovimientoReducido() ? 'auto' : 'smooth',
-      block: 'start',
-    });
+    setSeccionActivaEstado('herramientas');
+    setSolicitudDesplazamiento({ idDestino: 'simulador-telescopio' });
   }, [toggleSheet]);
 
   const localizarObjetivoEnMapa = useCallback(
     (objetivo: ObjetivoPlanificado) => {
-      setVistaActiva('observatorio');
+      setSeccionActivaEstado('cielo');
       if (objetivo.categoria === 'messier') {
         const idOriginal = objetivo.id.replace(/^messier-/, '');
         if (!preferencias.capas.messier) {
@@ -844,8 +859,9 @@ export function ObservatoryProvider({
       velocidadTimeLapse,
       cambiarVelocidadTimeLapse,
       ajustarTiempoRapido,
-      vistaActiva,
-      cambiarVista,
+      seccionActiva,
+      setSeccionActiva,
+      hayModalAbierto,
       brujulaAbierta,
       abrirBrujula,
       cerrarBrujula,
@@ -954,8 +970,9 @@ export function ObservatoryProvider({
       velocidadTimeLapse,
       cambiarVelocidadTimeLapse,
       ajustarTiempoRapido,
-      vistaActiva,
-      cambiarVista,
+      seccionActiva,
+      setSeccionActiva,
+      hayModalAbierto,
       brujulaAbierta,
       abrirBrujula,
       cerrarBrujula,

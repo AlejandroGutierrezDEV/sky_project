@@ -36,8 +36,12 @@ function ConsumidorPrueba() {
   const estado = useObservatorio();
   return createElement(
     'div',
-    { 'data-clave-dia': estado.claveDiaCivil, 'data-tema': estado.tema },
-    `${estado.ubicacion.nombre}|${estado.claveDiaCivil}|${String(estado.timeLapseActivo)}`
+    {
+      'data-clave-dia': estado.claveDiaCivil,
+      'data-tema': estado.tema,
+      'data-seccion': estado.seccionActiva,
+    },
+    `${estado.ubicacion.nombre}|${estado.claveDiaCivil}|${String(estado.timeLapseActivo)}|${estado.seccionActiva}`
   );
 }
 
@@ -58,7 +62,8 @@ describe('ObservatoryContext y estabilidad de claveDiaCivil en Time-Lapse', () =
     );
 
     expect(html).toContain('data-clave-dia="2026-12-01"');
-    expect(html).toContain('2026-12-01|false');
+    expect(html).toContain('data-seccion="cielo"');
+    expect(html).toContain('2026-12-01|false|cielo');
   });
 
   it('mantiene claveDiaCivil idéntica durante el avance por segundos del Time-Lapse dentro del mismo día civil', () => {
