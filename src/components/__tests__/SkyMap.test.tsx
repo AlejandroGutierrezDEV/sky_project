@@ -179,4 +179,38 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     const botonContraer = screen.getByRole('button', { name: /Contraer bóveda/i });
     expect(botonContraer.getAttribute('aria-expanded')).toBe('true');
   });
+
+  it('permite ajustar y restablecer el zoom con botones, rueda y atajos (+, -, 0) en Modo Bóveda Expandida', () => {
+    renderizarSkyMap();
+
+    fireEvent.click(screen.getByRole('button', { name: /Expandir bóveda/i }));
+
+    const botonAlejar = screen.getByRole('button', { name: /Alejar zoom/i });
+    const botonRestablecer = screen.getByRole('button', { name: /Restablecer zoom a 1x/i });
+    const botonAcercar = screen.getByRole('button', { name: /Acercar zoom/i });
+
+    expect(botonRestablecer.textContent).toBe('1.0×');
+    expect((botonAlejar as HTMLButtonElement).disabled).toBe(true);
+
+    // Acercar con botón (+)
+    fireEvent.click(botonAcercar);
+    expect(botonRestablecer.textContent).toBe('1.3×');
+    expect((botonAlejar as HTMLButtonElement).disabled).toBe(false);
+
+    // Acercar con atajo de teclado (+) y alejar con (-)
+    fireEvent.keyDown(window, { key: '+' });
+    expect(botonRestablecer.textContent).toBe('1.5×');
+    fireEvent.keyDown(window, { key: '-' });
+    expect(botonRestablecer.textContent).toBe('1.3×');
+
+    // Zoom con rueda de ratón hacia arriba sobre el canvas
+    const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
+    fireEvent.wheel(canvas, { deltaY: -120 });
+    expect(botonRestablecer.textContent).toBe('1.5×');
+
+    // Restablecer con tecla 0
+    fireEvent.keyDown(window, { key: '0' });
+    expect(botonRestablecer.textContent).toBe('1.0×');
+    expect((botonAlejar as HTMLButtonElement).disabled).toBe(true);
+  });
 });
