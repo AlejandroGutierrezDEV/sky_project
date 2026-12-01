@@ -21,6 +21,7 @@ import { MAX_LONGITUD_NOTAS_CUADERNO } from './useCuadernoObservacion';
 
 export const CLAVE_SESION_METEOROS = 'skyproject_sesion_meteoros_v1';
 export const MAX_AVISTAMIENTOS_SESION = 2000;
+export const DURACION_ADAPTACION_OCULAR_MS = 20 * 60 * 1000;
 
 const MAX_LONGITUD_ID = 120;
 const CATEGORIAS_METEORO_VALIDAS: ReadonlySet<CategoriaMeteoro> = new Set([
@@ -34,6 +35,8 @@ export interface EstadoSesionMeteoros {
   inicioIso: string | null;
   avistamientos: AvistamientoMeteoro[];
   lluviaSeleccionadaId: string;
+  inicioAdaptacionMs: number | null;
+  acumuladoAdaptacionMs: number;
 }
 
 export interface ConteoPorCategoriaMeteoro {
@@ -53,6 +56,8 @@ export interface ResultadoHookContadorMeteoros {
   inicioIso: string | null;
   avistamientos: AvistamientoMeteoro[];
   lluviaSeleccionadaId: string;
+  inicioAdaptacionMs: number | null;
+  acumuladoAdaptacionMs: number;
   totalAvistamientos: number;
   conteoPorCategoria: ConteoPorCategoriaMeteoro;
   iniciarSesion: () => void;
@@ -60,6 +65,8 @@ export interface ResultadoHookContadorMeteoros {
   registrarAvistamiento: (categoria: CategoriaMeteoro) => AvistamientoMeteoro;
   deshacerUltimo: () => AvistamientoMeteoro | null;
   reiniciarSesion: () => void;
+  alternarAdaptacionOcular: () => void;
+  reiniciarAdaptacionOcular: () => void;
   construirResumenCuaderno: (
     opciones?: OpcionesResumenCuadernoMeteoros
   ) => NuevoRegistroObservacion;
@@ -124,6 +131,8 @@ export function crearEstadoInicialMeteoros(lluviaIdPorDefecto: string): EstadoSe
     inicioIso: null,
     avistamientos: [],
     lluviaSeleccionadaId: lluviaId,
+    inicioAdaptacionMs: null,
+    acumuladoAdaptacionMs: 0,
   };
 }
 
@@ -154,6 +163,33 @@ export function parsearSesionMeteoros(
       ? obj.lluviaSeleccionadaId
       : estadoBase.lluviaSeleccionadaId;
 
+    let acumuladoAdaptacionMs =
+      typeof obj.acumuladoAdaptacionMs === 'number' &&
+      Number.isFinite(obj.acumuladoAdaptacionMs)
+        ? Math.min(
+            DURACION_ADAPTACION_OCULAR_MS,
+            Math.max(0, Math.round(obj.acumuladoAdaptacionMs))
+          )
+        : 0;
+
+    let inicioAdaptacionMs =
+      typeof obj.inicioAdaptacionMs === 'number' &&
+      Number.isFinite(obj.inicioAdaptacionMs) &&
+      obj.inicioAdaptacionMs > 0
+        ? obj.inicioAdaptacionMs
+        : null;
+
+    if (acumuladoAdaptacionMs >= DURACION_ADAPTACION_OCULAR_MS) {
+      acumuladoAdaptacionMs = DURACION_ADAPTACION_OCULAR_MS;
+      inicioAdaptacionMs = null;
+    } else if (inicioAdaptacionMs !== null) {
+      const transcurrido = Math.max(0, Date.now() - inicioAdaptacionMs);
+      if (acumuladoAdaptacionMs + transcurrido >= DURACION_ADAPTACION_OCULAR_MS) {
+        acumuladoAdaptacionMs = DURACION_ADAPTACION_OCULAR_MS;
+        inicioAdaptacionMs = null;
+      }
+    }
+
     const avistamientos: AvistamientoMeteoro[] = [];
     if (Array.isArray(obj.avistamientos)) {
       const idsVistos = new Set<string>();
@@ -178,6 +214,8 @@ export function parsearSesionMeteoros(
       inicioIso,
       avistamientos,
       lluviaSeleccionadaId,
+      inicioAdaptacionMs,
+      acumuladoAdaptacionMs,
     };
   } catch {
     return estadoBase;
@@ -197,11 +235,27 @@ export function leerSesionMeteorosGuardada(lluviaIdPorDefecto: string): EstadoSe
 
 export function guardarSesionMeteorosEnStorage(estado: EstadoSesionMeteoros): void {
   try {
+    const acumuladoSeguro = Number.isFinite(estado.acumuladoAdaptacionMs)
+      ? Math.min(
+          DURACION_ADAPTACION_OCULAR_MS,
+          Math.max(0, Math.round(estado.acumuladoAdaptacionMs))
+        )
+      : 0;
+    const inicioSeguro =
+      acumuladoSeguro < DURACION_ADAPTACION_OCULAR_MS &&
+      typeof estado.inicioAdaptacionMs === 'number' &&
+      Number.isFinite(estado.inicioAdaptacionMs) &&
+      estado.inicioAdaptacionMs > 0
+        ? estado.inicioAdaptacionMs
+        : null;
+
     const saneado: EstadoSesionMeteoros = {
       activo: estado.activo,
       inicioIso: estado.inicioIso,
       avistamientos: estado.avistamientos.slice(-MAX_AVISTAMIENTOS_SESION),
       lluviaSeleccionadaId: estado.lluviaSeleccionadaId,
+      inicioAdaptacionMs: inicioSeguro,
+      acumuladoAdaptacionMs: acumuladoSeguro,
     };
     localStorage.setItem(CLAVE_SESION_METEOROS, JSON.stringify(saneado));
   } catch {
@@ -448,8 +502,69 @@ export function useContadorMeteoros(): ResultadoHookContadorMeteoros {
       inicioIso: null,
       avistamientos: [],
       lluviaSeleccionadaId: actual.lluviaSeleccionadaId,
+      inicioAdaptacionMs: actual.inicioAdaptacionMs,
+      acumuladoAdaptacionMs: actual.acumuladoAdaptacionMs,
     });
   }, [aplicarCambio]);
+
+  const alternarAdaptacionOcular = useCallback(() => {
+    const actual = estadoRef.current;
+    const instante = Date.now();
+    if (actual.inicioAdaptacionMs !== null) {
+      const delta = Math.max(0, instante - actual.inicioAdaptacionMs);
+      aplicarCambio({
+        ...actual,
+        acumuladoAdaptacionMs: Math.min(
+          DURACION_ADAPTACION_OCULAR_MS,
+          actual.acumuladoAdaptacionMs + delta
+        ),
+        inicioAdaptacionMs: null,
+      });
+      return;
+    }
+
+    const baseAcumulada =
+      actual.acumuladoAdaptacionMs >= DURACION_ADAPTACION_OCULAR_MS
+        ? 0
+        : actual.acumuladoAdaptacionMs;
+    aplicarCambio({
+      ...actual,
+      acumuladoAdaptacionMs: baseAcumulada,
+      inicioAdaptacionMs: instante,
+    });
+  }, [aplicarCambio]);
+
+  const reiniciarAdaptacionOcular = useCallback(() => {
+    const actual = estadoRef.current;
+    aplicarCambio({
+      ...actual,
+      inicioAdaptacionMs: null,
+      acumuladoAdaptacionMs: 0,
+    });
+  }, [aplicarCambio]);
+
+  // Detiene automáticamente la adaptación ocular al alcanzar los 20:00 (1_200_000 ms)
+  useEffect(() => {
+    if (estado.inicioAdaptacionMs === null || typeof window === 'undefined') return;
+    const transcurrido = Math.max(0, Date.now() - estado.inicioAdaptacionMs);
+    const restanteMs = Math.max(
+      0,
+      DURACION_ADAPTACION_OCULAR_MS - estado.acumuladoAdaptacionMs - transcurrido
+    );
+    const temporizador = window.setTimeout(() => {
+      const actual = estadoRef.current;
+      if (actual.inicioAdaptacionMs === null) return;
+      aplicarCambio({
+        ...actual,
+        acumuladoAdaptacionMs: DURACION_ADAPTACION_OCULAR_MS,
+        inicioAdaptacionMs: null,
+      });
+    }, restanteMs);
+
+    return () => {
+      window.clearTimeout(temporizador);
+    };
+  }, [estado.inicioAdaptacionMs, estado.acumuladoAdaptacionMs, aplicarCambio]);
 
   const construirResumenCuaderno = useCallback(
     (opciones?: OpcionesResumenCuadernoMeteoros): NuevoRegistroObservacion =>
@@ -471,6 +586,8 @@ export function useContadorMeteoros(): ResultadoHookContadorMeteoros {
     inicioIso: estado.inicioIso,
     avistamientos: estado.avistamientos,
     lluviaSeleccionadaId: estado.lluviaSeleccionadaId,
+    inicioAdaptacionMs: estado.inicioAdaptacionMs,
+    acumuladoAdaptacionMs: estado.acumuladoAdaptacionMs,
     totalAvistamientos: estado.avistamientos.length,
     conteoPorCategoria,
     iniciarSesion,
@@ -478,6 +595,8 @@ export function useContadorMeteoros(): ResultadoHookContadorMeteoros {
     registrarAvistamiento,
     deshacerUltimo,
     reiniciarSesion,
+    alternarAdaptacionOcular,
+    reiniciarAdaptacionOcular,
     construirResumenCuaderno,
   };
 }

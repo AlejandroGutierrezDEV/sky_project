@@ -13,7 +13,10 @@ import {
 } from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
 import { LLUVIAS_ESTRELLAS } from '../data/meteorShowers';
-import { useContadorMeteoros } from '../hooks/useContadorMeteoros';
+import {
+  DURACION_ADAPTACION_OCULAR_MS,
+  useContadorMeteoros,
+} from '../hooks/useContadorMeteoros';
 import { useCuadernoObservacion } from '../hooks/useCuadernoObservacion';
 import type { TemaVisual } from '../types/astronomy';
 import {
@@ -26,7 +29,7 @@ import {
   normalizarZonaHoraria,
 } from '../utils/lunarCalculations';
 
-export const DURACION_ADAPTACION_OCULAR_MS = 20 * 60 * 1000;
+export { DURACION_ADAPTACION_OCULAR_MS };
 
 const CLASE_PANEL_MODAL: Readonly<Record<TemaVisual, string>> = {
   oscuro: 'bg-slate-950/95 border-cyan-400/25 text-slate-100 shadow-2xl shadow-black/80',
@@ -172,12 +175,16 @@ export function ContadorMeteorosModal({
     inicioIso,
     avistamientos,
     lluviaSeleccionadaId,
+    inicioAdaptacionMs,
+    acumuladoAdaptacionMs,
     totalAvistamientos,
     conteoPorCategoria,
     seleccionarLluvia,
     registrarAvistamiento,
     deshacerUltimo,
     reiniciarSesion,
+    alternarAdaptacionOcular,
+    reiniciarAdaptacionOcular,
     construirResumenCuaderno,
   } = useContadorMeteoros();
 
@@ -205,31 +212,20 @@ export function ContadorMeteorosModal({
     return () => document.removeEventListener('keydown', manejarTecla);
   }, [embebido, cerrarContadorMeteoros]);
 
-  // Temporizador de adaptación ocular de 20 min basado en marcas de tiempo reales (Date.now())
-  const [inicioAdaptacionMs, setInicioAdaptacionMs] = useState<number | null>(null);
-  const [acumuladoAdaptacionMs, setAcumuladoAdaptacionMs] = useState(0);
+  // Refresco visual de 1 s para el cronómetro de adaptación ocular persistido en useContadorMeteoros
   const [ahoraMs, setAhoraMs] = useState<number>(() => Date.now());
-
   const adaptacionEnMarcha = inicioAdaptacionMs !== null;
 
   useEffect(() => {
     if (!adaptacionEnMarcha) return;
     const intervalo = window.setInterval(() => {
-      const instante = Date.now();
-      setAhoraMs(instante);
-      if (
-        inicioAdaptacionMs !== null &&
-        acumuladoAdaptacionMs + (instante - inicioAdaptacionMs) >= DURACION_ADAPTACION_OCULAR_MS
-      ) {
-        setAcumuladoAdaptacionMs(DURACION_ADAPTACION_OCULAR_MS);
-        setInicioAdaptacionMs(null);
-      }
+      setAhoraMs(Date.now());
     }, 1000);
 
     return () => {
       window.clearInterval(intervalo);
     };
-  }, [adaptacionEnMarcha, inicioAdaptacionMs, acumuladoAdaptacionMs]);
+  }, [adaptacionEnMarcha]);
 
   const transcurridoAdaptacionMs = useMemo(() => {
     if (inicioAdaptacionMs === null) {
@@ -248,27 +244,14 @@ export function ContadorMeteorosModal({
     Math.round((transcurridoAdaptacionMs / DURACION_ADAPTACION_OCULAR_MS) * 100)
   );
 
-  const alternarAdaptacionOcular = () => {
-    const instante = Date.now();
-    setAhoraMs(instante);
-    if (inicioAdaptacionMs !== null) {
-      const delta = Math.max(0, instante - inicioAdaptacionMs);
-      setAcumuladoAdaptacionMs((prev) =>
-        Math.min(DURACION_ADAPTACION_OCULAR_MS, prev + delta)
-      );
-      setInicioAdaptacionMs(null);
-      return;
-    }
-    if (acumuladoAdaptacionMs >= DURACION_ADAPTACION_OCULAR_MS) {
-      setAcumuladoAdaptacionMs(0);
-    }
-    setInicioAdaptacionMs(instante);
+  const manejarAlternarAdaptacionOcular = () => {
+    setAhoraMs(Date.now());
+    alternarAdaptacionOcular();
   };
 
-  const reiniciarAdaptacionOcular = () => {
-    setInicioAdaptacionMs(null);
-    setAcumuladoAdaptacionMs(0);
+  const manejarReiniciarAdaptacionOcular = () => {
     setAhoraMs(Date.now());
+    reiniciarAdaptacionOcular();
   };
 
   const [avisoEstado, setAvisoEstado] = useState<string | null>(null);
@@ -422,7 +405,7 @@ export function ContadorMeteorosModal({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={alternarAdaptacionOcular}
+                onClick={manejarAlternarAdaptacionOcular}
                 className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-lg border text-xs font-semibold cursor-pointer motion-safe:transition-colors ${obtenerClaseBotonAccion(
                   tema
                 )} ${claseFoco}`}
@@ -443,7 +426,7 @@ export function ContadorMeteorosModal({
               {(porcentajeAdaptacion > 0 || adaptacionEnMarcha) && (
                 <button
                   type="button"
-                  onClick={reiniciarAdaptacionOcular}
+                  onClick={manejarReiniciarAdaptacionOcular}
                   aria-label="Reiniciar temporizador de adaptación ocular"
                   className={`inline-flex items-center justify-center min-w-11 min-h-11 rounded-lg border cursor-pointer motion-safe:transition-colors ${obtenerClaseBotonAccion(
                     tema
@@ -676,7 +659,7 @@ export function ContadorMeteorosModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm"
       onClick={(evento) => {
         if (evento.target === evento.currentTarget) {
           cerrarContadorMeteoros();

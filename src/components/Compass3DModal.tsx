@@ -800,7 +800,7 @@ export function Compass3DModal({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 backdrop-blur-md ${paleta.claseBackdrop}`}
+      className={`fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6 backdrop-blur-md ${paleta.claseBackdrop}`}
       onPointerDown={(evento) => {
         if (evento.target === evento.currentTarget) onCerrar();
       }}

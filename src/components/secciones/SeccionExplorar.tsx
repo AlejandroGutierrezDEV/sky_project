@@ -25,7 +25,7 @@ import { SelectorSubpanel, type OpcionSubpanel } from './SelectorSubpanel';
 
 type PestanaCatalogo = 'messier' | 'estrellas' | 'constelaciones';
 
-const LIMITE_FILAS_CATALOGO = 40;
+const TAMANO_PAGINA_CATALOGO = 40;
 
 /**
  * Sección Explorar (`seccionActiva === 'explorar'`):
@@ -90,23 +90,73 @@ export function SeccionExplorar() {
     [totalObjetivosSesion]
   );
 
+  const clavePaginacionCatalogo = `${pestanaCatalogo}|${filtrosCatalogo.tipo}|${filtrosCatalogo.instrumento}|${String(filtrosCatalogo.soloPorEncimaHorizonte)}`;
+  const [paginacionCatalogo, setPaginacionCatalogo] = useState<{
+    clave: string;
+    limite: number;
+  }>({
+    clave: clavePaginacionCatalogo,
+    limite: TAMANO_PAGINA_CATALOGO,
+  });
+
+  const limiteVisible =
+    paginacionCatalogo.clave === clavePaginacionCatalogo
+      ? paginacionCatalogo.limite
+      : TAMANO_PAGINA_CATALOGO;
+
   const estrellasOrdenadas = useMemo(
-    () => [...estrellas].sort((a, b) => a.magnitud - b.magnitud).slice(0, LIMITE_FILAS_CATALOGO),
+    () => [...estrellas].sort((a, b) => a.magnitud - b.magnitud),
     [estrellas]
   );
 
   const messierOrdenados = useMemo(
-    () => [...messier].sort((a, b) => b.altitud - a.altitud).slice(0, LIMITE_FILAS_CATALOGO),
+    () => [...messier].sort((a, b) => b.altitud - a.altitud),
     [messier]
   );
 
   const constelacionesOrdenadas = useMemo(
-    () =>
-      [...constelaciones]
-        .sort((a, b) => b.centroAltitud - a.centroAltitud)
-        .slice(0, LIMITE_FILAS_CATALOGO),
+    () => [...constelaciones].sort((a, b) => b.centroAltitud - a.centroAltitud),
     [constelaciones]
   );
+
+  const estrellasMostradas = useMemo(
+    () => estrellasOrdenadas.slice(0, limiteVisible),
+    [estrellasOrdenadas, limiteVisible]
+  );
+
+  const messierMostrados = useMemo(
+    () => messierOrdenados.slice(0, limiteVisible),
+    [messierOrdenados, limiteVisible]
+  );
+
+  const constelacionesMostradas = useMemo(
+    () => constelacionesOrdenadas.slice(0, limiteVisible),
+    [constelacionesOrdenadas, limiteVisible]
+  );
+
+  const totalOrdenados =
+    pestanaCatalogo === 'messier'
+      ? messierOrdenados.length
+      : pestanaCatalogo === 'estrellas'
+        ? estrellasOrdenadas.length
+        : constelacionesOrdenadas.length;
+
+  const cantidadMostrada =
+    pestanaCatalogo === 'messier'
+      ? messierMostrados.length
+      : pestanaCatalogo === 'estrellas'
+        ? estrellasMostradas.length
+        : constelacionesMostradas.length;
+
+  const restantesCatalogo = Math.max(0, totalOrdenados - cantidadMostrada);
+  const incrementoSiguiente = Math.min(TAMANO_PAGINA_CATALOGO, restantesCatalogo);
+
+  const mostrarMasElementos = () => {
+    setPaginacionCatalogo({
+      clave: clavePaginacionCatalogo,
+      limite: limiteVisible + TAMANO_PAGINA_CATALOGO,
+    });
+  };
 
   if (cartaAbierta) {
     return (
@@ -251,9 +301,15 @@ export function SeccionExplorar() {
                       );
                     })}
                   </div>
-                  <span className="dato-tabular text-[11px] font-mono text-[var(--texto-secundario)]">
-                    Observados: {totalMessierObservados}/110 Messier
-                  </span>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-[var(--texto-secundario)]">
+                    <span className="dato-tabular">
+                      Mostrando {cantidadMostrada} de {totalOrdenados}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="dato-tabular">
+                      Observados: {totalMessierObservados}/110 Messier
+                    </span>
+                  </div>
                 </div>
 
                 {pestanaCatalogo === 'messier' && (
@@ -272,7 +328,7 @@ export function SeccionExplorar() {
 
               <ul className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5">
                 {pestanaCatalogo === 'messier' &&
-                  messierOrdenados.map((obj) => {
+                  messierMostrados.map((obj) => {
                     const observado = estaObservado(obj.id);
                     const titulo = obj.nombreComun
                       ? `${obj.id} · ${obj.nombreComun}`
@@ -324,7 +380,7 @@ export function SeccionExplorar() {
                   })}
 
                 {pestanaCatalogo === 'estrellas' &&
-                  estrellasOrdenadas.map((est) => {
+                  estrellasMostradas.map((est) => {
                     const titulo = est.nombre ? `${est.nombre} (${est.id})` : est.id;
                     return (
                       <li
@@ -369,7 +425,7 @@ export function SeccionExplorar() {
                   })}
 
                 {pestanaCatalogo === 'constelaciones' &&
-                  constelacionesOrdenadas.map((constelacion) => (
+                  constelacionesMostradas.map((constelacion) => (
                     <li
                       key={constelacion.codigo}
                       className="superficie-elevada borde-fino rounded-xl p-3 flex flex-wrap items-center justify-between gap-2"
@@ -405,6 +461,19 @@ export function SeccionExplorar() {
                       </div>
                     </li>
                   ))}
+
+                {restantesCatalogo > 0 && (
+                  <li className="pt-1 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={mostrarMasElementos}
+                      aria-label={`Mostrar ${incrementoSiguiente} elementos más del catálogo`}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-11 sm:min-h-9 px-4 rounded-xl border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] hover:brightness-110 text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--borde-activo)]"
+                    >
+                      Mostrar más (+{incrementoSiguiente})
+                    </button>
+                  </li>
+                )}
               </ul>
             </div>
           )}

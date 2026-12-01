@@ -224,10 +224,19 @@ export function PanelConfiguracionUbicacion({
     normalizarEscalaBortle(ubicacionValida.bortle) === bortleActual &&
     (ubicacionValida.timezone ?? zonaBase) === zonaBase;
 
+  const cancelarConfirmacionReset = () => {
+    if (timeoutResetRef.current !== null) {
+      window.clearTimeout(timeoutResetRef.current);
+      timeoutResetRef.current = null;
+    }
+    setConfirmandoReset(false);
+  };
+
   const actualizarCampoTexto = (
     campo: 'nombre' | 'latitud' | 'longitud' | 'altitud' | 'timezone',
     valor: string
   ) => {
+    cancelarConfirmacionReset();
     const sanitizado = campo === 'nombre' ? valor.slice(0, MAX_NOMBRE_UBICACION) : valor;
     setBorrador({
       ...formularioActivo,
@@ -238,6 +247,7 @@ export function PanelConfiguracionUbicacion({
   };
 
   const actualizarCampoBortle = (valor: string) => {
+    cancelarConfirmacionReset();
     const numero = Number(valor);
     if (!esEscalaBortleValida(numero)) return;
     setBorrador({

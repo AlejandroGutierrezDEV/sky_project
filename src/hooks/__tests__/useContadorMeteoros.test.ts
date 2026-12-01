@@ -1,4 +1,7 @@
+// @vitest-environment jsdom
+
 import { createElement } from 'react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -45,6 +48,7 @@ import { ObservatoryProvider } from '../../context/ObservatoryContext';
 import type { Ubicacion } from '../../types/astronomy';
 import {
   CLAVE_SESION_METEOROS,
+  DURACION_ADAPTACION_OCULAR_MS,
   calcularConteoPorCategoria,
   construirResumenSesionMeteorosParaCuaderno,
   dispararHapticaMeteoro,
@@ -101,6 +105,29 @@ function ConsumidorContadorPrueba() {
   );
 }
 
+function ConsumidorAdaptacionPrueba() {
+  const contador = useContadorMeteoros();
+  return createElement(
+    'div',
+    {
+      'data-testid': 'adaptacion-estado',
+      'data-inicio':
+        contador.inicioAdaptacionMs === null ? 'null' : String(contador.inicioAdaptacionMs),
+      'data-acumulado': String(contador.acumuladoAdaptacionMs),
+    },
+    createElement(
+      'button',
+      { type: 'button', onClick: contador.alternarAdaptacionOcular },
+      'Alternar adaptación'
+    ),
+    createElement(
+      'button',
+      { type: 'button', onClick: contador.reiniciarAdaptacionOcular },
+      'Reiniciar adaptación'
+    )
+  );
+}
+
 describe('useContadorMeteoros — persistencia, háptica, deshacer y volcado al cuaderno', () => {
   let mockStorage: ReturnType<typeof crearStorageMemoria>;
 
@@ -112,6 +139,8 @@ describe('useContadorMeteoros — persistencia, háptica, deshacer y volcado al 
   });
 
   afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -167,6 +196,8 @@ describe('useContadorMeteoros — persistencia, háptica, deshacer y volcado al 
       activo: true,
       inicioIso: '2026-12-14T01:00:00.000Z',
       lluviaSeleccionadaId: 'geminidas',
+      inicioAdaptacionMs: null,
+      acumuladoAdaptacionMs: 0,
       avistamientos: [
         {
           id: 'm1',
@@ -228,6 +259,8 @@ describe('useContadorMeteoros — persistencia, háptica, deshacer y volcado al 
       activo: true,
       inicioIso: '2026-08-12T21:30:00.000Z', // 23:30 en Europe/Madrid (UTC+2 verano)
       lluviaSeleccionadaId: 'perseidas',
+      inicioAdaptacionMs: null,
+      acumuladoAdaptacionMs: 0,
       avistamientos: [
         {
           id: 'm1',
@@ -276,6 +309,8 @@ describe('useContadorMeteoros — persistencia, háptica, deshacer y volcado al 
       activo: true,
       inicioIso: '2026-12-14T02:00:00.000Z',
       lluviaSeleccionadaId: 'geminidas',
+      inicioAdaptacionMs: null,
+      acumuladoAdaptacionMs: 0,
       avistamientos: [
         {
           id: 'g1',
@@ -297,5 +332,91 @@ describe('useContadorMeteoros — persistencia, háptica, deshacer y volcado al 
     expect(html).toContain('data-activo="true"');
     expect(html).toContain('data-total="1"');
     expect(html).toContain('data-lluvia="geminidas"');
+  });
+
+  it('valida y acota los campos de adaptación ocular manteniendo retrocompatibilidad', () => {
+    const legado = JSON.stringify({
+      activo: true,
+      inicioIso: '2026-08-12T22:00:00.000Z',
+      lluviaSeleccionadaId: 'perseidas',
+      avistamientos: [],
+    });
+    const parseadoLegado = parsearSesionMeteoros(legado, 'geminidas');
+    expect(parseadoLegado.inicioAdaptacionMs).toBeNull();
+    expect(parseadoLegado.acumuladoAdaptacionMs).toBe(0);
+
+    const excedido = JSON.stringify({
+      activo: false,
+      inicioIso: null,
+      lluviaSeleccionadaId: 'perseidas',
+      avistamientos: [],
+      inicioAdaptacionMs: Date.now() - 5_000,
+      acumuladoAdaptacionMs: 9_999_999,
+    });
+    const parseadoExcedido = parsearSesionMeteoros(excedido, 'geminidas');
+    expect(parseadoExcedido.acumuladoAdaptacionMs).toBe(DURACION_ADAPTACION_OCULAR_MS);
+    expect(parseadoExcedido.inicioAdaptacionMs).toBeNull();
+
+    const negativo = JSON.stringify({
+      activo: false,
+      inicioIso: null,
+      lluviaSeleccionadaId: 'perseidas',
+      avistamientos: [],
+      inicioAdaptacionMs: -100,
+      acumuladoAdaptacionMs: -500,
+    });
+    const parseadoNegativo = parsearSesionMeteoros(negativo, 'geminidas');
+    expect(parseadoNegativo.acumuladoAdaptacionMs).toBe(0);
+    expect(parseadoNegativo.inicioAdaptacionMs).toBeNull();
+  });
+
+  it('persiste el temporizador de adaptación ocular tras desmontar/remontar y se detiene al alcanzar 20:00', () => {
+    vi.useFakeTimers();
+    const t0 = new Date('2026-12-14T02:00:00.000Z').getTime();
+    vi.setSystemTime(t0);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({}), { status: 503 }))
+    );
+
+    const primerMontaje = render(
+      createElement(ObservatoryProvider, {
+        fechaInicial: new Date(t0),
+        children: createElement(ConsumidorAdaptacionPrueba),
+      })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alternar adaptación' }));
+
+    const estadoAntesDesmontar = screen.getByTestId('adaptacion-estado');
+    expect(estadoAntesDesmontar.getAttribute('data-inicio')).toBe(String(t0));
+    expect(estadoAntesDesmontar.getAttribute('data-acumulado')).toBe('0');
+
+    // Simula cambio de subpestaña desmontando el componente durante 5 minutos
+    primerMontaje.unmount();
+    vi.advanceTimersByTime(5 * 60 * 1000);
+
+    // Remonta y comprueba que sigue corriendo con el mismo inicioAdaptacionMs persistido
+    render(
+      createElement(ObservatoryProvider, {
+        fechaInicial: new Date(t0 + 5 * 60 * 1000),
+        children: createElement(ConsumidorAdaptacionPrueba),
+      })
+    );
+
+    const estadoRemontado = screen.getByTestId('adaptacion-estado');
+    expect(estadoRemontado.getAttribute('data-inicio')).toBe(String(t0));
+    expect(estadoRemontado.getAttribute('data-acumulado')).toBe('0');
+
+    // Avanza los 15 minutos restantes hasta 20:00 (1_200_000 ms) y comprueba detención automática
+    act(() => {
+      vi.advanceTimersByTime(15 * 60 * 1000);
+    });
+
+    expect(estadoRemontado.getAttribute('data-inicio')).toBe('null');
+    expect(estadoRemontado.getAttribute('data-acumulado')).toBe(
+      String(DURACION_ADAPTACION_OCULAR_MS)
+    );
   });
 });
