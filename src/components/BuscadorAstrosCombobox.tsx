@@ -28,7 +28,11 @@ function obtenerClaseInsigniaHorizonte(tema: TemaVisual, sobreHorizonte: boolean
   return 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300';
 }
 
-export function BuscadorAstrosCombobox() {
+interface BuscadorAstrosComboboxProps {
+  className?: string;
+}
+
+export function BuscadorAstrosCombobox({ className }: BuscadorAstrosComboboxProps = {}) {
   const {
     tema,
     cuerpos,
@@ -126,7 +130,7 @@ export function BuscadorAstrosCombobox() {
   const opcionActiva = buscadorAbierto ? resultados[indiceResultadoActivo] : undefined;
 
   return (
-    <div ref={buscadorRef} className="relative w-full sm:w-72">
+    <div ref={buscadorRef} className={`relative ${className ?? 'w-full sm:w-72'}`}>
       <div className="relative flex items-center">
         <Search
           className="w-3.5 h-3.5 opacity-60 absolute left-2.5 pointer-events-none"

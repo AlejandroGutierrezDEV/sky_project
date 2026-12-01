@@ -34,6 +34,7 @@ import type {
   TipoObjetoMessier,
 } from '../types/astronomy';
 import { useObservatorio } from '../context/ObservatoryContext';
+import { BuscadorAstrosCombobox } from './BuscadorAstrosCombobox';
 import { obtenerEstrellasDeConstelacion } from '../data/celestialDetails';
 import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
 import type { EntradaObjetivoSesion } from '../hooks/usePlanificadorSesion';
@@ -2030,41 +2031,17 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   };
 
   return (
-    <div className="relative flex flex-col items-center justify-center space-y-3">
-      {/* Controles de Vista 2D / 3D */}
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div
-          role="group"
-          aria-label="Modo de proyección del mapa"
-          className="flex items-center gap-1 p-1 rounded-xl border border-current/20 bg-current/5"
-        >
-          <button
-            type="button"
-            aria-pressed={modoMapa === '2D'}
-            onClick={() => onCambiarModoMapa('2D')}
-            className={`min-h-10 sm:min-h-8 flex items-center gap-1.5 px-3 py-1 rounded-lg font-medium cursor-pointer transition-colors ${claseBotonVista(
-              modoMapa === '2D'
-            )}`}
-          >
-            <Compass className="w-3.5 h-3.5" aria-hidden="true" /> 2D Planisferio
-          </button>
-          <button
-            type="button"
-            aria-pressed={modoMapa === '3D'}
-            onClick={() => onCambiarModoMapa('3D')}
-            className={`min-h-10 sm:min-h-8 flex items-center gap-1.5 px-3 py-1 rounded-lg font-medium cursor-pointer transition-colors ${claseBotonVista(
-              modoMapa === '3D'
-            )}`}
-          >
-            <Globe className="w-3.5 h-3.5" aria-hidden="true" /> 3D Bóveda
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="relative w-full flex-1 min-h-0 flex flex-col justify-between gap-2.5">
+      {/* Cabecera superior en flujo normal: Fila 1 (título + NELM) y Fila 2 (2D/3D + Centrar + Buscador) */}
+      <div className="w-full shrink-0 flex flex-col gap-2.5">
+        <div className="w-full flex flex-wrap items-center justify-between gap-2.5">
+          <h2 className="font-semibold text-xs sm:text-sm uppercase tracking-wider text-[var(--texto-secundario)]">
+            Bóveda Celeste en Tiempo Real
+          </h2>
           {typeof magnitudLimiteVisible === 'number' && Number.isFinite(magnitudLimiteVisible) && (
             <span
               title="Magnitud límite visible estimada según escala Bortle, brillo lunar e instrumento"
-              className="px-2 py-0.5 rounded-lg border border-current/20 bg-current/5 font-mono text-[11px] opacity-85"
+              className="shrink-0 px-2 py-0.5 rounded-lg border border-current/20 bg-current/5 font-mono text-[11px] opacity-85"
             >
               {instrumentoActivo !== 'Todos'
                 ? `Límite ≤ ${magnitudLimiteVisible.toFixed(1)} mag · ${
@@ -2075,9 +2052,38 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                   }`}
             </span>
           )}
-          {modoMapa === '3D' ? (
-            <>
-              <span className="opacity-65 hidden sm:inline">Arrastra para rotar el cielo</span>
+        </div>
+
+        <div className="w-full flex flex-wrap items-center justify-between gap-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div
+              role="group"
+              aria-label="Modo de proyección del mapa"
+              className="flex items-center gap-1 p-1 rounded-xl border border-current/20 bg-current/5 shrink-0"
+            >
+              <button
+                type="button"
+                aria-pressed={modoMapa === '2D'}
+                onClick={() => onCambiarModoMapa('2D')}
+                className={`min-h-10 sm:min-h-8 flex items-center gap-1.5 px-3 py-1 rounded-lg font-medium cursor-pointer transition-colors ${claseBotonVista(
+                  modoMapa === '2D'
+                )}`}
+              >
+                <Compass className="w-3.5 h-3.5" aria-hidden="true" /> 2D Planisferio
+              </button>
+              <button
+                type="button"
+                aria-pressed={modoMapa === '3D'}
+                onClick={() => onCambiarModoMapa('3D')}
+                className={`min-h-10 sm:min-h-8 flex items-center gap-1.5 px-3 py-1 rounded-lg font-medium cursor-pointer transition-colors ${claseBotonVista(
+                  modoMapa === '3D'
+                )}`}
+              >
+                <Globe className="w-3.5 h-3.5" aria-hidden="true" /> 3D Bóveda
+              </button>
+            </div>
+
+            {modoMapa === '3D' && (
               <button
                 type="button"
                 onClick={() => {
@@ -2085,41 +2091,42 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                   cancelarRafArrastre();
                   setCamara(CAMARA_INICIAL);
                 }}
-                className="min-h-10 sm:min-h-8 flex items-center gap-1 px-2.5 py-1 rounded-lg border border-current/25 hover:bg-current/10 cursor-pointer transition-colors"
+                className="shrink-0 min-h-10 sm:min-h-8 flex items-center gap-1 px-2.5 py-1 rounded-lg border border-current/25 hover:bg-current/10 cursor-pointer transition-colors"
               >
                 <RotateCcw className="w-3 h-3" aria-hidden="true" /> Centrar
               </button>
-            </>
-          ) : (
-            <span className="opacity-60">Toca o pasa el cursor sobre un astro</span>
-          )}
+            )}
+          </div>
+
+          <BuscadorAstrosCombobox className="flex-1 min-w-[200px]" />
         </div>
       </div>
 
-      <div className="relative w-full max-w-140 lg:max-w-[min(33rem,calc(100dvh-22rem))] mx-auto">
-        <canvas
-          ref={canvasRef}
-          tabIndex={0}
-          role="img"
-          aria-label={
-            modoMapa === '3D'
-              ? 'Bóveda celeste interactiva en 3D con estrellas, constelaciones, objetos Messier y planetas'
-              : 'Mapa celeste interactivo con estrellas, constelaciones, objetos Messier y planetas'
-          }
-          onKeyDown={manejarKeyDown}
-          onPointerDown={manejarPointerDown}
-          onPointerMove={manejarPointerMove}
-          onPointerUp={manejarPointerUp}
-          onPointerCancel={manejarPointerCancel}
-          onPointerLeave={() => {
-            if (!arrastreRef.current?.activo) setHoverInfo(null);
-          }}
-          className={`w-full aspect-square rounded-2xl shadow-2xl ${
-            tema === 'claro' ? 'border border-slate-300' : ''
-          } ${
-            modoMapa === '3D' ? 'cursor-grab active:cursor-grabbing touch-none' : 'cursor-crosshair'
-          }`}
-        />
+      <div className="flex-1 min-h-0 w-full flex items-center justify-center">
+        <div className="relative w-full max-w-140 lg:max-w-[min(32rem,calc(100dvh-23rem))] aspect-square flex items-center justify-center">
+          <canvas
+            ref={canvasRef}
+            tabIndex={0}
+            role="img"
+            aria-label={
+              modoMapa === '3D'
+                ? 'Bóveda celeste interactiva en 3D con estrellas, constelaciones, objetos Messier y planetas'
+                : 'Mapa celeste interactivo con estrellas, constelaciones, objetos Messier y planetas'
+            }
+            onKeyDown={manejarKeyDown}
+            onPointerDown={manejarPointerDown}
+            onPointerMove={manejarPointerMove}
+            onPointerUp={manejarPointerUp}
+            onPointerCancel={manejarPointerCancel}
+            onPointerLeave={() => {
+              if (!arrastreRef.current?.activo) setHoverInfo(null);
+            }}
+            className={`w-full h-full aspect-square rounded-2xl shadow-2xl ${
+              tema === 'claro' ? 'border border-slate-300' : ''
+            } ${
+              modoMapa === '3D' ? 'cursor-grab active:cursor-grabbing touch-none' : 'cursor-crosshair'
+            }`}
+          />
 
         {/* Chip flotante de control del Modo Foco */}
         {focusedBodyId !== null && (
@@ -2182,11 +2189,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             </span>
           </div>
         )}
+        </div>
       </div>
 
       {astroSeleccionado && astroSeleccionado.categoria !== 'constelacion' && (
         <div
-          className={`w-full px-3.5 py-2.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2.5 ${CLASES_TOOLTIP[tema]}`}
+          className={`w-full shrink-0 px-3.5 py-2.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2.5 ${CLASES_TOOLTIP[tema]}`}
         >
           <div className="min-w-0 space-y-0.5">
             <div className="font-semibold flex flex-wrap items-center gap-2">
@@ -2240,7 +2248,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       <div
         aria-live="polite"
         aria-atomic="true"
-        className={`w-full min-h-11 px-4 py-2 rounded-xl border text-xs font-mono flex flex-wrap items-center justify-center gap-x-4 gap-y-1 ${CLASES_TOOLTIP[tema]}`}
+        className={`w-full shrink-0 min-h-11 px-4 py-2 rounded-xl border text-xs font-mono flex flex-wrap items-center justify-center gap-x-4 gap-y-1 ${CLASES_TOOLTIP[tema]}`}
       >
         {hoverInfo ? (
           <>
