@@ -1,151 +1,113 @@
-import { useEffect, useId, useState } from 'react';
-import { BookOpen, BookText, ClipboardList, Compass, Crosshair, Eye, Lightbulb, MapPin, Menu, Moon, Sparkles, Sun, Telescope, X } from 'lucide-react';
-import type { TemaVisual, Ubicacion, VistaActiva } from '../types/astronomy';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { KeyboardEvent as EventoTecladoReact } from 'react';
+import type { LucideIcon } from 'lucide-react';
+import {
+  BookOpen,
+  Compass,
+  Crosshair,
+  Eye,
+  Lightbulb,
+  MapPin,
+  Menu,
+  Moon,
+  Orbit,
+  Sun,
+  Telescope,
+  Wrench,
+  X,
+} from 'lucide-react';
+import { useObservatorio } from '../context/ObservatoryContext';
+import type { SeccionActiva, TemaVisual } from '../types/astronomy';
+import {
+  CONFIGURACION_NAVEGACION,
+  ID_PANEL_SECCION,
+  PREFIJO_ID_PESTANA,
+  calcularIndicePestanaDestino,
+  resolverAtajoSeccion,
+} from '../utils/navegacion';
 
 interface NavbarProps {
-  tema: TemaVisual;
-  onCambiarTema: (tema: TemaVisual) => void;
-  vistaActiva: VistaActiva;
-  onCambiarVista: (vista: VistaActiva) => void;
-  onAbrirBrujula: () => void;
-  onAbrirPlanificador: () => void;
-  totalObjetivosSesion: number;
-  onAbrirCuaderno?: () => void;
-  totalRegistrosCuaderno?: number;
-  onAbrirContadorMeteoros?: () => void;
-  sesionMeteorosActiva?: boolean;
-  totalMeteorosSesion?: number;
-  ubicacion: Ubicacion;
   panelUbicacionAbierto: boolean;
   onAlternarUbicacion: () => void;
-  onDetectarGPS: () => void;
-  cargandoGPS: boolean;
-  pantallaActiva?: boolean;
-  pantallaActivaSoportada?: boolean;
-  onAlternarPantallaActiva?: () => void;
+  sesionMeteorosActiva: boolean;
+  totalMeteorosSesion: number;
 }
 
-interface ElementoNavegacion {
-  vista: VistaActiva;
+type VarianteListaPestanas = 'escritorio' | 'movil';
+
+const ICONOS_SECCION: Readonly<Record<SeccionActiva, LucideIcon>> = {
+  cielo: Telescope,
+  explorar: Orbit,
+  herramientas: Wrench,
+  guia: BookOpen,
+};
+
+const OPCIONES_TEMA: readonly {
+  tema: TemaVisual;
   etiqueta: string;
+  Icono: LucideIcon;
   descripcion: string;
-  Icono: typeof Telescope;
-}
-
-const ELEMENTOS_NAVEGACION: ElementoNavegacion[] = [
-  {
-    vista: 'observatorio',
-    etiqueta: 'Observatorio',
-    descripcion: 'Mapa celeste, meteorología, eventos y Sistema Solar',
-    Icono: Telescope,
-  },
-  {
-    vista: 'carta',
-    etiqueta: 'Carta Astronómica',
-    descripcion: 'Planisferio 2D interactivo con estrellas y constelaciones',
-    Icono: Sparkles,
-  },
-  {
-    vista: 'guia',
-    etiqueta: 'Guía de uso',
-    descripcion: 'Cómo usar SkyProject y astronomía básica',
-    Icono: BookOpen,
-  },
-];
-
-const OPCIONES_TEMA: { tema: TemaVisual; etiqueta: string; Icono: typeof Moon; titulo: string }[] = [
-  { tema: 'oscuro', etiqueta: 'Oscuro', Icono: Moon, titulo: 'Tema oscuro' },
-  { tema: 'claro', etiqueta: 'Claro', Icono: Sun, titulo: 'Tema claro' },
+}[] = [
+  { tema: 'oscuro', etiqueta: 'Oscuro', Icono: Moon, descripcion: 'Tema oscuro' },
+  { tema: 'claro', etiqueta: 'Claro', Icono: Sun, descripcion: 'Tema claro' },
   {
     tema: 'rojo',
     etiqueta: 'Filtro Rojo',
     Icono: Eye,
-    titulo: 'Protege tu adaptación ocular en el campo',
+    descripcion: 'Filtro rojo de visión nocturna',
   },
 ];
 
-const CLASES_BARRA: Record<TemaVisual, string> = {
-  oscuro:
-    'bg-slate-950/60 backdrop-blur-xl border-b border-cyan-400/15 shadow-[0_1px_24px_-12px_rgb(34_211_238/0.35)]',
-  claro: 'bg-slate-50/90 backdrop-blur-xl border-b border-slate-300 text-slate-900 shadow-sm shadow-slate-900/8',
-  rojo: 'bg-black border-b border-red-900/80',
-};
+/** Clases compartidas de botón de utilidad con borde fino (sin colores fijos: usan tokens del tema). */
+const CLASE_BOTON_UTILIDAD =
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-[var(--borde-sutil)] bg-[var(--superficie-panel)] text-[var(--texto-principal)] hover:border-[var(--borde-activo)] hover:bg-[var(--superficie-elevada)] cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-50';
 
-const CLASES_MENU_MOVIL: Record<TemaVisual, string> = {
-  oscuro: 'bg-slate-950/90 backdrop-blur-xl border-cyan-400/15',
-  claro: 'bg-slate-50/95 backdrop-blur-xl border-slate-300 text-slate-900',
-  rojo: 'bg-black border-red-900/80',
-};
+const CLASE_SEGMENTO_ACTIVO =
+  'bg-[var(--superficie-elevada)] text-[var(--texto-principal)] shadow-[inset_0_0_0_1px_var(--borde-activo)]';
 
-const CLASE_ACENTO: Record<TemaVisual, string> = {
-  oscuro: 'text-cyan-300',
-  claro: 'text-sky-700',
-  rojo: 'text-red-500',
-};
+const CLASE_SEGMENTO_INACTIVO =
+  'text-[var(--texto-secundario)] hover:text-[var(--texto-principal)] hover:bg-[var(--superficie-elevada)]';
 
-function obtenerClaseNavActiva(tema: TemaVisual, activo: boolean): string {
-  if (!activo) return 'border-transparent opacity-80 hover:opacity-100 hover:bg-current/5';
-  if (tema === 'rojo') return 'border-red-700 bg-red-950/70 text-red-400';
-  if (tema === 'claro') return 'border-slate-900 bg-slate-900 text-slate-50';
-  return 'border-cyan-400/40 bg-cyan-500/10 text-cyan-200';
-}
-
-function obtenerClaseBotonTema(temaActual: TemaVisual, boton: TemaVisual): string {
-  if (temaActual !== boton) return 'opacity-80 hover:opacity-100';
-  if (boton === 'oscuro') return 'bg-cyan-600/90 text-white';
-  if (boton === 'claro') return 'bg-slate-900 text-slate-50';
-  return 'bg-red-950 text-red-500 border border-red-600';
-}
-
-function obtenerClaseBotonBrujula(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'border-red-700 bg-red-950/50 text-red-400 hover:bg-red-950';
-  if (tema === 'claro') return 'border-slate-300 bg-slate-100/90 text-slate-900 hover:border-sky-700 hover:text-sky-800';
-  return 'border-cyan-400/40 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20 hover:border-cyan-300/70';
-}
-
-function obtenerClaseBotonPantallaActiva(tema: TemaVisual, activa: boolean): string {
-  if (tema === 'rojo') {
-    return activa
-      ? 'border-red-500 bg-red-950/80 text-red-400'
-      : 'border-red-900/80 text-red-500/85 hover:bg-red-950/40';
-  }
-  if (tema === 'claro') {
-    return activa
-      ? 'border-sky-700 bg-sky-700 text-slate-50 hover:bg-sky-800'
-      : 'border-slate-300 text-slate-800 hover:bg-slate-200/70';
-  }
-  return activa
-    ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30'
-    : 'border-current/20 opacity-80 hover:opacity-100 hover:bg-current/10';
+function Insignia({ valor }: { valor: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="dato-tabular inline-flex items-center justify-center min-w-4 h-4 px-1 rounded text-[10px] font-semibold leading-none bg-[var(--acento-suave)] text-[var(--acento-texto)]"
+    >
+      {valor > 99 ? '99+' : valor}
+    </span>
+  );
 }
 
 export function Navbar({
-  tema,
-  onCambiarTema,
-  vistaActiva,
-  onCambiarVista,
-  onAbrirBrujula,
-  onAbrirPlanificador,
-  totalObjetivosSesion,
-  onAbrirCuaderno,
-  totalRegistrosCuaderno = 0,
-  onAbrirContadorMeteoros,
-  sesionMeteorosActiva = false,
-  totalMeteorosSesion = 0,
-  ubicacion,
   panelUbicacionAbierto,
   onAlternarUbicacion,
-  onDetectarGPS,
-  cargandoGPS,
-  pantallaActiva = false,
-  pantallaActivaSoportada = false,
-  onAlternarPantallaActiva,
+  sesionMeteorosActiva,
+  totalMeteorosSesion,
 }: NavbarProps) {
+  const {
+    tema,
+    cambiarTema,
+    seccionActiva,
+    setSeccionActiva,
+    hayModalAbierto,
+    abrirBrujula,
+    ubicacion,
+    bortleActual,
+    totalObjetivosSesion,
+    detectarGPS,
+    cargandoGPS,
+    pantallaActiva,
+    pantallaActivaSoportada,
+    alternarPantallaActiva,
+  } = useObservatorio();
+
   const [menuAbierto, setMenuAbierto] = useState(false);
   const idMenu = useId();
-  const idPantallaActivaEscritorio = useId();
-  const idPantallaActivaMovil = useId();
-  const claseAcento = CLASE_ACENTO[tema];
+  const refsPestanas = useRef<Record<VarianteListaPestanas, (HTMLButtonElement | null)[]>>({
+    escritorio: [],
+    movil: [],
+  });
 
   // Cierra el menú móvil con Escape
   useEffect(() => {
@@ -157,381 +119,339 @@ export function Navbar({
     return () => document.removeEventListener('keydown', manejarTecla);
   }, [menuAbierto]);
 
-  const irAVista = (vista: VistaActiva) => {
-    onCambiarVista(vista);
+  // Atajos 1–4 para cambiar de sección (ignorados en campos de texto o con modales abiertos)
+  useEffect(() => {
+    const manejarAtajo = (evento: globalThis.KeyboardEvent) => {
+      if (evento.defaultPrevented || evento.repeat) return;
+      const objetivo = evento.target instanceof HTMLElement ? evento.target : null;
+      const seccion = resolverAtajoSeccion({
+        tecla: evento.key,
+        conModificador: evento.ctrlKey || evento.metaKey || evento.altKey,
+        etiquetaObjetivo: objetivo ? objetivo.tagName : null,
+        objetivoEditable: objetivo ? objetivo.isContentEditable : false,
+        hayModalAbierto,
+      });
+      if (seccion === null) return;
+      evento.preventDefault();
+      setMenuAbierto(false);
+      setSeccionActiva(seccion);
+    };
+    document.addEventListener('keydown', manejarAtajo);
+    return () => document.removeEventListener('keydown', manejarAtajo);
+  }, [hayModalAbierto, setSeccionActiva]);
+
+  const irASeccion = (seccion: SeccionActiva) => {
     setMenuAbierto(false);
+    if (seccion !== seccionActiva) setSeccionActiva(seccion);
   };
 
-  const abrirBrujula = () => {
-    setMenuAbierto(false);
-    onAbrirBrujula();
+  const manejarTeclaPestanas = (
+    evento: EventoTecladoReact<HTMLButtonElement>,
+    indice: number,
+    variante: VarianteListaPestanas
+  ) => {
+    const destino = calcularIndicePestanaDestino(
+      evento.key,
+      indice,
+      CONFIGURACION_NAVEGACION.length
+    );
+    if (destino === null) return;
+    evento.preventDefault();
+    const configuracion = CONFIGURACION_NAVEGACION[destino];
+    if (!configuracion) return;
+    irASeccion(configuracion.id);
+    refsPestanas.current[variante][destino]?.focus();
   };
 
-  const abrirPlanificador = () => {
-    setMenuAbierto(false);
-    onAbrirPlanificador();
+  const totalInsigniaHerramientas = totalObjetivosSesion;
+
+  const describirPestana = (id: SeccionActiva, etiqueta: string): string => {
+    if (id !== 'herramientas') return etiqueta;
+    const detalles: string[] = [];
+    if (totalObjetivosSesion > 0) detalles.push(`${totalObjetivosSesion} objetivos planificados`);
+    if (sesionMeteorosActiva) detalles.push(`${totalMeteorosSesion} meteoros contados`);
+    return detalles.length > 0 ? `${etiqueta} (${detalles.join(', ')})` : etiqueta;
   };
 
-  const abrirCuaderno = () => {
-    setMenuAbierto(false);
-    onAbrirCuaderno?.();
-  };
+  const renderizarPestanas = (variante: VarianteListaPestanas) =>
+    CONFIGURACION_NAVEGACION.map(({ id, etiqueta, etiquetaCorta, atajoTeclado }, indice) => {
+      const activa = seccionActiva === id;
+      const Icono = ICONOS_SECCION[id];
+      const esHerramientas = id === 'herramientas';
+      const comun = {
+        type: 'button' as const,
+        role: 'tab',
+        'aria-selected': activa,
+        'aria-controls': ID_PANEL_SECCION,
+        'aria-label': describirPestana(id, etiqueta),
+        'aria-keyshortcuts': atajoTeclado,
+        tabIndex: activa ? 0 : -1,
+        title: `${etiqueta} (tecla ${atajoTeclado})`,
+        onClick: () => irASeccion(id),
+        onKeyDown: (evento: EventoTecladoReact<HTMLButtonElement>) =>
+          manejarTeclaPestanas(evento, indice, variante),
+        ref: (nodo: HTMLButtonElement | null) => {
+          refsPestanas.current[variante][indice] = nodo;
+        },
+      };
 
-  const abrirContadorMeteoros = () => {
-    setMenuAbierto(false);
-    onAbrirContadorMeteoros?.();
-  };
+      if (variante === 'movil') {
+        return (
+          <button
+            key={id}
+            {...comun}
+            className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium cursor-pointer transition-colors motion-reduce:transition-none ${
+              activa
+                ? 'text-[var(--acento-texto)]'
+                : 'text-[var(--texto-secundario)] hover:text-[var(--texto-principal)]'
+            }`}
+          >
+            {activa && (
+              <span
+                aria-hidden="true"
+                className="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-full bg-[var(--acento-principal)]"
+              />
+            )}
+            <span className="relative">
+              <Icono className="w-5 h-5" aria-hidden="true" />
+              {esHerramientas && (totalInsigniaHerramientas > 0 || sesionMeteorosActiva) && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-[var(--acento-principal)] ring-2 ring-[var(--superficie-lienzo)]"
+                />
+              )}
+            </span>
+            <span className="max-w-full truncate">{etiquetaCorta}</span>
+          </button>
+        );
+      }
 
-  const selectorTema = (compacto: boolean) => (
+      return (
+        <button
+          key={id}
+          id={`${PREFIJO_ID_PESTANA}${id}`}
+          {...comun}
+          className={`relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 xl:px-3 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${
+            activa ? CLASE_SEGMENTO_ACTIVO : CLASE_SEGMENTO_INACTIVO
+          }`}
+        >
+          <Icono
+            className={`w-3.5 h-3.5 shrink-0 ${activa ? 'text-[var(--acento-texto)]' : ''}`}
+            aria-hidden="true"
+          />
+          <span className="xl:hidden">{etiquetaCorta}</span>
+          <span className="hidden xl:inline">{etiqueta}</span>
+          {esHerramientas && totalInsigniaHerramientas > 0 && (
+            <Insignia valor={totalInsigniaHerramientas} />
+          )}
+          {esHerramientas && sesionMeteorosActiva && (
+            <span
+              aria-hidden="true"
+              className="dato-tabular inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--acento-texto)]"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--acento-principal)]" />
+              {totalMeteorosSesion}
+            </span>
+          )}
+        </button>
+      );
+    });
+
+  const selectorTema = (amplio: boolean) => (
     <div
       role="group"
       aria-label="Tema visual"
-      className="flex items-center gap-1 p-1 rounded-xl border border-current/20 bg-current/5"
+      className={`flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--borde-sutil)] bg-[var(--superficie-panel)] ${
+        amplio ? 'w-full' : ''
+      }`}
     >
-      {OPCIONES_TEMA.map(({ tema: opcion, etiqueta, Icono, titulo }) => (
-        <button
-          key={opcion}
-          type="button"
-          onClick={() => onCambiarTema(opcion)}
-          aria-label={`Cambiar a ${titulo.toLowerCase()}`}
-          aria-pressed={tema === opcion}
-          title={titulo}
-          className={`flex flex-1 items-center justify-center gap-1.5 px-2.5 min-h-11 md:min-h-8 rounded-lg text-xs font-medium cursor-pointer transition-colors ${obtenerClaseBotonTema(
-            tema,
-            opcion
-          )}`}
-        >
-          <Icono className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span className={compacto ? 'hidden xl:inline' : ''}>{etiqueta}</span>
-          {compacto && <span className="sr-only xl:hidden">{etiqueta}</span>}
-        </button>
-      ))}
-    </div>
-  );
-
-  const botonUbicacion = (
-    <div className="flex items-center gap-1">
-      <button
-        type="button"
-        onClick={() => {
-          onAlternarUbicacion();
-          setMenuAbierto(false);
-        }}
-        aria-expanded={panelUbicacionAbierto}
-        aria-controls="panel-ubicacion"
-        title="Configurar punto de observación"
-        className="flex min-w-0 items-center gap-1.5 px-2.5 min-h-11 md:min-h-9 rounded-lg border border-current/20 hover:bg-current/10 text-xs cursor-pointer transition-colors"
-      >
-        <MapPin className={`w-3.5 h-3.5 shrink-0 ${claseAcento}`} aria-hidden="true" />
-        <span className="truncate max-w-48 lg:max-w-40">{ubicacion.nombre}</span>
-        <span className="font-mono opacity-70 hidden lg:inline">
-          {ubicacion.latitud.toFixed(2)}°, {ubicacion.longitud.toFixed(2)}°
-        </span>
-      </button>
-      <button
-        type="button"
-        onClick={onDetectarGPS}
-        disabled={cargandoGPS}
-        aria-label={cargandoGPS ? 'Obteniendo ubicación GPS' : 'Usar ubicación GPS actual'}
-        title="Usar ubicación GPS actual"
-        className="flex items-center justify-center min-w-11 min-h-11 md:min-w-9 md:min-h-9 rounded-lg border border-current/20 hover:bg-current/10 cursor-pointer disabled:opacity-50 transition-colors"
-      >
-        <Crosshair
-          className={`w-4 h-4 ${cargandoGPS ? 'motion-safe:animate-spin' : ''}`}
-          aria-hidden="true"
-        />
-      </button>
+      {OPCIONES_TEMA.map(({ tema: opcion, etiqueta, Icono, descripcion }) => {
+        const activo = tema === opcion;
+        return (
+          <button
+            key={opcion}
+            type="button"
+            onClick={() => cambiarTema(opcion)}
+            aria-label={`Cambiar a ${descripcion.toLowerCase()}`}
+            aria-pressed={activo}
+            title={descripcion}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${
+              amplio ? 'flex-1 min-h-11 px-2' : 'w-11 h-11 lg:w-7 lg:h-7'
+            } ${activo ? CLASE_SEGMENTO_ACTIVO : CLASE_SEGMENTO_INACTIVO}`}
+          >
+            <Icono
+              className={`w-3.5 h-3.5 shrink-0 ${activo ? 'text-[var(--acento-texto)]' : ''}`}
+              aria-hidden="true"
+            />
+            {amplio && <span>{etiqueta}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 
   return (
-    <nav
-      aria-label="Navegación principal"
-      className={`sticky top-0 z-30 pt-[env(safe-area-inset-top)] transition-colors duration-300 ${CLASES_BARRA[tema]}`}
-    >
-      <div className="max-w-7xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-3">
-        {/* Marca */}
-        <button
-          type="button"
-          onClick={() => irAVista('observatorio')}
-          className="flex items-center gap-2.5 min-w-0 cursor-pointer text-left"
-          aria-label="SkyProject, ir al Observatorio"
-        >
-          <span
-            className={`relative grid place-items-center w-9 h-9 rounded-xl border border-current/25 ${claseAcento}`}
-            aria-hidden="true"
-          >
-            <svg viewBox="0 0 32 32" className="w-6 h-6" fill="none" stroke="currentColor">
-              <circle cx="16" cy="16" r="11" strokeWidth="1.5" strokeOpacity="0.6" />
-              <ellipse cx="16" cy="16" rx="11" ry="4.5" strokeWidth="1.2" strokeOpacity="0.45" />
-              <path d="M16 3v4M16 25v4M3 16h4M25 16h4" strokeWidth="1.5" strokeLinecap="round" />
-              <circle cx="16" cy="16" r="2.4" fill="currentColor" stroke="none" />
-            </svg>
-          </span>
-          <span className="min-w-0">
-            <span className="block font-display text-lg font-bold tracking-tight leading-none">
-              SkyProject
-            </span>
-            <span className="block text-[10px] uppercase tracking-[0.2em] opacity-60 font-mono mt-1 truncate">
-              Observatorio personal
-            </span>
-          </span>
-        </button>
-
-        {/* Navegación de escritorio */}
-        <div className="hidden md:flex items-center gap-1">
-          {ELEMENTOS_NAVEGACION.map(({ vista, etiqueta, descripcion, Icono }) => {
-            const activo = vistaActiva === vista;
-            return (
-              <button
-                key={vista}
-                type="button"
-                onClick={() => irAVista(vista)}
-                aria-current={activo ? 'page' : undefined}
-                title={descripcion}
-                className={`flex items-center gap-2 px-3 min-h-9 rounded-lg border text-sm font-medium font-display cursor-pointer transition-colors ${obtenerClaseNavActiva(
-                  tema,
-                  activo
-                )}`}
-              >
-                <Icono className="w-4 h-4" aria-hidden="true" />
-                {etiqueta}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center gap-2">
-          {/* Acceso directo al Planificador de sesión nocturna */}
-          <button
-            type="button"
-            onClick={abrirPlanificador}
-            aria-haspopup="dialog"
-            aria-label={
-              totalObjetivosSesion > 0
-                ? `Abrir planificador de sesión nocturna (${totalObjetivosSesion} objetivos)`
-                : 'Abrir planificador de sesión nocturna'
-            }
-            title="Abrir el planificador de sesión nocturna"
-            className={`flex items-center gap-1.5 px-2.5 sm:px-3 min-h-11 md:min-h-9 rounded-full border text-xs font-semibold cursor-pointer transition-colors ${obtenerClaseBotonBrujula(
-              tema
-            )}`}
-          >
-            <ClipboardList className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="font-display hidden sm:inline">Sesión</span>
-            {totalObjetivosSesion > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-current/15 font-mono text-[10px] leading-none">
-                {totalObjetivosSesion}
-              </span>
-            )}
-          </button>
-
-          {/* Acceso directo al Cuaderno de Campo Astronómico */}
-          {onAbrirCuaderno && (
-            <button
-              type="button"
-              onClick={abrirCuaderno}
-              aria-haspopup="dialog"
-              aria-label={
-                totalRegistrosCuaderno > 0
-                  ? `Abrir cuaderno de campo astronómico (${totalRegistrosCuaderno} registros)`
-                  : 'Abrir cuaderno de campo astronómico'
-              }
-              title="Abrir el Cuaderno de Campo Astronómico"
-              className={`flex items-center gap-1.5 px-2.5 sm:px-3 min-h-11 md:min-h-9 rounded-full border text-xs font-semibold cursor-pointer transition-colors ${obtenerClaseBotonBrujula(
-                tema
-              )}`}
-            >
-              <BookText className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="font-display hidden sm:inline">Cuaderno</span>
-              {totalRegistrosCuaderno > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-current/15 font-mono text-[10px] leading-none">
-                  {totalRegistrosCuaderno}
-                </span>
-              )}
-            </button>
-          )}
-
-          {/* Acceso directo al Contador de Meteoros en Vivo */}
-          {onAbrirContadorMeteoros && (
-            <button
-              type="button"
-              onClick={abrirContadorMeteoros}
-              aria-haspopup="dialog"
-              aria-label={
-                sesionMeteorosActiva
-                  ? `Abrir contador de meteoros (sesión activa, ${totalMeteorosSesion} registrados)`
-                  : 'Abrir contador de meteoros en vivo'
-              }
-              title="Abrir el Contador de Meteoros y temporizador de adaptación ocular"
-              className={`relative flex items-center gap-1.5 px-2.5 sm:px-3 min-h-11 md:min-h-9 rounded-full border text-xs font-semibold cursor-pointer transition-colors ${obtenerClaseBotonBrujula(
-                tema
-              )}`}
-            >
-              <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="font-display hidden sm:inline">Meteoros</span>
-              {sesionMeteorosActiva && (
-                <span
-                  aria-hidden="true"
-                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-mono text-[10px] leading-none ${
-                    tema === 'rojo'
-                      ? 'bg-red-900/80 text-red-300 border border-red-600'
-                      : tema === 'claro'
-                        ? 'bg-amber-100 text-amber-900 border border-amber-400'
-                        : 'bg-amber-400/20 text-amber-200 border border-amber-400/50'
-                  }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      tema === 'rojo'
-                        ? 'bg-red-500'
-                        : tema === 'claro'
-                          ? 'bg-amber-600'
-                          : 'bg-amber-400'
-                    }`}
-                  />
-                  {totalMeteorosSesion}
-                </span>
-              )}
-            </button>
-          )}
-
-          {/* Acceso directo a la Brújula 3D (siempre visible) */}
-          <button
-            type="button"
-            onClick={abrirBrujula}
-            aria-haspopup="dialog"
-            title="Abrir la Brújula Astronómica 3D"
-            className={`flex items-center gap-2 pl-2 pr-3 min-h-11 md:min-h-9 rounded-full border text-xs font-semibold cursor-pointer transition-colors ${obtenerClaseBotonBrujula(
-              tema
-            )}`}
-          >
-            <span
-              className="grid place-items-center w-7 h-7 rounded-full border border-current/40"
-              aria-hidden="true"
-            >
-              <Compass className="w-4 h-4 brujula-icono-animada" />
-            </span>
-            <span className="font-display">Brújula 3D</span>
-          </button>
-
-          {/* Controles de escritorio */}
-          <div className="hidden md:flex items-center gap-2">
-            {pantallaActivaSoportada && onAlternarPantallaActiva && (
-              <button
-                id={idPantallaActivaEscritorio}
-                type="button"
-                onClick={onAlternarPantallaActiva}
-                aria-pressed={pantallaActiva}
-                aria-label={
-                  pantallaActiva
-                    ? 'Desactivar pantalla activa durante la observación'
-                    : 'Mantener pantalla activa durante la observación'
-                }
-                title={
-                  pantallaActiva
-                    ? 'Pantalla activa activada (evita el bloqueo automático)'
-                    : 'Mantener la pantalla encendida en sesión de campo'
-                }
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 min-h-11 sm:min-h-8 md:min-h-9 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${obtenerClaseBotonPantallaActiva(
-                  tema,
-                  pantallaActiva
-                )}`}
-              >
-                <Lightbulb className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden xl:inline">Pantalla activa</span>
-              </button>
-            )}
-            {botonUbicacion}
-            {selectorTema(true)}
-          </div>
-
-          {/* Botón hamburguesa (móvil) */}
-          <button
-            type="button"
-            onClick={() => setMenuAbierto((prev) => !prev)}
-            aria-expanded={menuAbierto}
-            aria-controls={idMenu}
-            aria-label={menuAbierto ? 'Cerrar menú de navegación' : 'Abrir menú de navegación'}
-            className="md:hidden grid place-items-center min-w-11 min-h-11 rounded-lg border border-current/20 hover:bg-current/10 cursor-pointer"
-          >
-            {menuAbierto ? (
-              <X className="w-5 h-5" aria-hidden="true" />
-            ) : (
-              <Menu className="w-5 h-5" aria-hidden="true" />
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* Menú desplegable móvil */}
-      <div
-        id={idMenu}
-        hidden={!menuAbierto}
-        className={`md:hidden border-t ${CLASES_MENU_MOVIL[tema]}`}
+    <>
+      <nav
+        aria-label="Navegación principal"
+        className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] border-b border-[var(--borde-sutil)] bg-[var(--superficie-lienzo)]/85 backdrop-blur-xl text-[var(--texto-principal)] transition-colors duration-300 motion-reduce:transition-none"
       >
-        <div className="px-4 py-4 space-y-4">
-          <ul className="space-y-1.5">
-            {ELEMENTOS_NAVEGACION.map(({ vista, etiqueta, descripcion, Icono }) => {
-              const activo = vistaActiva === vista;
-              return (
-                <li key={vista}>
-                  <button
-                    type="button"
-                    onClick={() => irAVista(vista)}
-                    aria-current={activo ? 'page' : undefined}
-                    className={`w-full flex items-center gap-3 px-3 min-h-12 rounded-xl border text-left cursor-pointer transition-colors ${obtenerClaseNavActiva(
-                      tema,
-                      activo
-                    )}`}
-                  >
-                    <Icono className="w-5 h-5 shrink-0" aria-hidden="true" />
-                    <span className="min-w-0">
-                      <span className="block font-display font-semibold text-sm">{etiqueta}</span>
-                      <span className="block text-[11px] opacity-70 truncate">{descripcion}</span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="space-y-2">
-            <p className="text-[10px] uppercase tracking-[0.2em] font-mono opacity-60">
-              Punto de observación
-            </p>
-            {botonUbicacion}
-          </div>
-          <div className="space-y-2">
-            <p className="text-[10px] uppercase tracking-[0.2em] font-mono opacity-60">Tema visual</p>
-            {selectorTema(false)}
-          </div>
-          {pantallaActivaSoportada && onAlternarPantallaActiva && (
-            <div className="space-y-2">
-              <p className="text-[10px] uppercase tracking-[0.2em] font-mono opacity-60">
-                Sesión de campo
-              </p>
-              <button
-                id={idPantallaActivaMovil}
-                type="button"
-                onClick={onAlternarPantallaActiva}
-                aria-pressed={pantallaActiva}
-                className={`w-full flex items-center justify-between gap-2 px-3 min-h-11 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${obtenerClaseBotonPantallaActiva(
-                  tema,
-                  pantallaActiva
-                )}`}
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 h-14 flex items-center gap-2 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4">
+          {/* Bloque izquierdo: marca + ubicación */}
+          <div className="flex min-w-0 flex-1 items-center gap-2 lg:gap-3">
+            <button
+              type="button"
+              onClick={() => irASeccion('cielo')}
+              className="flex shrink-0 items-center gap-2 min-h-11 lg:min-h-8 cursor-pointer rounded-md"
+              aria-label="SkyProject, ir a Cielo en Vivo"
+            >
+              <span
+                className="grid place-items-center w-7 h-7 rounded-md border border-[var(--borde-sutil)] bg-[var(--superficie-panel)] text-[var(--acento-texto)]"
+                aria-hidden="true"
               >
-                <span className="inline-flex items-center gap-2">
-                  <Lightbulb className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Mantener pantalla activa</span>
-                </span>
-                <span className="font-mono text-[11px]">
-                  {pantallaActiva ? 'Activa' : 'Inactiva'}
-                </span>
-              </button>
-            </div>
-          )}
+                <svg viewBox="0 0 32 32" className="w-4.5 h-4.5" fill="none" stroke="currentColor">
+                  <circle cx="16" cy="16" r="11" strokeWidth="2" strokeOpacity="0.55" />
+                  <path d="M16 3v5M16 24v5M3 16h5M24 16h5" strokeWidth="2" strokeLinecap="round" />
+                  <circle cx="16" cy="16" r="3" fill="currentColor" stroke="none" />
+                </svg>
+              </span>
+              <span className="hidden sm:inline font-display text-[15px] font-semibold tracking-tight">
+                SkyProject
+              </span>
+            </button>
+
+            <span aria-hidden="true" className="hidden sm:block h-4 w-px bg-[var(--borde-sutil)]" />
+
+            <button
+              type="button"
+              onClick={() => {
+                setMenuAbierto(false);
+                onAlternarUbicacion();
+              }}
+              aria-expanded={panelUbicacionAbierto}
+              aria-controls="panel-ubicacion"
+              aria-label={`Punto de observación: ${ubicacion.nombre}, Bortle ${bortleActual}. Editar ubicación y favoritos`}
+              title="Configurar punto de observación, GPS y favoritos"
+              className={`inline-flex min-w-0 max-w-[200px] items-center gap-1.5 min-h-11 lg:min-h-8 lg:h-8 px-2.5 rounded-full border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${
+                panelUbicacionAbierto
+                  ? 'border-[var(--borde-activo)] bg-[var(--superficie-elevada)]'
+                  : 'border-[var(--borde-sutil)] bg-[var(--superficie-panel)] hover:border-[var(--borde-activo)]'
+              }`}
+            >
+              <MapPin className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
+              <span className="truncate text-[var(--texto-principal)]">{ubicacion.nombre}</span>
+              <span className="shrink-0 text-[var(--texto-secundario)] dato-tabular">
+                · Bortle {bortleActual}
+              </span>
+            </button>
+          </div>
+
+          {/* Bloque central: control segmentado (escritorio) */}
+          <div
+            role="tablist"
+            aria-label="Secciones de SkyProject"
+            className="hidden lg:flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]"
+          >
+            {renderizarPestanas('escritorio')}
+          </div>
+
+          {/* Bloque derecho: utilidades globales */}
+          <div className="flex shrink-0 items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setMenuAbierto(false);
+                abrirBrujula();
+              }}
+              aria-haspopup="dialog"
+              aria-label="Abrir la Brújula Astronómica 3D"
+              title="Brújula Astronómica 3D"
+              className={`${CLASE_BOTON_UTILIDAD} min-w-11 min-h-11 lg:min-w-8 lg:min-h-8 lg:h-8 lg:px-2 xl:px-2.5 text-[13px] font-medium`}
+            >
+              <Compass className="w-4 h-4 brujula-icono-animada" aria-hidden="true" />
+              <span className="hidden xl:inline">Brújula 3D</span>
+            </button>
+
+            <div className="hidden lg:block">{selectorTema(false)}</div>
+
+            <button
+              type="button"
+              onClick={() => setMenuAbierto((previo) => !previo)}
+              aria-expanded={menuAbierto}
+              aria-controls={idMenu}
+              aria-label={menuAbierto ? 'Cerrar menú de ajustes' : 'Abrir menú de ajustes y tema'}
+              className={`${CLASE_BOTON_UTILIDAD} lg:hidden min-w-11 min-h-11`}
+            >
+              {menuAbierto ? (
+                <X className="w-5 h-5" aria-hidden="true" />
+              ) : (
+                <Menu className="w-5 h-5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
-      </div>
-    </nav>
+
+        {/* Menú desplegable móvil: tema, GPS y pantalla activa */}
+        <div
+          id={idMenu}
+          hidden={!menuAbierto}
+          className="lg:hidden border-t border-[var(--borde-sutil)] bg-[var(--superficie-panel)]"
+        >
+          <div className="max-w-7xl mx-auto px-4 py-4 space-y-4">
+            <div className="space-y-2">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--texto-secundario)]">
+                Tema visual
+              </p>
+              {selectorTema(true)}
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => detectarGPS()}
+                disabled={cargandoGPS}
+                aria-label={cargandoGPS ? 'Obteniendo ubicación GPS' : 'Usar ubicación GPS actual'}
+                className={`${CLASE_BOTON_UTILIDAD} w-full justify-start min-h-11 px-3 text-sm`}
+              >
+                <Crosshair
+                  className={`w-4 h-4 shrink-0 text-[var(--acento-texto)] ${
+                    cargandoGPS ? 'motion-safe:animate-spin' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>{cargandoGPS ? 'Obteniendo GPS…' : 'Usar mi ubicación GPS'}</span>
+              </button>
+              {pantallaActivaSoportada && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void alternarPantallaActiva();
+                  }}
+                  aria-pressed={pantallaActiva}
+                  className={`${CLASE_BOTON_UTILIDAD} w-full justify-between min-h-11 px-3 text-sm`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Lightbulb className="w-4 h-4 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
+                    <span>Mantener pantalla activa</span>
+                  </span>
+                  <span className="text-xs text-[var(--texto-secundario)]">
+                    {pantallaActiva ? 'Activa' : 'Inactiva'}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      {/* Barra de navegación inferior fija (móvil y tableta) */}
+      <nav
+        aria-label="Secciones"
+        className="no-imprimir lg:hidden fixed inset-x-0 bottom-0 z-30 border-t border-[var(--borde-sutil)] bg-[var(--superficie-lienzo)]/95 backdrop-blur-xl pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+      >
+        <div role="tablist" aria-label="Secciones de SkyProject" className="grid grid-cols-4 max-w-xl mx-auto">
+          {renderizarPestanas('movil')}
+        </div>
+      </nav>
+    </>
   );
 }

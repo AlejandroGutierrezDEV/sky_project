@@ -11,6 +11,7 @@ import { CuadernoObservacionModal } from './components/CuadernoObservacionModal'
 import { EventsPanel } from './components/EventsPanel';
 import { Navbar } from './components/Navbar';
 import { PanelConfiguracionUbicacion } from './components/PanelConfiguracionUbicacion';
+import { PanelHerramientas } from './components/PanelHerramientas';
 import { PanelSistemaSolar } from './components/PanelSistemaSolar';
 import {
   HojaImpresionSesion,
@@ -27,26 +28,11 @@ import { useObservatorio } from './context/ObservatoryContext';
 import { useContadorMeteoros } from './hooks/useContadorMeteoros';
 import { useCuadernoObservacion } from './hooks/useCuadernoObservacion';
 import type { TemaVisual } from './types/astronomy';
+import { ID_PANEL_SECCION, PREFIJO_ID_PESTANA } from './utils/navegacion';
 
-const CLASES_CONTENEDOR: Record<TemaVisual, string> = {
-  oscuro: 'bg-transparent text-slate-100',
-  claro: 'bg-transparent text-slate-900',
-  rojo: 'bg-transparent text-red-500',
-};
-
-const CLASES_TARJETA: Record<TemaVisual, string> = {
-  oscuro:
-    'hud-esquinas hud-oscuro bg-slate-900/55 backdrop-blur-md border-cyan-400/15',
-  claro:
-    'hud-esquinas hud-claro bg-slate-50/92 backdrop-blur-md border-slate-300 shadow-md shadow-slate-900/8',
-  rojo: 'hud-esquinas hud-rojo bg-black/90 border-red-900/70',
-};
-
-const CLASES_HOVER_TARJETA: Record<TemaVisual, string> = {
-  oscuro: 'hover:border-sky-500/40',
-  claro: 'hover:border-slate-400 hover:shadow-lg',
-  rojo: 'hover:border-red-600/80',
-};
+/** Superficie de tarjeta basada en los tokens visuales de precisión (index.css). */
+const CLASE_TARJETA = 'panel-observatorio';
+const CLASE_HOVER_TARJETA = 'hover:border-[var(--borde-activo)]';
 
 function obtenerClaseErrorInline(tema: TemaVisual): string {
   if (tema === 'rojo') return 'border-red-600 bg-red-950/40 text-red-400';
@@ -62,33 +48,24 @@ function obtenerClaseAvisoInformativo(tema: TemaVisual): string {
 
 export function App() {
   const {
-    ubicacion,
     coordinates,
     coordenadasAvisosMeteo,
     bortleActual,
     tema,
-    cambiarTema,
     establecerFecha,
-    vistaActiva,
-    cambiarVista,
+    seccionActiva,
+    setSeccionActiva,
     brujulaAbierta,
     abrirBrujula,
     apuntarEnBrujulaDesdeFicha,
     planificadorAbierto,
-    abrirPlanificador,
     cuadernoAbierto,
-    abrirCuaderno,
     abrirCuadernoDesdeFicha,
     contadorMeteorosAbierto,
     abrirContadorMeteoros,
     irASimuladorTelescopio,
-    pantallaActiva,
-    pantallaActivaSoportada,
     errorPantallaActiva,
-    alternarPantallaActiva,
-    cargandoGPS,
     errorGPS,
-    detectarGPS,
     avisoBortleGPS,
     cerrarAvisoBortleGPS,
     preferencias,
@@ -120,7 +97,6 @@ export function App() {
     clearFocus,
     objetivoDetalleSeleccionado,
     idsEnSesion,
-    totalObjetivosSesion,
     toggleObjetivo,
   } = useObservatorio();
 
@@ -143,39 +119,21 @@ export function App() {
     });
   }, []);
 
-  const clasesContenedor = CLASES_CONTENEDOR[tema];
-  const clasesTarjeta = CLASES_TARJETA[tema];
-  const claseHoverTarjeta = CLASES_HOVER_TARJETA[tema];
+  const clasesTarjeta = CLASE_TARJETA;
+  const claseHoverTarjeta = CLASE_HOVER_TARJETA;
 
   return (
     <>
       <div
-        className={`no-imprimir tema-${tema} relative min-h-screen transition-colors duration-300 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] ${clasesContenedor}`}
+        data-tema={tema}
+        className="no-imprimir relative min-h-screen text-[var(--texto-principal)] transition-colors duration-300 motion-reduce:transition-none pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-[max(1rem,env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       >
         <StarfieldBackground tema={tema} />
         <Navbar
-          tema={tema}
-          onCambiarTema={cambiarTema}
-          vistaActiva={vistaActiva}
-          onCambiarVista={cambiarVista}
-          onAbrirBrujula={abrirBrujula}
-          onAbrirPlanificador={abrirPlanificador}
-          totalObjetivosSesion={totalObjetivosSesion}
-          onAbrirCuaderno={abrirCuaderno}
-          totalRegistrosCuaderno={registrosCuaderno.length}
-          onAbrirContadorMeteoros={() => abrirContadorMeteoros()}
-          sesionMeteorosActiva={sesionMeteorosActiva}
-          totalMeteorosSesion={totalMeteorosSesion}
-          ubicacion={ubicacion}
           panelUbicacionAbierto={editandoUbicacion}
           onAlternarUbicacion={() => setEditandoUbicacion((prev) => !prev)}
-          onDetectarGPS={() => detectarGPS()}
-          cargandoGPS={cargandoGPS}
-          pantallaActiva={pantallaActiva}
-          pantallaActivaSoportada={pantallaActivaSoportada}
-          onAlternarPantallaActiva={() => {
-            void alternarPantallaActiva();
-          }}
+          sesionMeteorosActiva={sesionMeteorosActiva}
+          totalMeteorosSesion={totalMeteorosSesion}
         />
 
         <div className="max-w-7xl mx-auto space-y-6 p-4 md:p-6">
@@ -233,109 +191,132 @@ export function App() {
             <PanelConfiguracionUbicacion claseTarjeta={clasesTarjeta} />
           )}
 
-          {vistaActiva === 'guia' ? (
-            <AstronomyGuide
-              tema={tema}
-              claseTarjeta={clasesTarjeta}
-              onVolver={() => cambiarVista('observatorio')}
-              onAbrirBrujula={abrirBrujula}
-            />
-          ) : vistaActiva === 'carta' ? (
-            <StarChartTab claseTarjeta={clasesTarjeta} />
-          ) : (
-            <>
-              <h1 className="sr-only">SkyProject · Observatorio</h1>
-
-              <BarraControlTiempoCapas claseTarjeta={clasesTarjeta} />
-
-              <TodayHighlightsWidget
-                items={destacadosHoy}
-                isLoading={cargandoDestacados}
-                error={errorDestacados}
-                lastUpdated={destacadosActualizadosEn}
-                timezone={coordinates.timezone}
-                locationName={coordinates.name}
+          <main
+            id={ID_PANEL_SECCION}
+            role="tabpanel"
+            aria-labelledby={`${PREFIJO_ID_PESTANA}${seccionActiva}`}
+            className="space-y-6"
+          >
+            {seccionActiva === 'guia' && (
+              <AstronomyGuide
                 tema={tema}
                 claseTarjeta={clasesTarjeta}
-                onRetry={recargarDestacados}
-                onSelectTimestamp={(fechaObjetivo) => {
-                  establecerFecha(fechaObjetivo);
-                  desplazarAlMapa();
-                }}
+                onVolver={() => setSeccionActiva('cielo')}
+                onAbrirBrujula={abrirBrujula}
               />
+            )}
 
-              <main className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <div className="lg:col-span-7 space-y-6">
-                  <div
-                    ref={mapaContainerRef}
-                    className={`scroll-mt-20 p-4 md:p-6 rounded-2xl border ${clasesTarjeta}`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                      <h2 className="font-semibold text-sm uppercase tracking-wider opacity-75">
-                        Bóveda Celeste en Tiempo Real
-                      </h2>
-                      <BuscadorAstrosCombobox />
+            {seccionActiva === 'explorar' && (
+              <>
+                <StarChartTab claseTarjeta={clasesTarjeta} />
+                <PanelSistemaSolar
+                  claseTarjeta={clasesTarjeta}
+                  claseHoverTarjeta={claseHoverTarjeta}
+                />
+              </>
+            )}
+
+            {seccionActiva === 'herramientas' && (
+              <>
+                <h1 className="sr-only">SkyProject · Herramientas de campo</h1>
+                <PanelHerramientas
+                  claseTarjeta={clasesTarjeta}
+                  totalRegistrosCuaderno={registrosCuaderno.length}
+                  sesionMeteorosActiva={sesionMeteorosActiva}
+                  totalMeteorosSesion={totalMeteorosSesion}
+                />
+                <SimuladorTelescopio
+                  claseTarjeta={clasesTarjeta}
+                  idSeccion="simulador-telescopio"
+                />
+              </>
+            )}
+
+            {seccionActiva === 'cielo' && (
+              <>
+                <h1 className="sr-only">SkyProject · Cielo en Vivo</h1>
+
+                <BarraControlTiempoCapas claseTarjeta={clasesTarjeta} />
+
+                <TodayHighlightsWidget
+                  items={destacadosHoy}
+                  isLoading={cargandoDestacados}
+                  error={errorDestacados}
+                  lastUpdated={destacadosActualizadosEn}
+                  timezone={coordinates.timezone}
+                  locationName={coordinates.name}
+                  tema={tema}
+                  claseTarjeta={clasesTarjeta}
+                  onRetry={recargarDestacados}
+                  onSelectTimestamp={(fechaObjetivo) => {
+                    establecerFecha(fechaObjetivo);
+                    desplazarAlMapa();
+                  }}
+                />
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                  <div className="lg:col-span-7 space-y-6">
+                    <div
+                      ref={mapaContainerRef}
+                      className={`scroll-mt-20 p-4 md:p-6 rounded-2xl border ${clasesTarjeta}`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+                        <h2 className="font-semibold text-sm uppercase tracking-wider text-[var(--texto-secundario)]">
+                          Bóveda Celeste en Tiempo Real
+                        </h2>
+                        <BuscadorAstrosCombobox />
+                      </div>
+                      <BarraFiltrosCatalogo
+                        filtros={filtrosCatalogo}
+                        onCambiarFiltros={actualizarFiltrosCatalogo}
+                        onResetearFiltros={resetearFiltrosCatalogo}
+                        tema={tema}
+                        totalMessierFiltrados={messier.length}
+                        totalMessierSobreHorizonte={totalMessierSobreHorizonte}
+                        magnitudLimiteEfectiva={magnitudLimiteEfectiva}
+                        capaMessierActiva={preferencias.capas.messier}
+                      />
+                      <SkyMap />
                     </div>
-                    <BarraFiltrosCatalogo
-                      filtros={filtrosCatalogo}
-                      onCambiarFiltros={actualizarFiltrosCatalogo}
-                      onResetearFiltros={resetearFiltrosCatalogo}
+
+                    <EventsPanel
+                      eventos={eventos}
                       tema={tema}
-                      totalMessierFiltrados={messier.length}
-                      totalMessierSobreHorizonte={totalMessierSobreHorizonte}
-                      magnitudLimiteEfectiva={magnitudLimiteEfectiva}
-                      capaMessierActiva={preferencias.capas.messier}
+                      claseTarjeta={clasesTarjeta}
+                      timezone={coordinates.timezone}
+                      onSeleccionarFecha={(fechaEvento) => {
+                        establecerFecha(fechaEvento);
+                        desplazarAlMapa();
+                      }}
+                      onContarMeteoros={(lluviaId) => abrirContadorMeteoros(lluviaId)}
                     />
-                    <SkyMap />
                   </div>
 
-                  <EventsPanel
-                    eventos={eventos}
-                    tema={tema}
-                    claseTarjeta={clasesTarjeta}
-                    timezone={coordinates.timezone}
-                    onSeleccionarFecha={(fechaEvento) => {
-                      establecerFecha(fechaEvento);
-                      desplazarAlMapa();
-                    }}
-                    onContarMeteoros={(lluviaId) => abrirContadorMeteoros(lluviaId)}
-                  />
+                  <div className="lg:col-span-5 space-y-4">
+                    <WeatherPanel
+                      meteo={meteo}
+                      cargando={cargandoMeteo}
+                      aviso={avisoMeteo}
+                      tema={tema}
+                      claseTarjeta={clasesTarjeta}
+                      calidadCielo={calidadCielo}
+                      bortle={bortleActual}
+                      onSeleccionarHora={establecerFecha}
+                    />
 
-                  <SimuladorTelescopio
-                    claseTarjeta={clasesTarjeta}
-                    idSeccion="simulador-telescopio"
-                  />
+                    <WeatherAlertsPanel
+                      coordinates={coordenadasAvisosMeteo}
+                      tema={tema}
+                      claseTarjeta={clasesTarjeta}
+                    />
+                  </div>
                 </div>
-
-                <div className="lg:col-span-5 space-y-4">
-                  <WeatherPanel
-                    meteo={meteo}
-                    cargando={cargandoMeteo}
-                    aviso={avisoMeteo}
-                    tema={tema}
-                    claseTarjeta={clasesTarjeta}
-                    calidadCielo={calidadCielo}
-                    bortle={bortleActual}
-                    onSeleccionarHora={establecerFecha}
-                  />
-
-                  <WeatherAlertsPanel
-                    coordinates={coordenadasAvisosMeteo}
-                    tema={tema}
-                    claseTarjeta={clasesTarjeta}
-                  />
-
-                  <PanelSistemaSolar
-                    claseTarjeta={clasesTarjeta}
-                    claseHoverTarjeta={claseHoverTarjeta}
-                  />
-                </div>
-              </main>
-            </>
-          )}
+              </>
+            )}
+          </main>
         </div>
 
-        {vistaActiva === 'observatorio' && (
+        {(seccionActiva === 'cielo' || seccionActiva === 'explorar') && (
           <CelestialDetailSheet
             isOpen={isSheetOpen}
             status={sheetStatus}

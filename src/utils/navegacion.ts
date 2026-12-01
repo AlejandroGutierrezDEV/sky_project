@@ -1,0 +1,71 @@
+import type { ConfiguracionNavegacion, SeccionActiva } from '../types/astronomy';
+
+/** Configuración única (SSOT) de las 4 secciones de la navegación principal. */
+export const CONFIGURACION_NAVEGACION: readonly ConfiguracionNavegacion[] = [
+  { id: 'cielo', etiqueta: 'Cielo en Vivo', etiquetaCorta: 'Cielo', atajoTeclado: '1' },
+  { id: 'explorar', etiqueta: 'Explorar', etiquetaCorta: 'Explorar', atajoTeclado: '2' },
+  { id: 'herramientas', etiqueta: 'Herramientas', etiquetaCorta: 'Útiles', atajoTeclado: '3' },
+  { id: 'guia', etiqueta: 'Guía', etiquetaCorta: 'Guía', atajoTeclado: '4' },
+];
+
+/** Identificador del panel (`role="tabpanel"`) que muestra la sección activa. */
+export const ID_PANEL_SECCION = 'panel-seccion-principal';
+
+/** Prefijo de los identificadores de pestaña de escritorio (`pestana-seccion-cielo`, …). */
+export const PREFIJO_ID_PESTANA = 'pestana-seccion-';
+
+/** Etiquetas de elementos donde el usuario escribe y los atajos no deben interferir. */
+const ETIQUETAS_EDITABLES: ReadonlySet<string> = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+
+/** Datos mínimos de una pulsación de teclado necesarios para resolver un atajo de sección. */
+export interface EntradaAtajoSeccion {
+  /** Valor de `KeyboardEvent.key`. */
+  tecla: string;
+  /** `true` si se mantiene Ctrl, Meta (⌘) o Alt. */
+  conModificador: boolean;
+  /** `tagName` del elemento con el foco (en mayúsculas), o `null`. */
+  etiquetaObjetivo: string | null;
+  /** `true` si el elemento con el foco es `contentEditable`. */
+  objetivoEditable: boolean;
+  /** `true` si hay un modal bloqueante abierto. */
+  hayModalAbierto: boolean;
+}
+
+/**
+ * Resuelve la sección asociada a una pulsación de las teclas `1`–`4`.
+ * Devuelve `null` si el foco está en un `<input>`, `<textarea>`, `<select>` o
+ * elemento editable, si hay un modal abierto o si se usan modificadores.
+ */
+export function resolverAtajoSeccion(entrada: EntradaAtajoSeccion): SeccionActiva | null {
+  if (entrada.hayModalAbierto || entrada.conModificador || entrada.objetivoEditable) {
+    return null;
+  }
+  if (
+    entrada.etiquetaObjetivo !== null &&
+    ETIQUETAS_EDITABLES.has(entrada.etiquetaObjetivo.toUpperCase())
+  ) {
+    return null;
+  }
+  const configuracion = CONFIGURACION_NAVEGACION.find(
+    (elemento) => elemento.atajoTeclado === entrada.tecla
+  );
+  return configuracion ? configuracion.id : null;
+}
+
+/**
+ * Calcula el índice de destino para la navegación con flechas dentro de un
+ * `tablist` (roving tabindex): ←/→ circulares, Inicio y Fin.
+ * Devuelve `null` si la tecla no es de navegación.
+ */
+export function calcularIndicePestanaDestino(
+  tecla: string,
+  indiceActual: number,
+  total: number
+): number | null {
+  if (total <= 0) return null;
+  if (tecla === 'ArrowRight') return (indiceActual + 1) % total;
+  if (tecla === 'ArrowLeft') return (indiceActual - 1 + total) % total;
+  if (tecla === 'Home') return 0;
+  if (tecla === 'End') return total - 1;
+  return null;
+}

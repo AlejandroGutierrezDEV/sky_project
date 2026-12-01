@@ -25,10 +25,11 @@ import type {
   ObjetivoPlanificado,
   PreferenciasVisualizacion,
   PuntoTrayectoria,
+  SeccionActiva,
+  SeccionHeredada,
   TemaVisual,
   Ubicacion,
   UbicacionFavorita,
-  VistaActiva,
 } from './astronomy';
 
 export interface EstadoObservatorio {
@@ -77,8 +78,12 @@ export interface ValorContextoObservatorio extends EstadoObservatorio {
   velocidadTimeLapse: VelocidadTimeLapse;
   cambiarVelocidadTimeLapse: (velocidad: VelocidadTimeLapse) => void;
   ajustarTiempoRapido: (modo: 'ahora' | 'noche' | 'mas1h') => void;
-  vistaActiva: VistaActiva;
-  cambiarVista: (vista: VistaActiva) => void;
+  /** Sección principal visible (Cielo en Vivo, Explorar, Herramientas o Guía). */
+  seccionActiva: SeccionActiva;
+  /** Cambia de sección; acepta identificadores heredados ('observatorio', 'carta') y los migra. */
+  setSeccionActiva: (seccion: SeccionActiva | SeccionHeredada) => void;
+  /** `true` si hay algún modal bloqueante abierto (brújula, planificador, cuaderno o meteoros). */
+  hayModalAbierto: boolean;
   brujulaAbierta: boolean;
   abrirBrujula: () => void;
   cerrarBrujula: () => void;

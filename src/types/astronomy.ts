@@ -310,8 +310,37 @@ export interface EfemeridesTransito {
   alturaMaxima: number | null;
 }
 
-/** Vistas principales de la aplicación (navegación sin router). */
-export type VistaActiva = 'observatorio' | 'carta' | 'guia';
+/** Secciones principales de la aplicación (navegación sin router). */
+export type SeccionActiva = 'cielo' | 'explorar' | 'herramientas' | 'guia';
+
+/** Identificadores heredados de la navegación anterior (v1.3.0), migrados al vuelo. */
+export type SeccionHeredada = 'observatorio' | 'carta';
+
+/** Configuración declarativa de cada pestaña de la navegación principal. */
+export interface ConfiguracionNavegacion {
+  id: SeccionActiva;
+  etiqueta: string;
+  etiquetaCorta: string;
+  atajoTeclado: '1' | '2' | '3' | '4';
+}
+
+export function esSeccionActiva(valor: unknown): valor is SeccionActiva {
+  return (
+    valor === 'cielo' || valor === 'explorar' || valor === 'herramientas' || valor === 'guia'
+  );
+}
+
+/**
+ * Normaliza un valor arbitrario a una `SeccionActiva` válida, migrando los
+ * identificadores heredados ('observatorio' → 'cielo', 'carta' → 'explorar').
+ * Devuelve `null` si el valor no es reconocible.
+ */
+export function normalizarSeccionActiva(valor: unknown): SeccionActiva | null {
+  if (esSeccionActiva(valor)) return valor;
+  if (valor === 'observatorio') return 'cielo';
+  if (valor === 'carta') return 'explorar';
+  return null;
+}
 
 /** Resultado de la solicitud de permiso de sensores (Safari iOS 13+). */
 export type PermisoOrientacion = 'granted' | 'denied' | 'default';
