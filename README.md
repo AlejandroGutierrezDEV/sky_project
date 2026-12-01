@@ -8,7 +8,7 @@
 [![Vitest](https://img.shields.io/badge/Vitest-Tested-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
 [![Offline First](https://img.shields.io/badge/Architecture-Offline--First-10B981?style=for-the-badge)](#arquitectura-y-decisiones-técnicas)
 
-Aplicación **offline-first** (`v1.2.0`) de astronomía observacional preparada para web, PWA instalable y Android nativo (`com.skyproject.app`). Permite planificar sesiones nocturnas, explorar la bóveda celeste en 2D/3D, simular el campo visual real en telescopio, apuntar con brújula 3D asistida por sensores y consultar efemérides y meteorología astronómica para cualquier observatorio y zona horaria IANA.
+Aplicación **offline-first** (`v1.3.0`) de astronomía observacional preparada para web, PWA instalable y Android nativo (`com.skyproject.app`). Permite planificar sesiones nocturnas, explorar la bóveda celeste en 2D/3D, simular el campo visual real en telescopio, apuntar con brújula 3D asistida por sensores, llevar un cuaderno de campo astronómico, contar meteoros en vivo y consultar efemérides y meteorología astronómica para cualquier observatorio y zona horaria IANA.
 
 ---
 
@@ -21,6 +21,8 @@ Aplicación **offline-first** (`v1.2.0`) de astronomía observacional preparada 
 - **Buscador global de astros (`useBuscadorAstros`):** búsqueda instantánea accesible (`combobox`/`listbox`) sobre planetas, Luna, estrellas, objetos Messier y constelaciones con normalización de tildes, activación automática de capas y autoenfoque 3D.
 - **Simulador interactivo de Telescopio (`SimuladorTelescopio`):** cálculo de aumentos, aumento máximo útil, pupila de salida, relación focal, límite de Rayleigh, magnitud límite instrumental y previsualización a escala del campo real con oculares y lentes de Barlow ($1\times$, $2\times$, $3\times$).
 - **Planificador de Sesión Nocturna (`PlanificadorSesionModal`):** lista de objetivos ordenada por culminación meridiana en la zona IANA del observatorio, notas de campo persistentes, exportación a Markdown (`.md`) y hoja de observación vectorial imprimible en PDF (`@media print`).
+- **Cuaderno de Campo Astronómico (`CuadernoObservacionModal` + `useCuadernoObservacion`):** bitácora *offline* en `localStorage` con valoración de *seeing* (1–5), registro del equipo óptico usado, seguimiento de progreso del catálogo Messier (`/110`) y exportación completa a Markdown (`.md`) con fechas en zona horaria IANA.
+- **Contador de Meteoros en Vivo y Adaptación Ocular (`ContadorMeteorosModal` + `useContadorMeteoros` + `tasaMeteoros`):** conteo táctil con respuesta háptica (`@capacitor/haptics`) por categoría (lluvia activa, esporádico, bólido), cálculo de tasa horaria observable real ajustada por altura del radiante, escala Bortle, Luna y nubosidad, temporizador de adaptación ocular de 20 minutos y volcado directo al cuaderno.
 - **Brújula Astronómica 3D (`Compass3DModal`):** apuntado celeste con corrección de declinación magnética local (WMM2025), matriz 3D libre de *gimbal lock*, confirmación háptica en móvil (`@capacitor/haptics`) y modo simulación manual.
 - **Sesión de campo móvil y Pantalla Activa (`usePantallaActiva`):** geolocalización nativa/web con fallback seguro, gestión de hasta 8 observatorios favoritos con escala Bortle (1–9) y retención de pantalla encendida mediante `@capacitor-community/keep-awake` y Screen Wake Lock API.
 - **Meteorología astronómica unificada (`weatherService`) y Destacados de Hoy:** cliente único de Open-Meteo con caché LRU *offline*, nubosidad por capas, alertas meteorológicas (`WeatherAlertsPanel`), cálculo de calidad de cielo (Bortle + brillo lunar) y resumen priorizado de la noche (`TodayHighlightsWidget`).
@@ -88,6 +90,8 @@ sky_project/
 │   │   ├── BuscadorAstrosCombobox.tsx      # Combobox accesible conectado a useBuscadorAstros
 │   │   ├── CelestialDetailSheet.tsx        # Ficha técnica desplegable con efemérides en vivo
 │   │   ├── Compass3DModal.tsx              # Brújula 3D con declinación WMM2025 y háptica
+│   │   ├── ContadorMeteorosModal.tsx       # Contador de meteoros en vivo y adaptación ocular (20 min)
+│   │   ├── CuadernoObservacionModal.tsx    # Cuaderno de campo offline, progreso Messier (/110) y .md
 │   │   ├── EventsPanel.tsx                 # Próximas lluvias de meteoros y eclipses locales
 │   │   ├── MoonPhase3D.tsx                 # Fase lunar esférica con orientación hemisférica
 │   │   ├── Navbar.tsx                      # Navegación principal, GPS, pantalla activa y temas
@@ -113,6 +117,8 @@ sky_project/
 │   │   └── presetsTelescopio.ts            # Presets ópticos de tubos y oculares
 │   ├── hooks/
 │   │   ├── useBuscadorAstros.ts            # Búsqueda global sobre catálogos SSOT sin duplicidad
+│   │   ├── useContadorMeteoros.ts          # Sesión de conteo de meteoros, háptica y volcado al cuaderno
+│   │   ├── useCuadernoObservacion.ts       # Almacenamiento offline de observaciones y progreso Messier
 │   │   ├── useFavoritosUbicacion.ts        # Persistencia validada de observatorios favoritos
 │   │   ├── useLocation.ts                  # Ubicación activa y GPS nativo/web con fallback
 │   │   ├── usePantallaActiva.ts            # Gestor KeepAwake / Screen Wake Lock con retenciones
@@ -123,8 +129,8 @@ sky_project/
 │   │   ├── astronomy.ts                    # Contratos generales de dominio astronómico
 │   │   └── observatorio.ts                 # Contratos EstadoObservatorio y ResultadoBuscadorAstros
 │   ├── utils/
-│   │   ├── astronomia/                     # Calidad de cielo, culminación, WMM2025 y óptica
-│   │   ├── exportarSesion.ts               # Exportación Markdown e impresión PDF en zona IANA
+│   │   ├── astronomia/                     # Calidad de cielo, culminación, WMM2025, óptica y tasa de meteoros
+│   │   ├── exportarSesion.ts               # Exportación Markdown (sesión/cuaderno) e impresión PDF IANA
 │   │   ├── hapticaBrujula.ts               # Control de vibración con histéresis y cooldown
 │   │   └── lunarCalculations.ts            # Zonas horarias IANA, claveDiaCivil y datos lunares
 │   ├── App.tsx                             # Ensamblador principal ligero de vistas y paneles
