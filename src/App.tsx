@@ -104,7 +104,7 @@ export function App() {
           totalMeteorosSesion={totalMeteorosSesion}
         />
 
-        <div className="w-full max-w-7xl mx-auto flex-1 min-h-0 flex flex-col gap-3 p-3 sm:p-4 lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden">
+        <div className="w-full max-w-7xl mx-auto flex-1 min-h-0 flex flex-col gap-3 p-3 sm:p-4 lg:overflow-hidden">
           {hayAvisos && (
             <div className="shrink-0 space-y-2">
               {errorGPS && !editandoUbicacion && (

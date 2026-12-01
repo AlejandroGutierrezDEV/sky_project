@@ -454,6 +454,11 @@ export interface PreferenciasVisualizacion {
   capas: CapasMapa;
 }
 
+export interface ControlBovedaExpandidaProps {
+  bovedaExpandida?: boolean;
+  alAlternarBovedaExpandida?: (expandida: boolean) => void;
+}
+
 export type CategoriaAstroObjetivo = 'messier' | 'estrella' | 'planeta';
 
 export type EstadoVisibilidadObjetivo = 'optimo_noche' | 'visible_parcial' | 'nunca_sale';

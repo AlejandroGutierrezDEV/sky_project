@@ -235,7 +235,7 @@ export function CelestialDetailSheet({
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 px-2 sm:px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pointer-events-none">
+    <div className="fixed inset-x-0 bottom-0 z-[60] px-2 sm:px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pointer-events-none">
       <aside
         role="dialog"
         aria-modal="false"

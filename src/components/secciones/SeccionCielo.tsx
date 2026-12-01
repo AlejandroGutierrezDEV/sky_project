@@ -97,7 +97,7 @@ export function SeccionCielo() {
         <section
           ref={mapaContainerRef}
           aria-label="Bóveda Celeste en Tiempo Real"
-          className="panel-observatorio borde-fino scroll-mt-20 p-3 md:p-4 rounded-2xl flex-1 min-h-0 flex flex-col justify-between gap-2 lg:overflow-y-auto"
+          className="panel-observatorio borde-fino scroll-mt-20 p-3 md:p-4 rounded-2xl flex-1 min-h-0 flex flex-col justify-between gap-2 lg:overflow-hidden"
         >
           <SkyMap />
         </section>

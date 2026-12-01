@@ -101,12 +101,12 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
 
     // Estado inicial: Cielo en Vivo
     expect(tabCielo.getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByText(/Bóveda Celeste en Tiempo Real/i)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Bóveda Celeste/i })).toBeTruthy();
 
     // Ir a Explorar
     fireEvent.click(tabExplorar);
     expect(tabExplorar.getAttribute('aria-selected')).toBe('true');
-    expect(screen.queryByText(/Bóveda Celeste en Tiempo Real/i)).toBeNull();
+    expect(screen.queryByRole('heading', { name: /Bóveda Celeste/i })).toBeNull();
     expect(screen.getByRole('heading', { name: /Destacados de hoy/i })).toBeTruthy();
 
     // Ir a Herramientas
@@ -128,7 +128,7 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
     // Volver a Cielo en Vivo
     fireEvent.click(tabCielo);
     expect(tabCielo.getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByText(/Bóveda Celeste en Tiempo Real/i)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Bóveda Celeste/i })).toBeTruthy();
   });
 
   it('cambia de sección con atajos de teclado 1–4 e ignora pulsaciones dentro de un <input>', () => {
@@ -183,7 +183,7 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
     // Navegamos a Explorar, donde EventsPanel muestra los próximos eventos celestes
     fireEvent.click(tabExplorar);
     expect(tabExplorar.getAttribute('aria-selected')).toBe('true');
-    expect(screen.queryByText(/Bóveda Celeste en Tiempo Real/i)).toBeNull();
+    expect(screen.queryByRole('heading', { name: /Bóveda Celeste/i })).toBeNull();
 
     // Pulsamos el primer botón "Ver en mapa" de un evento
     const botonesVerEnMapa = screen.getAllByRole('button', { name: /en el mapa celeste/i });
@@ -198,7 +198,7 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
     // Debe haber saltado automáticamente a la sección 'cielo' con el mapa montado
     expect(tabCielo.getAttribute('aria-selected')).toBe('true');
     expect(tabExplorar.getAttribute('aria-selected')).toBe('false');
-    expect(screen.getByText(/Bóveda Celeste en Tiempo Real/i)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Bóveda Celeste/i })).toBeTruthy();
   });
 
   it('alterna los subpaneles internos de Cielo en Vivo y Herramientas montando solo el activo', () => {
