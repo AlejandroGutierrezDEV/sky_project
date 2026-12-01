@@ -1,0 +1,509 @@
+import { useId, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Check,
+  ClipboardList,
+  Compass,
+  FileText,
+  Layers,
+  Map as IconoMapa,
+  Sparkles,
+  Star,
+} from 'lucide-react';
+import { useObservatorio } from '../../context/ObservatoryContext';
+import { obtenerNombreConstelacionIAU } from '../../data/constelacionesIAU';
+import { useCuadernoObservacion } from '../../hooks/useCuadernoObservacion';
+import type { SubpanelExplorar } from '../../types/astronomy';
+import { BarraFiltrosCatalogo } from '../BarraFiltrosCatalogo';
+import { BuscadorAstrosCombobox } from '../BuscadorAstrosCombobox';
+import { EventsPanel } from '../EventsPanel';
+import { PlanificadorSesionModal } from '../PlanificadorSesionModal';
+import { StarChartTab } from '../star-chart/StarChartTab';
+import { TodayHighlightsWidget } from '../widgets/TodayHighlightsWidget';
+import { SelectorSubpanel, type OpcionSubpanel } from './SelectorSubpanel';
+
+type PestanaCatalogo = 'messier' | 'estrellas' | 'constelaciones';
+
+const LIMITE_FILAS_CATALOGO = 40;
+
+/**
+ * Sección Explorar (`seccionActiva === 'explorar'`):
+ * Rejilla panorámica de 12 columnas con buscador global, catálogos (Estrellas,
+ * Messier /110, Constelaciones), Destacados de Hoy, Planificador de Sesión Nocturna
+ * (con exportación .MD y PDF) y acceso integrado a la Carta Astronómica.
+ */
+export function SeccionExplorar() {
+  const {
+    coordinates,
+    ubicacion,
+    tema,
+    subpanelExplorar,
+    setSubpanelExplorar,
+    irACieloConAstro,
+    seleccionarAstro,
+    filtrosCatalogo,
+    actualizarFiltrosCatalogo,
+    resetearFiltrosCatalogo,
+    preferencias,
+    messier,
+    estrellas,
+    constelaciones,
+    totalMessierSobreHorizonte,
+    magnitudLimiteEfectiva,
+    destacadosHoy,
+    cargandoDestacados,
+    errorDestacados,
+    destacadosActualizadosEn,
+    recargarDestacados,
+    eventos,
+    abrirContadorMeteoros,
+    totalObjetivosSesion,
+  } = useObservatorio();
+
+  const { estaObservado, registros } = useCuadernoObservacion();
+  const [pestanaCatalogo, setPestanaCatalogo] = useState<PestanaCatalogo>('messier');
+  const [cartaAbierta, setCartaAbierta] = useState(false);
+  const idPanelExplorar = useId();
+
+  const totalMessierObservados = useMemo(() => {
+    const unicos = new Set<string>();
+    for (const registro of registros) {
+      if (registro.categoriaAstro === 'messier') {
+        unicos.add(registro.astroId.trim().toUpperCase());
+      }
+    }
+    return unicos.size;
+  }, [registros]);
+
+  const opcionesSubpanel = useMemo<readonly OpcionSubpanel<SubpanelExplorar>[]>(
+    () => [
+      { id: 'destacados', etiqueta: 'Destacados', Icono: Sparkles },
+      { id: 'catalogo', etiqueta: 'Catálogos', Icono: Layers },
+      {
+        id: 'planificador',
+        etiqueta: 'Planificador',
+        Icono: ClipboardList,
+        insignia: totalObjetivosSesion > 0 ? totalObjetivosSesion : null,
+      },
+    ],
+    [totalObjetivosSesion]
+  );
+
+  const estrellasOrdenadas = useMemo(
+    () => [...estrellas].sort((a, b) => a.magnitud - b.magnitud).slice(0, LIMITE_FILAS_CATALOGO),
+    [estrellas]
+  );
+
+  const messierOrdenados = useMemo(
+    () => [...messier].sort((a, b) => b.altitud - a.altitud).slice(0, LIMITE_FILAS_CATALOGO),
+    [messier]
+  );
+
+  const constelacionesOrdenadas = useMemo(
+    () =>
+      [...constelaciones]
+        .sort((a, b) => b.centroAltitud - a.centroAltitud)
+        .slice(0, LIMITE_FILAS_CATALOGO),
+    [constelaciones]
+  );
+
+  if (cartaAbierta) {
+    return (
+      <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
+        <h1 className="sr-only">SkyProject · Carta Astronómica</h1>
+        <div className="panel-observatorio borde-fino rounded-2xl p-2.5 sm:p-3 shrink-0 flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setCartaAbierta(false)}
+            className="inline-flex items-center gap-1.5 min-h-11 lg:min-h-8 px-3 rounded-lg border border-[var(--borde-sutil)] bg-[var(--superficie-elevada)] text-[var(--texto-principal)] hover:border-[var(--borde-activo)] text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            Volver a Explorar
+          </button>
+          <span className="text-xs text-[var(--texto-secundario)] font-mono">
+            Carta cenital sincronizada con {ubicacion.nombre}
+          </span>
+        </div>
+
+        <div className="flex-1 min-h-0 lg:overflow-y-auto pr-0.5">
+          <StarChartTab claseTarjeta="panel-observatorio borde-fino" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
+      <h1 className="sr-only">SkyProject · Explorar catálogos, carta y planificador</h1>
+
+      {/* Cabecera de control de Explorar */}
+      <div className="panel-observatorio borde-fino rounded-2xl p-2.5 sm:p-3 shrink-0 flex flex-wrap items-center justify-between gap-3">
+        <div className="w-full sm:w-auto sm:min-w-[320px]">
+          <SelectorSubpanel
+            etiquetaAria="Subpaneles de Explorar"
+            opciones={opcionesSubpanel}
+            activo={subpanelExplorar}
+            onCambiar={setSubpanelExplorar}
+            idPanelDestino={idPanelExplorar}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end">
+          <BuscadorAstrosCombobox />
+          <button
+            type="button"
+            onClick={() => setCartaAbierta(true)}
+            className="inline-flex items-center justify-center gap-1.5 min-h-11 sm:min-h-9 px-3 rounded-xl border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] hover:brightness-110 text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none"
+          >
+            <IconoMapa className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            Carta Astronómica
+          </button>
+        </div>
+      </div>
+
+      {/* Rejilla panorámica de 12 columnas */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 min-h-0">
+        {/* Columna principal (8 cols): Destacados, Catálogos o Planificador */}
+        <section
+          id={idPanelExplorar}
+          role="tabpanel"
+          aria-label={
+            subpanelExplorar === 'destacados'
+              ? 'Destacados astronómicos de hoy'
+              : subpanelExplorar === 'catalogo'
+                ? 'Catálogos celestes filtrables'
+                : 'Planificador de sesión nocturna'
+          }
+          className="lg:col-span-8 flex flex-col min-h-0"
+        >
+          {subpanelExplorar === 'destacados' && (
+            <div className="flex-1 min-h-0 lg:overflow-y-auto space-y-4 pr-0.5">
+              <TodayHighlightsWidget
+                items={destacadosHoy}
+                isLoading={cargandoDestacados}
+                error={errorDestacados}
+                lastUpdated={destacadosActualizadosEn}
+                timezone={coordinates.timezone}
+                locationName={coordinates.name}
+                tema={tema}
+                claseTarjeta="panel-observatorio borde-fino"
+                compacto
+                onRetry={recargarDestacados}
+                onSelectTimestamp={(fechaObjetivo) => {
+                  irACieloConAstro(undefined, fechaObjetivo);
+                }}
+              />
+
+              <EventsPanel
+                eventos={eventos}
+                tema={tema}
+                claseTarjeta="panel-observatorio borde-fino"
+                timezone={coordinates.timezone}
+                onSeleccionarFecha={(fechaEvento) => {
+                  irACieloConAstro(undefined, fechaEvento);
+                }}
+                onContarMeteoros={(lluviaId) => abrirContadorMeteoros(lluviaId)}
+              />
+            </div>
+          )}
+
+          {subpanelExplorar === 'catalogo' && (
+            <div className="panel-observatorio borde-fino rounded-2xl p-4 flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+              <div className="shrink-0 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div
+                    role="group"
+                    aria-label="Seleccionar catálogo astronómico"
+                    className="flex flex-wrap items-center gap-1.5"
+                  >
+                    {(
+                      [
+                        {
+                          id: 'messier' as const,
+                          etiqueta: `Messier (${messier.length}/110)`,
+                        },
+                        {
+                          id: 'estrellas' as const,
+                          etiqueta: `Estrellas (${estrellas.length})`,
+                        },
+                        {
+                          id: 'constelaciones' as const,
+                          etiqueta: `Constelaciones (${constelaciones.length})`,
+                        },
+                      ] as const
+                    ).map(({ id, etiqueta }) => {
+                      const activa = pestanaCatalogo === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={activa}
+                          onClick={() => setPestanaCatalogo(id)}
+                          className={`min-h-11 sm:min-h-8 px-3 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${
+                            activa
+                              ? 'border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)]'
+                              : 'border-[var(--borde-sutil)] text-[var(--texto-secundario)] hover:text-[var(--texto-principal)] hover:border-[var(--borde-activo)]'
+                          }`}
+                        >
+                          {etiqueta}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="dato-tabular text-[11px] font-mono text-[var(--texto-secundario)]">
+                    Observados: {totalMessierObservados}/110 Messier
+                  </span>
+                </div>
+
+                {pestanaCatalogo === 'messier' && (
+                  <BarraFiltrosCatalogo
+                    filtros={filtrosCatalogo}
+                    onCambiarFiltros={actualizarFiltrosCatalogo}
+                    onResetearFiltros={resetearFiltrosCatalogo}
+                    tema={tema}
+                    totalMessierFiltrados={messier.length}
+                    totalMessierSobreHorizonte={totalMessierSobreHorizonte}
+                    magnitudLimiteEfectiva={magnitudLimiteEfectiva}
+                    capaMessierActiva={preferencias.capas.messier}
+                  />
+                )}
+              </div>
+
+              <ul className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5">
+                {pestanaCatalogo === 'messier' &&
+                  messierOrdenados.map((obj) => {
+                    const observado = estaObservado(obj.id);
+                    const titulo = obj.nombreComun
+                      ? `${obj.id} · ${obj.nombreComun}`
+                      : `${obj.id} · ${obj.nombreNGC}`;
+                    return (
+                      <li
+                        key={obj.id}
+                        className="superficie-elevada borde-fino rounded-xl p-3 flex flex-wrap items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-sm text-[var(--texto-principal)] truncate">
+                              {titulo}
+                            </span>
+                            {observado && (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--acento-suave)] text-[var(--acento-texto)]">
+                                <Check className="w-3 h-3" aria-hidden="true" />
+                                Observado
+                              </span>
+                            )}
+                          </div>
+                          <p className="dato-tabular text-[11px] font-mono text-[var(--texto-secundario)]">
+                            {obj.tipo} · {obtenerNombreConstelacionIAU(obj.constelacionIAU)} · Mag{' '}
+                            {obj.magnitud.toFixed(1)} · Alt {obj.altitud.toFixed(0)}°
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => seleccionarAstro(obj.id)}
+                            aria-label={`Ver ficha técnica de ${titulo}`}
+                            className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 px-2.5 rounded-lg border border-[var(--borde-sutil)] hover:border-[var(--borde-activo)] text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+                          >
+                            <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                            Ficha
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => irACieloConAstro(obj.id)}
+                            aria-label={`Ver ${titulo} en el mapa celeste`}
+                            className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 px-2.5 rounded-lg border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+                          >
+                            Ver en mapa
+                            <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+
+                {pestanaCatalogo === 'estrellas' &&
+                  estrellasOrdenadas.map((est) => {
+                    const titulo = est.nombre ? `${est.nombre} (${est.id})` : est.id;
+                    return (
+                      <li
+                        key={est.id}
+                        className="superficie-elevada borde-fino rounded-xl p-3 flex flex-wrap items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-semibold text-sm text-[var(--texto-principal)] flex items-center gap-1.5 truncate">
+                            <Star
+                              className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]"
+                              aria-hidden="true"
+                            />
+                            {titulo}
+                          </span>
+                          <p className="dato-tabular text-[11px] font-mono text-[var(--texto-secundario)]">
+                            Mag {est.magnitud.toFixed(2)} · Alt {est.altitud.toFixed(0)}° · Az{' '}
+                            {est.acimut.toFixed(0)}°
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => seleccionarAstro(est.id)}
+                            aria-label={`Ver ficha técnica de ${titulo}`}
+                            className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 px-2.5 rounded-lg border border-[var(--borde-sutil)] hover:border-[var(--borde-activo)] text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+                          >
+                            <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                            Ficha
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => irACieloConAstro(est.id)}
+                            aria-label={`Ver ${titulo} en el mapa celeste`}
+                            className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 px-2.5 rounded-lg border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+                          >
+                            Ver en mapa
+                            <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+
+                {pestanaCatalogo === 'constelaciones' &&
+                  constelacionesOrdenadas.map((constelacion) => (
+                    <li
+                      key={constelacion.codigo}
+                      className="superficie-elevada borde-fino rounded-xl p-3 flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-semibold text-sm text-[var(--texto-principal)] truncate block">
+                          {constelacion.nombreEs} ({constelacion.codigo})
+                        </span>
+                        <p className="dato-tabular text-[11px] font-mono text-[var(--texto-secundario)]">
+                          {constelacion.nombreLatin} · {constelacion.estacion} · Centro Alt{' '}
+                          {constelacion.centroAltitud.toFixed(0)}°
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => seleccionarAstro(constelacion.codigo)}
+                          aria-label={`Ver ficha técnica de ${constelacion.nombreEs}`}
+                          className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 px-2.5 rounded-lg border border-[var(--borde-sutil)] hover:border-[var(--borde-activo)] text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+                        >
+                          <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                          Ficha
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => irACieloConAstro(constelacion.codigo)}
+                          aria-label={`Ver ${constelacion.nombreEs} en el mapa celeste`}
+                          className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 px-2.5 rounded-lg border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+                        >
+                          Ver en mapa
+                          <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          )}
+
+          {subpanelExplorar === 'planificador' && <PlanificadorSesionModal embebido />}
+        </section>
+
+        {/* Columna lateral (4 cols): Acceso integrado a Carta Astronómica y resumen rápido */}
+        <aside
+          aria-label="Accesos rápidos de exploración"
+          className="lg:col-span-4 flex flex-col min-h-0 gap-3 lg:overflow-y-auto"
+        >
+          <section className="panel-observatorio borde-fino rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-sm font-semibold text-[var(--texto-principal)] flex items-center gap-2">
+                <Compass className="w-4 h-4 text-[var(--acento-texto)]" aria-hidden="true" />
+                Carta Astronómica Cenital
+              </h2>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--acento-suave)] text-[var(--acento-texto)]">
+                88 IAU
+              </span>
+            </div>
+            <p className="text-xs leading-relaxed text-[var(--texto-secundario)]">
+              Planisferio cenital interactivo sincronizado con {ubicacion.nombre} y zona{' '}
+              <span className="font-mono">{coordinates.timezone}</span>, con ajuste de magnitud
+              límite y cuadrícula Alt/Az.
+            </p>
+            <button
+              type="button"
+              onClick={() => setCartaAbierta(true)}
+              className="w-full min-h-11 sm:min-h-9 inline-flex items-center justify-center gap-2 px-3 rounded-xl border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] hover:brightness-110 text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none"
+            >
+              <IconoMapa className="w-4 h-4" aria-hidden="true" />
+              Abrir Carta Astronómica
+            </button>
+          </section>
+
+          <section className="panel-observatorio borde-fino rounded-2xl p-4 space-y-3">
+            <h2 className="font-display text-sm font-semibold text-[var(--texto-principal)]">
+              Resumen de sesión y catálogos
+            </h2>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="superficie-elevada borde-fino rounded-xl p-2.5">
+                <span className="block text-[10px] uppercase tracking-wider text-[var(--texto-secundario)]">
+                  Messier visibles
+                </span>
+                <span className="dato-tabular font-mono text-base font-bold text-[var(--texto-principal)]">
+                  {messier.length}
+                  <span className="text-xs font-normal text-[var(--texto-secundario)]">
+                    /{totalMessierSobreHorizonte}
+                  </span>
+                </span>
+              </div>
+              <div className="superficie-elevada borde-fino rounded-xl p-2.5">
+                <span className="block text-[10px] uppercase tracking-wider text-[var(--texto-secundario)]">
+                  Progreso Messier
+                </span>
+                <span className="dato-tabular font-mono text-base font-bold text-[var(--texto-principal)]">
+                  {totalMessierObservados}
+                  <span className="text-xs font-normal text-[var(--texto-secundario)]">/110</span>
+                </span>
+              </div>
+              <div className="superficie-elevada borde-fino rounded-xl p-2.5">
+                <span className="block text-[10px] uppercase tracking-wider text-[var(--texto-secundario)]">
+                  Estrellas activas
+                </span>
+                <span className="dato-tabular font-mono text-base font-bold text-[var(--texto-principal)]">
+                  {estrellas.length}
+                </span>
+              </div>
+              <div className="superficie-elevada borde-fino rounded-xl p-2.5">
+                <span className="block text-[10px] uppercase tracking-wider text-[var(--texto-secundario)]">
+                  Planificador
+                </span>
+                <span className="dato-tabular font-mono text-base font-bold text-[var(--texto-principal)]">
+                  {totalObjetivosSesion}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setSubpanelExplorar('catalogo')}
+                className="flex-1 min-h-11 sm:min-h-8 px-2.5 rounded-lg border border-[var(--borde-sutil)] hover:border-[var(--borde-activo)] text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+              >
+                Explorar catálogos
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubpanelExplorar('planificador')}
+                className="flex-1 min-h-11 sm:min-h-8 px-2.5 rounded-lg border border-[var(--borde-sutil)] hover:border-[var(--borde-activo)] text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+              >
+                Ver planificador
+              </button>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}

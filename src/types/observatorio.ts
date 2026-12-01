@@ -27,6 +27,9 @@ import type {
   PuntoTrayectoria,
   SeccionActiva,
   SeccionHeredada,
+  SubpanelCielo,
+  SubpanelExplorar,
+  SubpanelHerramientas,
   TemaVisual,
   Ubicacion,
   UbicacionFavorita,
@@ -82,6 +85,17 @@ export interface ValorContextoObservatorio extends EstadoObservatorio {
   seccionActiva: SeccionActiva;
   /** Cambia de sección; acepta identificadores heredados ('observatorio', 'carta') y los migra. */
   setSeccionActiva: (seccion: SeccionActiva | SeccionHeredada) => void;
+  /** Subpanel activo en la columna lateral de Cielo en Vivo. */
+  subpanelCielo: SubpanelCielo;
+  setSubpanelCielo: (subpanel: SubpanelCielo) => void;
+  /** Subpanel activo en la sección Explorar. */
+  subpanelExplorar: SubpanelExplorar;
+  setSubpanelExplorar: (subpanel: SubpanelExplorar) => void;
+  /** Subpanel activo en la sección Herramientas. */
+  subpanelHerramientas: SubpanelHerramientas;
+  setSubpanelHerramientas: (subpanel: SubpanelHerramientas) => void;
+  /** Cambia a 'cielo', aplica fecha opcional y enfoca el astro indicado si existe. */
+  irACieloConAstro: (astroId?: string, fecha?: Date) => void;
   /** `true` si hay algún modal bloqueante abierto (brújula, planificador, cuaderno o meteoros). */
   hayModalAbierto: boolean;
   brujulaAbierta: boolean;

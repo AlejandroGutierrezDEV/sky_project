@@ -13,6 +13,8 @@ interface EventsPanelProps {
   timezone?: string;
   onSeleccionarFecha: (fecha: Date) => void;
   onContarMeteoros?: (lluviaId?: string) => void;
+  /** Cuando es `true`, omite borde exterior para integrarse dentro de un panel contenedor. */
+  sinMarco?: boolean;
 }
 
 function formatearBadgeDias(dias: number): string {
@@ -41,10 +43,16 @@ export function EventsPanel({
   timezone = ZONA_HORARIA_POR_DEFECTO,
   onSeleccionarFecha,
   onContarMeteoros,
+  sinMarco = false,
 }: Readonly<EventsPanelProps>) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className={`p-4 rounded-2xl border space-y-3 ${claseTarjeta}`}>
+    <section
+      aria-labelledby={headingId}
+      className={
+        sinMarco ? 'space-y-3' : `p-4 rounded-2xl border space-y-3 ${claseTarjeta}`
+      }
+    >
       <div className="flex items-center justify-between">
         <h2 id={headingId} className="font-semibold text-sm uppercase tracking-wider opacity-75 flex items-center gap-2">
           <CalendarClock className="w-4 h-4" aria-hidden="true" /> Próximos Eventos Celestes

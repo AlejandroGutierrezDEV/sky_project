@@ -45,6 +45,9 @@ import type {
   ObjetivoPlanificado,
   SeccionActiva,
   SeccionHeredada,
+  SubpanelCielo,
+  SubpanelExplorar,
+  SubpanelHerramientas,
   TemaVisual,
   Ubicacion,
 } from '../types/astronomy';
@@ -142,6 +145,10 @@ export function ObservatoryProvider({
   } = usePantallaActiva();
 
   const [seccionActiva, setSeccionActivaEstado] = useState<SeccionActiva>('cielo');
+  const [subpanelCielo, setSubpanelCielo] = useState<SubpanelCielo>('meteorologia');
+  const [subpanelExplorar, setSubpanelExplorar] = useState<SubpanelExplorar>('destacados');
+  const [subpanelHerramientas, setSubpanelHerramientas] =
+    useState<SubpanelHerramientas>('telescopio');
   const [solicitudDesplazamiento, setSolicitudDesplazamiento] = useState<{
     idDestino: string;
   } | null>(null);
@@ -785,31 +792,62 @@ export function ObservatoryProvider({
   const irASimuladorTelescopio = useCallback(() => {
     toggleSheet(false);
     setSeccionActivaEstado('herramientas');
+    setSubpanelHerramientas('telescopio');
     setSolicitudDesplazamiento({ idDestino: 'simulador-telescopio' });
   }, [toggleSheet]);
 
-  const localizarObjetivoEnMapa = useCallback(
-    (objetivo: ObjetivoPlanificado) => {
+  const irACieloConAstro = useCallback(
+    (astroId?: string, fecha?: Date) => {
       setSeccionActivaEstado('cielo');
-      if (objetivo.categoria === 'messier') {
-        const idOriginal = objetivo.id.replace(/^messier-/, '');
-        if (!preferencias.capas.messier) {
-          toggleCapa('messier', true);
+      if (fecha instanceof Date && !Number.isNaN(fecha.getTime())) {
+        establecerFecha(fecha);
+      }
+      if (astroId) {
+        const idLimpio = astroId.trim();
+        if (idLimpio) {
+          if (messierCompletos.some((m) => m.id === idLimpio)) {
+            if (!preferencias.capas.messier) {
+              toggleCapa('messier', true);
+            }
+            setFiltrosCatalogo(FILTROS_CATALOGO_POR_DEFECTO);
+          } else if (estrellasCompletas.some((e) => e.id === idLimpio)) {
+            if (!preferencias.capas.estrellas) {
+              toggleCapa('estrellas', true);
+            }
+          } else if (constelacionesCompletas.some((c) => c.codigo === idLimpio)) {
+            if (!preferencias.capas.constelaciones) {
+              toggleCapa('constelaciones', true);
+            }
+          }
+          seleccionarAstro(idLimpio);
         }
-        setFiltrosCatalogo(FILTROS_CATALOGO_POR_DEFECTO);
-        seleccionarAstro(idOriginal);
-      } else if (objetivo.categoria === 'estrella') {
-        const idOriginal = objetivo.id.replace(/^estrella-/, '');
-        if (!preferencias.capas.estrellas) {
-          toggleCapa('estrellas', true);
-        }
-        seleccionarAstro(idOriginal);
-      } else {
-        const idOriginal = objetivo.id.replace(/^planeta-/, '');
-        seleccionarAstro(idOriginal);
       }
     },
-    [preferencias.capas.estrellas, preferencias.capas.messier, toggleCapa, seleccionarAstro]
+    [
+      establecerFecha,
+      messierCompletos,
+      estrellasCompletas,
+      constelacionesCompletas,
+      preferencias.capas.messier,
+      preferencias.capas.estrellas,
+      preferencias.capas.constelaciones,
+      toggleCapa,
+      seleccionarAstro,
+    ]
+  );
+
+  const localizarObjetivoEnMapa = useCallback(
+    (objetivo: ObjetivoPlanificado) => {
+      setPlanificadorAbierto(false);
+      if (objetivo.categoria === 'messier') {
+        irACieloConAstro(objetivo.id.replace(/^messier-/, ''));
+      } else if (objetivo.categoria === 'estrella') {
+        irACieloConAstro(objetivo.id.replace(/^estrella-/, ''));
+      } else {
+        irACieloConAstro(objetivo.id.replace(/^planeta-/, ''));
+      }
+    },
+    [irACieloConAstro]
   );
 
   const restablecerDatosObservatorio = useCallback((): Ubicacion => {
@@ -861,6 +899,13 @@ export function ObservatoryProvider({
       ajustarTiempoRapido,
       seccionActiva,
       setSeccionActiva,
+      subpanelCielo,
+      setSubpanelCielo,
+      subpanelExplorar,
+      setSubpanelExplorar,
+      subpanelHerramientas,
+      setSubpanelHerramientas,
+      irACieloConAstro,
       hayModalAbierto,
       brujulaAbierta,
       abrirBrujula,
@@ -972,6 +1017,13 @@ export function ObservatoryProvider({
       ajustarTiempoRapido,
       seccionActiva,
       setSeccionActiva,
+      subpanelCielo,
+      setSubpanelCielo,
+      subpanelExplorar,
+      setSubpanelExplorar,
+      subpanelHerramientas,
+      setSubpanelHerramientas,
+      irACieloConAstro,
       hayModalAbierto,
       brujulaAbierta,
       abrirBrujula,
