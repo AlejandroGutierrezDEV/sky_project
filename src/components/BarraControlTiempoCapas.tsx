@@ -16,10 +16,13 @@ function obtenerClaseBotonControlActivo(tema: TemaVisual, activo: boolean): stri
 
 export interface BarraControlTiempoCapasProps {
   claseTarjeta: string;
+  /** Variante compacta pensada para situarse bajo el mapa en escritorio panorámico. */
+  compacto?: boolean;
 }
 
 export function BarraControlTiempoCapas({
   claseTarjeta,
+  compacto = false,
 }: BarraControlTiempoCapasProps) {
   const {
     fechaSeleccionada,
@@ -52,9 +55,10 @@ export function BarraControlTiempoCapas({
 
   return (
     <section
-      className={`p-4 rounded-2xl border ${claseTarjeta} flex flex-wrap items-center justify-between gap-4`}
+      aria-label="Controles de fecha, Time-Lapse y capas del cielo"
+      className={`${compacto ? 'p-2.5 sm:p-3 gap-2.5' : 'p-4 gap-4'} rounded-2xl border ${claseTarjeta} flex flex-wrap items-center justify-between`}
     >
-      <div className="flex flex-wrap items-center gap-3">
+      <div className={`flex flex-wrap items-center ${compacto ? 'gap-2' : 'gap-3'}`}>
         <Calendar className="w-5 h-5 opacity-75" aria-hidden="true" />
         <input
           type="datetime-local"

@@ -39,6 +39,8 @@ interface PlanificadorSesionModalProps {
   onLimpiarSesion?: () => void;
   onLocalizarEnMapa?: (objetivo: ObjetivoPlanificado) => void;
   onCerrar?: () => void;
+  /** Cuando es `true`, se renderiza integrado dentro de una sección sin backdrop modal. */
+  embebido?: boolean;
 }
 
 interface HojaImpresionSesionProps {
@@ -151,6 +153,7 @@ export function PlanificadorSesionModal({
   onLimpiarSesion: onLimpiarProp,
   onLocalizarEnMapa: onLocalizarProp,
   onCerrar: onCerrarProp,
+  embebido = false,
 }: PlanificadorSesionModalProps = {}) {
   const obs = useObservatorio();
   const tema = temaProp ?? obs.tema;
@@ -173,6 +176,14 @@ export function PlanificadorSesionModal({
   const porcentaje = total > 0 ? Math.round((observados / total) * 100) : 0;
 
   useEffect(() => {
+    if (embebido) {
+      return () => {
+        if (timeoutConfirmarRef.current !== null) {
+          window.clearTimeout(timeoutConfirmarRef.current);
+        }
+      };
+    }
+
     botonCerrarRef.current?.focus();
     const overflowPrevio = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -191,7 +202,7 @@ export function PlanificadorSesionModal({
         window.clearTimeout(timeoutConfirmarRef.current);
       }
     };
-  }, [onCerrar]);
+  }, [embebido, onCerrar]);
 
   const manejarClickLimpiar = () => {
     if (!confirmandoLimpiar) {
@@ -217,50 +228,47 @@ export function PlanificadorSesionModal({
   const claseAcento = CLASE_ACENTO[tema];
   const claseEsquemaInput = tema !== 'claro' ? '[color-scheme:dark]' : '';
 
-  return (
+  const contenidoPanel = (
     <div
-      className="no-imprimir fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm"
-      onPointerDown={(e) => {
-        if (e.target === e.currentTarget) {
-          onCerrar();
-        }
-      }}
+      role={embebido ? undefined : 'dialog'}
+      aria-modal={embebido ? undefined : 'true'}
+      aria-labelledby={idTitulo}
+      aria-describedby={idDescripcion}
+      className={
+        embebido
+          ? 'panel-observatorio borde-fino relative w-full flex flex-col min-h-0 lg:h-full rounded-2xl overflow-hidden'
+          : `hud-esquinas hud-${tema} relative w-full max-w-3xl max-h-[92dvh] flex flex-col rounded-3xl border overflow-hidden ${CLASE_PANEL_MODAL[tema]}`
+      }
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={idTitulo}
-        aria-describedby={idDescripcion}
-        className={`hud-esquinas hud-${tema} relative w-full max-w-3xl max-h-[92dvh] flex flex-col rounded-3xl border overflow-hidden ${CLASE_PANEL_MODAL[tema]}`}
-      >
-        {/* Cabecera */}
-        <div className="p-4 sm:p-6 pb-4 border-b border-current/15 shrink-0 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className={`text-[10px] uppercase tracking-[0.25em] font-mono ${claseAcento}`}>
-                Hoja de campo offline
-              </p>
-              <h2
-                id={idTitulo}
-                className="text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2 mt-0.5"
-              >
-                <ClipboardList className={`w-5 h-5 shrink-0 ${claseAcento}`} aria-hidden="true" />
-                Planificador de sesión nocturna
-              </h2>
-              <p id={idDescripcion} className="text-xs opacity-75 mt-1">
-                Objetivos ordenados automáticamente por su hora óptima de culminación meridiana.
-              </p>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] font-mono opacity-80">
-                <span>{metadatos.ubicacionNombre}</span>
-                <span aria-hidden="true">·</span>
-                <span>{formatearFechaEncabezado(metadatos.fecha, metadatos.timezone)}</span>
-                <span aria-hidden="true">·</span>
-                <span>Bortle {metadatos.bortle}</span>
-                <span aria-hidden="true">·</span>
-                <span>{metadatos.faseLunar}</span>
-              </div>
+      {/* Cabecera */}
+      <div className="p-4 sm:p-5 pb-4 border-b border-current/15 shrink-0 space-y-3.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className={`text-[10px] uppercase tracking-[0.25em] font-mono ${claseAcento}`}>
+              Hoja de campo offline
+            </p>
+            <h2
+              id={idTitulo}
+              className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2 mt-0.5"
+            >
+              <ClipboardList className={`w-5 h-5 shrink-0 ${claseAcento}`} aria-hidden="true" />
+              Planificador de sesión nocturna
+            </h2>
+            <p id={idDescripcion} className="text-xs opacity-75 mt-1">
+              Objetivos ordenados automáticamente por su hora óptima de culminación meridiana.
+            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] font-mono opacity-80">
+              <span>{metadatos.ubicacionNombre}</span>
+              <span aria-hidden="true">·</span>
+              <span>{formatearFechaEncabezado(metadatos.fecha, metadatos.timezone)}</span>
+              <span aria-hidden="true">·</span>
+              <span>Bortle {metadatos.bortle}</span>
+              <span aria-hidden="true">·</span>
+              <span>{metadatos.faseLunar}</span>
             </div>
+          </div>
 
+          {!embebido && (
             <button
               ref={botonCerrarRef}
               type="button"
@@ -270,7 +278,8 @@ export function PlanificadorSesionModal({
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
-          </div>
+          )}
+        </div>
 
           {/* Barra de progreso y acciones de exportación */}
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -426,7 +435,9 @@ export function PlanificadorSesionModal({
                                 type="button"
                                 onClick={() => {
                                   onLocalizarEnMapa(obj);
-                                  onCerrar();
+                                  if (!embebido) {
+                                    onCerrar();
+                                  }
                                 }}
                                 aria-label={`Localizar ${tituloPrincipal} en el mapa celeste`}
                                 title="Localizar en el mapa celeste"
@@ -488,6 +499,22 @@ export function PlanificadorSesionModal({
           )}
         </div>
       </div>
+  );
+
+  if (embebido) {
+    return contenidoPanel;
+  }
+
+  return (
+    <div
+      className="no-imprimir fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm"
+      onPointerDown={(e) => {
+        if (e.target === e.currentTarget) {
+          onCerrar();
+        }
+      }}
+    >
+      {contenidoPanel}
     </div>
   );
 }

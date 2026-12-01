@@ -313,6 +313,15 @@ export interface EfemeridesTransito {
 /** Secciones principales de la aplicación (navegación sin router). */
 export type SeccionActiva = 'cielo' | 'explorar' | 'herramientas' | 'guia';
 
+/** Subpaneles internos de la columna lateral en Cielo en Vivo. */
+export type SubpanelCielo = 'meteorologia' | 'sistema-solar' | 'eventos';
+
+/** Subpaneles internos de la sección Explorar. */
+export type SubpanelExplorar = 'destacados' | 'catalogo' | 'planificador';
+
+/** Subpaneles internos de la sección Herramientas de campo. */
+export type SubpanelHerramientas = 'telescopio' | 'meteoros' | 'cuaderno';
+
 /** Identificadores heredados de la navegación anterior (v1.3.0), migrados al vuelo. */
 export type SeccionHeredada = 'observatorio' | 'carta';
 

@@ -23,6 +23,8 @@ export interface TodayHighlightsWidgetProps {
   claseTarjeta: string;
   onRetry: () => void;
   onSelectTimestamp?: (date: Date) => void;
+  /** Cuando es `true`, usa rejilla de 1–2 columnas adecuada para paneles laterales. */
+  compacto?: boolean;
 }
 
 const ETIQUETA_CATEGORIA: Readonly<Record<DailyHighlightItem['category'], string>> = {
@@ -164,9 +166,13 @@ export function TodayHighlightsWidget({
   claseTarjeta,
   onRetry,
   onSelectTimestamp,
+  compacto = false,
 }: Readonly<TodayHighlightsWidgetProps>) {
   const headingId = useId();
   const claseSkeleton = obtenerClaseSkeleton(tema);
+  const claseRejilla = compacto
+    ? 'grid grid-cols-1 sm:grid-cols-2 gap-3'
+    : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3';
   const horaActualizacion = lastUpdated
     ? formatearHoraEnZona(lastUpdated, timezone)
     : null;
@@ -229,7 +235,7 @@ export function TodayHighlightsWidget({
           role="status"
           aria-live="polite"
           aria-label="Calculando destacados astronómicos de hoy"
-          className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3"
+          className={claseRejilla}
         >
           {SKELETON_SLOTS.map((slot) => (
             <div
@@ -313,7 +319,7 @@ export function TodayHighlightsWidget({
 
       {/* Lista semántica de tarjetas priorizadas */}
       {!isLoading && !error && items.length > 0 && (
-        <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+        <ul className={claseRejilla}>
           {items.map((item) => {
             const tieneHoraValida =
               item.timestamp instanceof Date && !Number.isNaN(item.timestamp.getTime());

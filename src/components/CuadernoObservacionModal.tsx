@@ -341,10 +341,13 @@ function buscarOpcionesCatalogoSSOT(
 
 export interface CuadernoObservacionModalProps {
   onCerrar?: () => void;
+  /** Cuando es `true`, se renderiza integrado dentro de una sección sin backdrop modal. */
+  embebido?: boolean;
 }
 
 export function CuadernoObservacionModal({
   onCerrar: onCerrarProp,
+  embebido = false,
 }: Readonly<CuadernoObservacionModalProps> = {}) {
   const {
     tema,
@@ -398,6 +401,22 @@ export function CuadernoObservacionModal({
   const [idConfirmandoEliminar, setIdConfirmandoEliminar] = useState<string | null>(null);
 
   useEffect(() => {
+    const limpiarTemporizadores = () => {
+      if (timeoutLimpiarRef.current !== null) {
+        window.clearTimeout(timeoutLimpiarRef.current);
+      }
+      if (timeoutEliminarRegistroRef.current !== null) {
+        window.clearTimeout(timeoutEliminarRegistroRef.current);
+      }
+      if (timeoutAvisoGuardadoRef.current !== null) {
+        window.clearTimeout(timeoutAvisoGuardadoRef.current);
+      }
+    };
+
+    if (embebido) {
+      return limpiarTemporizadores;
+    }
+
     botonCerrarRef.current?.focus();
     const overflowPrevio = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -412,17 +431,9 @@ export function CuadernoObservacionModal({
     return () => {
       document.body.style.overflow = overflowPrevio;
       document.removeEventListener('keydown', manejarTecla);
-      if (timeoutLimpiarRef.current !== null) {
-        window.clearTimeout(timeoutLimpiarRef.current);
-      }
-      if (timeoutEliminarRegistroRef.current !== null) {
-        window.clearTimeout(timeoutEliminarRegistroRef.current);
-      }
-      if (timeoutAvisoGuardadoRef.current !== null) {
-        window.clearTimeout(timeoutAvisoGuardadoRef.current);
-      }
+      limpiarTemporizadores();
     };
-  }, [onCerrar]);
+  }, [embebido, onCerrar]);
 
   const sugerenciasCatalogo = useMemo(
     () => buscarOpcionesCatalogoSSOT(consultaCatalogo, cuerpos),
@@ -560,42 +571,39 @@ export function CuadernoObservacionModal({
   const claseAcento = CLASE_ACENTO[tema];
   const claseFoco = CLASE_FOCO[tema];
 
-  return (
+  const contenidoCuaderno = (
     <div
-      className="no-imprimir fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-sm"
-      onPointerDown={(evento) => {
-        if (evento.target === evento.currentTarget) {
-          onCerrar();
-        }
-      }}
+      role={embebido ? undefined : 'dialog'}
+      aria-modal={embebido ? undefined : 'true'}
+      aria-labelledby={idTitulo}
+      aria-describedby={idDescripcion}
+      className={
+        embebido
+          ? 'panel-observatorio borde-fino relative w-full flex flex-col min-h-0 lg:h-full rounded-2xl overflow-hidden transition-colors motion-reduce:transition-none'
+          : `hud-esquinas hud-${tema} relative w-full max-w-4xl max-h-[92dvh] flex flex-col rounded-3xl border overflow-hidden transition-colors motion-reduce:transition-none ${CLASE_PANEL_MODAL[tema]}`
+      }
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={idTitulo}
-        aria-describedby={idDescripcion}
-        className={`hud-esquinas hud-${tema} relative w-full max-w-4xl max-h-[92dvh] flex flex-col rounded-3xl border overflow-hidden transition-colors motion-reduce:transition-none ${CLASE_PANEL_MODAL[tema]}`}
-      >
-        {/* Cabecera */}
-        <header className="p-4 sm:p-6 pb-4 border-b border-current/15 shrink-0 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className={`text-[10px] uppercase tracking-[0.25em] font-mono ${claseAcento}`}>
-                Bitácora astronómica offline
-              </p>
-              <h2
-                id={idTitulo}
-                className="text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2 mt-0.5"
-              >
-                <BookText className={`w-5 h-5 shrink-0 ${claseAcento}`} aria-hidden="true" />
-                Cuaderno de Campo Astronómico
-              </h2>
-              <p id={idDescripcion} className="text-xs opacity-75 mt-1">
-                Registra observaciones con coordenadas, escala Bortle ({bortleActual}) y hora IANA
-                explícita de {ubicacion.nombre}.
-              </p>
-            </div>
+      {/* Cabecera */}
+      <header className="p-4 sm:p-5 pb-4 border-b border-current/15 shrink-0 space-y-3.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className={`text-[10px] uppercase tracking-[0.25em] font-mono ${claseAcento}`}>
+              Bitácora astronómica offline
+            </p>
+            <h2
+              id={idTitulo}
+              className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2 mt-0.5"
+            >
+              <BookText className={`w-5 h-5 shrink-0 ${claseAcento}`} aria-hidden="true" />
+              Cuaderno de Campo Astronómico
+            </h2>
+            <p id={idDescripcion} className="text-xs opacity-75 mt-1">
+              Registra observaciones con coordenadas, escala Bortle ({bortleActual}) y hora IANA
+              explícita de {ubicacion.nombre}.
+            </p>
+          </div>
 
+          {!embebido && (
             <button
               ref={botonCerrarRef}
               type="button"
@@ -607,7 +615,8 @@ export function CuadernoObservacionModal({
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
-          </div>
+          )}
+        </div>
 
           {/* Resumen de contadores y acciones globales */}
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1067,6 +1076,22 @@ export function CuadernoObservacionModal({
           </section>
         </div>
       </div>
+  );
+
+  if (embebido) {
+    return contenidoCuaderno;
+  }
+
+  return (
+    <div
+      className="no-imprimir fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-sm"
+      onPointerDown={(evento) => {
+        if (evento.target === evento.currentTarget) {
+          onCerrar();
+        }
+      }}
+    >
+      {contenidoCuaderno}
     </div>
   );
 }

@@ -2096,7 +2096,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         </div>
       </div>
 
-      <div className="relative w-full max-w-140">
+      <div className="relative w-full max-w-140 lg:max-w-[min(33rem,calc(100dvh-22rem))] mx-auto">
         <canvas
           ref={canvasRef}
           tabIndex={0}

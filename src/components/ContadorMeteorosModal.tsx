@@ -149,7 +149,14 @@ function describirEstadoEscotopico(porcentaje: number, enMarcha: boolean): strin
   return 'Opcional · Inicia 20 min de adaptación a la oscuridad antes de contar';
 }
 
-export function ContadorMeteorosModal() {
+export interface ContadorMeteorosModalProps {
+  /** Cuando es `true`, se renderiza integrado dentro de una sección sin backdrop modal. */
+  embebido?: boolean;
+}
+
+export function ContadorMeteorosModal({
+  embebido = false,
+}: Readonly<ContadorMeteorosModalProps> = {}) {
   const {
     tema,
     ubicacion,
@@ -186,8 +193,9 @@ export function ContadorMeteorosModal() {
     }
   }, [lluviaPreseleccionadaId, seleccionarLluvia]);
 
-  // Cierre accesible con tecla Escape
+  // Cierre accesible con tecla Escape (solo en modo modal)
   useEffect(() => {
+    if (embebido) return;
     const manejarTecla = (evento: globalThis.KeyboardEvent) => {
       if (evento.key === 'Escape') {
         cerrarContadorMeteoros();
@@ -195,7 +203,7 @@ export function ContadorMeteorosModal() {
     };
     document.addEventListener('keydown', manejarTecla);
     return () => document.removeEventListener('keydown', manejarTecla);
-  }, [cerrarContadorMeteoros]);
+  }, [embebido, cerrarContadorMeteoros]);
 
   // Temporizador de adaptación ocular de 20 min basado en marcas de tiempo reales (Date.now())
   const [inicioAdaptacionMs, setInicioAdaptacionMs] = useState<number | null>(null);
@@ -336,36 +344,33 @@ export function ContadorMeteorosModal() {
   const claseAcento = CLASE_ACENTO[tema];
   const claseTarjeta = obtenerClaseTarjetaInterna(tema);
 
-  return (
+  const contenidoContador = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm"
-      onClick={(evento) => {
-        if (evento.target === evento.currentTarget) {
-          cerrarContadorMeteoros();
-        }
-      }}
+      role={embebido ? undefined : 'dialog'}
+      aria-modal={embebido ? undefined : 'true'}
+      aria-labelledby={idTitulo}
+      className={
+        embebido
+          ? 'panel-observatorio borde-fino w-full lg:h-full lg:overflow-y-auto rounded-2xl p-4 sm:p-5 space-y-5'
+          : `w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl border p-4 sm:p-6 space-y-5 ${CLASE_PANEL_MODAL[tema]}`
+      }
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={idTitulo}
-        className={`w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl border p-4 sm:p-6 space-y-5 ${CLASE_PANEL_MODAL[tema]}`}
-      >
-        {/* Cabecera */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2
-              id={idTitulo}
-              className="font-display text-lg sm:text-xl font-bold flex items-center gap-2"
-            >
-              <Sparkles className={`w-5 h-5 shrink-0 ${claseAcento}`} aria-hidden="true" />
-              Contador de Meteoros en Vivo
-            </h2>
-            <p className="text-xs opacity-75 mt-0.5">
-              {ubicacion.nombre} · {timezone}
-              {horaInicioFormateada ? ` · Inicio ${horaInicioFormateada}` : ''}
-            </p>
-          </div>
+      {/* Cabecera */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2
+            id={idTitulo}
+            className="font-display text-lg sm:text-xl font-bold flex items-center gap-2"
+          >
+            <Sparkles className={`w-5 h-5 shrink-0 ${claseAcento}`} aria-hidden="true" />
+            Contador de Meteoros en Vivo
+          </h2>
+          <p className="text-xs opacity-75 mt-0.5">
+            {ubicacion.nombre} · {timezone}
+            {horaInicioFormateada ? ` · Inicio ${horaInicioFormateada}` : ''}
+          </p>
+        </div>
+        {!embebido && (
           <button
             type="button"
             onClick={cerrarContadorMeteoros}
@@ -374,7 +379,8 @@ export function ContadorMeteorosModal() {
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
-        </div>
+        )}
+      </div>
 
         {/* Bloque superior: Temporizador de adaptación ocular (20 min) */}
         <section
@@ -662,6 +668,22 @@ export function ContadorMeteorosModal() {
           </button>
         </div>
       </div>
+  );
+
+  if (embebido) {
+    return contenidoContador;
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm"
+      onClick={(evento) => {
+        if (evento.target === evento.currentTarget) {
+          cerrarContadorMeteoros();
+        }
+      }}
+    >
+      {contenidoContador}
     </div>
   );
 }
