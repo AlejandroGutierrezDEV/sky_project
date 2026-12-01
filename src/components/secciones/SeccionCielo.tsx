@@ -3,7 +3,6 @@ import { CalendarClock, CloudSun, Eye, Moon, Orbit, Sun } from 'lucide-react';
 import { useObservatorio } from '../../context/ObservatoryContext';
 import type { CalidadCieloCalculada, SubpanelCielo, TemaVisual } from '../../types/astronomy';
 import { BarraControlTiempoCapas } from '../BarraControlTiempoCapas';
-import { BuscadorAstrosCombobox } from '../BuscadorAstrosCombobox';
 import { EventsPanel } from '../EventsPanel';
 import { PanelSistemaSolar } from '../PanelSistemaSolar';
 import { SkyMap } from '../SkyMap';
@@ -100,15 +99,7 @@ export function SeccionCielo() {
           aria-label="Bóveda Celeste en Tiempo Real"
           className="panel-observatorio borde-fino scroll-mt-20 p-3 md:p-4 rounded-2xl flex-1 min-h-0 flex flex-col justify-between gap-2 lg:overflow-y-auto"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-            <h2 className="font-semibold text-xs sm:text-sm uppercase tracking-wider text-[var(--texto-secundario)]">
-              Bóveda Celeste en Tiempo Real
-            </h2>
-            <BuscadorAstrosCombobox />
-          </div>
-          <div className="flex-1 min-h-0 flex flex-col justify-center">
-            <SkyMap />
-          </div>
+          <SkyMap />
         </section>
 
         <div className="shrink-0">
