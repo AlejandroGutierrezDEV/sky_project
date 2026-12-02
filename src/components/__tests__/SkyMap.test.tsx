@@ -116,34 +116,36 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     vi.unstubAllGlobals();
   });
 
-  it('muestra la cabecera compacta sin duplicar el texto de ayuda y con el botón Expandir bóveda en aria-expanded="false"', () => {
+  it('muestra la cabecera limpia sin el botón Expandir bóveda y con aviso accesible sobre el lienzo', () => {
     renderizarSkyMap();
 
-    const textosAyuda = screen.getAllByText(
-      /Toca o pasa el cursor sobre un astro para ver sus coordenadas/i
-    );
-    expect(textosAyuda).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Expandir bóveda/i })).toBeNull();
 
-    const botonExpandir = screen.getByRole('button', { name: /Expandir bóveda/i });
-    expect(botonExpandir.getAttribute('aria-expanded')).toBe('false');
+    const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
+    expect(canvas.getAttribute('title')).toMatch(/vista inmersiva/i);
+
+    const textosAyuda = screen.getAllByText(/Pulsa sobre la bóveda para abrir la vista inmersiva/i);
+    expect(textosAyuda).toHaveLength(1);
   });
 
-  it('expande la bóveda al pulsar Expandir bóveda, bloquea el scroll del body y contrae con Escape o Contraer devolviendo el foco', () => {
+  it('abre el modal inmersivo (95vw × 94dvh) con un clic limpio en el lienzo, bloquea el scroll y cierra con Escape o botón Cerrar', () => {
     renderizarSkyMap();
 
-    const botonExpandir = screen.getByRole('button', { name: /Expandir bóveda/i });
-    fireEvent.click(botonExpandir);
+    const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 120, clientY: 120 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 122, clientY: 121 });
 
     const dialogoExpandido = screen.getByRole('dialog', {
       name: /Bóveda Celeste Expandida/i,
     });
     expect(dialogoExpandido).toBeTruthy();
+    expect(dialogoExpandido.className).toContain('w-[95vw]');
+    expect(dialogoExpandido.className).toContain('h-[94dvh]');
     expect(document.body.style.overflow).toBe('hidden');
 
-    const botonContraer = screen.getByRole('button', { name: /Contraer bóveda/i });
-    expect(botonContraer.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: /Cerrar bóveda inmersiva/i })).toBeTruthy();
 
-    // En modo expandido se muestran los controles rápidos de tiempo y capas
+    // En modo inmersivo se muestran los controles rápidos de tiempo y capas
     expect(
       screen.getByRole('region', {
         name: /Controles rápidos de tiempo y capas en bóveda expandida/i,
@@ -156,55 +158,60 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
     expect(document.body.style.overflow).toBe('');
 
-    const botonExpandirTrasEscape = screen.getByRole('button', { name: /Expandir bóveda/i });
-    expect(botonExpandirTrasEscape.getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(botonExpandirTrasEscape);
+    const canvasTrasEscape = screen.getByRole('img', { name: /celeste interactiv/i });
+    expect(document.activeElement).toBe(canvasTrasEscape);
 
-    // Reabrir y cerrar mediante el botón Contraer
-    fireEvent.click(botonExpandirTrasEscape);
-    const botonContraerDeNuevo = screen.getByRole('button', { name: /Contraer bóveda/i });
-    fireEvent.click(botonContraerDeNuevo);
+    // Reabrir con clic limpio y cerrar mediante el botón Cerrar
+    fireEvent.pointerDown(canvasTrasEscape, { pointerId: 2, clientX: 140, clientY: 140 });
+    fireEvent.pointerUp(canvasTrasEscape, { pointerId: 2, clientX: 140, clientY: 140 });
+
+    const botonCerrar = screen.getByRole('button', { name: /Cerrar bóveda inmersiva/i });
+    fireEvent.click(botonCerrar);
 
     expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
     expect(document.body.style.overflow).toBe('');
-    expect(
-      screen.getByRole('button', { name: /Expandir bóveda/i }).getAttribute('aria-expanded')
-    ).toBe('false');
   });
 
-  it('activa el modo expandido con doble clic sin arrastre y lo bloquea si hubo arrastre 3D previo', () => {
+  it('no abre el modal inmersivo tras un arrastre 3D (>= 6 px) ni tras un gesto multipuntero (pellizco)', () => {
     renderizarSkyMap();
 
     const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
 
-    // Cambiamos a vista 3D y simulamos un arrastre real (> 4 px)
+    // Cambiamos a vista 3D y simulamos un arrastre real (>= 6 px)
     const boton3D = screen.getByRole('button', { name: /Vista 3D Bóveda/i });
     fireEvent.click(boton3D);
 
     fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 100, clientY: 100 });
     fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 145, clientY: 120 });
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 145, clientY: 120 });
+    // Incluso si el navegador emite un click sintético tras el pointerUp, no debe abrir el modal
+    fireEvent.click(canvas);
 
-    // Un doble clic inmediatamente posterior a un arrastre NO debe expandir la bóveda
-    fireEvent.doubleClick(canvas);
     expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
 
-    // Tras superar el umbral de bloqueo o en modo 2D sin arrastre, el doble clic sí expande
-    const boton2D = screen.getByRole('button', { name: /Vista 2D Planisferio/i });
-    fireEvent.click(boton2D);
+    // Simulamos un gesto multipuntero (pellizco con 2 dedos) en vista normal
+    fireEvent.pointerDown(canvas, { pointerId: 10, clientX: 100, clientY: 100 });
+    fireEvent.pointerDown(canvas, { pointerId: 11, clientX: 160, clientY: 100 });
+    fireEvent.pointerUp(canvas, { pointerId: 11, clientX: 170, clientY: 100 });
+    fireEvent.pointerUp(canvas, { pointerId: 10, clientX: 90, clientY: 100 });
 
-    const spyNow = vi.spyOn(performance, 'now').mockReturnValue(100_000);
-    fireEvent.doubleClick(canvas);
-    spyNow.mockRestore();
+    expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
 
-    const botonContraer = screen.getByRole('button', { name: /Contraer bóveda/i });
-    expect(botonContraer.getAttribute('aria-expanded')).toBe('true');
+    // Un clic limpio posterior en 3D (< 6 px y un solo puntero) sí abre el modal inmersivo
+    fireEvent.pointerDown(canvas, { pointerId: 12, clientX: 200, clientY: 200 });
+    fireEvent.pointerUp(canvas, { pointerId: 12, clientX: 202, clientY: 201 });
+
+    expect(
+      screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i })
+    ).toBeTruthy();
   });
 
-  it('permite ajustar y restablecer el zoom con botones, rueda y atajos (+, -, 0) en Modo Bóveda Expandida', () => {
+  it('permite ajustar y restablecer el zoom con botones, rueda y atajos (+, -, 0) en el modal inmersivo', () => {
     renderizarSkyMap();
 
-    fireEvent.click(screen.getByRole('button', { name: /Expandir bóveda/i }));
+    const canvasInicial = screen.getByRole('img', { name: /celeste interactiv/i });
+    fireEvent.pointerDown(canvasInicial, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerUp(canvasInicial, { pointerId: 1, clientX: 100, clientY: 100 });
 
     const botonAlejar = screen.getByRole('button', { name: /Alejar zoom/i });
     const botonRestablecer = screen.getByRole('button', { name: /Restablecer zoom a 1x/i });
@@ -235,7 +242,7 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     expect((botonAlejar as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('no contrae la Bóveda Expandida al pulsar Escape mientras hay un modal global abierto encima', () => {
+  it('no cierra la Bóveda Expandida al pulsar Escape mientras hay un modal global abierto encima', () => {
     render(
       <ObservatoryProvider fechaInicial={new Date('2026-12-01T21:00:00Z')}>
         <BotonAbrirModalesPrueba />
@@ -243,7 +250,9 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
       </ObservatoryProvider>
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Expandir bóveda/i }));
+    const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 100, clientY: 100 });
     expect(
       screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i })
     ).toBeTruthy();
@@ -264,7 +273,7 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar meteoros prueba' }));
 
-    // Al no quedar modales encima, Escape vuelve a contraer la bóveda normalmente
+    // Al no quedar modales encima, Escape vuelve a cerrar la bóveda normalmente
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
   });

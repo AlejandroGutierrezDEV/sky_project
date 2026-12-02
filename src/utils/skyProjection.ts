@@ -1,5 +1,9 @@
 import * as Astronomy from 'astronomy-engine';
-import type { EstrellaCatalogo } from '../types/astronomy';
+import type {
+  EstrellaCatalogo,
+  ParametrosProyeccionBoveda,
+  PuntoProyectadoBoveda,
+} from '../types/astronomy';
 import type {
   HorizontalCoordinates,
   ProjectedPoint,
@@ -9,9 +13,16 @@ import type {
   StarChartObserver,
 } from '../types/starChart';
 
+export type { ParametrosProyeccionBoveda, PuntoProyectadoBoveda };
+
 const DEG_TO_RAD = Math.PI / 180;
 const MS_PER_DAY = 86_400_000;
 const UNIX_EPOCH_JD = 2_440_587.5;
+
+/** Constantes geométricas unificadas para la proyección 3D de la bóveda celeste. */
+export const DISTANCIA_CAMARA_BOVEDA_3D = 2.9;
+export const FACTOR_RADIO_BOVEDA_3D = 0.86;
+export const FACTOR_DESPLAZAMIENTO_BASE_3D = 0.25;
 
 /** Altitud mínima segura para evitar la singularidad en el nadir (-90°) en proyección estereográfica. */
 export const ALTITUD_MINIMA_ESTEREOGRAFICA = -85;
@@ -275,4 +286,240 @@ export function findNearestStar(
   }
 
   return nearest;
+}
+
+/** Rectángulo CSS del elemento `<canvas>` devuelto por `getBoundingClientRect()`. */
+export interface RectanguloLienzo {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** Resultado de transformar un puntero CSS a coordenadas lógicas del lienzo y base (sin zoom/pan). */
+export interface CoordenadasPunteroLogicas {
+  xLogico: number;
+  yLogico: number;
+  xBase: number;
+  yBase: number;
+  escalaCssX: number;
+  escalaCssY: number;
+}
+
+/**
+ * Calcula la ordenada base `baseY` del plano del horizonte (estación del observador)
+ * en la proyección 3D de la bóveda para mantener el domo centrado en cualquier inclinación.
+ */
+export function calcularBaseY3D(
+  centroY: number,
+  radioHorizonte: number,
+  altitudCamaraDeg: number
+): number {
+  const radio3D = radioHorizonte * FACTOR_RADIO_BOVEDA_3D;
+  const tiltRad = altitudCamaraDeg * DEG_TO_RAD;
+  return centroY + radio3D * FACTOR_DESPLAZAMIENTO_BASE_3D * Math.cos(tiltRad);
+}
+
+/**
+ * Aplica la transformación de zoom y desplazamiento (pan) desde coordenadas lógicas base
+ * hasta coordenadas lógicas visibles en pantalla.
+ */
+export function aplicarTransformacionZoomBoveda(
+  xBase: number,
+  yBase: number,
+  parametros: Pick<
+    ParametrosProyeccionBoveda,
+    'centroX' | 'centroY' | 'nivelZoom' | 'desplazamientoX' | 'desplazamientoY'
+  >
+): { x: number; y: number } {
+  const zoomSeguro =
+    Number.isFinite(parametros.nivelZoom) && parametros.nivelZoom > 0 ? parametros.nivelZoom : 1;
+  const dx = Number.isFinite(parametros.desplazamientoX) ? parametros.desplazamientoX : 0;
+  const dy = Number.isFinite(parametros.desplazamientoY) ? parametros.desplazamientoY : 0;
+
+  return {
+    x: (xBase - parametros.centroX) * zoomSeguro + parametros.centroX + dx,
+    y: (yBase - parametros.centroY) * zoomSeguro + parametros.centroY + dy,
+  };
+}
+
+/**
+ * Aplica la transformación inversa de zoom y desplazamiento (pan) para recuperar
+ * las coordenadas lógicas base usadas por el renderizado y `puntosInteractivosRef`.
+ */
+export function invertirTransformacionZoomBoveda(
+  xLogico: number,
+  yLogico: number,
+  parametros: Pick<
+    ParametrosProyeccionBoveda,
+    'centroX' | 'centroY' | 'nivelZoom' | 'desplazamientoX' | 'desplazamientoY'
+  >
+): { x: number; y: number } {
+  const zoomSeguro =
+    Number.isFinite(parametros.nivelZoom) && parametros.nivelZoom > 0 ? parametros.nivelZoom : 1;
+  const dx = Number.isFinite(parametros.desplazamientoX) ? parametros.desplazamientoX : 0;
+  const dy = Number.isFinite(parametros.desplazamientoY) ? parametros.desplazamientoY : 0;
+
+  return {
+    x: (xLogico - parametros.centroX - dx) / zoomSeguro + parametros.centroX,
+    y: (yLogico - parametros.centroY - dy) / zoomSeguro + parametros.centroY,
+  };
+}
+
+/**
+ * Proyecta coordenadas horizontales `(altitudDeg, acimutDeg)` al espacio lógico base
+ * del lienzo (antes de aplicar la matriz de zoom y desplazamiento del `<canvas>`).
+ */
+export function proyectarCoordenadasHorizontalesBase(
+  altitudDeg: number,
+  acimutDeg: number,
+  parametros: ParametrosProyeccionBoveda
+): PuntoProyectadoBoveda {
+  if (
+    !Number.isFinite(altitudDeg) ||
+    !Number.isFinite(acimutDeg) ||
+    !Number.isFinite(parametros.radioHorizonte) ||
+    parametros.radioHorizonte <= 0
+  ) {
+    return {
+      x: parametros.centroX,
+      y: parametros.centroY,
+      visible: false,
+      profundidad: 0,
+      escala: 1,
+    };
+  }
+
+  const incluirBajoHorizonte = Boolean(parametros.incluirBajoHorizonte);
+
+  if (parametros.modo === '2d') {
+    const divisor = incluirBajoHorizonte ? 180 : 90;
+    const radioProyectado = parametros.radioHorizonte * ((90 - altitudDeg) / divisor);
+    const acimutRad = acimutDeg * DEG_TO_RAD;
+
+    return {
+      x: parametros.centroX - radioProyectado * Math.sin(acimutRad),
+      y: parametros.centroY - radioProyectado * Math.cos(acimutRad),
+      visible: incluirBajoHorizonte ? altitudDeg >= -90 : altitudDeg >= 0,
+      profundidad: 0,
+      escala: 1,
+    };
+  }
+
+  const factorRadio =
+    parametros.factorRadio !== undefined && Number.isFinite(parametros.factorRadio)
+      ? parametros.factorRadio
+      : 1;
+  const altRad = altitudDeg * DEG_TO_RAD;
+  const azRel = (acimutDeg - parametros.azimutCamaraDeg) * DEG_TO_RAD;
+  const cosAlt = Math.cos(altRad) * factorRadio;
+
+  const x3 = -cosAlt * Math.sin(azRel);
+  const y3 = Math.sin(altRad) * factorRadio;
+  const z3 = -cosAlt * Math.cos(azRel);
+
+  const tiltRad = parametros.altitudCamaraDeg * DEG_TO_RAD;
+  const yRot = y3 * Math.cos(tiltRad) - z3 * Math.sin(tiltRad);
+  const zRot = y3 * Math.sin(tiltRad) + z3 * Math.cos(tiltRad);
+
+  const denominador = DISTANCIA_CAMARA_BOVEDA_3D - zRot;
+  if (denominador <= 0.05) {
+    return {
+      x: parametros.centroX,
+      y: parametros.centroY,
+      visible: false,
+      profundidad: zRot,
+      escala: 0,
+    };
+  }
+
+  const escala = DISTANCIA_CAMARA_BOVEDA_3D / denominador;
+  const radio3D = parametros.radioHorizonte * FACTOR_RADIO_BOVEDA_3D;
+  const baseY = calcularBaseY3D(
+    parametros.centroY,
+    parametros.radioHorizonte,
+    parametros.altitudCamaraDeg
+  );
+
+  return {
+    x: parametros.centroX + x3 * radio3D * escala,
+    y: baseY - yRot * radio3D * escala,
+    visible: incluirBajoHorizonte ? altitudDeg >= -90 : altitudDeg >= 0,
+    profundidad: zRot,
+    escala,
+  };
+}
+
+/**
+ * Proyecta coordenadas horizontales `(altitudDeg, acimutDeg)` al espacio lógico final
+ * visible en pantalla, incluyendo el nivel de zoom y desplazamiento (`pan`) activos.
+ * Comparte exactamente las mismas fórmulas y constantes que el renderizado y el hit-testing.
+ */
+export function proyectarCoordenadasHorizontales(
+  altitudDeg: number,
+  acimutDeg: number,
+  parametros: ParametrosProyeccionBoveda
+): PuntoProyectadoBoveda {
+  const base = proyectarCoordenadasHorizontalesBase(altitudDeg, acimutDeg, parametros);
+  const transformado = aplicarTransformacionZoomBoveda(base.x, base.y, parametros);
+  return {
+    ...base,
+    x: transformado.x,
+    y: transformado.y,
+  };
+}
+
+/**
+ * Convierte coordenadas de puntero CSS `(clientX, clientY)` sobre el `<canvas>`
+ * a coordenadas lógicas visibles y a coordenadas lógicas base (invirtiendo escala CSS
+ * y transformación de zoom/pan). Devuelve `null` si el rectángulo del lienzo es inválido.
+ */
+export function convertirPunteroACoordenadasLogicas(
+  clientX: number,
+  clientY: number,
+  rect: RectanguloLienzo,
+  parametros: ParametrosProyeccionBoveda
+): CoordenadasPunteroLogicas | null {
+  if (
+    !Number.isFinite(clientX) ||
+    !Number.isFinite(clientY) ||
+    !Number.isFinite(rect.width) ||
+    !Number.isFinite(rect.height) ||
+    rect.width <= 0 ||
+    rect.height <= 0
+  ) {
+    return null;
+  }
+
+  const anchoLogico =
+    parametros.anchoLogico !== undefined &&
+    Number.isFinite(parametros.anchoLogico) &&
+    parametros.anchoLogico > 0
+      ? parametros.anchoLogico
+      : parametros.tamanoLogico;
+  const altoLogico =
+    parametros.altoLogico !== undefined &&
+    Number.isFinite(parametros.altoLogico) &&
+    parametros.altoLogico > 0
+      ? parametros.altoLogico
+      : parametros.tamanoLogico;
+
+  if (!Number.isFinite(anchoLogico) || !Number.isFinite(altoLogico) || anchoLogico <= 0 || altoLogico <= 0) {
+    return null;
+  }
+
+  const escalaCssX = anchoLogico / rect.width;
+  const escalaCssY = altoLogico / rect.height;
+  const xLogico = (clientX - rect.left) * escalaCssX;
+  const yLogico = (clientY - rect.top) * escalaCssY;
+  const base = invertirTransformacionZoomBoveda(xLogico, yLogico, parametros);
+
+  return {
+    xLogico,
+    yLogico,
+    xBase: base.x,
+    yBase: base.y,
+    escalaCssX,
+    escalaCssY,
+  };
 }
