@@ -435,7 +435,7 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <a
               key={href}
               href={href}
-              className="inline-flex items-center min-h-11 sm:min-h-10 px-3 rounded-full border border-current/25 hover:bg-current/10 transition-colors motion-reduce:transition-none"
+              className="inline-flex items-center min-h-11 px-3 rounded-full border border-current/25 hover:bg-current/10 transition-colors motion-reduce:transition-none"
             >
               {texto}
             </a>
@@ -475,7 +475,8 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
                 <strong>doble clic / doble toque</strong> sobre el mapa celeste para abrirlo a
                 pantalla completa con barra rápida de tiempo, capas, buscador y acceso directo a la
                 Brújula 3D. Pulsa <strong>«Contraer»</strong> o la tecla{' '}
-                <span className="font-mono">Esc</span> para volver.
+                <span className="font-mono">Esc</span> para volver (si tienes un modal abierto encima,{' '}
+                <span className="font-mono">Esc</span> cierra primero ese modal).
               </span>
             </li>
             <li className="flex gap-2.5">
