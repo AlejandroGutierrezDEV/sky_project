@@ -16,8 +16,6 @@ import {
   FileText,
   Globe,
   Layers,
-  Maximize2,
-  Minimize2,
   Pause,
   Play,
   RotateCcw,
@@ -36,6 +34,8 @@ import type {
   InstrumentoObservacion,
   MessierCalculado,
   ModoMapa,
+  ParametrosProyeccionBoveda,
+  PuntoProyectadoBoveda,
   PuntoTrayectoria,
   TemaVisual,
   TipoObjetoMessier,
@@ -47,7 +47,12 @@ import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
 import type { EntradaObjetivoSesion } from '../hooks/usePlanificadorSesion';
 import { obtenerPaletaCeleste } from '../theme/celestialPalettes';
 import { formatearDec, formatearRA } from '../utils/exportarSesion';
-import { recortarSegmentoAlHorizonte } from '../utils/skyProjection';
+import {
+  calcularBaseY3D,
+  convertirPunteroACoordenadasLogicas,
+  proyectarCoordenadasHorizontalesBase,
+  recortarSegmentoAlHorizonte,
+} from '../utils/skyProjection';
 
 interface SkyMapProps extends ControlBovedaExpandidaProps {
   cuerpos: CuerpoCeleste[];
@@ -91,6 +96,15 @@ interface PuntoProyectado {
   y: number;
   escala: number;
   profundidad: number;
+}
+
+function adaptarPuntoProyectado(punto: PuntoProyectadoBoveda): PuntoProyectado {
+  return {
+    x: punto.x,
+    y: punto.y,
+    escala: punto.escala ?? 1,
+    profundidad: punto.profundidad ?? 0,
+  };
 }
 
 interface ObjetoHover {
@@ -139,11 +153,20 @@ interface CacheEscenaCanvas {
   alto: number;
 }
 
+interface TamanoVisualLienzo {
+  ancho: number;
+  alto: number;
+}
+
 interface DimensionesLienzoHiDPI {
-  tamanoVisualCss: number;
-  tamanoLogicoDibujo: number;
+  anchoVisualCss: number;
+  altoVisualCss: number;
+  anchoLogicoDibujo: number;
+  altoLogicoDibujo: number;
+  tamanoLogicoBase: number;
   dprEfectivo: number;
-  tamanoBufferPx: number;
+  anchoBufferPx: number;
+  altoBufferPx: number;
 }
 
 interface EstadoZoomBoveda {
@@ -152,16 +175,16 @@ interface EstadoZoomBoveda {
   desplazamientoY: number;
 }
 
-const TAMANO_CANVAS_DEFECTO = 480;
-const TAMANO_CANVAS_MINIMO = 240;
-const TAMANO_CANVAS_MAXIMO_NORMAL = 560;
-const TAMANO_CANVAS_MAXIMO_EXPANDIDO = 920;
+const TAMANO_CANVAS_DEFECTO: TamanoVisualLienzo = { ancho: 640, alto: 480 };
+const TAMANO_CANVAS_MINIMO = 260;
 const TAMANO_LOGICO_MINIMO = 640;
 const TAMANO_LOGICO_MINIMO_EXPANDIDO = 840;
+const BUFFER_MAXIMO_PX = 4096;
 const DPR_MAXIMO = 3;
 const ZOOM_MINIMO = 1.0;
 const ZOOM_MAXIMO = 5.0;
 const PASO_ZOOM = 0.25;
+const UMBRAL_ARRASTRE_PX = 6;
 const ESTADO_ZOOM_INICIAL: EstadoZoomBoveda = {
   nivelZoom: ZOOM_MINIMO,
   desplazamientoX: 0,
@@ -169,12 +192,12 @@ const ESTADO_ZOOM_INICIAL: EstadoZoomBoveda = {
 };
 const CAMARA_INICIAL: Camara3D = { rotAz: 0, tilt: 32 };
 const DURACION_TRANSICION_CAMARA_MS = 480;
-const UMBRAL_DOBLE_TAP_MS = 320;
-const UMBRAL_BLOQUEO_DOBLE_CLIC_MS = 350;
+const UMBRAL_BLOQUEO_CLIC_TRAS_ARRASTRE_MS = 400;
 
 function acotarEstadoZoom(
   estado: EstadoZoomBoveda,
-  tamanoLogico: number
+  anchoLogico: number,
+  altoLogico: number
 ): EstadoZoomBoveda {
   const nivelAcotado = Math.max(
     ZOOM_MINIMO,
@@ -183,11 +206,12 @@ function acotarEstadoZoom(
   if (nivelAcotado <= ZOOM_MINIMO + 0.001) {
     return ESTADO_ZOOM_INICIAL;
   }
-  const limitePan = (tamanoLogico * (nivelAcotado - 1)) / 2;
+  const limitePanX = (anchoLogico * (nivelAcotado - 1)) / 2;
+  const limitePanY = (altoLogico * (nivelAcotado - 1)) / 2;
   return {
     nivelZoom: nivelAcotado,
-    desplazamientoX: Math.max(-limitePan, Math.min(limitePan, estado.desplazamientoX)),
-    desplazamientoY: Math.max(-limitePan, Math.min(limitePan, estado.desplazamientoY)),
+    desplazamientoX: Math.max(-limitePanX, Math.min(limitePanX, estado.desplazamientoX)),
+    desplazamientoY: Math.max(-limitePanY, Math.min(limitePanY, estado.desplazamientoY)),
   };
 }
 
@@ -207,36 +231,54 @@ function esElementoEditable(target: EventTarget | null): boolean {
 }
 
 function calcularDimensionesLienzo(
-  tamanoVisualCss: number,
+  tamanoVisual: TamanoVisualLienzo,
   bovedaExpandida: boolean
 ): DimensionesLienzoHiDPI {
-  const tamanoVisualRedondeado = Math.max(1, Math.round(tamanoVisualCss));
-  const tamanoLogicoDibujo = Math.max(
-    tamanoVisualRedondeado,
-    bovedaExpandida ? TAMANO_LOGICO_MINIMO_EXPANDIDO : TAMANO_LOGICO_MINIMO
-  );
-  const dprEfectivo = Math.min(
+  const anchoVisualCss = Math.max(TAMANO_CANVAS_MINIMO, Math.round(tamanoVisual.ancho));
+  const altoVisualCss = Math.max(TAMANO_CANVAS_MINIMO, Math.round(tamanoVisual.alto));
+  const ladoMenorVisual = Math.min(anchoVisualCss, altoVisualCss);
+  const ladoMinimoLogico = bovedaExpandida
+    ? TAMANO_LOGICO_MINIMO_EXPANDIDO
+    : TAMANO_LOGICO_MINIMO;
+  const escalaLogica = ladoMenorVisual < ladoMinimoLogico ? ladoMinimoLogico / ladoMenorVisual : 1;
+
+  const anchoLogicoDibujo = Math.round(anchoVisualCss * escalaLogica);
+  const altoLogicoDibujo = Math.round(altoVisualCss * escalaLogica);
+  const tamanoLogicoBase = Math.min(anchoLogicoDibujo, altoLogicoDibujo);
+
+  const dprBruto = Math.min(
     typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
     DPR_MAXIMO
   );
-  const tamanoBufferPx = Math.round(tamanoLogicoDibujo * dprEfectivo);
+  const ladoMayorLogico = Math.max(anchoLogicoDibujo, altoLogicoDibujo);
+  const dprEfectivo = Math.max(1, Math.min(dprBruto, BUFFER_MAXIMO_PX / ladoMayorLogico));
 
   return {
-    tamanoVisualCss: tamanoVisualRedondeado,
-    tamanoLogicoDibujo,
+    anchoVisualCss,
+    altoVisualCss,
+    anchoLogicoDibujo,
+    altoLogicoDibujo,
+    tamanoLogicoBase,
     dprEfectivo,
-    tamanoBufferPx,
+    anchoBufferPx: Math.round(anchoLogicoDibujo * dprEfectivo),
+    altoBufferPx: Math.round(altoLogicoDibujo * dprEfectivo),
   };
 }
 
 function calcularMargenRadio2D(tamano: number): number {
-  return Math.max(28, Math.min(36, Math.round(tamano * 0.064)));
+  return Math.max(28, Math.min(38, Math.round(tamano * 0.06)));
+}
+
+function obtenerClaseBackdropExpandido(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'bg-black/90 backdrop-blur-sm';
+  if (tema === 'claro') return 'bg-slate-900/55 backdrop-blur-sm';
+  return 'bg-slate-950/80 backdrop-blur-sm';
 }
 
 function obtenerClaseSuperficieExpandida(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'bg-black text-red-400';
-  if (tema === 'claro') return 'bg-slate-50 text-slate-900';
-  return 'bg-[#08090a] text-slate-100';
+  if (tema === 'rojo') return 'bg-black border-red-700 text-red-400';
+  if (tema === 'claro') return 'bg-slate-50 border-slate-300 text-slate-900 shadow-2xl';
+  return 'bg-[#08090a] border-white/15 text-slate-100 shadow-2xl';
 }
 
 function obtenerClaseBarraFlotante(tema: TemaVisual): string {
@@ -368,7 +410,8 @@ function intentarReservarEtiqueta(
   x: number,
   y: number,
   cajas: CajaEtiqueta[],
-  tamanoCanvas: number,
+  anchoCanvas: number,
+  altoCanvas: number,
   alineacion: CanvasTextAlign = 'left',
   alturaTexto = 11
 ): boolean {
@@ -384,7 +427,7 @@ function intentarReservarEtiqueta(
   const y1 = y - alturaTexto;
   const y2 = y + 2;
 
-  if (x1 < 10 || x2 > tamanoCanvas - 10 || y1 < 10 || y2 > tamanoCanvas - 10) {
+  if (x1 < 10 || x2 > anchoCanvas - 10 || y1 < 10 || y2 > altoCanvas - 10) {
     return false;
   }
 
@@ -417,76 +460,120 @@ const CARDINALES = [
   { label: 'NO', az: 315, destacar: false },
 ];
 
-function proyectar2D(
-  altitud: number,
-  acimut: number,
-  cx: number,
-  cy: number,
-  radio: number,
-  incluirBajoHorizonte = false
-): PuntoProyectado {
-  const divisor = incluirBajoHorizonte ? 180 : 90;
-  const r = radio * ((90 - altitud) / divisor);
-  const rad = (acimut * Math.PI) / 180;
-  return {
-    x: cx - r * Math.sin(rad),
-    y: cy - r * Math.cos(rad),
-    escala: 1,
-    profundidad: 0,
-  };
-}
+/**
+ * Dibuja el marcador vectorial del observador (silueta minimalista de persona
+ * dentro de un anillo sutil de estación) respetando los 3 temas visuales.
+ * En modo Filtro Rojo (`tema === 'rojo'`) emplea estrictamente negro puro y rojo.
+ */
+function dibujarMarcadorObservador(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  tema: TemaVisual,
+  nivelZoom = 1
+) {
+  const escala = 1 / Math.sqrt(Math.max(1, nivelZoom));
+  const radioHalo = 16 * escala;
+  const radioAnillo = 10.5 * escala;
 
-function proyectar3D(
-  altitud: number,
-  acimut: number,
-  cx: number,
-  cy: number,
-  size: number,
-  camara: Camara3D,
-  factorRadio = 1
-): PuntoProyectado {
-  const altRad = (altitud * Math.PI) / 180;
-  const azRel = ((acimut - camara.rotAz) * Math.PI) / 180;
-  const cosAlt = Math.cos(altRad) * factorRadio;
+  const colores =
+    tema === 'rojo'
+      ? {
+          haloInicio: 'rgba(220, 38, 38, 0.28)',
+          haloFin: 'rgba(220, 38, 38, 0)',
+          fondoAnillo: 'rgba(0, 0, 0, 0.88)',
+          bordeAnillo: 'rgba(239, 68, 68, 0.85)',
+          silueta: '#ef4444',
+          marcas: 'rgba(220, 38, 38, 0.72)',
+        }
+      : tema === 'claro'
+        ? {
+            haloInicio: 'rgba(29, 78, 216, 0.18)',
+            haloFin: 'rgba(29, 78, 216, 0)',
+            fondoAnillo: 'rgba(248, 250, 252, 0.9)',
+            bordeAnillo: 'rgba(29, 78, 216, 0.82)',
+            silueta: '#1e3a8a',
+            marcas: 'rgba(29, 78, 216, 0.65)',
+          }
+        : {
+            haloInicio: 'rgba(56, 189, 248, 0.24)',
+            haloFin: 'rgba(56, 189, 248, 0)',
+            fondoAnillo: 'rgba(2, 6, 23, 0.72)',
+            bordeAnillo: 'rgba(56, 189, 248, 0.78)',
+            silueta: '#e0f2fe',
+            marcas: 'rgba(56, 189, 248, 0.65)',
+          };
 
-  const x3 = -cosAlt * Math.sin(azRel);
-  const y3 = Math.sin(altRad) * factorRadio;
-  const z3 = -cosAlt * Math.cos(azRel);
+  ctx.save();
 
-  const tiltRad = (camara.tilt * Math.PI) / 180;
-  const yRot = y3 * Math.cos(tiltRad) - z3 * Math.sin(tiltRad);
-  const zRot = y3 * Math.sin(tiltRad) + z3 * Math.cos(tiltRad);
+  // Halo radial suave de estación del observador
+  const gradHalo = ctx.createRadialGradient(x, y, radioAnillo * 0.4, x, y, radioHalo);
+  gradHalo.addColorStop(0, colores.haloInicio);
+  gradHalo.addColorStop(1, colores.haloFin);
+  ctx.beginPath();
+  ctx.arc(x, y, radioHalo, 0, Math.PI * 2);
+  ctx.fillStyle = gradHalo;
+  ctx.fill();
 
-  const distCam = 2.9;
-  const escala = distCam / (distCam - zRot);
-  const radio3D = size * 0.36;
-  const baseY = cy + size * 0.14;
+  // Pequeñas marcas cardinales de retícula alrededor del anillo
+  const inicioMarca = radioAnillo + 1.4 * escala;
+  const finMarca = inicioMarca + 2.6 * escala;
+  ctx.strokeStyle = colores.marcas;
+  ctx.lineWidth = 1.15 * escala;
+  ctx.beginPath();
+  ctx.moveTo(x - finMarca, y);
+  ctx.lineTo(x - inicioMarca, y);
+  ctx.moveTo(x + inicioMarca, y);
+  ctx.lineTo(x + finMarca, y);
+  ctx.moveTo(x, y - finMarca);
+  ctx.lineTo(x, y - inicioMarca);
+  ctx.moveTo(x, y + inicioMarca);
+  ctx.lineTo(x, y + finMarca);
+  ctx.stroke();
 
-  return {
-    x: cx + x3 * radio3D * escala,
-    y: baseY - yRot * radio3D * escala,
-    escala,
-    profundidad: zRot,
-  };
+  // Anillo base de posición
+  ctx.beginPath();
+  ctx.arc(x, y, radioAnillo, 0, Math.PI * 2);
+  ctx.fillStyle = colores.fondoAnillo;
+  ctx.fill();
+  ctx.lineWidth = 1.25 * escala;
+  ctx.strokeStyle = colores.bordeAnillo;
+  ctx.stroke();
+
+  // Silueta minimalista de persona: cabeza + hombros/torso estilizados
+  ctx.fillStyle = colores.silueta;
+  ctx.beginPath();
+  ctx.arc(x, y - 3.1 * escala, 2.45 * escala, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(x - 4.7 * escala, y + 5.7 * escala);
+  ctx.quadraticCurveTo(x - 4.7 * escala, y + 0.5 * escala, x, y + 0.5 * escala);
+  ctx.quadraticCurveTo(x + 4.7 * escala, y + 0.5 * escala, x + 4.7 * escala, y + 5.7 * escala);
+  ctx.quadraticCurveTo(x, y + 7.2 * escala, x - 4.7 * escala, y + 5.7 * escala);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
 }
 
 function dibujarBaseMapa2D(
   ctx: CanvasRenderingContext2D,
-  size: number,
-  cx: number,
-  cy: number,
-  radio: number,
+  ancho: number,
+  alto: number,
+  parametros: ParametrosProyeccionBoveda,
   paleta: CelestialThemePalette,
   tema: TemaVisual,
   incluirBajoHorizonte = false,
   nivelZoom = 1
 ) {
+  const { centroX: cx, centroY: cy, radioHorizonte: radio } = parametros;
   const factorTrazo = 1 / Math.sqrt(nivelZoom);
   const escalaFuente = calcularEscalaFuenteZoom(nivelZoom);
   const tamanoCardinal = (14 * escalaFuente).toFixed(2);
 
   ctx.fillStyle = paleta.background;
-  ctx.fillRect(0, 0, size, size);
+  ctx.fillRect(0, 0, ancho, alto);
 
   const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, radio);
   if (tema === 'claro') {
@@ -543,8 +630,12 @@ function dibujarBaseMapa2D(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
+  const parametrosCardinales: ParametrosProyeccionBoveda = {
+    ...parametros,
+    incluirBajoHorizonte: false,
+  };
   for (const { label, az, destacar } of CARDINALES) {
-    const pos = proyectar2D(-7, az, cx, cy, radio);
+    const pos = proyectarCoordenadasHorizontalesBase(-7, az, parametrosCardinales);
     const colorTexto = destacar ? paleta.highlightAccent : paleta.labelText;
     if (tema === 'claro') {
       dibujarTextoConHalo(
@@ -565,24 +656,25 @@ function dibujarBaseMapa2D(
 
 function dibujarBaseMapa3D(
   ctx: CanvasRenderingContext2D,
-  size: number,
-  cx: number,
-  cy: number,
-  camara: Camara3D,
+  ancho: number,
+  alto: number,
+  parametros: ParametrosProyeccionBoveda,
   paleta: CelestialThemePalette,
   tema: TemaVisual,
   nivelZoom = 1
 ) {
+  const { centroX: cx, centroY: cy, azimutCamaraDeg } = parametros;
   const factorTrazo = 1 / Math.sqrt(nivelZoom);
   const escalaFuente = calcularEscalaFuenteZoom(nivelZoom);
   const tamanoCardinal = (14 * escalaFuente).toFixed(2);
+  const radioAtmosfera = Math.max(ancho, alto) * 0.56;
 
   ctx.fillStyle = paleta.background;
-  ctx.fillRect(0, 0, size, size);
+  ctx.fillRect(0, 0, ancho, alto);
 
-  // Halo atmosférico / bóveda detrás del hemisferio celeste
-  const cenit = proyectar3D(45, camara.rotAz, cx, cy, size, camara);
-  const gradCupula = ctx.createRadialGradient(cenit.x, cenit.y, 12, cx, cy, size * 0.48);
+  // Halo atmosférico panorámico detrás del hemisferio celeste
+  const cenit = proyectarCoordenadasHorizontalesBase(45, azimutCamaraDeg, parametros);
+  const gradCupula = ctx.createRadialGradient(cenit.x, cenit.y, 12, cx, cy, radioAtmosfera);
   if (tema === 'claro') {
     gradCupula.addColorStop(0, '#eff6ff');
     gradCupula.addColorStop(0.65, paleta.domeSurface);
@@ -592,14 +684,14 @@ function dibujarBaseMapa3D(
     gradCupula.addColorStop(1, paleta.background);
   }
   ctx.fillStyle = gradCupula;
-  ctx.fillRect(0, 0, size, size);
+  ctx.fillRect(0, 0, ancho, alto);
 
   // Plano del horizonte (alt = 0°)
   ctx.beginPath();
   const pasos = 72;
   for (let i = 0; i <= pasos; i++) {
     const az = (i / pasos) * 360;
-    const p = proyectar3D(0, az, cx, cy, size, camara);
+    const p = proyectarCoordenadasHorizontalesBase(0, az, parametros);
     if (i === 0) ctx.moveTo(p.x, p.y);
     else ctx.lineTo(p.x, p.y);
   }
@@ -627,7 +719,7 @@ function dibujarBaseMapa3D(
     ctx.beginPath();
     for (let i = 0; i <= pasos; i++) {
       const az = (i / pasos) * 360;
-      const p = proyectar3D(alt, az, cx, cy, size, camara);
+      const p = proyectarCoordenadasHorizontalesBase(alt, az, parametros);
       if (i === 0) ctx.moveTo(p.x, p.y);
       else ctx.lineTo(p.x, p.y);
     }
@@ -642,7 +734,7 @@ function dibujarBaseMapa3D(
       const ang = (i / 36) * 180;
       const alt = ang <= 90 ? ang : 180 - ang;
       const az = ang <= 90 ? azBase : azBase + 180;
-      const p = proyectar3D(alt, az, cx, cy, size, camara);
+      const p = proyectarCoordenadasHorizontalesBase(alt, az, parametros);
       if (i === 0) ctx.moveTo(p.x, p.y);
       else ctx.lineTo(p.x, p.y);
     }
@@ -655,11 +747,17 @@ function dibujarBaseMapa3D(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
+  const parametrosCardinales: ParametrosProyeccionBoveda = {
+    ...parametros,
+    factorRadio: 1.12,
+  };
   for (const { label, az, destacar } of CARDINALES) {
-    const p = proyectar3D(0, az, cx, cy, size, camara, 1.12);
-    const alpha = tema === 'claro'
-      ? Math.max(0.75, Math.min(1, 0.85 + p.profundidad * 0.2))
-      : Math.max(0.45, Math.min(1, 0.72 + p.profundidad * 0.3));
+    const p = proyectarCoordenadasHorizontalesBase(0, az, parametrosCardinales);
+    const profundidad = p.profundidad ?? 0;
+    const alpha =
+      tema === 'claro'
+        ? Math.max(0.75, Math.min(1, 0.85 + profundidad * 0.2))
+        : Math.max(0.45, Math.min(1, 0.72 + profundidad * 0.3));
     const colorTexto = destacar ? paleta.highlightAccent : paleta.labelText;
     ctx.globalAlpha = alpha;
     if (tema === 'claro') {
@@ -1129,13 +1227,15 @@ function dibujarCuerpos(
 function dibujarEtiquetasPrioritarias(
   ctx: CanvasRenderingContext2D,
   grupos: readonly EtiquetaPendiente[][],
-  tamanoCanvas: number,
+  anchoCanvas: number,
+  altoCanvas: number,
   paleta: CelestialThemePalette,
   tema: TemaVisual,
-  nivelZoom = 1
+  nivelZoom = 1,
+  cajasIniciales: readonly CajaEtiqueta[] = []
 ) {
   const escalaFuente = calcularEscalaFuenteZoom(nivelZoom);
-  const cajas: CajaEtiqueta[] = [];
+  const cajas: CajaEtiqueta[] = [...cajasIniciales];
   ctx.save();
 
   for (const grupo of grupos) {
@@ -1148,7 +1248,8 @@ function dibujarEtiquetasPrioritarias(
           etiqueta.x,
           etiqueta.y,
           cajas,
-          tamanoCanvas,
+          anchoCanvas,
+          altoCanvas,
           etiqueta.alineacion,
           etiqueta.altura
         )
@@ -1384,7 +1485,6 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const contenedorCanvasRef = useRef<HTMLDivElement | null>(null);
-  const botonExpandirRef = useRef<HTMLButtonElement | null>(null);
   const escenaBaseRef = useRef<CacheEscenaCanvas | null>(null);
   const [camara, setCamara] = useState<Camara3D>(CAMARA_INICIAL);
   const [hoverInfo, setHoverInfo] = useState<ObjetoHover | null>(null);
@@ -1412,15 +1512,15 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     [esExpandidaControlada, alAlternarBovedaExpandidaProp]
   );
 
-  const [tamanoLienzo, setTamanoLienzo] = useState<number>(TAMANO_CANVAS_DEFECTO);
+  const [tamanoLienzo, setTamanoLienzo] = useState<TamanoVisualLienzo>(TAMANO_CANVAS_DEFECTO);
   const dimensionesLienzo = useMemo(
     () => calcularDimensionesLienzo(tamanoLienzo, bovedaExpandida),
     [tamanoLienzo, bovedaExpandida]
   );
   const bovedaExpandidaAnteriorRef = useRef(bovedaExpandida);
   const ultimoArrastreTimestampRef = useRef<number>(-10_000);
-  const ultimoDobleTapToggleRef = useRef<number>(-10_000);
-  const ultimoTapRef = useRef<{ tiempo: number; x: number; y: number } | null>(null);
+  const ultimoAperturaPointerUpRef = useRef<number>(-10_000);
+  const multipunteroActivoRef = useRef<boolean>(false);
 
   const listaEstrellasFoco = estrellasCompletas ?? estrellas;
   const listaMessierFoco = messierCompletos ?? messier;
@@ -1441,18 +1541,37 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     desplInicialY: number;
   } | null>(null);
   const estadoZoomRef = useRef<EstadoZoomBoveda>(zoomEfectivo);
+  const parametrosProyeccionIniciales: ParametrosProyeccionBoveda = {
+    modo: modoMapa === '2D' ? '2d' : '3d',
+    tamanoLogico: dimensionesLienzo.tamanoLogicoBase,
+    anchoLogico: dimensionesLienzo.anchoLogicoDibujo,
+    altoLogico: dimensionesLienzo.altoLogicoDibujo,
+    centroX: dimensionesLienzo.anchoLogicoDibujo / 2,
+    centroY: dimensionesLienzo.altoLogicoDibujo / 2,
+    radioHorizonte:
+      dimensionesLienzo.tamanoLogicoBase / 2 -
+      calcularMargenRadio2D(dimensionesLienzo.tamanoLogicoBase),
+    azimutCamaraDeg: camara.rotAz,
+    altitudCamaraDeg: camara.tilt,
+    nivelZoom: zoomEfectivo.nivelZoom,
+    desplazamientoX: zoomEfectivo.desplazamientoX,
+    desplazamientoY: zoomEfectivo.desplazamientoY,
+    incluirBajoHorizonte: !soloPorEncimaHorizonte,
+  };
   const estadoComposicionRef = useRef<{
     astroSeleccionado: AstroSeleccionado | null;
     tema: TemaVisual;
     modoMapa: ModoMapa;
     dimensiones: DimensionesLienzoHiDPI;
     zoom: EstadoZoomBoveda;
+    parametrosProyeccion: ParametrosProyeccionBoveda;
   }>({
     astroSeleccionado,
     tema,
     modoMapa,
     dimensiones: dimensionesLienzo,
     zoom: zoomEfectivo,
+    parametrosProyeccion: parametrosProyeccionIniciales,
   });
   const datosAstrosRef = useRef({
     cuerpos,
@@ -1464,13 +1583,14 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const constelacionesInteractivasRef = useRef<ConstelacionInteractiva[]>([]);
   const arrastreRef = useRef<{
     activo: boolean;
-    modo: 'orbita3d' | 'pan2d';
+    modo: 'orbita3d' | 'pan2d' | 'clic';
     pointerId: number;
     inicioX: number;
     inicioY: number;
     ultimoX: number;
     ultimoY: number;
     movido: boolean;
+    multipuntero: boolean;
   } | null>(null);
 
   const hayAstroSeleccionado = astroSeleccionado !== null;
@@ -1491,11 +1611,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             ...prev,
             nivelZoom: prev.nivelZoom + delta,
           },
-          dimensionesLienzo.tamanoLogicoDibujo
+          dimensionesLienzo.anchoLogicoDibujo,
+          dimensionesLienzo.altoLogicoDibujo
         )
       );
     },
-    [dimensionesLienzo.tamanoLogicoDibujo]
+    [dimensionesLienzo.anchoLogicoDibujo, dimensionesLienzo.altoLogicoDibujo]
   );
 
   useEffect(() => {
@@ -1597,14 +1718,11 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     };
   }, [cancelarRafArrastre, cancelarAnimacionCamara]);
 
-  // Observa el espacio real disponible del contenedor del lienzo (ancho y alto libres)
+  // Observa el espacio real disponible del contenedor del lienzo (ancho y alto panorámicos sin bandas vacías)
   useEffect(() => {
     const contenedor = contenedorCanvasRef.current;
     if (!contenedor) return;
 
-    const maximo = bovedaExpandida
-      ? TAMANO_CANVAS_MAXIMO_EXPANDIDO
-      : TAMANO_CANVAS_MAXIMO_NORMAL;
     const minimo = bovedaExpandida ? 280 : TAMANO_CANVAS_MINIMO;
 
     const actualizarTamano = (anchoRaw: number, altoRaw: number) => {
@@ -1614,33 +1732,33 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
       const esEscritorio =
         typeof window !== 'undefined' && window.innerWidth >= 1024;
-      let ladoLibre: number;
+
+      let anchoFinal: number;
+      let altoFinal: number;
+
       if (bovedaExpandida) {
-        const anchoUtil = ancho > 0 ? Math.max(minimo, ancho - 24) : 0;
-        const altoUtil = alto > 0 ? Math.max(minimo, alto - 16) : 0;
-        ladoLibre =
-          anchoUtil > 0 && altoUtil > 0
-            ? Math.min(anchoUtil, altoUtil)
-            : anchoUtil > 0
-              ? anchoUtil
-              : altoUtil;
+        anchoFinal = ancho > 0 ? Math.max(minimo, ancho) : Math.max(minimo, alto);
+        altoFinal = alto > 0 ? Math.max(minimo, alto) : anchoFinal;
       } else if (esEscritorio) {
-        ladoLibre =
-          ancho > 0 && alto > 0
-            ? Math.min(ancho, alto)
-            : ancho > 0
-              ? ancho
-              : alto;
+        anchoFinal = ancho > 0 ? Math.max(minimo, ancho) : Math.max(minimo, alto);
+        altoFinal = alto > 0 ? Math.max(minimo, alto) : anchoFinal;
       } else {
         const altoViewportSeguro =
           typeof window !== 'undefined' && window.innerHeight > 0
-            ? Math.max(minimo, window.innerHeight - 240)
-            : maximo;
-        ladoLibre = ancho > 0 ? Math.min(ancho, altoViewportSeguro) : alto;
+            ? Math.max(minimo, window.innerHeight - 230)
+            : 480;
+        anchoFinal = ancho > 0 ? Math.max(minimo, ancho) : Math.max(minimo, alto);
+        altoFinal =
+          alto >= minimo
+            ? Math.min(alto, altoViewportSeguro)
+            : Math.max(minimo, Math.min(anchoFinal, altoViewportSeguro));
       }
 
-      const acotado = Math.max(minimo, Math.min(maximo, ladoLibre));
-      setTamanoLienzo((prev) => (prev === acotado ? prev : acotado));
+      setTamanoLienzo((prev) =>
+        prev.ancho === anchoFinal && prev.alto === altoFinal
+          ? prev
+          : { ancho: anchoFinal, alto: altoFinal }
+      );
     };
 
     const rectInicial = contenedor.getBoundingClientRect();
@@ -1740,12 +1858,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     };
   }, [bovedaExpandida, ajustarZoomDelta]);
 
-  // Devuelve el foco al botón "Expandir bóveda" tras contraer el modo expandido
+  // Devuelve el foco al lienzo de la bóveda tras cerrar la vista inmersiva
   useEffect(() => {
     const estabaExpandida = bovedaExpandidaAnteriorRef.current;
     bovedaExpandidaAnteriorRef.current = bovedaExpandida;
     if (estabaExpandida && !bovedaExpandida) {
-      botonExpandirRef.current?.focus();
+      canvasRef.current?.focus();
     }
   }, [bovedaExpandida]);
 
@@ -1844,32 +1962,38 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       modoMapa: modoActual,
       dimensiones,
       zoom,
+      parametrosProyeccion,
     } = estadoComposicionRef.current;
 
-    const { tamanoLogicoDibujo, dprEfectivo, tamanoBufferPx } = dimensiones;
-    if (canvas.width !== tamanoBufferPx || canvas.height !== tamanoBufferPx) {
-      canvas.width = tamanoBufferPx;
-      canvas.height = tamanoBufferPx;
+    const {
+      anchoLogicoDibujo,
+      altoLogicoDibujo,
+      dprEfectivo,
+      anchoBufferPx,
+      altoBufferPx,
+    } = dimensiones;
+    if (canvas.width !== anchoBufferPx || canvas.height !== altoBufferPx) {
+      canvas.width = anchoBufferPx;
+      canvas.height = altoBufferPx;
     }
 
     ctx.setTransform(dprEfectivo, 0, 0, dprEfectivo, 0, 0);
-    ctx.clearRect(0, 0, tamanoLogicoDibujo, tamanoLogicoDibujo);
+    ctx.clearRect(0, 0, anchoLogicoDibujo, altoLogicoDibujo);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(base.canvas, 0, 0, tamanoLogicoDibujo, tamanoLogicoDibujo);
+    ctx.drawImage(base.canvas, 0, 0, anchoLogicoDibujo, altoLogicoDibujo);
 
     if (astroActual) {
       ctx.save();
-      const centro = tamanoLogicoDibujo / 2;
+      const { centroX, centroY, radioHorizonte } = parametrosProyeccion;
       if (zoom.nivelZoom > 1 || zoom.desplazamientoX !== 0 || zoom.desplazamientoY !== 0) {
-        ctx.translate(centro + zoom.desplazamientoX, centro + zoom.desplazamientoY);
+        ctx.translate(centroX + zoom.desplazamientoX, centroY + zoom.desplazamientoY);
         ctx.scale(zoom.nivelZoom, zoom.nivelZoom);
-        ctx.translate(-centro, -centro);
+        ctx.translate(-centroX, -centroY);
       }
       if (modoActual === '2D') {
-        const margenRadio = calcularMargenRadio2D(tamanoLogicoDibujo);
         ctx.beginPath();
-        ctx.arc(centro, centro, centro - margenRadio, 0, Math.PI * 2);
+        ctx.arc(centroX, centroY, radioHorizonte, 0, Math.PI * 2);
         ctx.clip();
       }
       dibujarReticulaSeleccion(
@@ -1887,48 +2011,69 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
   // Effect 1: Renderizado de la escena celeste base en el canvas secundario y composición inmediata
   useEffect(() => {
-    const { tamanoLogicoDibujo: size, dprEfectivo, tamanoBufferPx } = dimensionesLienzo;
+    const {
+      anchoLogicoDibujo: ancho,
+      altoLogicoDibujo: alto,
+      tamanoLogicoBase: tamanoBase,
+      dprEfectivo,
+      anchoBufferPx,
+      altoBufferPx,
+    } = dimensionesLienzo;
     const { nivelZoom, desplazamientoX, desplazamientoY } = zoomEfectivo;
 
     let cache = escenaBaseRef.current;
     if (!cache) {
       const canvasBase = document.createElement('canvas');
-      canvasBase.width = tamanoBufferPx;
-      canvasBase.height = tamanoBufferPx;
+      canvasBase.width = anchoBufferPx;
+      canvasBase.height = altoBufferPx;
       cache = {
         canvas: canvasBase,
-        ancho: tamanoBufferPx,
-        alto: tamanoBufferPx,
+        ancho: anchoBufferPx,
+        alto: altoBufferPx,
       };
       escenaBaseRef.current = cache;
-    } else if (cache.ancho !== tamanoBufferPx || cache.alto !== tamanoBufferPx) {
-      cache.canvas.width = tamanoBufferPx;
-      cache.canvas.height = tamanoBufferPx;
-      cache.ancho = tamanoBufferPx;
-      cache.alto = tamanoBufferPx;
+    } else if (cache.ancho !== anchoBufferPx || cache.alto !== altoBufferPx) {
+      cache.canvas.width = anchoBufferPx;
+      cache.canvas.height = altoBufferPx;
+      cache.ancho = anchoBufferPx;
+      cache.alto = altoBufferPx;
     }
 
     const ctxBase = cache.canvas.getContext('2d');
     if (!ctxBase) return;
 
-    const cx = size / 2;
-    const cy = size / 2;
-    const radio = size / 2 - calcularMargenRadio2D(size);
+    const cx = ancho / 2;
+    const cy = alto / 2;
+    const radio = tamanoBase / 2 - calcularMargenRadio2D(tamanoBase);
     const paleta = obtenerPaletaCeleste(tema);
 
     const incluirBajoHorizonte = !soloPorEncimaHorizonte;
     const limiteMagnitudEstrellas =
       instrumentoActivo === 'Todos' ? undefined : magnitudLimiteVisible;
 
-    const proyectarFn =
-      modoMapa === '2D'
-        ? (alt: number, az: number) => proyectar2D(alt, az, cx, cy, radio, incluirBajoHorizonte)
-        : (alt: number, az: number) => proyectar3D(alt, az, cx, cy, size, camara);
+    const parametrosProyeccion: ParametrosProyeccionBoveda = {
+      modo: modoMapa === '2D' ? '2d' : '3d',
+      tamanoLogico: tamanoBase,
+      anchoLogico: ancho,
+      altoLogico: alto,
+      centroX: cx,
+      centroY: cy,
+      radioHorizonte: radio,
+      azimutCamaraDeg: camara.rotAz,
+      altitudCamaraDeg: camara.tilt,
+      nivelZoom,
+      desplazamientoX,
+      desplazamientoY,
+      incluirBajoHorizonte,
+    };
+
+    const proyectarFn = (alt: number, az: number): PuntoProyectado =>
+      adaptarPuntoProyectado(proyectarCoordenadasHorizontalesBase(alt, az, parametrosProyeccion));
 
     ctxBase.setTransform(dprEfectivo, 0, 0, dprEfectivo, 0, 0);
-    ctxBase.clearRect(0, 0, size, size);
+    ctxBase.clearRect(0, 0, ancho, alto);
     ctxBase.fillStyle = paleta.background;
-    ctxBase.fillRect(0, 0, size, size);
+    ctxBase.fillRect(0, 0, ancho, alto);
 
     ctxBase.save();
     if (nivelZoom > 1 || desplazamientoX !== 0 || desplazamientoY !== 0) {
@@ -1939,14 +2084,17 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
     const interactivos: ObjetoHover[] = [];
     const constelacionesInteractivas: ConstelacionInteractiva[] = [];
+    const posicionObservador =
+      modoMapa === '2D'
+        ? { x: cx, y: cy }
+        : { x: cx, y: calcularBaseY3D(cy, radio, camara.tilt) };
 
     if (modoMapa === '2D') {
       dibujarBaseMapa2D(
         ctxBase,
-        size,
-        cx,
-        cy,
-        radio,
+        ancho,
+        alto,
+        parametrosProyeccion,
         paleta,
         tema,
         incluirBajoHorizonte,
@@ -1957,9 +2105,34 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       ctxBase.arc(cx, cy, radio, 0, Math.PI * 2);
       ctxBase.clip();
     } else {
-      dibujarBaseMapa3D(ctxBase, size, cx, cy, camara, paleta, tema, nivelZoom);
+      dibujarBaseMapa3D(
+        ctxBase,
+        ancho,
+        alto,
+        parametrosProyeccion,
+        paleta,
+        tema,
+        nivelZoom
+      );
       ctxBase.save();
     }
+
+    // Marcador del observador (estación de observación en cenit 2D / centro del horizonte 3D)
+    dibujarMarcadorObservador(
+      ctxBase,
+      posicionObservador.x,
+      posicionObservador.y,
+      tema,
+      nivelZoom
+    );
+
+    const margenObservador = 15 / Math.sqrt(Math.max(1, nivelZoom));
+    const cajaObservador: CajaEtiqueta = {
+      x1: posicionObservador.x - margenObservador,
+      y1: posicionObservador.y - margenObservador,
+      x2: posicionObservador.x + margenObservador,
+      y2: posicionObservador.y + margenObservador,
+    };
 
     let etiquetasConstelaciones: EtiquetaPendiente[] = [];
     let etiquetasEstrellas: EtiquetaPendiente[] = [];
@@ -2176,10 +2349,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         etiquetasEstrellas,
         etiquetasConstelaciones,
       ],
-      size,
+      ancho,
+      alto,
       paleta,
       tema,
-      nivelZoom
+      nivelZoom,
+      [cajaObservador]
     );
 
     ctxBase.restore();
@@ -2192,6 +2367,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       modoMapa,
       dimensiones: dimensionesLienzo,
       zoom: zoomEfectivo,
+      parametrosProyeccion,
     };
 
     const prefiereMovimientoReducido =
@@ -2215,6 +2391,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     camara,
     dimensionesLienzo,
     zoomEfectivo,
+    bovedaExpandida,
     mostrarConstelaciones,
     mostrarEstrellas,
     mostrarMessier,
@@ -2250,23 +2427,28 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     };
   }, [hayAstroSeleccionado, componerCanvasVisible]);
 
-  const buscarAstroEnPuntero = (e: PointerEvent<HTMLCanvasElement>): ObjetoHover | null => {
+  const buscarAstroEnCoordenadas = (
+    clientX: number,
+    clientY: number,
+    esTactil: boolean
+  ): ObjetoHover | null => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return null;
 
-    const { dimensiones, zoom } = estadoComposicionRef.current;
-    const { tamanoLogicoDibujo } = dimensiones;
-    const escalaX = tamanoLogicoDibujo / rect.width;
-    const escalaY = tamanoLogicoDibujo / rect.height;
-    const puntoLogicoX = (e.clientX - rect.left) * escalaX;
-    const puntoLogicoY = (e.clientY - rect.top) * escalaY;
-    const centro = tamanoLogicoDibujo / 2;
-    const posX = (puntoLogicoX - centro - zoom.desplazamientoX) / zoom.nivelZoom + centro;
-    const posY = (puntoLogicoY - centro - zoom.desplazamientoY) / zoom.nivelZoom + centro;
+    const { zoom, parametrosProyeccion } = estadoComposicionRef.current;
+    const coordenadas = convertirPunteroACoordenadasLogicas(
+      clientX,
+      clientY,
+      rect,
+      parametrosProyeccion
+    );
+    if (!coordenadas) return null;
 
-    const umbral = (e.pointerType === 'touch' ? 28 : 18) / zoom.nivelZoom;
+    const { xBase: posX, yBase: posY, escalaCssX, escalaCssY } = coordenadas;
+    const escalaMedia = (escalaCssX + escalaCssY) / 2;
+    const umbral = ((esTactil ? 26 : 17) * escalaMedia) / zoom.nivelZoom;
     const candidatos: { obj: ObjetoHover; dist: number }[] = [];
     let distMin = umbral;
 
@@ -2287,8 +2469,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         constelacion: 1,
       };
 
-      const margenCercano = 6 / zoom.nivelZoom;
-      const margenDesempate = 1.5 / zoom.nivelZoom;
+      const margenCercano = (6 * escalaMedia) / zoom.nivelZoom;
+      const margenDesempate = (1.5 * escalaMedia) / zoom.nivelZoom;
       const cercanos = candidatos.filter((c) => c.dist <= distMin + margenCercano);
       cercanos.sort((a, b) => {
         const diffPrio =
@@ -2303,7 +2485,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     }
 
     // Si no se tocó un astro puntual, comprobar líneas o centro de constelaciones visibles
-    const umbralConst = (e.pointerType === 'touch' ? 22 : 13) / zoom.nivelZoom;
+    const umbralConst = ((esTactil ? 20 : 12) * escalaMedia) / zoom.nivelZoom;
     let mejorConst: ConstelacionInteractiva | null = null;
     let distConstMin = umbralConst;
 
@@ -2338,6 +2520,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     };
   };
 
+  const buscarAstroEnPuntero = (e: PointerEvent<HTMLCanvasElement>): ObjetoHover | null =>
+    buscarAstroEnCoordenadas(e.clientX, e.clientY, e.pointerType === 'touch');
+
   const inspeccionarPuntero = (e: PointerEvent<HTMLCanvasElement>) => {
     setHoverInfo(buscarAstroEnPuntero(e));
   };
@@ -2348,9 +2533,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     const rect = canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
 
-    const { tamanoLogicoDibujo } = estadoComposicionRef.current.dimensiones;
-    const escalaX = tamanoLogicoDibujo / rect.width;
-    const escalaY = tamanoLogicoDibujo / rect.height;
+    const { anchoLogicoDibujo, altoLogicoDibujo } = estadoComposicionRef.current.dimensiones;
+    const escalaX = anchoLogicoDibujo / rect.width;
+    const escalaY = altoLogicoDibujo / rect.height;
 
     setEstadoZoom((prev) =>
       acotarEstadoZoom(
@@ -2359,20 +2544,27 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           desplazamientoX: prev.desplazamientoX + dxCss * escalaX,
           desplazamientoY: prev.desplazamientoY + dyCss * escalaY,
         },
-        tamanoLogicoDibujo
+        anchoLogicoDibujo,
+        altoLogicoDibujo
       )
     );
   };
 
   const manejarPointerDown = (e: PointerEvent<HTMLCanvasElement>) => {
-    if (bovedaExpandida) {
-      punterosActivosRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (punterosActivosRef.current.size === 2) {
+    punterosActivosRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (punterosActivosRef.current.size >= 2) {
+      multipunteroActivoRef.current = true;
+      if (arrastreRef.current) {
+        arrastreRef.current.multipuntero = true;
+        arrastreRef.current.movido = true;
+      }
+
+      if (bovedaExpandida && punterosActivosRef.current.size === 2) {
         const [p1, p2] = Array.from(punterosActivosRef.current.values());
         cancelarAnimacionCamara();
         cancelarRafArrastre();
         arrastreRef.current = null;
-        ultimoTapRef.current = null;
         pellizcoRef.current = {
           activo: true,
           distanciaInicial: Math.max(1, Math.hypot(p2.x - p1.x, p2.y - p1.y)),
@@ -2385,39 +2577,43 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
           e.currentTarget.setPointerCapture(e.pointerId);
         }
-        return;
       }
-      if (punterosActivosRef.current.size > 2) {
-        return;
-      }
+      return;
     }
 
     const puedePan2D =
       bovedaExpandida && modoMapa === '2D' && estadoZoomRef.current.nivelZoom > ZOOM_MINIMO;
-    if (modoMapa === '3D' || puedePan2D) {
+    const modoGesto: 'orbita3d' | 'pan2d' | 'clic' =
+      modoMapa === '3D' ? 'orbita3d' : puedePan2D ? 'pan2d' : 'clic';
+
+    if (modoGesto === 'orbita3d' || modoGesto === 'pan2d') {
       cancelarAnimacionCamara();
       cancelarRafArrastre();
-      e.currentTarget.setPointerCapture(e.pointerId);
-      arrastreRef.current = {
-        activo: true,
-        modo: modoMapa === '3D' ? 'orbita3d' : 'pan2d',
-        pointerId: e.pointerId,
-        inicioX: e.clientX,
-        inicioY: e.clientY,
-        ultimoX: e.clientX,
-        ultimoY: e.clientY,
-        movido: false,
-      };
-      return;
+      if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+    } else {
+      inspeccionarPuntero(e);
     }
-    inspeccionarPuntero(e);
+
+    arrastreRef.current = {
+      activo: true,
+      modo: modoGesto,
+      pointerId: e.pointerId,
+      inicioX: e.clientX,
+      inicioY: e.clientY,
+      ultimoX: e.clientX,
+      ultimoY: e.clientY,
+      movido: false,
+      multipuntero: false,
+    };
   };
 
   const manejarPointerMove = (e: PointerEvent<HTMLCanvasElement>) => {
-    if (bovedaExpandida && punterosActivosRef.current.has(e.pointerId)) {
+    if (punterosActivosRef.current.has(e.pointerId)) {
       punterosActivosRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const pellizco = pellizcoRef.current;
-      if (pellizco?.activo && punterosActivosRef.current.size >= 2) {
+      if (bovedaExpandida && pellizco?.activo && punterosActivosRef.current.size >= 2) {
         const [p1, p2] = Array.from(punterosActivosRef.current.values());
         const distanciaActual = Math.hypot(p2.x - p1.x, p2.y - p1.y);
         const factor = distanciaActual / Math.max(1, pellizco.distanciaInicial);
@@ -2427,9 +2623,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         );
         const canvas = canvasRef.current;
         const rect = canvas?.getBoundingClientRect();
-        const { tamanoLogicoDibujo } = estadoComposicionRef.current.dimensiones;
-        const escalaX = rect && rect.width > 0 ? tamanoLogicoDibujo / rect.width : 1;
-        const escalaY = rect && rect.height > 0 ? tamanoLogicoDibujo / rect.height : 1;
+        const { anchoLogicoDibujo, altoLogicoDibujo } = estadoComposicionRef.current.dimensiones;
+        const escalaX = rect && rect.width > 0 ? anchoLogicoDibujo / rect.width : 1;
+        const escalaY = rect && rect.height > 0 ? altoLogicoDibujo / rect.height : 1;
         const centroActualX = (p1.x + p2.x) / 2;
         const centroActualY = (p1.y + p2.y) / 2;
 
@@ -2442,7 +2638,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               desplazamientoY:
                 pellizco.desplInicialY + (centroActualY - pellizco.centroInicialY) * escalaY,
             },
-            tamanoLogicoDibujo
+            anchoLogicoDibujo,
+            altoLogicoDibujo
           )
         );
         return;
@@ -2456,11 +2653,16 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     if (arrastre && arrastre.activo && arrastre.pointerId === e.pointerId) {
       const dx = e.clientX - arrastre.ultimoX;
       const dy = e.clientY - arrastre.ultimoY;
-      if (Math.hypot(e.clientX - arrastre.inicioX, e.clientY - arrastre.inicioY) > 4) {
+      if (Math.hypot(e.clientX - arrastre.inicioX, e.clientY - arrastre.inicioY) >= UMBRAL_ARRASTRE_PX) {
         arrastre.movido = true;
       }
       arrastre.ultimoX = e.clientX;
       arrastre.ultimoY = e.clientY;
+
+      if (arrastre.modo === 'clic') {
+        inspeccionarPuntero(e);
+        return;
+      }
 
       deltaArrastrePendienteRef.current.dx += dx;
       deltaArrastrePendienteRef.current.dy += dy;
@@ -2496,6 +2698,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
   const manejarPointerUp = (e: PointerEvent<HTMLCanvasElement>) => {
     const estabaEnPellizco = Boolean(pellizcoRef.current?.activo);
+    const habiaMultiPuntero =
+      multipunteroActivoRef.current || punterosActivosRef.current.size > 1;
+
     if (punterosActivosRef.current.has(e.pointerId)) {
       punterosActivosRef.current.delete(e.pointerId);
     }
@@ -2503,17 +2708,29 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
 
-    if (estabaEnPellizco) {
+    if (punterosActivosRef.current.size === 0) {
+      multipunteroActivoRef.current = false;
+    }
+
+    if (estabaEnPellizco || habiaMultiPuntero) {
       ultimoArrastreTimestampRef.current = performance.now();
-      ultimoTapRef.current = null;
       if (punterosActivosRef.current.size === 0) {
         pellizcoRef.current = null;
       }
+      arrastreRef.current = null;
       return;
     }
 
     const arrastre = arrastreRef.current;
-    const fueArrastre = Boolean(arrastre && arrastre.pointerId === e.pointerId && arrastre.movido);
+    const distanciaTotal =
+      arrastre && arrastre.pointerId === e.pointerId
+        ? Math.hypot(e.clientX - arrastre.inicioX, e.clientY - arrastre.inicioY)
+        : 0;
+    const fueArrastre = Boolean(
+      arrastre &&
+        arrastre.pointerId === e.pointerId &&
+        (arrastre.movido || arrastre.multipuntero || distanciaTotal >= UMBRAL_ARRASTRE_PX)
+    );
 
     if (arrastre && arrastre.pointerId === e.pointerId) {
       if (rafArrastreRef.current !== 0) {
@@ -2530,7 +2747,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               camaraRef.current = siguiente;
               return siguiente;
             });
-          } else {
+          } else if (modoArrastre === 'pan2d') {
             aplicarPanLogico(dxPendiente, dyPendiente);
           }
         }
@@ -2540,27 +2757,17 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
     if (fueArrastre) {
       ultimoArrastreTimestampRef.current = performance.now();
-      ultimoTapRef.current = null;
       return;
     }
 
-    // Detección de doble toque táctil limpio (sin arrastre) para alternar Modo Bóveda Expandida
-    if (e.pointerType === 'touch') {
-      const ahora = performance.now();
-      const previo = ultimoTapRef.current;
-      if (
-        previo &&
-        ahora - previo.tiempo < UMBRAL_DOBLE_TAP_MS &&
-        Math.hypot(e.clientX - previo.x, e.clientY - previo.y) < 28
-      ) {
-        ultimoTapRef.current = null;
-        ultimoDobleTapToggleRef.current = ahora;
-        alternarBovedaExpandida(!bovedaExpandida);
-        return;
-      }
-      ultimoTapRef.current = { tiempo: ahora, x: e.clientX, y: e.clientY };
+    // Vista normal (compacta): un clic o toque limpio (< 6 px y un solo puntero) abre el modal inmersivo
+    if (!bovedaExpandida) {
+      ultimoAperturaPointerUpRef.current = performance.now();
+      alternarBovedaExpandida(true);
+      return;
     }
 
+    // Modal inmersivo: seleccionar astro y abrir su ficha técnica o herramientas sin cerrar la bóveda
     if (modoMapa === '3D') {
       inspeccionarPuntero(e);
     }
@@ -2586,13 +2793,13 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     }
   };
 
-  const manejarDoubleClick = () => {
+  const manejarClickCanvas = () => {
+    if (bovedaExpandida) return;
     const ahora = performance.now();
-    if (arrastreRef.current?.movido) return;
-    if (pellizcoRef.current?.activo) return;
-    if (ahora - ultimoArrastreTimestampRef.current < UMBRAL_BLOQUEO_DOBLE_CLIC_MS) return;
-    if (ahora - ultimoDobleTapToggleRef.current < UMBRAL_BLOQUEO_DOBLE_CLIC_MS) return;
-    alternarBovedaExpandida(!bovedaExpandida);
+    if (arrastreRef.current?.movido || multipunteroActivoRef.current) return;
+    if (ahora - ultimoArrastreTimestampRef.current < UMBRAL_BLOQUEO_CLIC_TRAS_ARRASTRE_MS) return;
+    if (ahora - ultimoAperturaPointerUpRef.current < UMBRAL_BLOQUEO_CLIC_TRAS_ARRASTRE_MS) return;
+    alternarBovedaExpandida(true);
   };
 
   const manejarPointerCancel = (e: PointerEvent<HTMLCanvasElement>) => {
@@ -2601,6 +2808,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     }
     if (punterosActivosRef.current.size === 0) {
       pellizcoRef.current = null;
+      multipunteroActivoRef.current = false;
     }
     const arrastre = arrastreRef.current;
     if (arrastre && arrastre.pointerId === e.pointerId) {
@@ -2613,6 +2821,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   };
 
   const manejarKeyDown = (e: KeyboardEvent<HTMLCanvasElement>) => {
+    if (!bovedaExpandida && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      alternarBovedaExpandida(true);
+      return;
+    }
+
     if (modoMapa !== '3D') return;
 
     if (e.key === 'ArrowLeft') {
@@ -2668,26 +2882,17 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           }`
       : null;
 
-  const claseContenedorRaiz = bovedaExpandida
-    ? `fixed inset-0 z-50 h-dvh w-full flex flex-col justify-between gap-2 p-2.5 sm:p-4 overflow-hidden ${obtenerClaseSuperficieExpandida(
-        tema
-      )}`
-    : 'relative w-full flex-1 min-h-0 flex flex-col justify-between gap-2';
-
   const claseCabecera = bovedaExpandida
     ? `w-full shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl border text-xs ${obtenerClaseBarraFlotante(
         tema
       )}`
     : 'w-full shrink-0 flex flex-wrap items-center justify-between gap-2 text-xs';
 
-  return (
-    <div
-      className={claseContenedorRaiz}
-      role={bovedaExpandida ? 'dialog' : undefined}
-      aria-modal={bovedaExpandida ? true : undefined}
-      aria-label={bovedaExpandida ? 'Bóveda Celeste Expandida' : undefined}
-    >
-      {/* Cabecera compacta de 1 sola fila en vista normal / barra flotante en Modo Expandida */}
+  const claseCheckboxCapa = tema === 'rojo' ? 'accent-red-600' : undefined;
+
+  const contenidoBoveda = (
+    <>
+      {/* Cabecera compacta de 1 sola fila en vista normal / barra minimalista en modal inmersivo */}
       <div className={claseCabecera}>
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           {!bovedaExpandida && (
@@ -2793,59 +2998,55 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             </span>
           )}
 
-          {bovedaExpandida ? (
+          {bovedaExpandida && (
             <button
               type="button"
               onClick={() => alternarBovedaExpandida(false)}
-              aria-expanded={true}
-              aria-label="Contraer bóveda"
+              aria-label="Cerrar bóveda inmersiva"
               className="shrink-0 min-h-11 sm:min-h-9 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-current/25 hover:bg-current/10 font-medium cursor-pointer transition-colors motion-reduce:transition-none"
             >
-              <Minimize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Contraer</span>
+              <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Cerrar</span>
               <span className="hidden sm:inline font-mono text-[10px] opacity-70">(Esc)</span>
-            </button>
-          ) : (
-            <button
-              ref={botonExpandirRef}
-              type="button"
-              onClick={() => alternarBovedaExpandida(true)}
-              aria-expanded={false}
-              aria-label="Expandir bóveda"
-              className="shrink-0 min-h-11 sm:min-h-9 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-current/25 hover:bg-current/10 font-medium cursor-pointer transition-colors motion-reduce:transition-none"
-            >
-              <Maximize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Expandir bóveda</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Contenedor estrictamente contenido del lienzo (ajustado por ResizeObserver a ancho y alto libres) */}
+      {/* Contenedor panorámico del lienzo (ajustado por ResizeObserver a todo el ancho y alto disponibles) */}
       <div
         ref={contenedorCanvasRef}
         className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden"
       >
         <div
-          className={`flex items-center justify-center shrink-0 max-w-full max-h-full aspect-square ${
+          className={`flex items-center justify-center shrink-0 max-w-full max-h-full ${
             bovedaExpandida ? 'absolute' : 'relative lg:absolute'
           }`}
           style={{
-            width: `${dimensionesLienzo.tamanoVisualCss}px`,
-            height: `${dimensionesLienzo.tamanoVisualCss}px`,
+            width: `${dimensionesLienzo.anchoVisualCss}px`,
+            height: `${dimensionesLienzo.altoVisualCss}px`,
           }}
         >
           <canvas
             ref={canvasRef}
             tabIndex={0}
             role="img"
-            aria-label={
-              modoMapa === '3D'
-                ? 'Bóveda celeste interactiva en 3D con estrellas, constelaciones, objetos Messier y planetas'
-                : 'Mapa celeste interactivo con estrellas, constelaciones, objetos Messier y planetas'
+            title={
+              !bovedaExpandida
+                ? 'Pulsa sobre la bóveda para abrir la vista inmersiva'
+                : undefined
             }
+            aria-label={
+              bovedaExpandida
+                ? modoMapa === '3D'
+                  ? 'Bóveda celeste interactiva en 3D con estrellas, constelaciones, objetos Messier y planetas'
+                  : 'Mapa celeste interactivo con estrellas, constelaciones, objetos Messier y planetas'
+                : modoMapa === '3D'
+                  ? 'Bóveda celeste interactiva en 3D. Pulsa para abrir la vista inmersiva o arrastra para girar'
+                  : 'Mapa celeste interactivo. Pulsa para abrir la vista inmersiva'
+            }
+            onClick={manejarClickCanvas}
             onKeyDown={manejarKeyDown}
-            onDoubleClick={manejarDoubleClick}
             onPointerDown={manejarPointerDown}
             onPointerMove={manejarPointerMove}
             onPointerUp={manejarPointerUp}
@@ -2853,14 +3054,18 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             onPointerLeave={() => {
               if (!arrastreRef.current?.activo) setHoverInfo(null);
             }}
-            className={`w-full h-full max-w-full max-h-full aspect-square rounded-2xl shadow-2xl ${
-              tema === 'claro' ? 'border border-slate-300' : ''
+            className={`w-full h-full max-w-full max-h-full rounded-2xl ${
+              tema === 'rojo'
+                ? 'border border-red-900/70'
+                : tema === 'claro'
+                  ? 'border border-slate-300 shadow-lg'
+                  : 'shadow-2xl'
             } ${
               modoMapa === '3D' || (bovedaExpandida && zoomEfectivo.nivelZoom > ZOOM_MINIMO)
                 ? 'cursor-grab active:cursor-grabbing touch-none'
                 : bovedaExpandida
                   ? 'cursor-crosshair touch-none'
-                  : 'cursor-crosshair'
+                  : 'cursor-pointer'
             }`}
           />
 
@@ -2888,7 +3093,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                         ? 'Ocultar ficha técnica manteniendo el foco'
                         : 'Ver ficha técnica del objeto enfocado'
                     }
-                    className={`min-h-8 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonObjetivo(
+                    className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonObjetivo(
                       !isSheetOpen
                     )}`}
                   >
@@ -2901,7 +3106,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                   type="button"
                   onClick={() => (onClearFocus ? onClearFocus() : onSeleccionarAstro(null))}
                   aria-label="Salir del modo foco y mostrar todo el cielo"
-                  className="min-h-8 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-current/30 hover:bg-current/10 font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+                  className="min-h-11 sm:min-h-8 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-current/30 hover:bg-current/10 font-medium cursor-pointer transition-colors motion-reduce:transition-none"
                 >
                   <X className="w-3 h-3 shrink-0" aria-hidden="true" />
                   <span>Mostrar todo</span>
@@ -2983,7 +3188,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         </div>
       )}
 
-      {/* Pie inferior: barra de estado estable (+ controles de tiempo/capas y accesos en Modo Expandida) */}
+      {/* Pie inferior: barra de estado estable (+ controles de tiempo/capas y accesos en Modal Inmersivo) */}
       <div className="w-full shrink-0 flex flex-col gap-2">
         <div
           aria-live="polite"
@@ -3013,8 +3218,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                 )}
               </>
             ) : (
-              <span className="font-sans opacity-65 text-center w-full sm:w-auto">
-                Toca o pasa el cursor sobre un astro para ver sus coordenadas
+              <span className="font-sans opacity-70 text-center w-full sm:w-auto">
+                {bovedaExpandida
+                  ? 'Pulsa sobre cualquier astro para ver su ficha técnica o usa la rueda/pellizco para hacer zoom'
+                  : 'Pasa el cursor sobre un astro · Pulsa sobre la bóveda para abrir la vista inmersiva'}
               </span>
             )}
           </div>
@@ -3052,7 +3259,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           )}
         </div>
 
-        {/* Franja inferior de controles esenciales de tiempo y capas en Modo Bóveda Expandida */}
+        {/* Franja inferior de controles esenciales de tiempo y capas en Modal Inmersivo */}
         {bovedaExpandida && (
           <div
             role="region"
@@ -3109,6 +3316,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               <label className="inline-flex items-center gap-1.5 cursor-pointer min-h-11 sm:min-h-8 px-2.5 py-1 rounded-lg border border-current/20 hover:bg-current/10 transition-colors motion-reduce:transition-none">
                 <input
                   type="checkbox"
+                  className={claseCheckboxCapa}
                   checked={obs.preferencias.capas.constelaciones}
                   onChange={(e) => obs.toggleCapa('constelaciones', e.target.checked)}
                 />
@@ -3117,6 +3325,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               <label className="inline-flex items-center gap-1.5 cursor-pointer min-h-11 sm:min-h-8 px-2.5 py-1 rounded-lg border border-current/20 hover:bg-current/10 transition-colors motion-reduce:transition-none">
                 <input
                   type="checkbox"
+                  className={claseCheckboxCapa}
                   checked={obs.preferencias.capas.estrellas}
                   onChange={(e) => obs.toggleCapa('estrellas', e.target.checked)}
                 />
@@ -3125,6 +3334,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               <label className="inline-flex items-center gap-1.5 cursor-pointer min-h-11 sm:min-h-8 px-2.5 py-1 rounded-lg border border-current/20 hover:bg-current/10 transition-colors motion-reduce:transition-none">
                 <input
                   type="checkbox"
+                  className={claseCheckboxCapa}
                   checked={obs.preferencias.capas.messier}
                   onChange={(e) => obs.toggleCapa('messier', e.target.checked)}
                 />
@@ -3134,6 +3344,38 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           </div>
         )}
       </div>
+    </>
+  );
+
+  if (bovedaExpandida) {
+    return (
+      <div
+        className={`fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-3 ${obtenerClaseBackdropExpandido(
+          tema
+        )}`}
+        onPointerDown={(e) => {
+          if (e.target === e.currentTarget) {
+            alternarBovedaExpandida(false);
+          }
+        }}
+      >
+        <div
+          role="dialog"
+          aria-modal={true}
+          aria-label="Bóveda Celeste Expandida"
+          className={`w-[95vw] h-[94dvh] max-w-none rounded-2xl border flex flex-col justify-between gap-2 p-2.5 sm:p-3.5 overflow-hidden ${obtenerClaseSuperficieExpandida(
+            tema
+          )}`}
+        >
+          {contenidoBoveda}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative w-full flex-1 min-h-0 flex flex-col justify-between gap-1.5">
+      {contenidoBoveda}
     </div>
   );
 }

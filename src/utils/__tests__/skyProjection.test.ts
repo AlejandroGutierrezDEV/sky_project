@@ -6,14 +6,18 @@ import type { ProjectedStar, SpectralClass, StarChartObserver } from '../../type
 import {
   ALTITUD_MINIMA_ESTEREOGRAFICA,
   adaptarEstrellasParaCarta,
+  convertirPunteroACoordenadasLogicas,
   equatorialToHorizontal,
   findNearestStar,
   getLocalSiderealTimeDeg,
   getSpectralColor,
   isValidStarChartObserver,
   projectStereographic,
+  proyectarCoordenadasHorizontales,
+  proyectarCoordenadasHorizontalesBase,
   recortarSegmentoAlHorizonte,
   toJulianDate,
+  type ParametrosProyeccionBoveda,
 } from '../skyProjection';
 
 const ESTRELLAS_CARTA = adaptarEstrellasParaCarta(CATALOGO_ESTRELLAS);
@@ -243,5 +247,157 @@ describe('Motor de proyección celeste (skyProjection)', () => {
     for (const cls of classes) {
       expect(getSpectralColor(cls)).toMatch(/^#[0-9a-f]{6}$/i);
     }
+  });
+});
+
+describe('Proyección unificada de la bóveda celeste y transformación inversa de puntero', () => {
+  const parametrosBase2D: ParametrosProyeccionBoveda = {
+    modo: '2d',
+    tamanoLogico: 640,
+    centroX: 320,
+    centroY: 320,
+    radioHorizonte: 280,
+    azimutCamaraDeg: 0,
+    altitudCamaraDeg: 32,
+    nivelZoom: 1,
+    desplazamientoX: 0,
+    desplazamientoY: 0,
+  };
+
+  it('proyecta con exactitud el cenit, el horizonte, los puntos cardinales (N, E, S, O) y bajo horizonte en 2D', () => {
+    const cenit = proyectarCoordenadasHorizontales(90, 0, parametrosBase2D);
+    expect(cenit.x).toBeCloseTo(320, 6);
+    expect(cenit.y).toBeCloseTo(320, 6);
+    expect(cenit.visible).toBe(true);
+
+    const norte = proyectarCoordenadasHorizontales(0, 0, parametrosBase2D);
+    expect(norte.x).toBeCloseTo(320, 6);
+    expect(norte.y).toBeCloseTo(320 - 280, 6);
+    expect(norte.visible).toBe(true);
+
+    const este = proyectarCoordenadasHorizontales(0, 90, parametrosBase2D);
+    expect(este.x).toBeCloseTo(320 - 280, 6);
+    expect(este.y).toBeCloseTo(320, 6);
+    expect(este.visible).toBe(true);
+
+    const sur = proyectarCoordenadasHorizontales(0, 180, parametrosBase2D);
+    expect(sur.x).toBeCloseTo(320, 6);
+    expect(sur.y).toBeCloseTo(320 + 280, 6);
+    expect(sur.visible).toBe(true);
+
+    const oeste = proyectarCoordenadasHorizontales(0, 270, parametrosBase2D);
+    expect(oeste.x).toBeCloseTo(320 + 280, 6);
+    expect(oeste.y).toBeCloseTo(320, 6);
+    expect(oeste.visible).toBe(true);
+
+    // Bajo horizonte sin incluir esfera completa: marcado como no visible
+    const bajoHorizonteOculto = proyectarCoordenadasHorizontales(-15, 45, parametrosBase2D);
+    expect(bajoHorizonteOculto.visible).toBe(false);
+
+    // Bajo horizonte con esfera completa: horizonte a mitad de radio y -15° visible más allá
+    const parametrosEsferaCompleta: ParametrosProyeccionBoveda = {
+      ...parametrosBase2D,
+      incluirBajoHorizonte: true,
+    };
+    const horizonteEsfera = proyectarCoordenadasHorizontales(0, 0, parametrosEsferaCompleta);
+    expect(horizonteEsfera.y).toBeCloseTo(320 - 140, 6);
+    expect(horizonteEsfera.visible).toBe(true);
+
+    const bajoHorizonteVisible = proyectarCoordenadasHorizontales(-30, 0, parametrosEsferaCompleta);
+    expect(bajoHorizonteVisible.visible).toBe(true);
+    expect(bajoHorizonteVisible.y).toBeCloseTo(320 - 280 * (120 / 180), 6);
+  });
+
+  it('mantiene coherencia exacta 1:1 entre proyección e inversa con zoom 1.0×, zoom 3.0× y pan en 2D y 3D', () => {
+    const casos: ParametrosProyeccionBoveda[] = [
+      parametrosBase2D,
+      {
+        ...parametrosBase2D,
+        nivelZoom: 3.0,
+        desplazamientoX: 84,
+        desplazamientoY: -46,
+      },
+      {
+        modo: '3d',
+        tamanoLogico: 840,
+        anchoLogico: 1440,
+        altoLogico: 840,
+        centroX: 720,
+        centroY: 420,
+        radioHorizonte: 384,
+        azimutCamaraDeg: 135,
+        altitudCamaraDeg: 42,
+        nivelZoom: 1.0,
+        desplazamientoX: 0,
+        desplazamientoY: 0,
+      },
+      {
+        modo: '3d',
+        tamanoLogico: 840,
+        anchoLogico: 1440,
+        altoLogico: 840,
+        centroX: 720,
+        centroY: 420,
+        radioHorizonte: 384,
+        azimutCamaraDeg: 215,
+        altitudCamaraDeg: 58,
+        nivelZoom: 3.0,
+        desplazamientoX: -120,
+        desplazamientoY: 65,
+      },
+    ];
+
+    const muestrasHorizontales = [
+      { alt: 90, az: 0 },
+      { alt: 45, az: 120 },
+      { alt: 12, az: 285 },
+      { alt: 0, az: 180 },
+    ];
+
+    for (const parametros of casos) {
+      const anchoLogico = parametros.anchoLogico ?? parametros.tamanoLogico;
+      const altoLogico = parametros.altoLogico ?? parametros.tamanoLogico;
+      const rect = {
+        left: 24,
+        top: 68,
+        width: anchoLogico * 0.75,
+        height: altoLogico * 0.75,
+      };
+
+      for (const muestra of muestrasHorizontales) {
+        const puntoBase = proyectarCoordenadasHorizontalesBase(muestra.alt, muestra.az, parametros);
+        const puntoPantalla = proyectarCoordenadasHorizontales(muestra.alt, muestra.az, parametros);
+
+        // Simulamos un clic exacto sobre las coordenadas CSS donde se dibujó el astro
+        const clientX = rect.left + puntoPantalla.x * (rect.width / anchoLogico);
+        const clientY = rect.top + puntoPantalla.y * (rect.height / altoLogico);
+
+        const recuperado = convertirPunteroACoordenadasLogicas(clientX, clientY, rect, parametros);
+        expect(recuperado).not.toBeNull();
+        expect(recuperado!.xLogico).toBeCloseTo(puntoPantalla.x, 6);
+        expect(recuperado!.yLogico).toBeCloseTo(puntoPantalla.y, 6);
+        expect(recuperado!.xBase).toBeCloseTo(puntoBase.x, 6);
+        expect(recuperado!.yBase).toBeCloseTo(puntoBase.y, 6);
+      }
+    }
+  });
+
+  it('protege convertirPunteroACoordenadasLogicas cuando el lienzo tiene ancho o alto 0', () => {
+    expect(
+      convertirPunteroACoordenadasLogicas(
+        100,
+        100,
+        { left: 0, top: 0, width: 0, height: 400 },
+        parametrosBase2D
+      )
+    ).toBeNull();
+    expect(
+      convertirPunteroACoordenadasLogicas(
+        100,
+        100,
+        { left: 0, top: 0, width: 400, height: 0 },
+        parametrosBase2D
+      )
+    ).toBeNull();
   });
 });

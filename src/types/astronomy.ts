@@ -459,6 +459,33 @@ export interface ControlBovedaExpandidaProps {
   alAlternarBovedaExpandida?: (expandida: boolean) => void;
 }
 
+/** Parámetros de proyección unificados entre renderizado de bóveda y hit-testing. */
+export interface ParametrosProyeccionBoveda {
+  modo: '2d' | '3d';
+  tamanoLogico: number;
+  centroX: number;
+  centroY: number;
+  radioHorizonte: number;
+  azimutCamaraDeg: number;
+  altitudCamaraDeg: number;
+  nivelZoom: number;
+  desplazamientoX: number;
+  desplazamientoY: number;
+  incluirBajoHorizonte?: boolean;
+  factorRadio?: number;
+  anchoLogico?: number;
+  altoLogico?: number;
+}
+
+/** Punto proyectado en coordenadas lógicas del lienzo de la bóveda celeste. */
+export interface PuntoProyectadoBoveda {
+  x: number;
+  y: number;
+  visible: boolean;
+  profundidad?: number;
+  escala?: number;
+}
+
 export type CategoriaAstroObjetivo = 'messier' | 'estrella' | 'planeta';
 
 export type EstadoVisibilidadObjetivo = 'optimo_noche' | 'visible_parcial' | 'nunca_sale';
