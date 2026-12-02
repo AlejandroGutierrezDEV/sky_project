@@ -6,7 +6,7 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Capacitor](https://img.shields.io/badge/Capacitor-8-119EFF?style=for-the-badge&logo=capacitor&logoColor=white)](https://capacitorjs.com/)
 [![Vitest](https://img.shields.io/badge/Vitest-Tested-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
-[![Offline First](https://img.shields.io/badge/Architecture-Offline--First-10B981?style=for-the-badge)](#arquitectura-y-decisiones-técnicas)
+[![Offline First](https://img.shields.io/badge/Architecture-Offline--First-10B981?style=for-the-badge)](#arquitectura-del-proyecto)
 
 Aplicación **offline-first** (`v1.4.1`) de astronomía observacional preparada para web, PWA instalable y Android nativo (`com.skyproject.app`). Permite navegar por secciones panorámicas especializadas, explorar la bóveda celeste en 2D/3D con **Modo Bóveda Expandida** y zoom HiDPI, simular el campo visual real en telescopio, apuntar con brújula 3D asistida por sensores, llevar un cuaderno de campo astronómico, contar meteoros en vivo con temporizador de adaptación ocular y consultar efemérides y meteorología astronómica para cualquier observatorio y zona horaria IANA.
 
@@ -36,12 +36,12 @@ Aplicación **offline-first** (`v1.4.1`) de astronomía observacional preparada 
 
 | Categoría | Tecnología | Uso en el proyecto |
 | :--- | :--- | :--- |
-| **Frontend** | React 19 + TypeScript (`strict: true`) | UI reactiva, `ObservatoryContext` y tipado estricto sin `any` |
+| **Frontend** | React 19 + TypeScript 6 (`strict: true`) | UI reactiva, `ObservatoryContext` y tipado estricto sin `any` |
 | **Build, PWA & Estilos** | Vite 8 + `vite-plugin-pwa` + Tailwind CSS v4 | Bundling ultrarrápido, Service Worker offline y diseño adaptable |
 | **Astronomía** | `astronomy-engine` | Efemérides, precesión J2000, tránsitos, fases lunares y eclipses locales |
 | **Meteorología** | Open-Meteo API | Petición combinada con caché LRU en `localStorage` y modo offline |
 | **Móvil Nativo** | Capacitor 8 (`com.skyproject.app`) | Plataforma Android nativa, GPS, vibración háptica y pantalla activa |
-| **Testing & Calidad** | Vitest + ESLint 10 (`typescript-eslint`) | Batería de tests unitarios y verificación estática sin advertencias |
+| **Testing & Calidad** | Vitest 5 + ESLint 10 (`typescript-eslint`) | Batería de tests unitarios y verificación estática sin advertencias |
 
 ---
 
@@ -128,6 +128,8 @@ sky_project/
 │   │   ├── usePlanificadorSesion.ts        # Planificación por culminación y notas en localStorage
 │   │   ├── useTemaVisual.ts                # Temas oscuro, claro y filtro rojo + meta theme-color
 │   │   └── ...                             # Hooks especializados (foco, filtros, luna, alertas)
+│   ├── services/
+│   │   └── weatherAlertService.ts          # Análisis de alertas meteorológicas a 48 h
 │   ├── theme/
 │   │   └── celestialPalettes.ts            # Paletas celestes para Oscuro, Claro y Filtro Rojo estricto
 │   ├── types/
