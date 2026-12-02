@@ -12,7 +12,9 @@ import {
   Filter,
   Flame,
   Layers,
+  LayoutGrid,
   Map as IconoMapa,
+  Maximize2,
   Moon,
   ShieldAlert,
   Sparkles,
@@ -21,6 +23,7 @@ import {
   Timer,
   Wind,
   Zap,
+  ZoomIn,
 } from 'lucide-react';
 import type { TemaVisual } from '../types/astronomy';
 
@@ -409,13 +412,16 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           Guía del Observatorio
         </h1>
         <p className="mt-3 max-w-3xl text-sm md:text-base opacity-80 leading-relaxed">
-          Manual práctico para exprimir todas las herramientas de SkyProject sin conexión: lectura de
-          coordenadas horizontales, escala Bortle e impacto lunar, catálogos completos por instrumento,
-          Brújula 3D con modelo magnético WMM2025, planificador exportable, cuaderno de campo, contador
-          de meteoros en vivo y avisos meteorológicos a 48 h.
+          Manual práctico para exprimir todas las herramientas de SkyProject sin conexión:
+          navegación panorámica por secciones, <strong>Modo Bóveda Expandida</strong> con zoom{' '}
+          <span className="font-mono">1.0×–5.0×</span>, lectura de coordenadas horizontales, escala
+          Bortle e impacto lunar, catálogos por instrumento, Brújula 3D con modelo magnético WMM2025,
+          planificador exportable, cuaderno de campo, contador de meteoros en vivo y avisos
+          meteorológicos a 48 h.
         </p>
         <nav aria-label="Índice de la guía" className="mt-5 flex flex-wrap gap-2 text-xs">
           {[
+            { href: '#guia-navegacion', texto: 'Secciones y Bóveda' },
             { href: '#guia-mapa', texto: 'Mapa celeste' },
             { href: '#guia-magnitud', texto: 'Magnitud' },
             { href: '#guia-bortle', texto: 'Bortle y Luna' },
@@ -429,7 +435,7 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <a
               key={href}
               href={href}
-              className="inline-flex items-center min-h-11 sm:min-h-10 px-3 rounded-full border border-current/25 hover:bg-current/10 transition-colors"
+              className="inline-flex items-center min-h-11 sm:min-h-10 px-3 rounded-full border border-current/25 hover:bg-current/10 transition-colors motion-reduce:transition-none"
             >
               {texto}
             </a>
@@ -438,10 +444,58 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
       </header>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        {/* 1 · Mapa celeste */}
+        {/* 1 · Navegación por Secciones y Modo Bóveda Expandida */}
+        <SeccionGuia
+          id="guia-navegacion"
+          numero="01"
+          titulo="Navegación por Secciones y Modo Bóveda Expandida"
+          Icono={LayoutGrid}
+          claseTarjeta={claseTarjeta}
+          claseAcento={paleta.claseAcento}
+          className="xl:col-span-2"
+        >
+          <p>
+            La interfaz panorámica organiza tu sesión en <strong>cuatro secciones</strong> accesibles
+            desde la barra superior en escritorio (o teclas <span className="font-mono">1</span>–
+            <span className="font-mono">4</span> fuera de campos de texto) y desde la barra inferior
+            táctil en móvil y tableta:
+          </p>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <Dato etiqueta="1 · Cielo en Vivo" valor="Bóveda, Time-Lapse y Meteo" />
+            <Dato etiqueta="2 · Explorar" valor="Catálogos, Carta y Planificador" />
+            <Dato etiqueta="3 · Herramientas" valor="Telescopio, Meteoros y Cuaderno" />
+            <Dato etiqueta="4 · Guía" valor="Manual de campo offline" />
+          </dl>
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+            <li className="flex gap-2.5">
+              <Maximize2 className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Modo Bóveda Expandida (HiDPI hasta 3×):</strong> desde{' '}
+                <em>Cielo en Vivo</em>, pulsa <strong>«Expandir bóveda»</strong> o haz{' '}
+                <strong>doble clic / doble toque</strong> sobre el mapa celeste para abrirlo a
+                pantalla completa con barra rápida de tiempo, capas, buscador y acceso directo a la
+                Brújula 3D. Pulsa <strong>«Contraer»</strong> o la tecla{' '}
+                <span className="font-mono">Esc</span> para volver.
+              </span>
+            </li>
+            <li className="flex gap-2.5">
+              <ZoomIn className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Zoom libre 1.0×–5.0× y encuadre:</strong> en vista expandida, amplía o
+                reduce con <strong>pellizco táctil</strong>, <strong>rueda del ratón</strong>, los
+                botones <span className="font-mono">− / 1.0× / +</span> o las teclas{' '}
+                <span className="font-mono">+</span>, <span className="font-mono">-</span> y{' '}
+                <span className="font-mono">0</span>. Arrastra el lienzo para desplazarte por la
+                zona ampliada con nitidez constante.
+              </span>
+            </li>
+          </ul>
+        </SeccionGuia>
+
+        {/* 2 · Mapa celeste */}
         <SeccionGuia
           id="guia-mapa"
-          numero="01"
+          numero="02"
           titulo="Cómo leer el mapa celeste (2D y 3D)"
           Icono={IconoMapa}
           claseTarjeta={claseTarjeta}
@@ -488,10 +542,10 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           </ul>
         </SeccionGuia>
 
-        {/* 2 · Magnitud */}
+        {/* 3 · Magnitud */}
         <SeccionGuia
           id="guia-magnitud"
-          numero="02"
+          numero="03"
           titulo="Brillo y visibilidad: la magnitud aparente"
           Icono={Sparkles}
           claseTarjeta={claseTarjeta}
@@ -510,10 +564,10 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           </p>
         </SeccionGuia>
 
-        {/* 3 · Escala Bortle e impacto lunar */}
+        {/* 4 · Escala Bortle e impacto lunar */}
         <SeccionGuia
           id="guia-bortle"
-          numero="03"
+          numero="04"
           titulo="Escala Bortle (1–9) e impacto de la Luna"
           Icono={Moon}
           claseTarjeta={claseTarjeta}
@@ -565,10 +619,10 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           </div>
         </SeccionGuia>
 
-        {/* 4 · Condiciones del cielo y avisos 48h */}
+        {/* 5 · Condiciones del cielo y avisos 48h */}
         <SeccionGuia
           id="guia-cielo"
-          numero="04"
+          numero="05"
           titulo="Condiciones del cielo, crepúsculo y avisos a 48 h"
           Icono={Cloud}
           claseTarjeta={claseTarjeta}
@@ -646,10 +700,10 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           </div>
         </SeccionGuia>
 
-        {/* 5 · Catálogos completos y filtros */}
+        {/* 6 · Catálogos completos y filtros */}
         <SeccionGuia
           id="guia-catalogos"
-          numero="05"
+          numero="06"
           titulo="Catálogos completos y filtros por instrumento"
           Icono={Layers}
           claseTarjeta={claseTarjeta}
@@ -686,10 +740,10 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           </ul>
         </SeccionGuia>
 
-        {/* 6 · Planificador nocturno y Carta Astronómica */}
+        {/* 7 · Planificador nocturno y Carta Astronómica */}
         <SeccionGuia
           id="guia-planificador"
-          numero="06"
+          numero="07"
           titulo="Planificador nocturno y Carta Astronómica"
           Icono={ClipboardList}
           claseTarjeta={claseTarjeta}
@@ -701,9 +755,9 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
               <span>
                 <strong>Orden automático por culminación:</strong> pulsa{' '}
                 <em>«Objetivo esta noche»</em> desde la ficha de cualquier planeta, estrella o
-                Messier. El Planificador ordena tu lista según su paso por el meridiano (máxima
-                altitud nocturna) en la zona horaria IANA de tu observatorio para que no pierdas
-                ninguna ventana óptima.
+                Messier y ábrelo en <strong>Explorar → Planificador</strong>. Tu lista se ordena por
+                paso por el meridiano (máxima altitud nocturna) en la zona horaria IANA de tu
+                observatorio para que no pierdas ninguna ventana óptima.
               </span>
             </li>
             <li className="flex gap-3">
@@ -718,18 +772,19 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-3">
               <IconoMapa className={`w-5 h-5 shrink-0 mt-0.5 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Carta Astronómica dedicada:</strong> cambia a la pestaña{' '}
-                <em>Carta</em> en la barra superior para consultar un planisferio cenital ampliado
-                con retícula polar, constelaciones y estrellas calibradas para tu ubicación y hora.
+                <strong>Carta Astronómica dedicada:</strong> entra en <strong>Explorar</strong> y
+                pulsa <em>«Carta Astronómica»</em> para consultar un planisferio cenital ampliado
+                con retícula polar, constelaciones y estrellas calibradas para tu ubicación y hora
+                IANA.
               </span>
             </li>
           </ul>
         </SeccionGuia>
 
-        {/* 7 · Brújula 3D (WMM2025) y uso en el campo */}
+        {/* 8 · Brújula 3D (WMM2025) y uso en el campo */}
         <SeccionGuia
           id="guia-campo"
-          numero="07"
+          numero="08"
           titulo="Brújula 3D (WMM2025) y uso en el campo"
           Icono={Telescope}
           claseTarjeta={claseTarjeta}
@@ -783,10 +838,10 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           </p>
         </SeccionGuia>
 
-        {/* 8 · Cuaderno de Campo Astronómico */}
+        {/* 9 · Cuaderno de Campo Astronómico */}
         <SeccionGuia
           id="guia-cuaderno"
-          numero="08"
+          numero="09"
           titulo="Cuaderno de Campo Astronómico"
           Icono={BookText}
           claseTarjeta={claseTarjeta}
@@ -795,7 +850,7 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           <p>
             Lleva tu bitácora de observación <strong>100 % offline</strong> sin perder el contexto
             de cada noche: cada entrada guarda automáticamente tu observatorio, coordenadas, escala
-            Bortle y fecha en la zona horaria IANA activa.
+            Bortle, instante y día civil en la zona horaria IANA activa.
           </p>
           <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <Dato etiqueta="Progreso Messier" valor="0–110 / 110" />
@@ -806,10 +861,11 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-2.5">
               <BookText className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Registro rápido desde fichas o barra superior:</strong> pulsa{' '}
+                <strong>Registro rápido desde fichas o Herramientas:</strong> pulsa{' '}
                 <em>«Registrar en cuaderno»</em> dentro de la ficha de cualquier planeta, estrella,
-                constelación, Luna u objeto Messier, o abre el <em>Cuaderno</em> desde la barra
-                superior para añadir entradas manuales y consultar tu historial.
+                constelación, Luna u objeto Messier, o entra en{' '}
+                <strong>Herramientas → Cuaderno</strong> para añadir entradas manuales, filtrar por
+                categoría y consultar tu historial.
               </span>
             </li>
             <li className="flex gap-2.5">
@@ -818,34 +874,37 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
                 <strong>Seeing y equipo óptico:</strong> valora la estabilidad atmosférica (del{' '}
                 <span className="font-mono">1</span> muy turbulento al{' '}
                 <span className="font-mono">5</span> excelente) y documenta el equipo usado
-                (telescopio, ocular, prismáticos u ojo desnudo) junto con tus notas visuales.
+                (preset de telescopio, ocular, prismáticos u ojo desnudo) junto con tus notas
+                visuales.
               </span>
             </li>
             <li className="flex gap-2.5">
               <FileDown className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Progreso Messier y exportación (.md):</strong> el cuaderno contabiliza
-                automáticamente cuántos de los <span className="font-mono">110</span> objetos
-                Messier distintos has observado y permite exportar toda la bitácora en un archivo{' '}
-                <strong>Markdown (.md)</strong> listo para archivar o compartir.
+                <strong>Progreso Messier (/110) y exportación (.md):</strong> el cuaderno
+                contabiliza automáticamente cuántos de los <span className="font-mono">110</span>{' '}
+                objetos Messier distintos has observado (visibles también en <em>Explorar</em>) y
+                permite exportar toda la bitácora en un archivo <strong>Markdown (.md)</strong> listo
+                para archivar o compartir.
               </span>
             </li>
           </ul>
         </SeccionGuia>
 
-        {/* 9 · Contador de Meteoros en Vivo y Adaptación Ocular */}
+        {/* 10 · Contador de Meteoros en Vivo y Adaptación Ocular */}
         <SeccionGuia
           id="guia-meteoros"
-          numero="09"
+          numero="10"
           titulo="Contador de Meteoros en Vivo y Adaptación Ocular"
           Icono={Zap}
           claseTarjeta={claseTarjeta}
           claseAcento={paleta.claseAcento}
         >
           <p>
-            Diseñado para sesiones nocturnas de lluvias de estrellas sin apartar la vista del cielo:
-            combina un temporizador de adaptación a la oscuridad con un contador táctil de grandes
-            botones y respuesta háptica.
+            Accesible desde <strong>Herramientas → Meteoros</strong> o desde{' '}
+            <em>Próximos Eventos</em> (<em>«Contar meteoros»</em>), combina un cronómetro persistente
+            de adaptación a la oscuridad con un contador táctil de grandes botones y respuesta
+            háptica.
           </p>
           <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <Dato etiqueta="Adaptación ocular" valor="20 min" />
@@ -856,10 +915,10 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-2.5">
               <Timer className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Temporizador de adaptación ocular (20 min):</strong> activa el{' '}
-                <em>Filtro Rojo</em> e inicia el temporizador al salir al campo. Al completar los
-                20 minutos, tu retina habrá regenerado la rodopsina necesaria para distinguir trazos
-                débiles que al principio pasan inadvertidos.
+                <strong>Cronómetro persistente de adaptación ocular (20 min):</strong> activa el{' '}
+                <em>Filtro Rojo</em> e inicia el temporizador al salir al campo (se conserva incluso
+                si cambias de sección). Al completar los 20 minutos, tu retina habrá regenerado la
+                rodopsina necesaria para distinguir trazos débiles.
               </span>
             </li>
             <li className="flex gap-2.5">
@@ -878,8 +937,9 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
               <span>
                 <strong>Conteo sin mirar y volcado al cuaderno:</strong> registra cada avistamiento
                 como <em>lluvia activa</em>, <em>esporádico</em> o <em>bólido</em> con confirmación
-                por vibración y, al terminar la vigilancia, pulsa <em>«Guardar en cuaderno»</em> para
-                volcar el resumen completo de la sesión a tu bitácora.
+                háptica diferenciada y, al terminar la vigilancia, pulsa{' '}
+                <em>«Guardar en cuaderno»</em> para volcar el resumen completo con horario IANA a tu
+                bitácora.
               </span>
             </li>
           </ul>
@@ -897,7 +957,7 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           <button
             type="button"
             onClick={onVolver}
-            className={`inline-flex items-center justify-center gap-2 px-4 min-h-11 rounded-xl border text-sm font-medium cursor-pointer transition-colors ${claseBotonSecundario}`}
+            className={`inline-flex items-center justify-center gap-2 px-4 min-h-11 rounded-xl border text-sm font-medium cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonSecundario}`}
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             Volver al Observatorio
@@ -906,7 +966,7 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             type="button"
             onClick={onAbrirBrujula}
             aria-haspopup="dialog"
-            className={`inline-flex items-center justify-center gap-2 px-4 min-h-11 rounded-xl border text-sm font-semibold cursor-pointer transition-colors ${paleta.claseBotonPrimario}`}
+            className={`inline-flex items-center justify-center gap-2 px-4 min-h-11 rounded-xl border text-sm font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${paleta.claseBotonPrimario}`}
           >
             <Compass className="w-4 h-4 brujula-icono-animada" aria-hidden="true" />
             Probar Brújula 3D
