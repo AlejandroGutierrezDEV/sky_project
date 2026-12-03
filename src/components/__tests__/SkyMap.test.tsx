@@ -38,6 +38,7 @@ vi.mock('@capacitor-community/keep-awake', () => ({
 }));
 
 import { ObservatoryProvider, useObservatorio } from '../../context/ObservatoryContext';
+import { BarraControlTiempoCapas } from '../BarraControlTiempoCapas';
 import { SkyMap } from '../SkyMap';
 
 function BotonAbrirModalesPrueba() {
@@ -276,5 +277,57 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     // Al no quedar modales encima, Escape vuelve a cerrar la bóveda normalmente
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
+  });
+
+  it('muestra la insignia táctil Vista inmersiva en modo compacto y la telemetría horaria con velocidades en el modal inmersivo', () => {
+    renderizarSkyMap();
+
+    // Insignia flotante visible en vista compacta
+    expect(screen.getByText('Vista inmersiva')).toBeTruthy();
+
+    // Abrir la Bóveda Inmersiva
+    const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 110, clientY: 110 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 110, clientY: 110 });
+
+    // La insignia compacta desaparece al estar expandida
+    expect(screen.queryByText('Vista inmersiva')).toBeNull();
+
+    // Reloj local simulado y estado solar visibles en la franja inferior
+    const telemetriaInicial = screen.getByLabelText(/Hora local simulada y estado solar/i);
+    const textoInicial = telemetriaInicial.textContent ?? '';
+    expect(textoInicial).toMatch(/\d{2}:\d{2}/);
+    expect(textoInicial).toMatch(/Sol\s+-?\d+(\.\d+)?°/);
+
+    // Avanzar +1h actualiza la hora simulada mostrada
+    fireEvent.click(screen.getByRole('button', { name: '+1h' }));
+    const textoTrasMas1h = screen.getByLabelText(/Hora local simulada y estado solar/i).textContent ?? '';
+    expect(textoTrasMas1h).toMatch(/\d{2}:\d{2}/);
+    expect(textoTrasMas1h).not.toBe(textoInicial);
+
+    // Botones de velocidad (+15 min/s y +1 h/s) interactivos
+    const boton15 = screen.getByRole('button', { name: '+15 min/s' });
+    const boton60 = screen.getByRole('button', { name: '+1 h/s' });
+    expect(boton15.getAttribute('aria-pressed')).toBe('true');
+    expect(boton60.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(boton60);
+    expect(boton60.getAttribute('aria-pressed')).toBe('true');
+    expect(boton15.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('aplica accent-red-600 en los checkboxes de capas de BarraControlTiempoCapas con Filtro Rojo activo', () => {
+    window.localStorage.setItem('skyproject_tema', 'rojo');
+    render(
+      <ObservatoryProvider fechaInicial={new Date('2026-12-01T21:00:00Z')}>
+        <BarraControlTiempoCapas claseTarjeta="" />
+      </ObservatoryProvider>
+    );
+
+    const checkboxes = screen.getAllByRole('checkbox');
+    expect(checkboxes).toHaveLength(3);
+    for (const checkbox of checkboxes) {
+      expect(checkbox.className).toContain('accent-red-600');
+    }
   });
 });

@@ -52,6 +52,7 @@ export function BarraControlTiempoCapas({
   };
 
   const claseEsquemaInput = tema !== 'claro' ? '[color-scheme:dark]' : '';
+  const claseCheckboxCapa = tema === 'rojo' ? 'accent-red-600' : undefined;
 
   return (
     <section
@@ -153,6 +154,7 @@ export function BarraControlTiempoCapas({
         <label className="flex items-center gap-1.5 cursor-pointer min-h-11 sm:min-h-8 px-2.5 py-1 rounded-lg border border-current/20 hover:bg-current/10 transition-colors motion-reduce:transition-none">
           <input
             type="checkbox"
+            className={claseCheckboxCapa}
             checked={preferencias.capas.constelaciones}
             onChange={(e) => toggleCapa('constelaciones', e.target.checked)}
           />
@@ -161,6 +163,7 @@ export function BarraControlTiempoCapas({
         <label className="flex items-center gap-1.5 cursor-pointer min-h-11 sm:min-h-8 px-2.5 py-1 rounded-lg border border-current/20 hover:bg-current/10 transition-colors motion-reduce:transition-none">
           <input
             type="checkbox"
+            className={claseCheckboxCapa}
             checked={preferencias.capas.estrellas}
             onChange={(e) => toggleCapa('estrellas', e.target.checked)}
           />
@@ -169,6 +172,7 @@ export function BarraControlTiempoCapas({
         <label className="flex items-center gap-1.5 cursor-pointer min-h-11 sm:min-h-8 px-2.5 py-1 rounded-lg border border-current/20 hover:bg-current/10 transition-colors motion-reduce:transition-none">
           <input
             type="checkbox"
+            className={claseCheckboxCapa}
             checked={preferencias.capas.messier}
             onChange={(e) => toggleCapa('messier', e.target.checked)}
           />

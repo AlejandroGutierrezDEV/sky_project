@@ -507,6 +507,7 @@ export function PlanificadorSesionModal({
 
   return (
     <div
+      data-modal-superior="true"
       className="no-imprimir fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) {

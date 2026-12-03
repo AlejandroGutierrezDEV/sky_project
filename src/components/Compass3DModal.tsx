@@ -758,6 +758,15 @@ export function Compass3DModal({
   const objetivoPrioritarioActivo = esObjetivoSeleccionadoSobreHorizonte(objetivoSeleccionado)
     ? objetivoSeleccionado
     : null;
+  const objetivoSeleccionadoBajoHorizonte: ObjetivoBrujula | null =
+    objetivoSeleccionado &&
+    !objetivoPrioritarioActivo &&
+    !(
+      planetaEnfocado &&
+      planetaEnfocado.id.toLowerCase() === objetivoSeleccionado.id.toLowerCase()
+    )
+      ? objetivoSeleccionado
+      : null;
 
   const alineadoBajoHorizonte = Boolean(alineado?.bajoHorizonte);
   const difElevacion =
@@ -800,6 +809,7 @@ export function Compass3DModal({
 
   return (
     <div
+      data-modal-superior="true"
       className={`fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6 backdrop-blur-md ${paleta.claseBackdrop}`}
       onPointerDown={(evento) => {
         if (evento.target === evento.currentTarget) onCerrar();
@@ -1141,6 +1151,23 @@ export function Compass3DModal({
               {Math.round(objetivoPrioritarioActivo.altitud)}°
               {planetaEnfocado &&
                 planetaEnfocado.id.toLowerCase() !== objetivoPrioritarioActivo.id.toLowerCase() && (
+                  <>
+                    {' · '}
+                    {planetaEnfocado.name}: Az {Math.round(planetaEnfocado.azimuthDeg)}°
+                  </>
+                )}
+            </p>
+          ) : objetivoSeleccionadoBajoHorizonte ? (
+            <p className="text-xs opacity-80 text-center font-mono">
+              Objetivo: {objetivoSeleccionadoBajoHorizonte.nombre} · Az{' '}
+              {String(
+                Math.round(normalizarAngulo(objetivoSeleccionadoBajoHorizonte.acimut)) % 360
+              ).padStart(3, '0')}
+              ° ({direccionCardinal(objetivoSeleccionadoBajoHorizonte.acimut)}) · Bajo el horizonte
+              · {Math.round(objetivoSeleccionadoBajoHorizonte.altitud)}°
+              {planetaEnfocado &&
+                planetaEnfocado.id.toLowerCase() !==
+                  objetivoSeleccionadoBajoHorizonte.id.toLowerCase() && (
                   <>
                     {' · '}
                     {planetaEnfocado.name}: Az {Math.round(planetaEnfocado.azimuthDeg)}°

@@ -1084,6 +1084,7 @@ export function CuadernoObservacionModal({
 
   return (
     <div
+      data-modal-superior="true"
       className="no-imprimir fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-sm"
       onPointerDown={(evento) => {
         if (evento.target === evento.currentTarget) {
