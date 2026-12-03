@@ -1,0 +1,468 @@
+import { describe, expect, it, vi } from 'vitest';
+import type {
+  ConstelacionCalculada,
+  CuerpoCeleste,
+  EstrellaCalculada,
+  MessierCalculado,
+  ParametrosProyeccionBoveda,
+  PuntoTrayectoria,
+} from '../../types/astronomy';
+import { obtenerPaletaCeleste } from '../../theme/celestialPalettes';
+import {
+  adaptarPuntoProyectado,
+  calcularEscalaFuenteZoom,
+  dibujarBaseMapa2D,
+  dibujarBaseMapa3D,
+  dibujarConstelaciones,
+  dibujarCuerpos,
+  dibujarEstrellas,
+  dibujarEtiquetasPrioritarias,
+  dibujarMarcadorObservador,
+  dibujarMessier,
+  dibujarReticulaSeleccion,
+  dibujarTrayectoria,
+  obtenerColorEstrellaBV,
+  type ConstelacionInteractiva,
+  type EtiquetaPendiente,
+  type ObjetoHover,
+  type PuntoProyectado,
+} from '../skyCanvasRenderer';
+import { proyectarCoordenadasHorizontalesBase } from '../skyProjection';
+
+interface RegistroContextoCanvas {
+  ctx: CanvasRenderingContext2D;
+  coloresUsados: string[];
+  textosDibujados: string[];
+  llamadasSave: number;
+  llamadasRestore: number;
+  elipsesDibujadas: number;
+  arcosDibujados: number;
+}
+
+function crearMockContexto2D(): RegistroContextoCanvas {
+  const coloresUsados: string[] = [];
+  const textosDibujados: string[] = [];
+  const registro: Omit<RegistroContextoCanvas, 'ctx'> = {
+    coloresUsados,
+    textosDibujados,
+    llamadasSave: 0,
+    llamadasRestore: 0,
+    elipsesDibujadas: 0,
+    arcosDibujados: 0,
+  };
+
+  let fillActual: string | CanvasGradient | CanvasPattern = '';
+  let strokeActual: string | CanvasGradient | CanvasPattern = '';
+
+  const mock = {
+    get fillStyle(): string | CanvasGradient | CanvasPattern {
+      return fillActual;
+    },
+    set fillStyle(valor: string | CanvasGradient | CanvasPattern) {
+      fillActual = valor;
+      if (typeof valor === 'string') {
+        coloresUsados.push(valor);
+      }
+    },
+    get strokeStyle(): string | CanvasGradient | CanvasPattern {
+      return strokeActual;
+    },
+    set strokeStyle(valor: string | CanvasGradient | CanvasPattern) {
+      strokeActual = valor;
+      if (typeof valor === 'string') {
+        coloresUsados.push(valor);
+      }
+    },
+    lineWidth: 1,
+    lineJoin: 'miter' as CanvasLineJoin,
+    lineCap: 'butt' as CanvasLineCap,
+    miterLimit: 10,
+    globalAlpha: 1,
+    font: '12px sans-serif',
+    textAlign: 'left' as CanvasTextAlign,
+    textBaseline: 'alphabetic' as CanvasTextBaseline,
+    shadowColor: 'rgba(0, 0, 0, 0)',
+    shadowBlur: 0,
+    save: vi.fn(() => {
+      registro.llamadasSave += 1;
+    }),
+    restore: vi.fn(() => {
+      registro.llamadasRestore += 1;
+    }),
+    beginPath: vi.fn(),
+    closePath: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    quadraticCurveTo: vi.fn(),
+    arc: vi.fn(() => {
+      registro.arcosDibujados += 1;
+    }),
+    ellipse: vi.fn(() => {
+      registro.elipsesDibujadas += 1;
+    }),
+    fill: vi.fn(),
+    stroke: vi.fn(),
+    fillRect: vi.fn(),
+    setLineDash: vi.fn(),
+    fillText: vi.fn((texto: string) => {
+      textosDibujados.push(texto);
+    }),
+    strokeText: vi.fn(),
+    measureText: vi.fn((texto: string) => ({ width: texto.length * 7 })),
+    createRadialGradient: vi.fn(() => ({
+      addColorStop: vi.fn((_offset: number, color: string) => {
+        coloresUsados.push(color);
+      }),
+    })),
+  };
+
+  return {
+    ctx: mock as unknown as CanvasRenderingContext2D,
+    get coloresUsados() {
+      return registro.coloresUsados;
+    },
+    get textosDibujados() {
+      return registro.textosDibujados;
+    },
+    get llamadasSave() {
+      return registro.llamadasSave;
+    },
+    get llamadasRestore() {
+      return registro.llamadasRestore;
+    },
+    get elipsesDibujadas() {
+      return registro.elipsesDibujadas;
+    },
+    get arcosDibujados() {
+      return registro.arcosDibujados;
+    },
+  };
+}
+
+function esColorValidoEnFiltroRojo(color: string): boolean {
+  const limpio = color.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(limpio)) {
+    const r = Number.parseInt(limpio.slice(1, 3), 16);
+    const g = Number.parseInt(limpio.slice(3, 5), 16);
+    const b = Number.parseInt(limpio.slice(5, 7), 16);
+    if (r === 0 && g === 0 && b === 0) return true;
+    return r > g && r > b && g <= 180 && b <= 180;
+  }
+  const matchRgba = limpio.match(
+    /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*[\d.]+)?\s*\)$/
+  );
+  if (matchRgba) {
+    const r = Number(matchRgba[1]);
+    const g = Number(matchRgba[2]);
+    const b = Number(matchRgba[3]);
+    if (r === 0 && g === 0 && b === 0) return true;
+    return r > g && r > b && g <= 180 && b <= 180;
+  }
+  return false;
+}
+
+const PARAMETROS_2D: ParametrosProyeccionBoveda = {
+  modo: '2d',
+  tamanoLogico: 640,
+  anchoLogico: 640,
+  altoLogico: 640,
+  centroX: 320,
+  centroY: 320,
+  radioHorizonte: 282,
+  azimutCamaraDeg: 0,
+  altitudCamaraDeg: 32,
+  nivelZoom: 1,
+  desplazamientoX: 0,
+  desplazamientoY: 0,
+  incluirBajoHorizonte: false,
+};
+
+const PARAMETROS_3D: ParametrosProyeccionBoveda = {
+  ...PARAMETROS_2D,
+  modo: '3d',
+};
+
+describe('skyCanvasRenderer', () => {
+  it('adapta puntos proyectados, calcula escala de fuente por zoom y respeta B-V por tema', () => {
+    expect(adaptarPuntoProyectado({ x: 10, y: 20, visible: true })).toEqual({
+      x: 10,
+      y: 20,
+      escala: 1,
+      profundidad: 0,
+    });
+    expect(calcularEscalaFuenteZoom(1)).toBe(1);
+    expect(calcularEscalaFuenteZoom(3)).toBeLessThan(1);
+
+    expect(obtenerColorEstrellaBV(-0.2, 'rojo', '#ef4444')).toBe('#ef4444');
+    expect(obtenerColorEstrellaBV(-0.2, 'oscuro', '#ffffff')).toBe('#93c5fd');
+    expect(obtenerColorEstrellaBV(1.6, 'claro', '#0f172a')).toBe('#991b1b');
+    expect(obtenerColorEstrellaBV(undefined, 'oscuro', '#e2e8f0')).toBe('#e2e8f0');
+  });
+
+  it('dibuja el marcador vectorial del observador sin fugas de color en Filtro Rojo', () => {
+    const registro = crearMockContexto2D();
+
+    dibujarMarcadorObservador(registro.ctx, 320, 320, 'rojo', 1.5);
+
+    expect(registro.llamadasSave).toBe(registro.llamadasRestore);
+    expect(registro.arcosDibujados).toBeGreaterThanOrEqual(3);
+    expect(registro.coloresUsados.length).toBeGreaterThan(0);
+    for (const color of registro.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
+  });
+
+  it('renderiza las bases 2D y 3D con los ocho puntos cardinales', () => {
+    const reg2D = crearMockContexto2D();
+    dibujarBaseMapa2D(
+      reg2D.ctx,
+      640,
+      640,
+      PARAMETROS_2D,
+      obtenerPaletaCeleste('oscuro'),
+      'oscuro',
+      false,
+      1
+    );
+    expect(reg2D.textosDibujados).toEqual(['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO']);
+
+    const reg3D = crearMockContexto2D();
+    dibujarBaseMapa3D(
+      reg3D.ctx,
+      640,
+      640,
+      PARAMETROS_3D,
+      obtenerPaletaCeleste('rojo'),
+      'rojo',
+      2
+    );
+    expect(reg3D.textosDibujados).toEqual(['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO']);
+    for (const color of reg3D.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
+  });
+
+  it('puebla objetos interactivos 1:1 con skyProjection y respeta filtro de horizonte y magnitud', () => {
+    const registro = crearMockContexto2D();
+    const paleta = obtenerPaletaCeleste('oscuro');
+    const proyectar = (alt: number, az: number): PuntoProyectado =>
+      adaptarPuntoProyectado(proyectarCoordenadasHorizontalesBase(alt, az, PARAMETROS_2D));
+
+    const interactivos: ObjetoHover[] = [];
+    const constelacionesInteractivas: ConstelacionInteractiva[] = [];
+
+    const constelaciones: ConstelacionCalculada[] = [
+      {
+        codigo: 'ORI',
+        nombreEs: 'Orión',
+        nombreLatin: 'Orion',
+        estacion: 'Invierno',
+        centroAltitud: 42,
+        centroAcimut: 180,
+        visible: true,
+        segmentos: [
+          {
+            desde: { altitud: 45, acimut: 175 },
+            hasta: { altitud: 38, acimut: 185 },
+          },
+          {
+            desde: { altitud: -12, acimut: 170 },
+            hasta: { altitud: -20, acimut: 180 },
+          },
+        ],
+      },
+    ];
+
+    const estrellas: EstrellaCalculada[] = [
+      {
+        id: 'alf CMa',
+        nombre: 'Sirio',
+        magnitud: -1.46,
+        raHoras: 6.75,
+        decGrados: -16.7,
+        indiceColorBV: 0.0,
+        altitud: 28,
+        acimut: 190,
+        visible: true,
+      },
+      {
+        id: 'tenue',
+        nombre: 'Estrella tenue',
+        magnitud: 3.9,
+        raHoras: 7.0,
+        decGrados: 10,
+        altitud: 30,
+        acimut: 120,
+        visible: true,
+      },
+      {
+        id: 'oculta',
+        nombre: 'Bajo horizonte',
+        magnitud: 0.5,
+        raHoras: 12.0,
+        decGrados: -40,
+        altitud: -10,
+        acimut: 200,
+        visible: false,
+      },
+    ];
+
+    const messier: MessierCalculado[] = [
+      {
+        id: 'M42',
+        nombreNGC: 'NGC 1976',
+        nombreComun: 'Nebulosa de Orión',
+        tipo: 'Nebulosa',
+        magnitud: 4.0,
+        raHoras: 5.58,
+        decGrados: -5.39,
+        constelacionIAU: 'ORI',
+        instrumentoMinimo: 'Ojo desnudo',
+        tamanoArcmin: '85×60',
+        altitud: 35,
+        acimut: 182,
+        visible: true,
+      },
+    ];
+
+    const cuerpos: CuerpoCeleste[] = [
+      {
+        id: 'Saturn',
+        nombre: 'Saturno',
+        tipo: 'planeta',
+        altitud: 50,
+        acimut: 140,
+        direccion: 'SE',
+        magnitud: 0.8,
+        visible: true,
+        color: '#fcd34d',
+      },
+    ];
+
+    const etiqConst = dibujarConstelaciones(
+      registro.ctx,
+      constelaciones,
+      proyectar,
+      paleta,
+      'oscuro',
+      constelacionesInteractivas,
+      true,
+      false,
+      1
+    );
+    const etiqEst = dibujarEstrellas(
+      registro.ctx,
+      estrellas,
+      proyectar,
+      paleta,
+      'oscuro',
+      interactivos,
+      true,
+      2.5,
+      1
+    );
+    const etiqMessier = dibujarMessier(
+      registro.ctx,
+      messier,
+      'oscuro',
+      proyectar,
+      interactivos,
+      true,
+      1
+    );
+    const etiqCuerpos = dibujarCuerpos(
+      registro.ctx,
+      cuerpos,
+      'oscuro',
+      paleta,
+      proyectar,
+      interactivos,
+      true,
+      1
+    );
+
+    expect(constelacionesInteractivas).toHaveLength(1);
+    expect(constelacionesInteractivas[0].segmentos2D).toHaveLength(1);
+    expect(etiqConst.map((e) => e.texto)).toEqual(['Orión']);
+    expect(etiqEst.map((e) => e.texto)).toEqual(['Sirio']);
+    expect(etiqMessier.map((e) => e.texto)).toEqual(['M42']);
+    expect(etiqCuerpos.map((e) => e.texto)).toEqual(['Saturno']);
+    expect(interactivos.map((item) => item.id)).toEqual(['alf CMa', 'M42', 'Saturn']);
+    expect(registro.elipsesDibujadas).toBeGreaterThanOrEqual(1);
+
+    const posSaturnoEsperada = proyectar(50, 140);
+    const saturnoInteractivo = interactivos.find((item) => item.id === 'Saturn');
+    expect(saturnoInteractivo?.x).toBeCloseTo(posSaturnoEsperada.x, 6);
+    expect(saturnoInteractivo?.y).toBeCloseTo(posSaturnoEsperada.y, 6);
+  });
+
+  it('evita colisiones de etiquetas con cajas iniciales y dibuja trayectoria y retícula de selección', () => {
+    const registro = crearMockContexto2D();
+    const paleta = obtenerPaletaCeleste('oscuro');
+    const proyectar = (alt: number, az: number): PuntoProyectado =>
+      adaptarPuntoProyectado(proyectarCoordenadasHorizontalesBase(alt, az, PARAMETROS_2D));
+
+    const etiquetas: EtiquetaPendiente[] = [
+      {
+        texto: 'Bloqueada',
+        x: 320,
+        y: 320,
+        color: '#e2e8f0',
+        fuente: '12px sans-serif',
+        alineacion: 'center',
+        altura: 12,
+      },
+      {
+        texto: 'Visible',
+        x: 150,
+        y: 150,
+        color: '#e2e8f0',
+        fuente: '12px sans-serif',
+        alineacion: 'left',
+        altura: 12,
+      },
+    ];
+
+    dibujarEtiquetasPrioritarias(registro.ctx, [etiquetas], 640, 640, paleta, 'oscuro', 1, [
+      { x1: 305, y1: 305, x2: 335, y2: 335 },
+    ]);
+
+    expect(registro.textosDibujados).toEqual(['Visible']);
+
+    const trayectoria: PuntoTrayectoria[] = [
+      { altitud: 20, acimut: 110, horaEtiqueta: '21:00' },
+      { altitud: 30, acimut: 140, horaEtiqueta: '21:30' },
+      { altitud: 40, acimut: 170, horaEtiqueta: '22:00' },
+    ];
+    dibujarTrayectoria(registro.ctx, trayectoria, 'rojo', obtenerPaletaCeleste('rojo'), proyectar, true, 1);
+    expect(registro.textosDibujados).toContain('21:00');
+    expect(registro.textosDibujados).toContain('22:00');
+    expect(registro.textosDibujados).not.toContain('21:30');
+
+    const arcosAntes = registro.arcosDibujados;
+    dibujarReticulaSeleccion(
+      registro.ctx,
+      { id: 'Saturn', nombre: 'Saturno', categoria: 'cuerpo' },
+      [
+        {
+          id: 'Saturn',
+          categoria: 'cuerpo',
+          nombreCorto: 'Saturno',
+          nombre: 'Saturno',
+          subtitulo: 'Planeta',
+          altitud: 50,
+          acimut: 140,
+          magnitud: 0.8,
+          x: 200,
+          y: 200,
+        },
+      ],
+      'rojo',
+      obtenerPaletaCeleste('rojo'),
+      0.5,
+      1
+    );
+    expect(registro.arcosDibujados).toBe(arcosAntes + 2);
+    expect(registro.llamadasSave).toBe(registro.llamadasRestore);
+  });
+});

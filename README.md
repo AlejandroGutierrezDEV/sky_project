@@ -8,7 +8,7 @@
 [![Vitest](https://img.shields.io/badge/Vitest-Tested-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
 [![Offline First](https://img.shields.io/badge/Architecture-Offline--First-10B981?style=for-the-badge)](#arquitectura-del-proyecto)
 
-Aplicación **offline-first** (`v1.4.1`) de astronomía observacional preparada para web, PWA instalable y Android nativo (`com.skyproject.app`). Permite navegar por secciones panorámicas especializadas, explorar la bóveda celeste en 2D/3D con **Modo Bóveda Expandida** y zoom HiDPI, simular el campo visual real en telescopio, apuntar con brújula 3D asistida por sensores, llevar un cuaderno de campo astronómico, contar meteoros en vivo con temporizador de adaptación ocular y consultar efemérides y meteorología astronómica para cualquier observatorio y zona horaria IANA.
+Aplicación **offline-first** (`v1.4.3`) de astronomía observacional preparada para web, PWA instalable y Android nativo (`com.skyproject.app`). Permite navegar por secciones panorámicas especializadas, explorar la bóveda celeste en 2D/3D con **Bóveda Inmersiva directa (`95vw × 94dvh`)**, marcador vectorial del observador y zoom HiDPI, simular el campo visual real en telescopio, apuntar con brújula 3D asistida por sensores, llevar un cuaderno de campo astronómico, contar meteoros en vivo, evaluar lluvias de estrellas con interferencia lunar, respaldar tus datos en JSON y consultar efemérides y meteorología astronómica para cualquier observatorio y zona horaria IANA.
 
 ---
 
@@ -17,15 +17,16 @@ Aplicación **offline-first** (`v1.4.1`) de astronomía observacional preparada 
 - **Estado global unificado (`ObservatoryContext`):** arquitectura reactiva centralizada con separación estricta entre el instante en tiempo real y la clave de día civil (`YYYY-MM-DD` en zona horaria IANA), garantizando un reproductor *Time-Lapse* fluido sin recalcular eclipses, tránsitos ni efemérides diarias cada segundo.
 - **Interfaz panorámica por secciones (`Navbar` + `SeccionCielo` / `SeccionExplorar` / `SeccionHerramientas` / `AstronomyGuide`):**
   - **Navegación sin fricción:** cabecera en 3 bloques en escritorio (`1` *Cielo en Vivo*, `2` *Explorar*, `3` *Herramientas*, `4` *Guía*) con barra inferior fija en móvil/tableta, selector segmentado de subpaneles (`SelectorSubpanel`) con *roving tabindex* y paginación incremental en catálogos (`40` elementos por bloque).
-- **Mapa celeste interactivo (`SkyMap`) y Carta Astronómica (`StarChartTab`):**
-  - **2D Planisferio, 3D Bóveda y Modo Bóveda Expandida HiDPI:** proyección estereográfica/hemisférica con recorte exacto al horizonte (`alt = 0°`), encuadre responsivo (`ResizeObserver`), búfer doble con renderizado HiDPI hasta `3×`, expansión a pantalla completa (botón, doble clic o doble toque; `Esc` para contraer) y zoom ajustable `1.0×–5.0×` mediante pellizco táctil, rueda del ratón, botones o teclado (`+`/`-`/`0`), rotación por puntero (`requestAnimationFrame`) o flechas, trayectorias ±6 h y fichas técnicas desplegables (`CelestialDetailSheet`).
+- **Mapa celeste interactivo (`SkyMap` + `skyCanvasRenderer`) y Carta Astronómica (`StarChartTab`):**
+  - **2D Planisferio, 3D Bóveda y Bóveda Inmersiva directa (`95vw × 94dvh`):** proyección estereográfica/hemisférica con recorte exacto al horizonte (`alt = 0°`), encuadre responsivo (`ResizeObserver`), renderizado Canvas modularizado en `skyCanvasRenderer.ts` con doble búfer HiDPI hasta `3×`, apertura directa al pulsar sin arrastre sobre el lienzo compacto (`< 6 px`, un solo puntero; `Esc` o *Cerrar* para contraer), **marcador vectorial del observador** adaptado a los 3 temas, **reloj local simulado IANA** con estado solar y selector de velocidad (`+15 min/s`, `+1 h/s`), zoom ajustable `1.0×–5.0×` mediante pellizco táctil, rueda del ratón, botones o teclado (`+`/`-`/`0`), rotación por puntero (`requestAnimationFrame`) o flechas, trayectorias ±6 h y fichas técnicas desplegables (`CelestialDetailSheet`).
   - **Catálogos astronómicos completos SSOT:** estrellas visibles hasta magnitud 4.0 con índice de color espectral B-V, los **110 objetos Messier** filtrables por tipo e instrumento y las **88 constelaciones oficiales de la IAU**.
 - **Buscador global de astros (`useBuscadorAstros`):** búsqueda instantánea accesible (`combobox`/`listbox`) sobre planetas, Luna, estrellas, objetos Messier y constelaciones con normalización de tildes, activación automática de capas y autoenfoque 3D.
 - **Simulador interactivo de Telescopio (`SimuladorTelescopio`):** cálculo de aumentos, aumento máximo útil, pupila de salida, relación focal, límite de Rayleigh, magnitud límite instrumental y previsualización a escala del campo real con oculares y lentes de Barlow ($1\times$, $2\times$, $3\times$).
 - **Planificador de Sesión Nocturna (`PlanificadorSesionModal`):** lista de objetivos ordenada por culminación meridiana en la zona IANA del observatorio, notas de campo persistentes, exportación a Markdown (`.md`) y hoja de observación vectorial imprimible en PDF (`@media print`).
 - **Cuaderno de Campo Astronómico (`CuadernoObservacionModal` + `useCuadernoObservacion`):** bitácora *offline* en `localStorage` con valoración de *seeing* (1–5), registro del equipo óptico usado, seguimiento de progreso del catálogo Messier (`/110`) y exportación completa a Markdown (`.md`) con fechas en zona horaria IANA.
-- **Contador de Meteoros en Vivo y Adaptación Ocular (`ContadorMeteorosModal` + `useContadorMeteoros` + `tasaMeteoros`):** conteo táctil con respuesta háptica (`@capacitor/haptics`) por categoría (lluvia activa, esporádico, bólido), cálculo de tasa horaria observable real ajustada por altura del radiante (`astronomy-engine`), escala Bortle, Luna y nubosidad, cronómetro persistente de adaptación ocular de 20 minutos y volcado directo al cuaderno.
+- **Lluvias de estrellas con fase lunar y Contador de Meteoros (`eventsCalculator` + `EventsPanel` + `ContadorMeteorosModal`):** evaluación automática de iluminación lunar (%) e interferencia práctica (`favorable`, `moderada`, `desfavorable`) en la noche del máximo considerando la altitud local de la Luna; conteo táctil con respuesta háptica (`@capacitor/haptics`) por categoría (lluvia activa, esporádico, bólido), tasa horaria observable real ajustada por altura del radiante (`astronomy-engine`), escala Bortle, Luna y nubosidad, cronómetro persistente de adaptación ocular de 20 minutos y volcado directo al cuaderno.
 - **Brújula Astronómica 3D (`Compass3DModal`):** apuntado celeste con corrección de declinación magnética local (WMM2025), matriz 3D libre de *gimbal lock*, confirmación háptica en móvil (`@capacitor/haptics`) y modo simulación manual.
+- **Copia de seguridad local JSON (`backupObservatorio` + `PanelConfiguracionUbicacion`):** exportación (`skyproject-backup-YYYY-MM-DD.json`) e importación validada (`.json`, máx. `2 MB`, fusión sin duplicados por `id`) de observatorios favoritos, Cuaderno de Campo y configuración óptica del telescopio, sin corromper datos locales ante archivos inválidos.
 - **Sesión de campo móvil y Pantalla Activa (`usePantallaActiva`):** geolocalización nativa/web con fallback seguro, gestión de hasta 8 observatorios favoritos con escala Bortle (1–9) y retención de pantalla encendida mediante `@capacitor-community/keep-awake` y Screen Wake Lock API.
 - **Meteorología astronómica unificada (`weatherService`) y Destacados de Hoy:** cliente único de Open-Meteo con caché LRU *offline*, nubosidad por capas, alertas meteorológicas (`WeatherAlertsPanel`), cálculo de calidad de cielo (Bortle + brillo lunar) y resumen priorizado de la noche (`TodayHighlightsWidget`).
 - **Tres temas visuales y accesibilidad WCAG 2.1 AA:** `Oscuro`, `Claro` y modo **Filtro Rojo** estricto sobre negro puro para preservar la adaptación escotópica nocturna, sincronización de `<meta name="theme-color">`, respeto a `prefers-reduced-motion` y áreas táctiles mínimas de `44×44 px` (`min-h-11`).
@@ -87,7 +88,7 @@ sky_project/
 │   │   ├── star-chart/                     # Carta Astronómica 2D (StarChartTab y StarChartCanvas)
 │   │   ├── weather/                        # Panel de alertas meteorológicas (WeatherAlertsPanel)
 │   │   ├── widgets/                        # Destacados astronómicos del día (TodayHighlightsWidget)
-│   │   ├── AstronomyGuide.tsx              # Guía del Observatorio (secciones, bóveda expandida, cuaderno y meteoros)
+│   │   ├── AstronomyGuide.tsx              # Guía del Observatorio (bóveda inmersiva, interferencia lunar y backup JSON)
 │   │   ├── BarraControlTiempoCapas.tsx     # Selector IANA, atajos horarios, Time-Lapse y capas
 │   │   ├── BarraFiltrosCatalogo.tsx        # Filtros por tipo de objeto Messier e instrumento
 │   │   ├── BuscadorAstrosCombobox.tsx      # Combobox accesible conectado a useBuscadorAstros
@@ -95,21 +96,21 @@ sky_project/
 │   │   ├── Compass3DModal.tsx              # Brújula 3D con declinación WMM2025 y háptica
 │   │   ├── ContadorMeteorosModal.tsx       # Contador de meteoros en vivo y adaptación ocular (20 min)
 │   │   ├── CuadernoObservacionModal.tsx    # Cuaderno de campo offline, progreso Messier (/110) y .md
-│   │   ├── EventsPanel.tsx                 # Próximas lluvias de meteoros y eclipses locales
+│   │   ├── EventsPanel.tsx                 # Próximas lluvias (con interferencia lunar) y eclipses locales
 │   │   ├── MoonPhase3D.tsx                 # Fase lunar esférica con orientación hemisférica
 │   │   ├── Navbar.tsx                      # Cabecera en 3 bloques, barra móvil, GPS, pantalla activa y temas
-│   │   ├── PanelConfiguracionUbicacion.tsx # Formulario validado de observatorio, Bortle y favoritos
+│   │   ├── PanelConfiguracionUbicacion.tsx # Formulario validado de observatorio, Bortle, favoritos y backup JSON
 │   │   ├── PanelSistemaSolar.tsx           # Tarjetas planetarias, Luna y tránsitos diarios
 │   │   ├── PlanificadorSesionModal.tsx     # Planificador nocturno y hoja imprimible PDF
 │   │   ├── SimuladorTelescopio.tsx         # Simulador óptico de ocular, Barlow y campo real
-│   │   ├── SkyMap.tsx                      # Bóveda celeste 2D/3D, búfer HiDPI y Modo Bóveda Expandida (1.0×–5.0×)
+│   │   ├── SkyMap.tsx                      # Bóveda celeste 2D/3D, búfer HiDPI y Bóveda Inmersiva directa (1.0×–5.0×)
 │   │   ├── StarfieldBackground.tsx         # Fondo estelar adaptable a prefers-reduced-motion
 │   │   └── WeatherPanel.tsx                # Nubosidad por capas, calidad de cielo y ventana 12 h
 │   ├── context/
 │   │   └── ObservatoryContext.tsx          # Estado global del observatorio (Provider + useObservatorio)
 │   ├── core/
 │   │   ├── skyCalculator.ts                # Motor astronómico J2000, tránsitos y trayectorias
-│   │   ├── eventsCalculator.ts             # Eclipses visibles y lluvias de meteoros anuales
+│   │   ├── eventsCalculator.ts             # Eclipses locales y lluvias anuales con fase/interferencia lunar
 │   │   └── weatherService.ts               # Cliente único Open-Meteo con caché LRU offline
 │   ├── data/
 │   │   ├── estrellasMag4.ts                # Catálogo estelar único hasta magnitud 4.0
@@ -137,10 +138,12 @@ sky_project/
 │   │   └── observatorio.ts                 # Contratos EstadoObservatorio y ValorContextoObservatorio
 │   ├── utils/
 │   │   ├── astronomia/                     # Calidad de cielo, culminación, WMM2025, óptica y tasa de meteoros
+│   │   ├── backupObservatorio.ts           # Copia de seguridad y restauración JSON validada (máx. 2 MB)
 │   │   ├── exportarSesion.ts               # Exportación Markdown (sesión/cuaderno) e impresión PDF IANA
 │   │   ├── hapticaBrujula.ts               # Control de vibración con histéresis y cooldown
 │   │   ├── lunarCalculations.ts            # Zonas horarias IANA, claveDiaCivil y datos lunares
 │   │   ├── navegacion.ts                   # Configuración SSOT de secciones, atajos 1–4 y roving tabindex
+│   │   ├── skyCanvasRenderer.ts            # Funciones puras de renderizado 2D/3D sobre CanvasRenderingContext2D
 │   │   └── skyProjection.ts                # Recorte al horizonte (alt = 0) y proyección celeste
 │   ├── App.tsx                             # Ensamblador principal ligero de vistas y paneles
 │   └── main.tsx                            # Punto de entrada envuelto en ObservatoryProvider

@@ -4,9 +4,11 @@ import {
   BookOpen,
   BookText,
   ClipboardList,
+  Clock,
   Cloud,
   Compass,
   Crosshair,
+  Download,
   Eye,
   FileDown,
   Filter,
@@ -413,11 +415,12 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
         </h1>
         <p className="mt-3 max-w-3xl text-sm md:text-base opacity-80 leading-relaxed">
           Manual práctico para exprimir todas las herramientas de SkyProject sin conexión:
-          navegación panorámica por secciones, <strong>Modo Bóveda Expandida</strong> con zoom{' '}
-          <span className="font-mono">1.0×–5.0×</span>, lectura de coordenadas horizontales, escala
-          Bortle e impacto lunar, catálogos por instrumento, Brújula 3D con modelo magnético WMM2025,
-          planificador exportable, cuaderno de campo, contador de meteoros en vivo y avisos
-          meteorológicos a 48 h.
+          navegación panorámica por secciones, <strong>Bóveda Inmersiva directa</strong> con zoom{' '}
+          <span className="font-mono">1.0×–5.0×</span> y telemetría horaria IANA, lectura de
+          coordenadas horizontales, escala Bortle e impacto lunar, catálogos por instrumento,
+          Brújula 3D con modelo magnético WMM2025, planificador exportable, cuaderno de campo,
+          lluvias con interferencia lunar, contador de meteoros en vivo, copia de seguridad{' '}
+          <span className="font-mono">.json</span> y avisos meteorológicos a 48 h.
         </p>
         <nav aria-label="Índice de la guía" className="mt-5 flex flex-wrap gap-2 text-xs">
           {[
@@ -470,11 +473,12 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-2.5">
               <Maximize2 className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Modo Bóveda Expandida (HiDPI hasta 3×):</strong> desde{' '}
-                <em>Cielo en Vivo</em>, pulsa <strong>«Expandir bóveda»</strong> o haz{' '}
-                <strong>doble clic / doble toque</strong> sobre el mapa celeste para abrirlo a
-                pantalla completa con barra rápida de tiempo, capas, buscador y acceso directo a la
-                Brújula 3D. Pulsa <strong>«Contraer»</strong> o la tecla{' '}
+                <strong>Bóveda Inmersiva directa (~95vw × 94dvh, HiDPI hasta 3×):</strong> desde{' '}
+                <em>Cielo en Vivo</em>, pulsa con un <strong>clic o toque limpio sin arrastre</strong>{' '}
+                directamente sobre el lienzo compacto (o presiona{' '}
+                <span className="font-mono">Enter</span> / <span className="font-mono">Espacio</span>{' '}
+                con foco en el mapa) para abrir la bóveda expandida con barra rápida de tiempo,
+                capas, buscador y acceso directo a la Brújula 3D. Pulsa <strong>«Cerrar»</strong> o{' '}
                 <span className="font-mono">Esc</span> para volver (si tienes un modal abierto encima,{' '}
                 <span className="font-mono">Esc</span> cierra primero ese modal).
               </span>
@@ -488,6 +492,26 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
                 <span className="font-mono">+</span>, <span className="font-mono">-</span> y{' '}
                 <span className="font-mono">0</span>. Arrastra el lienzo para desplazarte por la
                 zona ampliada con nitidez constante.
+              </span>
+            </li>
+            <li className="flex gap-2.5">
+              <Crosshair className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Marcador vectorial del observador:</strong> una silueta minimalista dentro
+                de un anillo de estación señala tu punto de referencia en el cenit (2D) o en el
+                centro del plano del horizonte (3D), adaptando sus trazos a los tres temas (en{' '}
+                <em>Filtro Rojo</em>, exclusivamente rojo sobre negro puro).
+              </span>
+            </li>
+            <li className="flex gap-2.5">
+              <Clock className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Reloj simulado IANA y velocidad de Time-Lapse:</strong> en la franja
+                inferior de la bóveda inmersiva puedes consultar en directo la{' '}
+                <strong>hora local simulada</strong> en la zona horaria IANA del observatorio, la
+                fase del crepúsculo y la altura del Sol, además de alternar la velocidad entre{' '}
+                <span className="font-mono">+15 min/s</span> y{' '}
+                <span className="font-mono">+1 h/s</span> sin salir de la vista ampliada.
               </span>
             </li>
           </ul>
@@ -832,6 +856,19 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
                 saltar directamente al cielo de ese instante.
               </span>
             </li>
+            <li className="flex gap-3 md:col-span-2">
+              <Download className={`w-5 h-5 shrink-0 mt-0.5 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Copia de seguridad y restauración local (.json):</strong> desde el panel de
+                ubicación en la barra superior puedes exportar un respaldo completo (
+                <span className="font-mono">skyproject-backup-YYYY-MM-DD.json</span>) con tus{' '}
+                <strong>observatorios favoritos</strong>, tu <strong>Cuaderno de Campo</strong> y tu{' '}
+                <strong>configuración óptica del telescopio</strong>. Al importar un archivo (máx.{' '}
+                <span className="font-mono">2 MB</span>), SkyProject valida la estructura y fusiona
+                sin duplicados por identificador (<span className="font-mono">id</span>) sin
+                sobrescribir tus datos si el archivo está dañado.
+              </span>
+            </li>
           </ul>
           <p className="text-xs opacity-75 border-t border-current/15 pt-3">
             Consejo de campo: aleja el móvil de monturas metálicas o baterías y traza un «8» en el
@@ -931,6 +968,19 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
                 horaria real esperada corrigiendo por la <strong>altura del radiante</strong>, tu{' '}
                 <strong>escala Bortle</strong>, el <strong>brillo lunar</strong> y la{' '}
                 <strong>nubosidad</strong> actual.
+              </span>
+            </li>
+            <li className="flex gap-2.5">
+              <Moon className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Interferencia lunar en lluvias de estrellas:</strong> en{' '}
+                <em>Cielo en Vivo → Eventos</em>, cada lluvia anual muestra el porcentaje de
+                iluminación lunar y su impacto práctico en la noche del máximo considerando si la
+                Luna está sobre tu horizonte: <strong>Favorable</strong> (Luna bajo el horizonte o{' '}
+                <span className="font-mono">≤ 25 %</span>), <strong>Moderada</strong> (
+                <span className="font-mono">26 %–65 %</span> sobre el horizonte) o{' '}
+                <strong>Brillante / desfavorable</strong> (<span className="font-mono">&gt; 65 %</span>{' '}
+                sobre el horizonte).
               </span>
             </li>
             <li className="flex gap-2.5">
