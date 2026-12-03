@@ -659,6 +659,7 @@ export function ContadorMeteorosModal({
 
   return (
     <div
+      data-modal-superior="true"
       className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm"
       onClick={(evento) => {
         if (evento.target === evento.currentTarget) {

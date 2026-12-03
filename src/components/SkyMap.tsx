@@ -16,6 +16,7 @@ import {
   FileText,
   Globe,
   Layers,
+  Maximize2,
   Pause,
   Play,
   RotateCcw,
@@ -47,6 +48,7 @@ import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
 import type { EntradaObjetivoSesion } from '../hooks/usePlanificadorSesion';
 import { obtenerPaletaCeleste } from '../theme/celestialPalettes';
 import { formatearDec, formatearRA } from '../utils/exportarSesion';
+import { formatearHoraEnZona } from '../utils/lunarCalculations';
 import {
   calcularBaseY3D,
   convertirPunteroACoordenadasLogicas,
@@ -2889,6 +2891,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     : 'w-full shrink-0 flex flex-wrap items-center justify-between gap-2 text-xs';
 
   const claseCheckboxCapa = tema === 'rojo' ? 'accent-red-600' : undefined;
+  const horaSimulada = bovedaExpandida
+    ? formatearHoraEnZona(obs.fechaSeleccionada, obs.coordinates.timezone)
+    : '';
 
   const contenidoBoveda = (
     <>
@@ -3115,6 +3120,16 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             </div>
           )}
 
+          {/* Insignia táctil discreta de acceso a Vista inmersiva en modo compacto */}
+          {!bovedaExpandida && (
+            <span
+              className={`pointer-events-none absolute bottom-2.5 right-2.5 z-[5] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium shadow-sm ${CLASES_TOOLTIP[tema]}`}
+            >
+              <Maximize2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>Vista inmersiva</span>
+            </span>
+          )}
+
           {/* Aviso discreto cuando el astro en foco se encuentra bajo el horizonte */}
           {avisoBajoHorizonte && (
             <div
@@ -3268,7 +3283,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               tema
             )}`}
           >
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
               <button
                 type="button"
                 onClick={() => obs.ajustarTiempoRapido('ahora')}
@@ -3306,6 +3321,43 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                 )}
                 <span>{obs.timeLapseActivo ? 'Pausa' : 'Play'}</span>
               </button>
+              <button
+                type="button"
+                onClick={() => obs.cambiarVelocidadTimeLapse(15)}
+                aria-pressed={obs.velocidadTimeLapse === 15}
+                className={`min-h-11 sm:min-h-8 px-2 py-1 rounded-lg border border-current/25 font-mono cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonVista(
+                  obs.velocidadTimeLapse === 15
+                )}`}
+              >
+                +15 min/s
+              </button>
+              <button
+                type="button"
+                onClick={() => obs.cambiarVelocidadTimeLapse(60)}
+                aria-pressed={obs.velocidadTimeLapse === 60}
+                className={`min-h-11 sm:min-h-8 px-2 py-1 rounded-lg border border-current/25 font-mono cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonVista(
+                  obs.velocidadTimeLapse === 60
+                )}`}
+              >
+                +1 h/s
+              </button>
+              <span
+                aria-label="Hora local simulada y estado solar"
+                className="min-h-8 max-w-full px-2.5 py-1 rounded-lg border border-current/20 bg-current/5 font-mono text-[11px] inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums"
+              >
+                <Clock className="w-3 h-3 shrink-0 opacity-75" aria-hidden="true" />
+                <span className="font-semibold">{horaSimulada}</span>
+                {obs.estadoSolar && (
+                  <>
+                    <span aria-hidden="true" className="opacity-60">
+                      ·
+                    </span>
+                    <span className="opacity-85">
+                      {obs.estadoSolar.fase} · Sol {obs.estadoSolar.altitudSol}°
+                    </span>
+                  </>
+                )}
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
