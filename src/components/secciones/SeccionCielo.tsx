@@ -89,15 +89,15 @@ export function SeccionCielo() {
   const porcentajeLuna = Math.round(datosLunares.iluminacion * 100);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-full lg:min-h-0">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-full lg:min-h-0 lg:overflow-y-auto pb-4">
       <h1 className="sr-only">SkyProject · Cielo en Vivo</h1>
 
       {/* Columna principal: Bóveda celeste + barra compacta de tiempo/capas */}
-      <div className="lg:col-span-8 flex flex-col min-h-0 gap-2.5">
+      <div className="lg:col-span-8 flex flex-col gap-3 min-h-0">
         <section
           ref={mapaContainerRef}
           aria-label="Bóveda Celeste en Tiempo Real"
-          className="panel-observatorio borde-fino scroll-mt-20 p-2.5 md:p-3 rounded-2xl flex-1 min-h-[540px] lg:min-h-[580px] flex flex-col justify-between gap-1.5 lg:overflow-hidden"
+          className="panel-observatorio borde-fino scroll-mt-20 p-2.5 md:p-3 rounded-2xl flex-1 min-h-[460px] xl:min-h-[530px] flex flex-col justify-between gap-1.5 overflow-hidden"
         >
           <SkyMap />
         </section>
