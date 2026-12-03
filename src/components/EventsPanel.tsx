@@ -1,6 +1,10 @@
 import { useId } from 'react';
-import { CalendarClock, Sparkles, Eclipse, ArrowUpRight } from 'lucide-react';
-import type { EventoCeleste, TemaVisual } from '../types/astronomy';
+import { CalendarClock, Sparkles, Eclipse, ArrowUpRight, Moon } from 'lucide-react';
+import type {
+  EventoCeleste,
+  InterferenciaLunarLluvia,
+  TemaVisual,
+} from '../types/astronomy';
 import {
   ZONA_HORARIA_POR_DEFECTO,
   formatearFechaCortaEnZona,
@@ -34,6 +38,56 @@ function obtenerClaseBadgeDias(tema: TemaVisual): string {
   if (tema === 'rojo') return 'border-red-600 text-red-500';
   if (tema === 'claro') return 'border-sky-700/40 bg-sky-50 text-sky-800';
   return 'border-sky-500/40 bg-sky-500/10 text-sky-400';
+}
+
+function formatearInsigniaLunar(
+  iluminacionLunarPico: number,
+  interferenciaLunar?: InterferenciaLunarLluvia
+): string {
+  const porcentaje = Math.max(0, Math.min(100, Math.round(iluminacionLunarPico)));
+  if (interferenciaLunar === 'favorable') return `Luna ${porcentaje}% · Favorable`;
+  if (interferenciaLunar === 'moderada') return `Luna ${porcentaje}% · Moderada`;
+  if (interferenciaLunar === 'desfavorable') return `Luna ${porcentaje}% · Brillante`;
+  return `Luna ${porcentaje}%`;
+}
+
+function obtenerClaseBadgeLunar(
+  tema: TemaVisual,
+  interferenciaLunar?: InterferenciaLunarLluvia
+): string {
+  if (tema === 'rojo') {
+    if (interferenciaLunar === 'desfavorable') {
+      return 'border-red-500 bg-red-950/80 text-red-500 font-semibold';
+    }
+    if (interferenciaLunar === 'moderada') {
+      return 'border-red-600/80 bg-red-950/50 text-red-400';
+    }
+    return 'border-red-700/70 bg-red-950/30 text-red-400';
+  }
+
+  if (tema === 'claro') {
+    if (interferenciaLunar === 'favorable') {
+      return 'border-emerald-700/35 bg-emerald-50 text-emerald-900';
+    }
+    if (interferenciaLunar === 'moderada') {
+      return 'border-amber-700/35 bg-amber-50 text-amber-900';
+    }
+    if (interferenciaLunar === 'desfavorable') {
+      return 'border-rose-700/35 bg-rose-50 text-rose-900';
+    }
+    return 'border-slate-400/50 bg-slate-100 text-slate-800';
+  }
+
+  if (interferenciaLunar === 'favorable') {
+    return 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300';
+  }
+  if (interferenciaLunar === 'moderada') {
+    return 'border-amber-400/35 bg-amber-500/10 text-amber-300';
+  }
+  if (interferenciaLunar === 'desfavorable') {
+    return 'border-rose-400/40 bg-rose-500/10 text-rose-300';
+  }
+  return 'border-slate-500/40 bg-slate-500/10 text-slate-300';
 }
 
 export function EventsPanel({
@@ -132,7 +186,20 @@ export function EventsPanel({
                   </button>
                 </div>
               </div>
-              <p className="text-[11px] opacity-65">{ev.detalle}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] opacity-65">{ev.detalle}</p>
+                {ev.tipo === 'lluvia' && ev.iluminacionLunarPico !== undefined && (
+                  <span
+                    className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-full border shrink-0 ${obtenerClaseBadgeLunar(
+                      tema,
+                      ev.interferenciaLunar
+                    )}`}
+                  >
+                    <Moon className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    {formatearInsigniaLunar(ev.iluminacionLunarPico, ev.interferenciaLunar)}
+                  </span>
+                )}
+              </div>
             </div>
           );
         })}

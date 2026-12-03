@@ -239,6 +239,8 @@ export interface MessierCalculado extends ObjetoMessier {
   visible: boolean;
 }
 
+export type InterferenciaLunarLluvia = 'favorable' | 'moderada' | 'desfavorable';
+
 export interface EventoCeleste {
   id: string;
   titulo: string;
@@ -248,6 +250,10 @@ export interface EventoCeleste {
   diasRestantes: number;
   resumen: string;
   detalle: string;
+  /** Porcentaje entero [0..100] de iluminación lunar en el instante/noche del máximo (solo lluvias) */
+  iluminacionLunarPico?: number;
+  /** Clasificación práctica de interferencia lunar para observar meteoros en el máximo */
+  interferenciaLunar?: InterferenciaLunarLluvia;
 }
 
 export interface LluviaAnual {

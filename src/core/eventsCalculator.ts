@@ -1,5 +1,9 @@
 import * as Astronomy from 'astronomy-engine';
-import type { EventoCeleste, Ubicacion } from '../types/astronomy';
+import type {
+  EventoCeleste,
+  InterferenciaLunarLluvia,
+  Ubicacion,
+} from '../types/astronomy';
 import { LLUVIAS_ESTRELLAS } from '../data/meteorShowers';
 import { esEntradaAstronomicaValida } from './skyCalculator';
 import {
@@ -7,6 +11,11 @@ import {
   normalizarZonaHoraria,
   obtenerComponentesDiaCivil,
 } from '../utils/lunarCalculations';
+
+export interface CondicionLunarLluvia {
+  iluminacionLunarPico: number;
+  interferenciaLunar: InterferenciaLunarLluvia;
+}
 
 const NOMBRES_ECLIPSE: Record<string, string> = {
   total: 'Total',
@@ -23,8 +32,50 @@ function calcularDiasRestantesEnZona(desde: Date, hasta: Date, timezone: string)
   return Math.round((finDia - inicioDia) / (1000 * 60 * 60 * 24));
 }
 
-function obtenerProximasLluvias(fechaBase: Date, timezone: string): EventoCeleste[] {
+/**
+ * Evalúa la iluminación lunar (%) y la interferencia práctica para observar
+ * meteoros en la noche del máximo considerando si la Luna está sobre el horizonte local.
+ */
+export function evaluarCondicionLunarLluvia(
+  fechaPico: Date,
+  observador: Astronomy.Observer
+): CondicionLunarLluvia {
+  const brilloLunar = Astronomy.Illumination(Astronomy.Body.Moon, fechaPico);
+  const fraccionSegura = Number.isFinite(brilloLunar.phase_fraction)
+    ? Math.max(0, Math.min(1, brilloLunar.phase_fraction))
+    : 0;
+  const iluminacionLunarPico = Math.round(fraccionSegura * 100);
+
+  const eqLuna = Astronomy.Equator(Astronomy.Body.Moon, fechaPico, observador, true, true);
+  const horLuna = Astronomy.Horizon(fechaPico, observador, eqLuna.ra, eqLuna.dec, 'normal');
+  const lunaSobreHorizonte = horLuna.altitude > 0;
+
+  let interferenciaLunar: InterferenciaLunarLluvia;
+  if (!lunaSobreHorizonte || iluminacionLunarPico <= 25) {
+    interferenciaLunar = 'favorable';
+  } else if (iluminacionLunarPico <= 65) {
+    interferenciaLunar = 'moderada';
+  } else {
+    interferenciaLunar = 'desfavorable';
+  }
+
+  return {
+    iluminacionLunarPico,
+    interferenciaLunar,
+  };
+}
+
+function obtenerProximasLluvias(
+  fechaBase: Date,
+  ubicacion: Ubicacion,
+  timezone: string
+): EventoCeleste[] {
   const { anio: anioActual } = obtenerComponentesDiaCivil(fechaBase, timezone);
+  const observador = new Astronomy.Observer(
+    ubicacion.latitud,
+    ubicacion.longitud,
+    ubicacion.altitud
+  );
 
   return LLUVIAS_ESTRELLAS.map((lluvia) => {
     let fechaPico = crearFechaUTCDesdeCivil(
@@ -47,6 +98,10 @@ function obtenerProximasLluvias(fechaBase: Date, timezone: string): EventoCelest
     }
 
     const anioPico = obtenerComponentesDiaCivil(fechaPico, timezone).anio;
+    const { iluminacionLunarPico, interferenciaLunar } = evaluarCondicionLunarLluvia(
+      fechaPico,
+      observador
+    );
 
     return {
       id: `lluvia-${lluvia.id}-${anioPico}`,
@@ -57,6 +112,8 @@ function obtenerProximasLluvias(fechaBase: Date, timezone: string): EventoCelest
       diasRestantes: calcularDiasRestantesEnZona(fechaBase, fechaPico, timezone),
       resumen: `Máximo ~${lluvia.thz} meteoros/h`,
       detalle: `Radiante: Const. ${lluvia.radiante}`,
+      iluminacionLunarPico,
+      interferenciaLunar,
     };
   });
 }
@@ -171,7 +228,7 @@ export function calcularProximosEventos(fechaBase: Date, ubicacion: Ubicacion): 
     ubicacion.longitud
   );
 
-  const lluvias = obtenerProximasLluvias(fechaBase, zonaHoraria);
+  const lluvias = obtenerProximasLluvias(fechaBase, ubicacion, zonaHoraria);
   const eclipses = obtenerProximosEclipses(fechaBase, ubicacion, zonaHoraria);
 
   return [...lluvias, ...eclipses]
