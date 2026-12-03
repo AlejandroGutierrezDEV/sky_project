@@ -607,6 +607,23 @@ export interface NuevoRegistroObservacion {
   notas: string;
 }
 
+export interface CopiaSeguridadObservatorio {
+  version: 1;
+  aplicacion: 'SkyProject';
+  exportadoEnIso: string;
+  favoritos: UbicacionFavorita[];
+  registrosCuaderno: RegistroObservacion[];
+  configuracionTelescopio: ConfiguracionTelescopio;
+}
+
+export interface ResultadoRestauracionBackup {
+  ok: boolean;
+  mensaje: string;
+  favoritosImportados: number;
+  registrosImportados: number;
+  telescopioRestaurado: boolean;
+}
+
 export type {
   EstadoObservatorio,
   ItemResultadoBuscadorAstros,

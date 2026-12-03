@@ -1,5 +1,13 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Crosshair, MapPin, Star, Trash2, X } from 'lucide-react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
+import { Crosshair, Download, MapPin, Star, Trash2, Upload, X } from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
 import { MAX_FAVORITOS } from '../hooks/useFavoritosUbicacion';
 import { MAX_NOMBRE_UBICACION } from '../hooks/useLocation';
@@ -10,6 +18,12 @@ import {
   esEscalaBortleValida,
   normalizarEscalaBortle,
 } from '../utils/astronomia/calidadCielo';
+import {
+  MAX_BYTES_BACKUP_OBSERVATORIO,
+  exportarCopiaSeguridadJson,
+  obtenerNombreArchivoBackup,
+  restaurarCopiaSeguridadJson,
+} from '../utils/backupObservatorio';
 import {
   esZonaHorariaIANAValida,
   inferirZonaHorariaPorCoordenadas,
@@ -51,6 +65,22 @@ function parsearNumeroEstricto(texto: string): number {
   const limpio = texto.trim();
   if (limpio === '') return Number.NaN;
   return Number(limpio);
+}
+
+async function leerArchivoComoTexto(archivo: File): Promise<string> {
+  if (typeof archivo.text === 'function') {
+    return archivo.text();
+  }
+  return new Promise<string>((resolve, reject) => {
+    const lector = new FileReader();
+    lector.onload = () => {
+      resolve(typeof lector.result === 'string' ? lector.result : '');
+    };
+    lector.onerror = () => {
+      reject(new Error('No se pudo leer el archivo seleccionado.'));
+    };
+    lector.readAsText(archivo);
+  });
 }
 
 function validarFormularioUbicacion(form: Omit<BorradorFormularioUbicacion, 'claveOrigen'>): {
@@ -152,6 +182,7 @@ export function PanelConfiguracionUbicacion({
   const {
     ubicacion,
     coordinates,
+    claveDiaCivil,
     bortleActual,
     tema,
     actualizarUbicacion,
@@ -176,7 +207,12 @@ export function PanelConfiguracionUbicacion({
 
   const [borrador, setBorrador] = useState<BorradorFormularioUbicacion | null>(null);
   const [confirmandoReset, setConfirmandoReset] = useState(false);
+  const [avisoBackup, setAvisoBackup] = useState<{
+    tipo: 'exito' | 'error';
+    mensaje: string;
+  } | null>(null);
   const timeoutResetRef = useRef<number | null>(null);
+  const inputBackupRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     return () => {
@@ -295,7 +331,60 @@ export function PanelConfiguracionUbicacion({
     }
     setConfirmandoReset(false);
     setBorrador(null);
+    setAvisoBackup(null);
     restablecerDatosObservatorio();
+  };
+
+  const manejarExportarBackup = () => {
+    cancelarConfirmacionReset();
+    limpiarAvisosUbicacion();
+    try {
+      const nombreArchivo = obtenerNombreArchivoBackup(claveDiaCivil, coordinates.timezone);
+      exportarCopiaSeguridadJson(claveDiaCivil, coordinates.timezone);
+      setAvisoBackup({
+        tipo: 'exito',
+        mensaje: `Copia de seguridad exportada (${nombreArchivo}).`,
+      });
+    } catch {
+      setAvisoBackup({
+        tipo: 'error',
+        mensaje: 'No se pudo generar el archivo de copia de seguridad en este dispositivo.',
+      });
+    }
+  };
+
+  const manejarAbrirSelectorBackup = () => {
+    cancelarConfirmacionReset();
+    limpiarAvisosUbicacion();
+    inputBackupRef.current?.click();
+  };
+
+  const manejarImportarBackup = async (evento: ChangeEvent<HTMLInputElement>) => {
+    const archivo = evento.target.files?.[0];
+    evento.target.value = '';
+    if (!archivo) return;
+
+    if (archivo.size > MAX_BYTES_BACKUP_OBSERVATORIO) {
+      setAvisoBackup({
+        tipo: 'error',
+        mensaje: 'El archivo supera el tamaño máximo permitido (2 MB).',
+      });
+      return;
+    }
+
+    try {
+      const contenido = await leerArchivoComoTexto(archivo);
+      const resultado = restaurarCopiaSeguridadJson(contenido);
+      setAvisoBackup({
+        tipo: resultado.ok ? 'exito' : 'error',
+        mensaje: resultado.mensaje,
+      });
+    } catch {
+      setAvisoBackup({
+        tipo: 'error',
+        mensaje: 'No se pudo leer el archivo seleccionado. Comprueba que sea un JSON válido.',
+      });
+    }
   };
 
   const claseEsquemaInput = tema !== 'claro' ? '[color-scheme:dark]' : '';
@@ -552,29 +641,81 @@ export function PanelConfiguracionUbicacion({
         </div>
       )}
 
-      <div className="pt-3 border-t border-current/15 flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5 text-xs">
-          <p className="font-medium">Restablecer datos locales</p>
-          <p className="opacity-70">
-            Borra ubicación, favoritos, tema y preferencias del mapa guardadas en este navegador.
-          </p>
+      <div className="pt-3 border-t border-current/15 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5 text-xs">
+            <p className="font-medium">Copia de seguridad local (.json)</p>
+            <p className="opacity-70">
+              Exporta o restaura tus observatorios favoritos, el cuaderno de campo y tu configuración óptica.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={inputBackupRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={(evento) => {
+                void manejarImportarBackup(evento);
+              }}
+              aria-label="Seleccionar archivo JSON de copia de seguridad"
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={manejarExportarBackup}
+              className="min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-current/30 hover:bg-current/10 cursor-pointer transition-colors motion-reduce:transition-none"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              Exportar copia (.json)
+            </button>
+            <button
+              type="button"
+              onClick={manejarAbrirSelectorBackup}
+              className="min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-current/30 hover:bg-current/10 cursor-pointer transition-colors motion-reduce:transition-none"
+            >
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+              Importar copia (.json)
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={manejarRestablecer}
-          aria-label={
-            confirmandoReset
-              ? 'Confirmar borrado de ubicación, favoritos y preferencias guardadas'
-              : 'Restablecer ubicación, favoritos y preferencias guardadas'
-          }
-          className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonRestablecer(
-            tema,
-            confirmandoReset
-          )}`}
-        >
-          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-          {confirmandoReset ? '¿Confirmar borrado?' : 'Restablecer datos'}
-        </button>
+
+        {avisoBackup && (
+          <p
+            role={avisoBackup.tipo === 'error' ? 'alert' : 'status'}
+            className={`text-xs px-3 py-2 rounded-lg border ${
+              avisoBackup.tipo === 'error'
+                ? obtenerClaseErrorInline(tema)
+                : obtenerClaseAvisoExito(tema)
+            }`}
+          >
+            {avisoBackup.mensaje}
+          </p>
+        )}
+
+        <div className="pt-3 border-t border-current/15 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5 text-xs">
+            <p className="font-medium">Restablecer datos locales</p>
+            <p className="opacity-70">
+              Borra ubicación, favoritos, tema y preferencias del mapa guardadas en este navegador.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={manejarRestablecer}
+            aria-label={
+              confirmandoReset
+                ? 'Confirmar borrado de ubicación, favoritos y preferencias guardadas'
+                : 'Restablecer ubicación, favoritos y preferencias guardadas'
+            }
+            className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonRestablecer(
+              tema,
+              confirmandoReset
+            )}`}
+          >
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            {confirmandoReset ? '¿Confirmar borrado?' : 'Restablecer datos'}
+          </button>
+        </div>
       </div>
 
       {avisoReset && (

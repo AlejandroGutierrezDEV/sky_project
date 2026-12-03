@@ -39,6 +39,16 @@ function notificarCambioRegistros(registros: RegistroObservacion[]): void {
   }
 }
 
+/**
+ * Recarga los registros del cuaderno desde `localStorage` y notifica
+ * inmediatamente a todas las instancias activas de `useCuadernoObservacion`.
+ */
+export function sincronizarRegistrosCuadernoDesdeStorage(): RegistroObservacion[] {
+  const actuales = leerRegistrosCuadernoGuardados();
+  notificarCambioRegistros(actuales);
+  return actuales;
+}
+
 export function esValoracionSeeingValida(valor: unknown): valor is ValoracionSeeing {
   return valor === 1 || valor === 2 || valor === 3 || valor === 4 || valor === 5;
 }
@@ -151,7 +161,7 @@ export function normalizarTextoEquipo(texto?: string): string | undefined {
   return limpio.length > 0 ? limpio : undefined;
 }
 
-function normalizarRegistro(registro: RegistroObservacion): RegistroObservacion {
+export function normalizarRegistroObservacion(registro: RegistroObservacion): RegistroObservacion {
   const latitud = Math.max(-90, Math.min(90, Number(registro.latitud.toFixed(5))));
   const longitud = Math.max(-180, Math.min(180, Number(registro.longitud.toFixed(5))));
   const timezone = normalizarZonaHoraria(registro.timezone, latitud, longitud);
@@ -219,7 +229,7 @@ export function parsearRegistrosCuaderno(raw: string | null): RegistroObservacio
 
     for (const item of parsed) {
       if (!esRegistroObservacionValido(item)) continue;
-      const normalizado = normalizarRegistro(item);
+      const normalizado = normalizarRegistroObservacion(item);
       if (vistos.has(normalizado.id)) continue;
       vistos.add(normalizado.id);
       validos.push(normalizado);
@@ -279,7 +289,7 @@ export function construirRegistroObservacion(
     : 3;
   const equipoUsado = normalizarTextoEquipo(datos.equipoUsado);
 
-  return normalizarRegistro({
+  return normalizarRegistroObservacion({
     id: generarIdRegistroObservacion(),
     astroId: datos.astroId,
     nombreAstro: datos.nombreAstro,
