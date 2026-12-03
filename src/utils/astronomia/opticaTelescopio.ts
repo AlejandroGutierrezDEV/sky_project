@@ -171,6 +171,32 @@ export function leerConfiguracionTelescopioGuardada(): ConfiguracionTelescopio {
   }
 }
 
+type EscuchaConfiguracionTelescopio = (config: ConfiguracionTelescopio) => void;
+const escuchasConfiguracionTelescopio = new Set<EscuchaConfiguracionTelescopio>();
+
+/**
+ * Suscribe un componente a restauraciones externas de la configuración óptica.
+ */
+export function suscribirConfiguracionTelescopio(
+  escucha: EscuchaConfiguracionTelescopio
+): () => void {
+  escuchasConfiguracionTelescopio.add(escucha);
+  return () => {
+    escuchasConfiguracionTelescopio.delete(escucha);
+  };
+}
+
+/**
+ * Recarga la configuración óptica desde `localStorage` y notifica a los suscriptores activos.
+ */
+export function sincronizarConfiguracionTelescopioDesdeStorage(): ConfiguracionTelescopio {
+  const actual = leerConfiguracionTelescopioGuardada();
+  for (const escucha of escuchasConfiguracionTelescopio) {
+    escucha(actual);
+  }
+  return actual;
+}
+
 /**
  * Persiste la configuración del telescopio en localStorage ignorando errores de cuota/modo privado.
  */

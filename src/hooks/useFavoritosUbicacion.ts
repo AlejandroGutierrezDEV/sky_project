@@ -9,6 +9,25 @@ export const MAX_FAVORITOS = 8;
 export const MAX_ID_FAVORITO = 80;
 export const UMBRAL_COORD_DUPLICADA = 0.01;
 
+type EscuchaSincronizacionFavoritos = (favoritos: UbicacionFavorita[]) => void;
+const escuchasSincronizacionFavoritos = new Set<EscuchaSincronizacionFavoritos>();
+
+function notificarCambioFavoritos(favoritos: UbicacionFavorita[]): void {
+  for (const escucha of escuchasSincronizacionFavoritos) {
+    escucha(favoritos);
+  }
+}
+
+/**
+ * Recarga los observatorios favoritos desde `localStorage` y notifica
+ * inmediatamente a todas las instancias activas de `useFavoritosUbicacion`.
+ */
+export function sincronizarFavoritosDesdeStorage(): UbicacionFavorita[] {
+  const actuales = leerFavoritosGuardados();
+  notificarCambioFavoritos(actuales);
+  return actuales;
+}
+
 function normalizarClaveNombre(texto: string): string {
   return texto
     .normalize('NFD')
@@ -233,6 +252,17 @@ export function useFavoritosUbicacion(
   useEffect(() => {
     onSeleccionarRef.current = opciones?.onSeleccionarUbicacion;
   }, [opciones?.onSeleccionarUbicacion]);
+
+  useEffect(() => {
+    const sincronizar: EscuchaSincronizacionFavoritos = (siguientes) => {
+      omitirGuardadoRef.current = true;
+      setFavoritos(siguientes);
+    };
+    escuchasSincronizacionFavoritos.add(sincronizar);
+    return () => {
+      escuchasSincronizacionFavoritos.delete(sincronizar);
+    };
+  }, []);
 
   useEffect(() => {
     if (omitirGuardadoRef.current) {

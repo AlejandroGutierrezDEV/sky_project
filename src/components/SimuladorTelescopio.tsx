@@ -23,6 +23,7 @@ import {
   guardarConfiguracionTelescopio,
   leerConfiguracionTelescopioGuardada,
   resolverObjetivoVisor,
+  suscribirConfiguracionTelescopio,
 } from '../utils/astronomia/opticaTelescopio';
 
 export interface SimuladorTelescopioProps {
@@ -571,6 +572,13 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
   useEffect(() => {
     guardarConfiguracionTelescopio(config);
   }, [config]);
+
+  useEffect(() => {
+    return suscribirConfiguracionTelescopio((siguiente) => {
+      setConfig(siguiente);
+      setCamposTexto(configACamposTexto(siguiente));
+    });
+  }, []);
 
   const metricas = useMemo(() => calcularMetricasOpticas(config), [config]);
 
