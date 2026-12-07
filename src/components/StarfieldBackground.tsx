@@ -25,6 +25,11 @@ interface EstrellaFugaz {
   longitud: number;
 }
 
+/** Paso de la micro-rejilla de coordenadas (alineado con la rejilla CSS de `src/index.css`). */
+const PASO_RETICULA = 32;
+/** Cada cuántos píxeles se marca una división mayor en la retícula. */
+const PASO_RETICULA_MAYOR = 160;
+
 function crearSemillaEstrellas(cantidad: number): EstrellaFondo[] {
   const tintes = ['#f8fafc', '#e0f2fe', '#bae6fd', '#fef3c7', '#e2e8f0'];
   const resultado: EstrellaFondo[] = [];
@@ -54,6 +59,152 @@ function crearSemillaEstrellas(cantidad: number): EstrellaFondo[] {
 
 const ESTRELLAS_FONDO = crearSemillaEstrellas(125);
 
+/** Marcas de retícula (reglas de coordenadas) a lo largo de los 4 bordes del lienzo. */
+function trazarMarcasBorde(
+  ctx: CanvasRenderingContext2D,
+  ancho: number,
+  alto: number,
+  colorMenor: string,
+  colorMayor: string
+): void {
+  const trazar = (mayor: boolean, color: string, largo: number) => {
+    ctx.beginPath();
+    for (let x = PASO_RETICULA; x < ancho; x += PASO_RETICULA) {
+      if ((x % PASO_RETICULA_MAYOR === 0) !== mayor) continue;
+      ctx.moveTo(x + 0.5, 0);
+      ctx.lineTo(x + 0.5, largo);
+      ctx.moveTo(x + 0.5, alto);
+      ctx.lineTo(x + 0.5, alto - largo);
+    }
+    for (let y = PASO_RETICULA; y < alto; y += PASO_RETICULA) {
+      if ((y % PASO_RETICULA_MAYOR === 0) !== mayor) continue;
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(largo, y + 0.5);
+      ctx.moveTo(ancho, y + 0.5);
+      ctx.lineTo(ancho - largo, y + 0.5);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  };
+
+  trazar(false, colorMenor, 4);
+  trazar(true, colorMayor, 10);
+}
+
+function pintarNebulosa(
+  ctx: CanvasRenderingContext2D,
+  ancho: number,
+  alto: number,
+  centroX: number,
+  centroY: number,
+  radio: number,
+  rgb: string,
+  alfa: number
+): void {
+  const gradiente = ctx.createRadialGradient(centroX, centroY, 0, centroX, centroY, radio);
+  gradiente.addColorStop(0, `rgba(${rgb}, ${alfa})`);
+  gradiente.addColorStop(1, `rgba(${rgb}, 0)`);
+  ctx.fillStyle = gradiente;
+  ctx.fillRect(0, 0, ancho, alto);
+}
+
+/**
+ * Capa estática del tema oscuro: abismo profundo, nebulosidad ambiental de doble capa
+ * (índigo + cian orbital) y reglas de coordenadas en los bordes.
+ * Se pinta una sola vez por cambio de tamaño y se reutiliza en cada fotograma.
+ */
+function pintarBaseOscura(ctx: CanvasRenderingContext2D, ancho: number, alto: number): void {
+  const fondo = ctx.createLinearGradient(0, 0, 0, alto);
+  fondo.addColorStop(0, '#03060c');
+  fondo.addColorStop(0.5, '#050912');
+  fondo.addColorStop(1, '#03060c');
+  ctx.fillStyle = fondo;
+  ctx.fillRect(0, 0, ancho, alto);
+
+  const mayor = Math.max(ancho, alto);
+  // Nebulosa índigo (halo amplio + núcleo)
+  pintarNebulosa(ctx, ancho, alto, ancho * 0.16, alto * 0.18, mayor * 0.55, '99, 102, 241', 0.075);
+  pintarNebulosa(ctx, ancho, alto, ancho * 0.16, alto * 0.18, mayor * 0.22, '99, 102, 241', 0.05);
+  // Nebulosa cian orbital (halo amplio + núcleo)
+  pintarNebulosa(ctx, ancho, alto, ancho * 0.84, alto * 0.78, mayor * 0.5, '56, 189, 248', 0.05);
+  pintarNebulosa(ctx, ancho, alto, ancho * 0.84, alto * 0.78, mayor * 0.2, '56, 189, 248', 0.035);
+
+  trazarMarcasBorde(ctx, ancho, alto, 'rgba(125, 170, 230, 0.12)', 'rgba(56, 189, 248, 0.3)');
+}
+
+/**
+ * Fondo técnico del tema claro: carta celeste / blueprint sobre alabastro con división mayor
+ * de coordenadas, círculos de altura, radios de acimut y reglas cobalto en los bordes.
+ * La micro-rejilla fina la aporta `src/index.css`, por eso aquí solo se traza la división mayor.
+ */
+function pintarBaseClara(ctx: CanvasRenderingContext2D, ancho: number, alto: number): void {
+  const fondo = ctx.createLinearGradient(0, 0, 0, alto);
+  fondo.addColorStop(0, '#f4f7fb');
+  fondo.addColorStop(1, '#e7edf6');
+  ctx.fillStyle = fondo;
+  ctx.fillRect(0, 0, ancho, alto);
+
+  const centroX = ancho / 2;
+  const centroY = alto / 2;
+  const diagonal = Math.hypot(ancho, alto) / 2;
+
+  const luz = ctx.createRadialGradient(centroX, centroY, 0, centroX, centroY, diagonal);
+  luz.addColorStop(0, 'rgba(255, 255, 255, 0.7)');
+  luz.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = luz;
+  ctx.fillRect(0, 0, ancho, alto);
+
+  // División mayor de la cuadrícula de coordenadas
+  ctx.beginPath();
+  for (let x = PASO_RETICULA_MAYOR; x < ancho; x += PASO_RETICULA_MAYOR) {
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, alto);
+  }
+  for (let y = PASO_RETICULA_MAYOR; y < alto; y += PASO_RETICULA_MAYOR) {
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(ancho, y + 0.5);
+  }
+  ctx.strokeStyle = 'rgba(29, 78, 216, 0.1)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Círculos concéntricos de altura y radios de acimut cada 30° (carta celeste)
+  ctx.beginPath();
+  for (let r = PASO_RETICULA_MAYOR; r < diagonal; r += PASO_RETICULA_MAYOR) {
+    ctx.moveTo(centroX + r, centroY);
+    ctx.arc(centroX, centroY, r, 0, Math.PI * 2);
+  }
+  ctx.strokeStyle = 'rgba(3, 105, 161, 0.09)';
+  ctx.stroke();
+
+  ctx.beginPath();
+  for (let grados = 0; grados < 180; grados += 30) {
+    const angulo = (grados * Math.PI) / 180;
+    ctx.moveTo(centroX - Math.cos(angulo) * diagonal, centroY - Math.sin(angulo) * diagonal);
+    ctx.lineTo(centroX + Math.cos(angulo) * diagonal, centroY + Math.sin(angulo) * diagonal);
+  }
+  ctx.strokeStyle = 'rgba(3, 105, 161, 0.06)';
+  ctx.stroke();
+
+  trazarMarcasBorde(ctx, ancho, alto, 'rgba(29, 78, 216, 0.22)', 'rgba(29, 78, 216, 0.45)');
+}
+
+/** Negro absoluto con estrellas tenues en rojo oscuro: cero canales fuera del espectro rojo. */
+function pintarBaseRoja(ctx: CanvasRenderingContext2D, ancho: number, alto: number): void {
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, ancho, alto);
+
+  for (let i = 0; i < 90; i++) {
+    const est = ESTRELLAS_FONDO[i];
+    const alpha = Math.min(0.25, est.opacidadBase * 0.28);
+    ctx.beginPath();
+    ctx.arc(est.x * ancho, est.y * alto, Math.min(est.radio, 1.3), 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(220, 38, 38, ${alpha.toFixed(3)})`;
+    ctx.fill();
+  }
+}
+
 export function StarfieldBackground({ tema }: Readonly<StarfieldBackgroundProps>) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -65,73 +216,43 @@ export function StarfieldBackground({ tema }: Readonly<StarfieldBackgroundProps>
 
     const mediaReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let animacionId = 0;
+    let dpr = 1;
     let ancho = window.innerWidth;
     let alto = window.innerHeight;
     let fugaz: EstrellaFugaz | null = null;
     let proximoFugazMs = 5500;
+    // Capa estática precalculada del tema oscuro (se reconstruye solo al redimensionar)
+    let capaFondo: HTMLCanvasElement | null = null;
+
+    const reconstruirCapaFondo = () => {
+      capaFondo = null;
+      if (tema !== 'oscuro') return;
+      const capa = document.createElement('canvas');
+      capa.width = canvas.width;
+      capa.height = canvas.height;
+      const ctxCapa = capa.getContext('2d');
+      if (!ctxCapa) return;
+      ctxCapa.setTransform(dpr, 0, 0, dpr, 0, 0);
+      pintarBaseOscura(ctxCapa, ancho, alto);
+      capaFondo = capa;
+    };
 
     const ajustarTamano = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
       ancho = window.innerWidth;
       alto = window.innerHeight;
       canvas.width = Math.floor(ancho * dpr);
       canvas.height = Math.floor(alto * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-
-    const dibujarClaro = () => {
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(0, 0, ancho, alto);
-    };
-
-    const dibujarRojo = () => {
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, ancho, alto);
-
-      for (let i = 0; i < 90; i++) {
-        const est = ESTRELLAS_FONDO[i];
-        const alpha = Math.min(0.25, est.opacidadBase * 0.28);
-        ctx.beginPath();
-        ctx.arc(est.x * ancho, est.y * alto, Math.min(est.radio, 1.3), 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(220, 38, 38, ${alpha.toFixed(3)})`;
-        ctx.fill();
-      }
+      reconstruirCapaFondo();
     };
 
     const dibujarOscuro = (tiempoMs: number, deltaMs: number, reducirMovimiento: boolean) => {
-      const grad = ctx.createLinearGradient(0, 0, 0, alto);
-      grad.addColorStop(0, '#08090a');
-      grad.addColorStop(0.5, '#0b0d10');
-      grad.addColorStop(1, '#08090a');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, ancho, alto);
-
-      // Resplandor ambiental muy sutil coherente con el acento del observatorio
-      const neb1 = ctx.createRadialGradient(
-        ancho * 0.18,
-        alto * 0.2,
-        10,
-        ancho * 0.18,
-        alto * 0.2,
-        Math.max(ancho, alto) * 0.45
-      );
-      neb1.addColorStop(0, 'rgba(94, 106, 210, 0.06)');
-      neb1.addColorStop(1, 'rgba(8, 9, 10, 0)');
-      ctx.fillStyle = neb1;
-      ctx.fillRect(0, 0, ancho, alto);
-
-      const neb2 = ctx.createRadialGradient(
-        ancho * 0.82,
-        alto * 0.72,
-        10,
-        ancho * 0.82,
-        alto * 0.72,
-        Math.max(ancho, alto) * 0.42
-      );
-      neb2.addColorStop(0, 'rgba(94, 106, 210, 0.04)');
-      neb2.addColorStop(1, 'rgba(8, 9, 10, 0)');
-      ctx.fillStyle = neb2;
-      ctx.fillRect(0, 0, ancho, alto);
+      if (capaFondo) {
+        ctx.drawImage(capaFondo, 0, 0, ancho, alto);
+      } else {
+        pintarBaseOscura(ctx, ancho, alto);
+      }
 
       const seg = tiempoMs * 0.001;
       for (const est of ESTRELLAS_FONDO) {
@@ -196,16 +317,25 @@ export function StarfieldBackground({ tema }: Readonly<StarfieldBackgroundProps>
       }
     };
 
-    ajustarTamano();
+    const pintarEstatico = () => {
+      if (tema === 'claro') pintarBaseClara(ctx, ancho, alto);
+      else if (tema === 'rojo') pintarBaseRoja(ctx, ancho, alto);
+      else dibujarOscuro(0, 0, true);
+    };
 
-    const reducir = mediaReduced.matches;
-    if (tema === 'claro') {
-      dibujarClaro();
-    } else if (tema === 'rojo') {
-      dibujarRojo();
-    } else if (reducir) {
-      dibujarOscuro(0, 0, true);
-    } else {
+    const detenerBucle = () => {
+      if (animacionId) window.cancelAnimationFrame(animacionId);
+      animacionId = 0;
+    };
+
+    // Solo el tema oscuro anima; con movimiento reducido se pinta un único fotograma estático.
+    const iniciar = () => {
+      detenerBucle();
+      if (tema !== 'oscuro' || mediaReduced.matches) {
+        pintarEstatico();
+        return;
+      }
+      fugaz = null;
       let ultimoTiempo = performance.now();
       const bucle = (ahora: number) => {
         const delta = Math.min(50, ahora - ultimoTiempo);
@@ -214,20 +344,29 @@ export function StarfieldBackground({ tema }: Readonly<StarfieldBackgroundProps>
         animacionId = window.requestAnimationFrame(bucle);
       };
       animacionId = window.requestAnimationFrame(bucle);
-    }
+    };
+
+    ajustarTamano();
+    iniciar();
 
     const manejarResize = () => {
       ajustarTamano();
-      if (tema === 'claro') dibujarClaro();
-      else if (tema === 'rojo') dibujarRojo();
-      else if (mediaReduced.matches) dibujarOscuro(0, 0, true);
+      if (!animacionId) pintarEstatico();
     };
 
+    const manejarCambioMovimiento = () => iniciar();
+
     window.addEventListener('resize', manejarResize);
+    if (typeof mediaReduced.addEventListener === 'function') {
+      mediaReduced.addEventListener('change', manejarCambioMovimiento);
+    }
 
     return () => {
       window.removeEventListener('resize', manejarResize);
-      if (animacionId) window.cancelAnimationFrame(animacionId);
+      if (typeof mediaReduced.removeEventListener === 'function') {
+        mediaReduced.removeEventListener('change', manejarCambioMovimiento);
+      }
+      detenerBucle();
     };
   }, [tema]);
 

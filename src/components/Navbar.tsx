@@ -58,15 +58,20 @@ const OPCIONES_TEMA: readonly {
   },
 ];
 
-/** Clases compartidas de botón de utilidad con borde fino (sin colores fijos: usan tokens del tema). */
+/** Clases compartidas de botón de utilidad HUD (acabado definido en `.boton-hud` de `src/index.css`, solo tokens del tema). */
 const CLASE_BOTON_UTILIDAD =
-  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-[var(--borde-sutil)] bg-[var(--superficie-panel)] text-[var(--texto-principal)] hover:border-[var(--borde-activo)] hover:bg-[var(--superficie-elevada)] cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-50';
+  'boton-hud inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md text-[var(--texto-principal)] cursor-pointer motion-reduce:transition-none disabled:opacity-50';
 
-const CLASE_SEGMENTO_ACTIVO =
-  'bg-[var(--superficie-elevada)] text-[var(--texto-principal)] shadow-[inset_0_0_0_1px_var(--borde-activo)]';
+const CLASE_SEGMENTO_ACTIVO = 'segmento-hud-activo';
 
 const CLASE_SEGMENTO_INACTIVO =
-  'text-[var(--texto-secundario)] hover:text-[var(--texto-principal)] hover:bg-[var(--superficie-elevada)]';
+  'segmento-hud-inactivo text-[var(--texto-secundario)] hover:text-[var(--texto-principal)]';
+
+/** Formatea una coordenada con hemisferio (p. ej. `40.42°N`) para la cápsula de telemetría. */
+function formatearCoordenadaHud(valor: number, positivo: string, negativo: string): string {
+  if (!Number.isFinite(valor)) return '—';
+  return `${Math.abs(valor).toFixed(2)}°${valor >= 0 ? positivo : negativo}`;
+}
 
 function Insignia({ valor }: { valor: number }) {
   return (
@@ -200,16 +205,16 @@ export function Navbar({
           <button
             key={id}
             {...comun}
-            className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium cursor-pointer transition-colors motion-reduce:transition-none ${
+            className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-medium cursor-pointer transition-colors duration-150 motion-reduce:transition-none ${
               activa
-                ? 'text-[var(--acento-texto)]'
-                : 'text-[var(--texto-secundario)] hover:text-[var(--texto-principal)]'
+                ? 'bg-[var(--acento-suave)] text-[var(--acento-texto)]'
+                : 'text-[var(--texto-secundario)] hover:text-[var(--texto-principal)] hover:bg-[var(--superficie-elevada)]'
             }`}
           >
             {activa && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-full bg-[var(--acento-principal)]"
+                className="indicador-hud top-0 left-1/2 -translate-x-1/2 w-8"
               />
             )}
             <span className="relative">
@@ -231,10 +236,13 @@ export function Navbar({
           key={id}
           id={`${PREFIJO_ID_PESTANA}${id}`}
           {...comun}
-          className={`relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 xl:px-3 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${
+          className={`relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 xl:px-3 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-[color,background-color,box-shadow] duration-150 motion-reduce:transition-none ${
             activa ? CLASE_SEGMENTO_ACTIVO : CLASE_SEGMENTO_INACTIVO
           }`}
         >
+          {activa && (
+            <span aria-hidden="true" className="indicador-hud inset-x-2 -bottom-[3px]" />
+          )}
           <Icono
             className={`w-3.5 h-3.5 shrink-0 ${activa ? 'text-[var(--acento-texto)]' : ''}`}
             aria-hidden="true"
@@ -261,7 +269,7 @@ export function Navbar({
     <div
       role="group"
       aria-label="Tema visual"
-      className={`flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--borde-sutil)] bg-[var(--superficie-panel)] ${
+      className={`control-segmentado-hud flex items-center gap-0.5 p-0.5 rounded-lg ${
         amplio ? 'w-full' : ''
       }`}
     >
@@ -275,7 +283,7 @@ export function Navbar({
             aria-label={`Cambiar a ${descripcion.toLowerCase()}`}
             aria-pressed={activo}
             title={descripcion}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-md text-xs font-medium cursor-pointer transition-[color,background-color,box-shadow] duration-150 motion-reduce:transition-none ${
               amplio ? 'flex-1 min-h-11 px-2' : 'w-11 h-11 lg:w-7 lg:h-7'
             } ${activo ? CLASE_SEGMENTO_ACTIVO : CLASE_SEGMENTO_INACTIVO}`}
           >
@@ -294,7 +302,7 @@ export function Navbar({
     <>
       <nav
         aria-label="Navegación principal"
-        className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] border-b border-[var(--borde-sutil)] bg-[var(--superficie-lienzo)]/85 backdrop-blur-xl text-[var(--texto-principal)] transition-colors duration-300 motion-reduce:transition-none"
+        className="barra-mando sticky top-0 z-30 pt-[env(safe-area-inset-top)] border-b border-[var(--borde-sutil)] bg-[var(--superficie-lienzo)]/80 backdrop-blur-xl text-[var(--texto-principal)] transition-colors duration-300 motion-reduce:transition-none"
       >
         <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 h-14 flex items-center gap-2 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4">
           {/* Bloque izquierdo: marca + ubicación */}
@@ -302,18 +310,34 @@ export function Navbar({
             <button
               type="button"
               onClick={() => irASeccion('cielo')}
-              className="flex shrink-0 items-center gap-2 min-h-11 lg:min-h-8 cursor-pointer rounded-md"
+              className="flex shrink-0 items-center justify-center sm:justify-start gap-2 min-w-11 lg:min-w-0 min-h-11 lg:min-h-8 cursor-pointer rounded-md"
               aria-label="SkyProject, ir a Cielo en Vivo"
             >
+              {/* Emblema orbital con pulso de estado en vivo */}
               <span
-                className="grid place-items-center w-7 h-7 rounded-md border border-[var(--borde-sutil)] bg-[var(--superficie-panel)] text-[var(--acento-texto)]"
+                className="boton-hud relative grid place-items-center w-8 h-8 rounded-lg text-[var(--acento-texto)]"
                 aria-hidden="true"
               >
-                <svg viewBox="0 0 32 32" className="w-4.5 h-4.5" fill="none" stroke="currentColor">
-                  <circle cx="16" cy="16" r="11" strokeWidth="2" strokeOpacity="0.55" />
-                  <path d="M16 3v5M16 24v5M3 16h5M24 16h5" strokeWidth="2" strokeLinecap="round" />
+                <svg viewBox="0 0 32 32" className="w-5 h-5" fill="none" stroke="currentColor">
+                  <ellipse
+                    cx="16"
+                    cy="16"
+                    rx="12"
+                    ry="5"
+                    strokeWidth="1.6"
+                    strokeOpacity="0.6"
+                    transform="rotate(-28 16 16)"
+                  />
+                  <path
+                    d="M16 2.5v4M16 25.5v4M2.5 16h4M25.5 16h4"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeOpacity="0.55"
+                  />
                   <circle cx="16" cy="16" r="3" fill="currentColor" stroke="none" />
+                  <circle cx="26.6" cy="10.4" r="2" fill="currentColor" stroke="none" />
                 </svg>
+                <span className="hud-pulso-vivo absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[var(--superficie-lienzo)] bg-[var(--acento-principal)]" />
               </span>
               <span className="hidden sm:inline font-display text-[15px] font-semibold tracking-tight">
                 SkyProject
@@ -332,16 +356,19 @@ export function Navbar({
               aria-controls="panel-ubicacion"
               aria-label={`Punto de observación: ${ubicacion.nombre}, Bortle ${bortleActual}. Editar ubicación y favoritos`}
               title="Configurar punto de observación, GPS y favoritos"
-              className={`inline-flex min-w-0 max-w-[200px] items-center gap-1.5 min-h-11 lg:min-h-8 lg:h-8 px-2.5 rounded-full border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${
-                panelUbicacionAbierto
-                  ? 'border-[var(--borde-activo)] bg-[var(--superficie-elevada)]'
-                  : 'border-[var(--borde-sutil)] bg-[var(--superficie-panel)] hover:border-[var(--borde-activo)]'
-              }`}
+              className="capsula-telemetria inline-flex min-w-0 max-w-[200px] 2xl:max-w-[340px] items-center gap-1.5 min-h-11 lg:min-h-8 lg:h-8 px-2.5 rounded-full text-[11px] cursor-pointer motion-reduce:transition-none"
             >
               <MapPin className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
               <span className="truncate text-[var(--texto-principal)]">{ubicacion.nombre}</span>
-              <span className="shrink-0 text-[var(--texto-secundario)] dato-tabular">
-                · Bortle {bortleActual}
+              <span
+                aria-hidden="true"
+                className="hidden 2xl:inline shrink-0 whitespace-nowrap text-[var(--texto-secundario)] dato-tabular"
+              >
+                {formatearCoordenadaHud(ubicacion.latitud, 'N', 'S')}{' '}
+                {formatearCoordenadaHud(ubicacion.longitud, 'E', 'O')}
+              </span>
+              <span className="shrink-0 whitespace-nowrap rounded px-1 py-0.5 text-[10px] font-semibold leading-none bg-[var(--acento-suave)] text-[var(--acento-texto)] dato-tabular">
+                Bortle {bortleActual}
               </span>
             </button>
           </div>
@@ -350,7 +377,7 @@ export function Navbar({
           <div
             role="tablist"
             aria-label="Secciones de SkyProject"
-            className="hidden lg:flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]"
+            className="control-segmentado-hud hidden lg:flex items-center gap-0.5 p-0.5 rounded-lg"
           >
             {renderizarPestanas('escritorio')}
           </div>
@@ -446,9 +473,9 @@ export function Navbar({
       {/* Barra de navegación inferior fija (móvil y tableta) */}
       <nav
         aria-label="Secciones"
-        className="no-imprimir lg:hidden fixed inset-x-0 bottom-0 z-30 border-t border-[var(--borde-sutil)] bg-[var(--superficie-lienzo)]/95 backdrop-blur-xl pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+        className="barra-movil-hud no-imprimir lg:hidden fixed left-[max(0.5rem,env(safe-area-inset-left))] right-[max(0.5rem,env(safe-area-inset-right))] bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 max-w-xl mx-auto rounded-2xl"
       >
-        <div role="tablist" aria-label="Secciones de SkyProject" className="grid grid-cols-4 max-w-xl mx-auto">
+        <div role="tablist" aria-label="Secciones de SkyProject" className="grid grid-cols-4 gap-1 p-1">
           {renderizarPestanas('movil')}
         </div>
       </nav>

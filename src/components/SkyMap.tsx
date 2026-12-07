@@ -249,15 +249,14 @@ function obtenerClaseBackdropExpandido(tema: TemaVisual): string {
 }
 
 function obtenerClaseSuperficieExpandida(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'bg-black border-red-700 text-red-400';
-  if (tema === 'claro') return 'bg-slate-50 border-slate-300 text-slate-900 shadow-2xl';
-  return 'bg-[#08090a] border-white/15 text-slate-100 shadow-2xl';
+  return `boveda-marco hud-esquinas hud-${tema} text-[var(--texto-principal)]`;
 }
 
 function obtenerClaseBarraFlotante(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'bg-black/95 border-red-700 text-red-400';
-  if (tema === 'claro') return 'bg-white/95 border-slate-300 text-slate-900 shadow-sm';
-  return 'bg-[#0f1011]/95 border-white/10 text-slate-100 shadow-lg';
+  const base = 'barra-telemetria text-[var(--texto-principal)]';
+  if (tema === 'rojo') return base;
+  if (tema === 'claro') return `${base} shadow-sm`;
+  return `${base} shadow-lg shadow-black/30`;
 }
 
 function normalizarAcimut(grados: number): number {
@@ -315,9 +314,10 @@ function buscarPosicionAstroVisible(
 }
 
 const CLASES_TOOLTIP: Record<TemaVisual, string> = {
-  oscuro: 'bg-slate-900/90 border-sky-500/40 text-slate-100 backdrop-blur-md',
-  claro: 'bg-slate-50/95 border-slate-300 text-slate-900 shadow-md backdrop-blur-md',
-  rojo: 'bg-black border-red-600 text-red-500',
+  oscuro:
+    'barra-telemetria barra-telemetria-realzada text-[var(--texto-principal)] shadow-lg shadow-black/30',
+  claro: 'barra-telemetria barra-telemetria-realzada text-[var(--texto-principal)] shadow-md',
+  rojo: 'barra-telemetria barra-telemetria-realzada text-[var(--texto-principal)]',
 };
 
 export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
@@ -1750,15 +1750,15 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const claseBotonVista = (activo: boolean) => {
     if (!activo) return 'opacity-70 hover:opacity-100';
     if (tema === 'rojo') return 'bg-red-950 text-red-500 border border-red-600';
-    if (tema === 'claro') return 'bg-slate-800 text-white';
-    return 'bg-sky-600 text-white';
+    if (tema === 'claro') return 'bg-blue-700 text-white';
+    return 'bg-sky-500/20 text-sky-200 border border-sky-400/60 shadow-[0_0_12px_-4px_rgb(56_189_248/0.6)]';
   };
 
   const claseBotonObjetivo = (activo: boolean) => {
     if (!activo) return 'border-current/30 hover:bg-current/10';
     if (tema === 'rojo') return 'border-red-500 bg-red-950/80 text-red-300';
-    if (tema === 'claro') return 'border-sky-600 bg-sky-600 text-white hover:bg-sky-700';
-    return 'border-cyan-400/70 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30';
+    if (tema === 'claro') return 'border-blue-700 bg-blue-700 text-white hover:bg-blue-800';
+    return 'border-sky-400/70 bg-sky-500/20 text-sky-100 hover:bg-sky-500/30';
   };
 
   const etiquetaNelm =
@@ -1773,10 +1773,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       : null;
 
   const claseCabecera = bovedaExpandida
-    ? `w-full shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl border text-xs ${obtenerClaseBarraFlotante(
+    ? `relative z-20 w-full shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl border text-xs ${obtenerClaseBarraFlotante(
         tema
       )}`
-    : 'w-full shrink-0 flex flex-wrap items-center justify-between gap-2 text-xs';
+    : `relative z-20 w-full shrink-0 flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-xs ${obtenerClaseBarraFlotante(
+        tema
+      )}`;
 
   const claseCheckboxCapa = tema === 'rojo' ? 'accent-red-600' : undefined;
   const horaSimulada = bovedaExpandida
@@ -1949,10 +1951,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             }}
             className={`w-full h-full max-w-full max-h-full rounded-2xl ${
               tema === 'rojo'
-                ? 'border border-red-900/70'
+                ? 'border border-red-800/70'
                 : tema === 'claro'
-                  ? 'border border-slate-300 shadow-lg'
-                  : 'shadow-2xl'
+                  ? 'border border-blue-700/30 shadow-lg shadow-blue-900/15'
+                  : 'border border-sky-400/15 shadow-[0_0_44px_-14px_rgb(56_189_248/0.35)]'
             } ${
               modoMapa === '3D' || (bovedaExpandida && zoomEfectivo.nivelZoom > ZOOM_MINIMO)
                 ? 'cursor-grab active:cursor-grabbing touch-none'
@@ -2101,6 +2103,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           }`}
         >
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1 flex-1 min-w-0">
+            <span
+              aria-hidden="true"
+              className="hud-pulso-vivo hidden sm:block w-1.5 h-1.5 shrink-0 rounded-full bg-[var(--acento-principal)]"
+            />
             {hoverInfo ? (
               <>
                 <span className="font-bold text-sm">{hoverInfo.nombre}</span>

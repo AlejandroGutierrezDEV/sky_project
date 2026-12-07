@@ -223,45 +223,45 @@ interface PaletaBrujula {
 const PALETAS: Record<TemaVisual, PaletaBrujula> = {
   oscuro: {
     esfera: 'rgba(2,6,23,0.9)',
-    esferaBorde: 'rgba(34,211,238,0.5)',
+    esferaBorde: 'rgba(56,189,248,0.5)',
     capa: 'rgba(15,23,42,0.95)',
     marcaMenor: 'rgba(148,163,184,0.55)',
     marcaMayor: '#e2e8f0',
     texto: '#e2e8f0',
     textoSuave: '#94a3b8',
-    acento: '#22d3ee',
+    acento: '#38bdf8',
     norte: '#f43f5e',
     sur: '#64748b',
-    aro: 'rgba(34,211,238,0.3)',
+    aro: 'rgba(56,189,248,0.3)',
     marcadorFijo: null,
     claseBackdrop: 'bg-slate-950/65',
-    clasePanel: 'bg-slate-950/90 border-cyan-400/25 text-slate-100 shadow-2xl shadow-black/60',
-    claseAcento: 'text-cyan-300',
-    claseLectura: 'bg-slate-950/90 border-cyan-400/40 text-slate-50',
-    claseBotonPrimario: 'bg-cyan-500/15 border-cyan-400/50 text-cyan-100 hover:bg-cyan-500/25',
-    claseAviso: 'border-cyan-400/50 bg-cyan-500/10 text-cyan-100',
+    clasePanel: 'bg-[#050b14]/95 border-sky-400/25 text-slate-100',
+    claseAcento: 'text-sky-300',
+    claseLectura: 'bg-[#050b14]/90 border-sky-400/40 text-slate-50',
+    claseBotonPrimario: 'bg-sky-500/15 border-sky-400/50 text-sky-100 hover:bg-sky-500/25',
+    claseAviso: 'border-sky-400/50 bg-sky-500/10 text-sky-100',
     claseEstadoOk: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
     claseEstadoAviso: 'border-amber-500/40 bg-amber-500/10 text-amber-200',
   },
   claro: {
     esfera: 'rgba(248,250,252,0.96)',
-    esferaBorde: '#334155',
+    esferaBorde: '#1e40af',
     capa: '#cbd5e1',
     marcaMenor: '#94a3b8',
     marcaMayor: '#0f172a',
     texto: '#0f172a',
     textoSuave: '#475569',
-    acento: '#0369a1',
+    acento: '#1d4ed8',
     norte: '#e11d48',
     sur: '#94a3b8',
-    aro: 'rgba(51,65,85,0.28)',
+    aro: 'rgba(29,78,216,0.3)',
     marcadorFijo: null,
     claseBackdrop: 'bg-slate-900/45',
-    clasePanel: 'bg-slate-50/95 border-slate-300 text-slate-900 shadow-2xl shadow-slate-900/20',
-    claseAcento: 'text-sky-700',
-    claseLectura: 'bg-slate-50/95 border-slate-300 text-slate-900',
-    claseBotonPrimario: 'bg-slate-900 border-slate-900 text-white hover:bg-slate-800',
-    claseAviso: 'border-sky-600/50 bg-sky-50 text-sky-900',
+    clasePanel: 'bg-slate-50/95 border-blue-700/30 text-slate-900',
+    claseAcento: 'text-blue-700',
+    claseLectura: 'bg-white/95 border-blue-700/40 text-slate-900',
+    claseBotonPrimario: 'bg-blue-700 border-blue-700 text-white hover:bg-blue-800',
+    claseAviso: 'border-blue-700/50 bg-blue-50 text-blue-900',
     claseEstadoOk: 'border-emerald-300 bg-emerald-50 text-emerald-800',
     claseEstadoAviso: 'border-amber-300 bg-amber-50 text-amber-900',
   },
@@ -802,6 +802,9 @@ export function Compass3DModal({
   const mostrarBotonActivar =
     estadoSensor === 'inactivo' || estadoSensor === 'denegado' || estadoSensor === 'sin-lecturas';
   const estadoCorrecto = estadoSensor === 'activo';
+  const porcentajeAltitud = Math.round(
+    ((Math.max(-90, Math.min(90, altitudEntera)) + 90) / 180) * 100
+  );
   const mensajeEstado =
     estadoSensor === 'activo' && referenciaSensor === 'relativa'
       ? 'Sensores activos (orientación relativa: el Norte puede no ser exacto en este navegador).'
@@ -821,8 +824,9 @@ export function Compass3DModal({
         aria-modal="true"
         aria-labelledby={idTitulo}
         aria-describedby={idDescripcion}
-        className={`hud-esquinas hud-${tema} relative w-full max-w-xl max-h-[94dvh] overflow-y-auto overscroll-contain rounded-3xl border p-4 sm:p-6 ${paleta.clasePanel}`}
+        className={`hud-esquinas hud-${tema} relative flex flex-col w-full max-w-xl max-h-[94dvh] overflow-hidden rounded-3xl border ${paleta.clasePanel}`}
       >
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
         {/* Cabecera */}
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -837,7 +841,7 @@ export function Compass3DModal({
               Gira con tu dispositivo o arrastra el disco. Los marcadores del anillo exterior son la
               Luna, los planetas y el astro seleccionado sobre el horizonte.
             </p>
-            <p className="inline-flex flex-wrap items-center gap-1.5 mt-1.5 px-2 py-0.5 rounded-md border border-current/20 bg-current/5 font-mono text-[11px] opacity-80">
+            <p className="dato-tabular inline-flex flex-wrap items-center gap-1.5 mt-1.5 px-2 py-0.5 rounded-md border border-current/20 bg-current/5 font-mono text-[11px] opacity-80">
               <span>Decl. Mag: {etiquetaDeclinacion}</span>
               <span aria-hidden="true">·</span>
               <span>Norte geográfico</span>
@@ -854,7 +858,7 @@ export function Compass3DModal({
             type="button"
             onClick={onCerrar}
             aria-label="Cerrar la brújula"
-            className="grid place-items-center min-w-11 min-h-11 rounded-xl border border-current/25 hover:bg-current/10 cursor-pointer shrink-0"
+            className="grid place-items-center min-w-11 min-h-11 rounded-xl border border-current/25 hover:bg-current/10 cursor-pointer shrink-0 transition-colors duration-150 motion-reduce:transition-none"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -1074,6 +1078,19 @@ export function Compass3DModal({
                 />
               </svg>
 
+              {/* Brillo de radar bajo la línea de fe: sector tenue sobre el anillo exterior */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 rounded-full pointer-events-none"
+                style={{
+                  transform: 'translateZ(1px)',
+                  background: `conic-gradient(from -18deg at 50% 50%, transparent 0deg, color-mix(in srgb, ${paleta.acento} 34%, transparent) 18deg, transparent 36deg, transparent 360deg)`,
+                  WebkitMaskImage:
+                    'radial-gradient(circle closest-side, transparent 62%, #000 74%, #000 100%)',
+                  maskImage: 'radial-gradient(circle closest-side, transparent 62%, #000 74%, #000 100%)',
+                }}
+              />
+
               {/* Cardán: meridianos de la cúpula que giran con el rumbo */}
               <div
                 aria-hidden="true"
@@ -1096,7 +1113,20 @@ export function Compass3DModal({
           <div
             aria-hidden="true"
             className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[34%] aspect-square rounded-full border flex flex-col items-center justify-center ${paleta.claseLectura}`}
+            style={{
+              boxShadow: `inset 0 0 0 4px ${paleta.esfera}, inset 0 0 0 5px ${paleta.aro}, 0 0 20px -6px ${paleta.aro}`,
+            }}
           >
+            <span className="font-mono text-[8px] uppercase tracking-[0.3em] opacity-70 mb-0.5">Rumbo</span>
+            <span
+              className="absolute bottom-[13%] left-1/2 -translate-x-1/2 h-0.5 w-10 rounded-full overflow-hidden"
+              style={{ backgroundColor: paleta.aro }}
+            >
+              <span
+                className="block h-full rounded-full"
+                style={{ width: `${porcentajeAltitud}%`, backgroundColor: paleta.acento }}
+              />
+            </span>
             <span className="font-mono font-bold text-3xl sm:text-4xl leading-none tabular-nums">
               {String(rumboEntero).padStart(3, '0')}°
             </span>
@@ -1199,6 +1229,12 @@ export function Compass3DModal({
               estadoCorrecto ? paleta.claseEstadoOk : paleta.claseEstadoAviso
             }`}
           >
+            <span
+              aria-hidden="true"
+              className={`mt-1 w-1.5 h-1.5 shrink-0 rounded-full bg-current shadow-[0_0_6px_currentColor] ${
+                estadoCorrecto ? 'motion-safe:animate-pulse' : 'opacity-60'
+              }`}
+            />
             <Smartphone className="w-4 h-4 shrink-0 mt-px" aria-hidden="true" />
             <span>{mensajeEstado}</span>
           </p>
@@ -1293,6 +1329,7 @@ export function Compass3DModal({
             isLoading={cargandoFiltro}
             error={errorFiltro}
           />
+        </div>
         </div>
       </div>
     </div>
