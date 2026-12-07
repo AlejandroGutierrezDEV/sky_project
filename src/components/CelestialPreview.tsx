@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useId,
   useRef,
   useState,
@@ -24,8 +25,8 @@ interface DesplazamientoVisor {
 }
 
 const NIVELES_AUMENTO: readonly NivelAumento[] = [1, 2, 3];
-const ID_FILTRO_ROJO_ASTRONOMICO = 'filtro-rojo-astronomico';
-const MATRIZ_FILTRO_ROJO = '0.95 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0';
+export const ID_FILTRO_ROJO_ASTRONOMICO = 'filtro-rojo-astronomico';
+export const MATRIZ_FILTRO_ROJO = '0.95 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0';
 
 function acotarValor(valor: number, minimo: number, maximo: number): number {
   return Math.max(minimo, Math.min(maximo, valor));
@@ -103,21 +104,41 @@ function ImagenConFallback({
   onCambioEstado,
 }: Readonly<ImagenConFallbackProps>) {
   const [estado, setEstado] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const imagenRef = useRef<HTMLImageElement | null>(null);
 
   const actualizarEstado = (nuevoEstado: 'loaded' | 'error') => {
     setEstado(nuevoEstado);
     onCambioEstado?.(nuevoEstado);
   };
 
+  useEffect(() => {
+    if (estado !== 'loading') return;
+    const img = imagenRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      const frameId = window.requestAnimationFrame(() => {
+        setEstado('loaded');
+        onCambioEstado?.('loaded');
+      });
+      return () => {
+        window.cancelAnimationFrame(frameId);
+      };
+    }
+    return undefined;
+  }, [estado, imageUrl, onCambioEstado]);
+
   if (estado === 'error') {
     return <>{fallback}</>;
   }
 
-  const fondoCarga =
-    tema === 'rojo' ? 'bg-black' : tema === 'claro' ? 'bg-slate-900' : 'bg-slate-950';
+  const estiloFiltroRojo =
+    tema === 'rojo' ? { filter: `url(#${ID_FILTRO_ROJO_ASTRONOMICO})` } : undefined;
 
   return (
-    <div className={`relative w-full h-full flex items-center justify-center overflow-hidden ${fondoCarga}`}>
+    <div
+      data-contenedor-imagen="true"
+      style={estiloFiltroRojo}
+      className="relative w-full h-full flex items-center justify-center overflow-hidden bg-black"
+    >
       {estado === 'loading' && (
         <div
           aria-hidden="true"
@@ -127,18 +148,15 @@ function ImagenConFallback({
         </div>
       )}
       <img
+        ref={imagenRef}
         src={imageUrl}
         alt={altText}
         draggable={false}
         decoding="async"
         onLoad={() => actualizarEstado('loaded')}
         onError={() => actualizarEstado('error')}
-        style={
-          tema === 'rojo'
-            ? { filter: `url(#${ID_FILTRO_ROJO_ASTRONOMICO})` }
-            : undefined
-        }
-        className={`relative w-full h-full object-cover select-none transition-opacity duration-300 motion-reduce:transition-none ${
+        style={estiloFiltroRojo}
+        className={`relative w-full h-full object-contain bg-black select-none transition-opacity duration-300 motion-reduce:transition-none ${
           estado === 'loaded' ? 'opacity-100' : 'opacity-0'
         }`}
       />
@@ -146,11 +164,25 @@ function ImagenConFallback({
   );
 }
 
+function prefiereMovimientoReducido(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
 /**
  * Renderizador visual ligero en gran formato para la columna izquierda
  * de la Ficha Técnica Desplegable (planetas, constelaciones, galaxias, estrellas e imágenes).
+ * Reinicia automáticamente el aumento, encuadre y auto-enfoque al cambiar de astro.
  */
-export function CelestialPreview({
+export function CelestialPreview(props: Readonly<CelestialPreviewProps>) {
+  const claveAstro = `${props.visual.imageUrl ?? ''}|${props.visual.altText}`;
+  return <CelestialPreviewInterno key={claveAstro} {...props} />;
+}
+
+function CelestialPreviewInterno({
   visual,
   category,
   tema,
@@ -171,12 +203,22 @@ export function CelestialPreview({
   const [desplazamiento, setDesplazamiento] = useState<DesplazamientoVisor>({ x: 0, y: 0 });
   const [arrastrando, setArrastrando] = useState(false);
   const [imagenConError, setImagenConError] = useState(false);
+  const [enfoqueNitido, setEnfoqueNitido] = useState<boolean>(prefiereMovimientoReducido);
+
+  useEffect(() => {
+    if (enfoqueNitido) return;
+    const frameId = window.requestAnimationFrame(() => {
+      setEnfoqueNitido(true);
+    });
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [enfoqueNitido]);
 
   const esRojo = tema === 'rojo';
   const esClaro = tema === 'claro';
 
-  const tieneFotografia =
-    Boolean(visual.imageUrl) && visual.kind !== 'constellation_diagram';
+  const tieneFotografia = visual.kind === 'image' && Boolean(visual.imageUrl);
   const mostrarCreditoFoto =
     tieneFotografia && !imagenConError && Boolean(visual.imageCredit?.trim());
 
@@ -699,8 +741,12 @@ export function CelestialPreview({
     if (visual.kind === 'constellation_diagram') return renderConstelacion();
     if (visual.kind === 'galaxy_render') return renderGalaxia();
     if (visual.kind === 'image') {
-      if (category === 'planet' || category === 'moon') return renderPlaneta();
-      if (category === 'galaxy') return renderGalaxia();
+      if (category === 'planet' || category === 'moon' || visual.hasRings) {
+        return renderPlaneta();
+      }
+      if (category === 'galaxy' || category === 'deep_sky') {
+        return renderGalaxia();
+      }
     }
     return renderEstrella();
   };
@@ -798,7 +844,16 @@ export function CelestialPreview({
               : 'transition-transform duration-300 ease-out motion-reduce:transition-none'
           }`}
         >
-          {contenido}
+          <div
+            data-enfoque-optico={enfoqueNitido ? 'nitido' : 'enfocando'}
+            style={{
+              filter: enfoqueNitido ? 'blur(0px)' : 'blur(3px)',
+              transform: enfoqueNitido ? 'scale(1)' : 'scale(0.96)',
+            }}
+            className="w-full h-full transition-[filter,transform] duration-[350ms] ease-out motion-reduce:transition-none"
+          >
+            {contenido}
+          </div>
         </div>
 
         {/* Anillo reticular sutil de instrumento óptico */}
@@ -853,9 +908,10 @@ export function CelestialPreview({
           <button
             type="button"
             onClick={alternarEnfoqueRapido}
+            title={nivelAumento === 1 ? 'Enfocar (2×)' : 'Restablecer enfoque (1×)'}
             aria-label={
               nivelAumento === 1
-                ? 'Acercar enfoque óptico a 2×'
+                ? 'Enfocar astro a 2×'
                 : 'Volver enfoque óptico a 1×'
             }
             className={`min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 inline-flex items-center justify-center rounded-lg border cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonNivelInactivo}`}
@@ -886,6 +942,7 @@ export function CelestialPreview({
           type="button"
           onClick={restablecerEncuadre}
           disabled={!encuadreModificado}
+          title="Restablecer encuadre"
           aria-label="Restablecer encuadre y aumento"
           className={`min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 inline-flex items-center justify-center rounded-lg border transition-colors motion-reduce:transition-none ${
             encuadreModificado

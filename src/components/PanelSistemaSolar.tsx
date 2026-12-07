@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Bookmark, BookmarkCheck, Compass } from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
+import { obtenerUrlFotografiaAstro } from '../data/celestialDetails';
 import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
 import type { EntradaObjetivoSesion } from '../hooks/usePlanificadorSesion';
 import type { CuerpoCeleste, TemaVisual } from '../types/astronomy';
@@ -8,6 +10,7 @@ import {
   TEXTO_SIN_ORTO,
   formatearHoraEnZona,
 } from '../utils/lunarCalculations';
+import { ID_FILTRO_ROJO_ASTRONOMICO, MATRIZ_FILTRO_ROJO } from './CelestialPreview';
 import { MoonPhase3D } from './MoonPhase3D';
 
 function obtenerEstadoVisibilidadCuerpo(cuerpo: CuerpoCeleste): {
@@ -73,6 +76,47 @@ function construirObjetivoPlaneta(cuerpo: CuerpoCeleste): EntradaObjetivoSesion 
   };
 }
 
+interface MiniaturaPlanetaProps {
+  id: string;
+  nombre: string;
+  color: string;
+  tema: TemaVisual;
+}
+
+function MiniaturaPlaneta({ id, nombre, color, tema }: Readonly<MiniaturaPlanetaProps>) {
+  const urlFoto = obtenerUrlFotografiaAstro(id);
+  const [urlConError, setUrlConError] = useState<string | null>(null);
+  const mostrarFoto = Boolean(urlFoto) && urlConError !== urlFoto;
+
+  return (
+    <div className="w-14 h-14 rounded-full overflow-hidden bg-black border border-[var(--borde-sutil)] shrink-0 flex items-center justify-center">
+      {mostrarFoto && urlFoto ? (
+        <img
+          src={urlFoto}
+          alt={`Fotografía real de ${nombre}`}
+          draggable={false}
+          decoding="async"
+          onError={() => setUrlConError(urlFoto)}
+          style={
+            tema === 'rojo'
+              ? { filter: `url(#${ID_FILTRO_ROJO_ASTRONOMICO})` }
+              : undefined
+          }
+          className={`w-full h-full object-contain bg-black select-none ${
+            id === 'Saturn' ? 'p-0.5' : ''
+          }`}
+        />
+      ) : (
+        <span
+          aria-hidden="true"
+          className="w-5 h-5 rounded-full inline-block"
+          style={{ backgroundColor: tema === 'rojo' ? '#ef4444' : color }}
+        />
+      )}
+    </div>
+  );
+}
+
 export interface PanelSistemaSolarProps {
   claseTarjeta: string;
   claseHoverTarjeta: string;
@@ -98,6 +142,20 @@ export function PanelSistemaSolar({
 
   return (
     <div className="space-y-2.5">
+      {tema === 'rojo' && (
+        <svg
+          aria-hidden="true"
+          width="0"
+          height="0"
+          className="absolute w-0 h-0 overflow-hidden pointer-events-none"
+        >
+          <defs>
+            <filter id={ID_FILTRO_ROJO_ASTRONOMICO} colorInterpolationFilters="sRGB">
+              <feColorMatrix type="matrix" values={MATRIZ_FILTRO_ROJO} />
+            </filter>
+          </defs>
+        </svg>
+      )}
       <div className="flex items-center justify-between gap-2 px-1">
         <h2 className="etiqueta-telemetria font-semibold text-xs text-[var(--texto-secundario)]">
           Sistema Solar y Luna
@@ -145,7 +203,7 @@ export function PanelSistemaSolar({
               className="w-full text-left cursor-pointer p-3.5"
             >
               <div className="flex items-center gap-3.5">
-                {esLunaConFase && (
+                {esLunaConFase ? (
                   <MoonPhase3D
                     iluminacion={obj.iluminacion ?? 0}
                     faseLunar={obj.faseLunar ?? ''}
@@ -153,6 +211,15 @@ export function PanelSistemaSolar({
                     latitud={ubicacion.latitud}
                     tema={tema}
                   />
+                ) : (
+                  obj.tipo === 'planeta' && (
+                    <MiniaturaPlaneta
+                      id={obj.id}
+                      nombre={obj.nombre}
+                      color={obj.color}
+                      tema={tema}
+                    />
+                  )
                 )}
 
                 <div className="flex-1 min-w-0">

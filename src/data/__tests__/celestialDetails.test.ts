@@ -4,6 +4,7 @@ import {
   VALID_CELESTIAL_IDS,
   obtenerEstrellasDeConstelacion,
   obtenerFichaTecnica,
+  obtenerUrlFotografiaAstro,
   resolverColoresEstrellaBV,
 } from '../celestialDetails';
 import { CONSTELACIONES_IAU } from '../constelacionesIAU';
@@ -66,7 +67,7 @@ describe('obtenerFichaTecnica y CELESTIAL_TECHNICAL_SHEETS (carga perezosa)', ()
       expect(ficha.description.length).toBeGreaterThan(30);
       expect(ficha.metrics.length).toBeGreaterThanOrEqual(4);
       expect(ficha.observationTips.length).toBeGreaterThanOrEqual(2);
-      expect(ficha.visual.kind).toBe('planet_render');
+      expect(ficha.visual.kind).toBe('image');
       expect(ficha.visual.altText.trim().length).toBeGreaterThan(0);
     }
 
@@ -76,42 +77,40 @@ describe('obtenerFichaTecnica y CELESTIAL_TECHNICAL_SHEETS (carga perezosa)', ()
     expect(obtenerFichaTecnica('Mars')?.visual.hasRings).toBeUndefined();
   });
 
-  it('expone imageUrl válida e imageCredit en planetas, Luna, Messier principales y estrellas destacadas manteniendo respaldo vectorial', () => {
-    const idsConFotografia = [
-      'Moon',
-      'Mercury',
-      'Venus',
-      'Mars',
-      'Jupiter',
-      'Saturn',
-      'Uranus',
-      'Neptune',
-      'M1',
-      'M8',
-      'M13',
-      'M27',
-      'M31',
-      'M42',
-      'M45',
-      'M51',
-      'M57',
-      'M104',
-      'Alp CMa',
-      'Alp Ori',
-      'Alp UMi',
-    ];
+  it('expone imageUrl local verificada (/astros/*.jpg) e imageCredit en planetas, Luna y Messier destacados manteniendo respaldo vectorial', () => {
+    const rutasEsperadas: Readonly<Record<string, string>> = {
+      Moon: '/astros/moon.jpg',
+      Mercury: '/astros/mercury.jpg',
+      Venus: '/astros/venus.jpg',
+      Mars: '/astros/mars.jpg',
+      Jupiter: '/astros/jupiter.jpg',
+      Saturn: '/astros/saturn.jpg',
+      Uranus: '/astros/uranus.jpg',
+      Neptune: '/astros/neptune.jpg',
+      M31: '/astros/m31.jpg',
+      M42: '/astros/m42.jpg',
+      M45: '/astros/m45.jpg',
+      M57: '/astros/m57.jpg',
+      M13: '/astros/m13.jpg',
+    };
 
-    for (const id of idsConFotografia) {
+    for (const [id, rutaEsperada] of Object.entries(rutasEsperadas)) {
       const ficha = obtenerFichaTecnica(id);
       expect(ficha).toBeDefined();
       if (!ficha) continue;
 
-      expect(ficha.visual.imageUrl).toBeDefined();
-      expect(ficha.visual.imageUrl).toMatch(/^https:\/\/.+\?.+$/);
+      expect(ficha.visual.kind).toBe('image');
+      expect(ficha.visual.imageUrl).toBe(rutaEsperada);
+      expect(obtenerUrlFotografiaAstro(id)).toBe(rutaEsperada);
       expect(ficha.visual.imageCredit?.trim().length).toBeGreaterThan(0);
       expect(ficha.visual.primaryColor.trim().length).toBeGreaterThan(0);
       expect(ficha.visual.altText.trim().length).toBeGreaterThan(0);
     }
+
+    // Los objetos sin foto local no exponen URLs externas hotlink
+    expect(obtenerUrlFotografiaAstro('Alp UMi')).toBeUndefined();
+    expect(obtenerFichaTecnica('Alp CMa')?.visual.kind).toBe('star_render');
+    expect(obtenerFichaTecnica('M1')?.visual.imageUrl).toBeUndefined();
 
     // Las constelaciones mantienen su diagrama interactivo sin sustituirlo por fotografía
     for (const constelacion of CONSTELACIONES_IAU) {
@@ -225,7 +224,7 @@ describe('obtenerFichaTecnica y CELESTIAL_TECHNICAL_SHEETS (carga perezosa)', ()
 
       if (obj.tipo === 'Galaxia') {
         expect(ficha.category).toBe('galaxy');
-        expect(ficha.visual.kind).toBe('galaxy_render');
+        expect(['image', 'galaxy_render']).toContain(ficha.visual.kind);
       } else {
         expect(ficha.category).toBe('deep_sky');
       }

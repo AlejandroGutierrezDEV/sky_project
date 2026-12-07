@@ -1,6 +1,7 @@
 import { memo, useEffect, useId, useMemo, useState } from 'react';
 import { AlertTriangle, Eye, RotateCcw, Telescope } from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
+import { obtenerUrlFotografiaAstro } from '../data/celestialDetails';
 import {
   CONFIGURACION_TELESCOPIO_POR_DEFECTO,
   MULTIPLICADORES_BARLOW,
@@ -25,6 +26,7 @@ import {
   resolverObjetivoVisor,
   suscribirConfiguracionTelescopio,
 } from '../utils/astronomia/opticaTelescopio';
+import { ID_FILTRO_ROJO_ASTRONOMICO, MATRIZ_FILTRO_ROJO } from './CelestialPreview';
 
 export interface SimuladorTelescopioProps {
   tema?: TemaVisual;
@@ -568,6 +570,7 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
     configACamposTexto(config)
   );
   const [objetivoManualId, setObjetivoManualId] = useState<string>('Moon');
+  const [urlFotoConError, setUrlFotoConError] = useState<string | null>(null);
 
   useEffect(() => {
     guardarConfiguracionTelescopio(config);
@@ -599,6 +602,14 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
       ),
     [objetivo.diametroArcmin, metricas.campoRealArcmin]
   );
+
+  const urlFotoObjetivo = useMemo(
+    () => obtenerUrlFotografiaAstro(objetivo.id),
+    [objetivo.id]
+  );
+  const mostrarFotoObjetivo =
+    Boolean(urlFotoObjetivo) && urlFotoConError !== urlFotoObjetivo;
+  const diametroFotoOcularPx = escalaVisor.radioPx * 2;
 
   const paletaVisor = useMemo(() => obtenerPaletaVisor(tema), [tema]);
 
@@ -730,6 +741,11 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                   <stop offset="45%" stopColor={paletaVisor.cumuloEstrella} stopOpacity="0.45" />
                   <stop offset="100%" stopColor={paletaVisor.cumuloEstrella} stopOpacity="0" />
                 </radialGradient>
+                {tema === 'rojo' && (
+                  <filter id={ID_FILTRO_ROJO_ASTRONOMICO} colorInterpolationFilters="sRGB">
+                    <feColorMatrix type="matrix" values={MATRIZ_FILTRO_ROJO} />
+                  </filter>
+                )}
               </defs>
 
               <rect width="240" height="240" fill={paletaVisor.fondoExterior} />
@@ -753,6 +769,32 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                     opacity={est.o}
                   />
                 ))}
+
+                {/* Objeto astronómico escalado a su tamaño angular real */}
+                {mostrarFotoObjetivo && urlFotoObjetivo ? (
+                  <image
+                    href={urlFotoObjetivo}
+                    x={CENTRO_SVG - escalaVisor.radioPx}
+                    y={CENTRO_SVG - escalaVisor.radioPx}
+                    width={diametroFotoOcularPx}
+                    height={diametroFotoOcularPx}
+                    preserveAspectRatio="xMidYMid meet"
+                    filter={tema === 'rojo' ? `url(#${ID_FILTRO_ROJO_ASTRONOMICO})` : undefined}
+                    style={tema === 'rojo' ? undefined : { mixBlendMode: 'lighten' }}
+                    data-foto-ocular={urlFotoObjetivo}
+                    onError={() => setUrlFotoConError(urlFotoObjetivo)}
+                  />
+                ) : (
+                  renderizarAstroVectorial(
+                    objetivo.forma,
+                    escalaVisor.radioPx,
+                    paletaVisor,
+                    gradGalaxiaId,
+                    gradNebulosaId,
+                    gradGlobularId,
+                    objetivo.id
+                  )
+                )}
 
                 {/* Anillos de retícula (50% del campo) y ejes */}
                 <circle
@@ -783,17 +825,6 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                   strokeWidth="0.5"
                   opacity="0.22"
                 />
-
-                {/* Objeto astronómico escalado a su tamaño angular real */}
-                {renderizarAstroVectorial(
-                  objetivo.forma,
-                  escalaVisor.radioPx,
-                  paletaVisor,
-                  gradGalaxiaId,
-                  gradNebulosaId,
-                  gradGlobularId,
-                  objetivo.id
-                )}
               </g>
 
               {/* Aro exterior del ocular */}
