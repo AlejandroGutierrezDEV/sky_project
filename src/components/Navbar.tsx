@@ -306,16 +306,16 @@ export function Navbar({
       >
         <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 h-14 flex items-center gap-2 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4">
           {/* Bloque izquierdo: emblema orbital luminoso + telemetría de estación */}
-          <div className="flex min-w-0 flex-1 items-center gap-2 lg:gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3 lg:gap-3.5">
             <button
               type="button"
               onClick={() => irASeccion('cielo')}
-              className="group flex shrink-0 items-center justify-center sm:justify-start gap-2.5 min-w-11 lg:min-w-0 min-h-11 lg:min-h-8 cursor-pointer rounded-md"
+              className="group flex shrink-0 items-center justify-center sm:justify-start gap-2.5 sm:gap-3 min-w-11 lg:min-w-0 min-h-11 lg:min-h-8 cursor-pointer rounded-md"
               aria-label="SkyProject, ir a Cielo en Vivo"
             >
               {/* Emblema orbital con núcleo luminoso y pulso de estado en vivo */}
               <span
-                className="boton-hud relative grid place-items-center w-8 h-8 rounded-lg border-[var(--borde-activo)] text-[var(--acento-texto)] shadow-[0_0_16px_-5px_var(--brillo-hud)]"
+                className="boton-hud relative grid place-items-center w-8 h-8 shrink-0 rounded-lg border-[var(--borde-activo)] text-[var(--acento-texto)] shadow-[0_0_16px_-5px_var(--brillo-hud)]"
                 aria-hidden="true"
               >
                 <svg viewBox="0 0 32 32" className="w-5 h-5" fill="none" stroke="currentColor">
@@ -341,20 +341,27 @@ export function Navbar({
                 </svg>
                 <span className="hud-pulso-vivo absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[var(--superficie-lienzo)] bg-[var(--acento-principal)]" />
               </span>
-              <span className="hidden sm:flex flex-col items-start leading-none">
-                <span className="font-display text-[15px] font-semibold tracking-tight">
+              <span className="hidden sm:inline-flex items-center gap-3 leading-none">
+                <span className="font-display text-[15px] font-semibold tracking-tight whitespace-nowrap">
                   SkyProject
                 </span>
                 <span
                   aria-hidden="true"
-                  className="hidden xl:inline font-mono text-[9px] uppercase tracking-[0.18em] text-[var(--acento-texto)] opacity-80"
+                  className="hidden xl:block h-5 w-px bg-[var(--borde-sutil)] shrink-0"
+                />
+                <span
+                  aria-hidden="true"
+                  className="hidden xl:inline font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--acento-texto)] opacity-80 whitespace-nowrap"
                 >
                   Consola Orbital
                 </span>
               </span>
             </button>
 
-            <span aria-hidden="true" className="hidden sm:block h-5 w-px bg-[var(--borde-sutil)]" />
+            <span
+              aria-hidden="true"
+              className="hidden sm:block h-5 w-px bg-[var(--borde-sutil)] shrink-0"
+            />
 
             <button
               type="button"

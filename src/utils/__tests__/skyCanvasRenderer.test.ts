@@ -208,15 +208,27 @@ describe('skyCanvasRenderer', () => {
     expect(obtenerColorEstrellaBV(undefined, 'oscuro', '#e2e8f0')).toBe('#e2e8f0');
   });
 
-  it('dibuja el marcador vectorial del observador sin fugas de color en Filtro Rojo', () => {
-    const registro = crearMockContexto2D();
+  it('dibuja el marcador vectorial del observador (3D) y la retícula cenital 90° (2D) sin fugas en Filtro Rojo', () => {
+    const registro3D = crearMockContexto2D();
 
-    dibujarMarcadorObservador(registro.ctx, 320, 320, 'rojo', 1.5);
+    dibujarMarcadorObservador(registro3D.ctx, 320, 320, 'rojo', 1.5, '3d');
 
-    expect(registro.llamadasSave).toBe(registro.llamadasRestore);
-    expect(registro.arcosDibujados).toBeGreaterThanOrEqual(3);
-    expect(registro.coloresUsados.length).toBeGreaterThan(0);
-    for (const color of registro.coloresUsados) {
+    expect(registro3D.llamadasSave).toBe(registro3D.llamadasRestore);
+    expect(registro3D.arcosDibujados).toBeGreaterThanOrEqual(3);
+    expect(registro3D.textosDibujados).not.toContain('90°');
+    expect(registro3D.coloresUsados.length).toBeGreaterThan(0);
+    for (const color of registro3D.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
+
+    const registro2D = crearMockContexto2D();
+    dibujarMarcadorObservador(registro2D.ctx, 320, 320, 'rojo', 1.25, '2d');
+
+    expect(registro2D.llamadasSave).toBe(registro2D.llamadasRestore);
+    expect(registro2D.arcosDibujados).toBe(2);
+    expect(registro2D.textosDibujados).toContain('90°');
+    expect(registro2D.coloresUsados.length).toBeGreaterThan(0);
+    for (const color of registro2D.coloresUsados) {
       expect(esColorValidoEnFiltroRojo(color)).toBe(true);
     }
   });

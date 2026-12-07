@@ -5,12 +5,17 @@ import { DEFAULT_STAR_CHART_LOCATION } from '../../hooks/useStarChart';
 import type { ProjectedStar, SpectralClass, StarChartObserver } from '../../types/starChart';
 import {
   ALTITUD_MINIMA_ESTEREOGRAFICA,
+  ZOOM_MAXIMO_BOVEDA,
+  ZOOM_MINIMO_BOVEDA,
   adaptarEstrellasParaCarta,
+  aplicarTransformacionZoomBoveda,
+  calcularDesplazamientoZoomFocal,
   convertirPunteroACoordenadasLogicas,
   equatorialToHorizontal,
   findNearestStar,
   getLocalSiderealTimeDeg,
   getSpectralColor,
+  invertirTransformacionZoomBoveda,
   isValidStarChartObserver,
   projectStereographic,
   proyectarCoordenadasHorizontales,
@@ -399,5 +404,189 @@ describe('Proyección unificada de la bóveda celeste y transformación inversa 
         parametrosBase2D
       )
     ).toBeNull();
+  });
+});
+
+describe('Zoom focal de la bóveda celeste (calcularDesplazamientoZoomFocal)', () => {
+  const anchoLogico = 1200;
+  const altoLogico = 800;
+  const centroX = anchoLogico / 2;
+  const centroY = altoLogico / 2;
+
+  it('mantiene inmóvil el punto del cielo bajo el foco al ampliar y reducir de forma encadenada', () => {
+    const focoX = 820;
+    const focoY = 260;
+
+    // Estado inicial 1.0× sin pan: el punto base bajo el foco coincide con el foco
+    const baseInicial = invertirTransformacionZoomBoveda(focoX, focoY, {
+      centroX,
+      centroY,
+      nivelZoom: 1,
+      desplazamientoX: 0,
+      desplazamientoY: 0,
+    });
+
+    // Ampliar 1.0× → 2.0× sobre (focoX, focoY)
+    const paso1 = calcularDesplazamientoZoomFocal({
+      nivelZoomActual: 1,
+      desplazamientoXActual: 0,
+      desplazamientoYActual: 0,
+      nuevoZoom: 2.0,
+      centroX,
+      centroY,
+      anchoLogico,
+      altoLogico,
+      focoX,
+      focoY,
+    });
+    expect(paso1.nivelZoom).toBe(2.0);
+    const pantallaPaso1 = aplicarTransformacionZoomBoveda(baseInicial.x, baseInicial.y, {
+      centroX,
+      centroY,
+      ...paso1,
+    });
+    expect(pantallaPaso1.x).toBeCloseTo(focoX, 6);
+    expect(pantallaPaso1.y).toBeCloseTo(focoY, 6);
+
+    // Ampliar de nuevo 2.0× → 3.5× sobre el mismo foco
+    const paso2 = calcularDesplazamientoZoomFocal({
+      nivelZoomActual: paso1.nivelZoom,
+      desplazamientoXActual: paso1.desplazamientoX,
+      desplazamientoYActual: paso1.desplazamientoY,
+      nuevoZoom: 3.5,
+      centroX,
+      centroY,
+      anchoLogico,
+      altoLogico,
+      focoX,
+      focoY,
+    });
+    expect(paso2.nivelZoom).toBe(3.5);
+    const pantallaPaso2 = aplicarTransformacionZoomBoveda(baseInicial.x, baseInicial.y, {
+      centroX,
+      centroY,
+      ...paso2,
+    });
+    expect(pantallaPaso2.x).toBeCloseTo(focoX, 6);
+    expect(pantallaPaso2.y).toBeCloseTo(focoY, 6);
+
+    // Reducir 3.5× → 1.75× manteniendo el mismo punto bajo el foco
+    const paso3 = calcularDesplazamientoZoomFocal({
+      nivelZoomActual: paso2.nivelZoom,
+      desplazamientoXActual: paso2.desplazamientoX,
+      desplazamientoYActual: paso2.desplazamientoY,
+      nuevoZoom: 1.75,
+      centroX,
+      centroY,
+      anchoLogico,
+      altoLogico,
+      focoX,
+      focoY,
+    });
+    expect(paso3.nivelZoom).toBe(1.75);
+    const pantallaPaso3 = aplicarTransformacionZoomBoveda(baseInicial.x, baseInicial.y, {
+      centroX,
+      centroY,
+      ...paso3,
+    });
+    expect(pantallaPaso3.x).toBeCloseTo(focoX, 6);
+    expect(pantallaPaso3.y).toBeCloseTo(focoY, 6);
+  });
+
+  it('mantiene anclado el punto bajo el punto medio de pellizco incluso con desplazamiento simultáneo', () => {
+    const focoInicialX = 480;
+    const focoInicialY = 310;
+    const focoDestinoX = 530;
+    const focoDestinoY = 355;
+
+    const resultado = calcularDesplazamientoZoomFocal({
+      nivelZoomActual: 1.5,
+      desplazamientoXActual: 40,
+      desplazamientoYActual: -25,
+      nuevoZoom: 2.4,
+      centroX,
+      centroY,
+      anchoLogico,
+      altoLogico,
+      focoX: focoInicialX,
+      focoY: focoInicialY,
+      focoDestinoX,
+      focoDestinoY,
+    });
+
+    const puntoBase = invertirTransformacionZoomBoveda(focoInicialX, focoInicialY, {
+      centroX,
+      centroY,
+      nivelZoom: 1.5,
+      desplazamientoX: 40,
+      desplazamientoY: -25,
+    });
+    const puntoTrasPellizco = aplicarTransformacionZoomBoveda(puntoBase.x, puntoBase.y, {
+      centroX,
+      centroY,
+      ...resultado,
+    });
+
+    expect(puntoTrasPellizco.x).toBeCloseTo(focoDestinoX, 6);
+    expect(puntoTrasPellizco.y).toBeCloseTo(focoDestinoY, 6);
+  });
+
+  it('respeta los límites de pan ±(lado * (zoom - 1)) / 2, acota el zoom a [1.0, 5.0] y restablece en <= 1.001', () => {
+    // En el borde extremo, el desplazamiento nunca supera el límite geométrico
+    const borde = calcularDesplazamientoZoomFocal({
+      nivelZoomActual: 1,
+      desplazamientoXActual: 0,
+      desplazamientoYActual: 0,
+      nuevoZoom: 8.5,
+      centroX,
+      centroY,
+      anchoLogico,
+      altoLogico,
+      focoX: 1500,
+      focoY: -300,
+    });
+    const limiteMaxX = (anchoLogico * (ZOOM_MAXIMO_BOVEDA - 1)) / 2;
+    const limiteMaxY = (altoLogico * (ZOOM_MAXIMO_BOVEDA - 1)) / 2;
+    expect(borde.nivelZoom).toBe(ZOOM_MAXIMO_BOVEDA);
+    expect(borde.desplazamientoX).toBe(-limiteMaxX);
+    expect(borde.desplazamientoY).toBe(limiteMaxY);
+
+    // Al volver a <= 1.001 se reinicia exactamente a { 1, 0, 0 }
+    const reinicio = calcularDesplazamientoZoomFocal({
+      nivelZoomActual: 2.5,
+      desplazamientoXActual: 180,
+      desplazamientoYActual: -95,
+      nuevoZoom: 1.001,
+      centroX,
+      centroY,
+      anchoLogico,
+      altoLogico,
+      focoX: 760,
+      focoY: 320,
+    });
+    expect(reinicio).toEqual({
+      nivelZoom: ZOOM_MINIMO_BOVEDA,
+      desplazamientoX: 0,
+      desplazamientoY: 0,
+    });
+
+    // Valores no finitos no producen NaN
+    const noFinito = calcularDesplazamientoZoomFocal({
+      nivelZoomActual: Number.NaN,
+      desplazamientoXActual: Number.POSITIVE_INFINITY,
+      desplazamientoYActual: Number.NaN,
+      nuevoZoom: Number.NaN,
+      centroX,
+      centroY,
+      anchoLogico,
+      altoLogico,
+      focoX: Number.NaN,
+      focoY: Number.NaN,
+    });
+    expect(noFinito).toEqual({
+      nivelZoom: ZOOM_MINIMO_BOVEDA,
+      desplazamientoX: 0,
+      desplazamientoY: 0,
+    });
   });
 });

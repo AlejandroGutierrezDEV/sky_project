@@ -492,6 +492,13 @@ export interface PuntoProyectadoBoveda {
   escala?: number;
 }
 
+/** Estado resultante de zoom y desplazamiento (pan) focal en la bóveda celeste. */
+export interface ResultadoZoomFocal {
+  nivelZoom: number;
+  desplazamientoX: number;
+  desplazamientoY: number;
+}
+
 export type CategoriaAstroObjetivo = 'messier' | 'estrella' | 'planeta';
 
 export type EstadoVisibilidadObjetivo = 'optimo_noche' | 'visible_parcial' | 'nunca_sale';
