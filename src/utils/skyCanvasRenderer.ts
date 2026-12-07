@@ -284,6 +284,36 @@ export function dibujarMarcadorObservador(
   ctx.restore();
 }
 
+/** Color RGB (formato `r, g, b`) del halo atmosférico por tema: cian orbital, cobalto técnico o carmesí. */
+function obtenerRgbHaloAtmosferico(tema: TemaVisual): string {
+  if (tema === 'rojo') return '220, 38, 38';
+  if (tema === 'claro') return '29, 78, 216';
+  return '56, 189, 248';
+}
+
+/**
+ * Halo atmosférico exterior alrededor del disco del horizonte (vista 2D).
+ * Gradiente radial sutil que se desvanece fuera del limbo; en Filtro Rojo usa solo carmesí.
+ */
+export function dibujarHaloAtmosferico(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radio: number,
+  tema: TemaVisual
+): void {
+  if (!(radio > 0)) return;
+  const rgb = obtenerRgbHaloAtmosferico(tema);
+  const intensidad = tema === 'claro' ? 0.2 : 0.3;
+  const halo = ctx.createRadialGradient(cx, cy, radio * 0.96, cx, cy, radio * 1.1);
+  halo.addColorStop(0, `rgba(${rgb}, ${intensidad})`);
+  halo.addColorStop(1, `rgba(${rgb}, 0)`);
+  ctx.beginPath();
+  ctx.arc(cx, cy, radio * 1.1, 0, Math.PI * 2);
+  ctx.fillStyle = halo;
+  ctx.fill();
+}
+
 export function dibujarBaseMapa2D(
   ctx: CanvasRenderingContext2D,
   ancho: number,
@@ -301,6 +331,7 @@ export function dibujarBaseMapa2D(
 
   ctx.fillStyle = paleta.background;
   ctx.fillRect(0, 0, ancho, alto);
+  dibujarHaloAtmosferico(ctx, cx, cy, radio, tema);
 
   const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, radio);
   if (tema === 'claro') {

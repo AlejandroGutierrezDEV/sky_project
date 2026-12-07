@@ -97,7 +97,7 @@ export function SeccionCielo() {
         <section
           ref={mapaContainerRef}
           aria-label="Bóveda Celeste en Tiempo Real"
-          className="panel-observatorio borde-fino scroll-mt-20 p-2.5 md:p-3 rounded-2xl flex-1 min-h-[460px] xl:min-h-[530px] flex flex-col justify-between gap-1.5 overflow-hidden"
+          className={`boveda-marco hud-esquinas hud-${tema} borde-fino scroll-mt-20 p-2.5 md:p-3 rounded-2xl flex-1 min-h-[460px] xl:min-h-[530px] flex flex-col justify-between gap-1.5 overflow-hidden`}
         >
           <SkyMap />
         </section>
@@ -115,7 +115,7 @@ export function SeccionCielo() {
         {/* Cabecera fija de calidad de cielo (Bortle / Luna / Crepúsculo) */}
         <section
           aria-label="Resumen de calidad del cielo"
-          className="panel-observatorio borde-fino rounded-2xl p-3 shrink-0 space-y-2"
+          className={`panel-observatorio hud-esquinas hud-${tema} borde-fino rounded-2xl p-3 shrink-0 space-y-2`}
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--texto-secundario)]">

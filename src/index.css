@@ -23,76 +23,130 @@
     letter-spacing: -0.02em;
   }
 
-  /* ── Tokens visuales de precisión (inspiración Linear) ──────────────
-     Superficies, bordes finos de 1px, texto y un único acento sobrio.
-     Se activan mediante el atributo data-tema del contenedor raíz. */
+  /* ── Tokens HUD de telemetría aeroespacial ──────────────────────────
+     Superficies, bordes de 1px, texto, acento orbital y brillos de instrumento.
+     Se activan mediante el atributo data-tema del contenedor raíz.
+     Tokens extra: --superficie-vidrio (paneles translúcidos), --brillo-hud (resplandor),
+     --hud-color (escuadras), --reflejo-borde (reflejo superior de 1px),
+     --sombra-panel (profundidad), --rejilla-lienzo (micro-rejilla) y --halo-boveda. */
   [data-tema='oscuro'] {
     color-scheme: dark;
-    --superficie-lienzo: #08090a;
-    --superficie-panel: #0f1011;
-    --superficie-elevada: #16181a;
-    --borde-sutil: rgb(255 255 255 / 0.08);
-    --borde-activo: rgb(255 255 255 / 0.16);
-    --texto-principal: #f7f8f8;
-    --texto-secundario: #8a8f98;
-    --acento-principal: #5e6ad2;
-    --acento-suave: rgb(94 106 210 / 0.16);
-    --acento-texto: #a4adf2;
-    accent-color: #5e6ad2;
+    --fondo-app: #03060c;
+    --superficie-lienzo: #03060c;
+    --superficie-panel: #0a111c;
+    --superficie-elevada: #111b2b;
+    --superficie-vidrio: rgb(8 14 26 / 0.72);
+    --borde-sutil: rgb(125 170 230 / 0.14);
+    --borde-activo: rgb(56 189 248 / 0.42);
+    --texto-principal: #f1f5f9;
+    --texto-secundario: #94a3b8;
+    --acento-principal: #38bdf8;
+    --acento-secundario: #6366f1;
+    --acento-suave: rgb(56 189 248 / 0.14);
+    --acento-texto: #7dd3fc;
+    --brillo-hud: rgb(56 189 248 / 0.4);
+    --hud-color: rgb(56 189 248 / 0.6);
+    --reflejo-borde: inset 0 1px 0 rgb(255 255 255 / 0.08);
+    --sombra-panel: 0 18px 40px -20px rgb(2 8 23 / 0.95), 0 0 0 1px rgb(56 189 248 / 0.03);
+    --rejilla-lienzo: rgb(125 170 230 / 0.05);
+    --rejilla-mascara: radial-gradient(ellipse 85% 75% at 50% 45%, transparent 38%, #000 100%);
+    --halo-boveda: rgb(56 189 248 / 0.22);
+    accent-color: #38bdf8;
   }
 
-  [data-tema='oscuro'] *:focus-visible {
-    outline-color: #7c87e0;
+  [data-tema='oscuro'] ::selection {
+    background-color: rgb(56 189 248 / 0.3);
+    color: #f1f5f9;
   }
 
-  /* Modo Claro: superficies limpias con contraste mínimo WCAG AA (≥ 4.5:1) */
+  /* Modo Claro: estética Blueprint / carta celeste técnica con contraste WCAG AA (≥ 4.5:1) */
   [data-tema='claro'] {
     color-scheme: light;
-    --superficie-lienzo: #f8fafc;
+    --fondo-app: #f1f5f9;
+    --superficie-lienzo: #f1f5f9;
     --superficie-panel: #ffffff;
-    --superficie-elevada: #f1f5f9;
-    --borde-sutil: rgb(15 23 42 / 0.08);
-    --borde-activo: rgb(15 23 42 / 0.18);
-    --texto-principal: #0f172a;
+    --superficie-elevada: #eef3fa;
+    --superficie-vidrio: rgb(255 255 255 / 0.82);
+    --borde-sutil: rgb(29 78 216 / 0.22);
+    --borde-activo: rgb(29 78 216 / 0.55);
+    --texto-principal: #0b1220;
     --texto-secundario: #475569;
-    --acento-principal: #4f46e5;
-    --acento-suave: rgb(79 70 229 / 0.1);
-    --acento-texto: #4338ca;
-    accent-color: #4f46e5;
-  }
-
-  [data-tema='claro'] *:focus-visible {
-    outline-color: #4338ca;
+    --acento-principal: #1d4ed8;
+    --acento-secundario: #0369a1;
+    --acento-suave: rgb(29 78 216 / 0.09);
+    --acento-texto: #1e40af;
+    --brillo-hud: rgb(29 78 216 / 0.22);
+    --hud-color: rgb(29 78 216 / 0.75);
+    --reflejo-borde: inset 0 1px 0 rgb(255 255 255 / 0.9);
+    --sombra-panel: 0 1px 0 rgb(29 78 216 / 0.06), 0 12px 26px -18px rgb(30 58 138 / 0.4);
+    --rejilla-lienzo: rgb(29 78 216 / 0.06);
+    --rejilla-mascara: linear-gradient(#000, #000);
+    --halo-boveda: rgb(29 78 216 / 0.16);
+    accent-color: #1d4ed8;
   }
 
   [data-tema='claro'] ::selection {
-    background-color: #c7d2fe;
-    color: #0f172a;
+    background-color: #bfdbfe;
+    color: #0b1220;
   }
 
-  /* Filtro Rojo: negro puro y exclusivamente espectro rojo (cero blancos, azules, verdes o amarillos) */
+  /* Filtro Rojo: negro puro y exclusivamente espectro rojo (cero blancos, azules, cianes, verdes o amarillos) */
   [data-tema='rojo'] {
     color-scheme: dark;
+    --fondo-app: #000000;
     --superficie-lienzo: #000000;
-    --superficie-panel: #0d0202;
-    --superficie-elevada: #1a0505;
-    --borde-sutil: rgb(239 68 68 / 0.2);
-    --borde-activo: rgb(239 68 68 / 0.45);
-    --texto-principal: #fca5a5;
-    --texto-secundario: #f87171;
+    --superficie-panel: #070000;
+    --superficie-elevada: #120202;
+    --superficie-vidrio: rgb(7 0 0 / 0.82);
+    --borde-sutil: rgb(220 38 38 / 0.3);
+    --borde-activo: rgb(239 68 68 / 0.62);
+    --texto-principal: #f87171;
+    --texto-secundario: #ef4444;
     --acento-principal: #ef4444;
-    --acento-suave: rgb(239 68 68 / 0.15);
-    --acento-texto: #fca5a5;
+    --acento-secundario: #991b1b;
+    --acento-suave: rgb(220 38 38 / 0.16);
+    --acento-texto: #f87171;
+    --brillo-hud: rgb(220 38 38 / 0.35);
+    --hud-color: rgb(220 38 38 / 0.8);
+    --reflejo-borde: inset 0 1px 0 rgb(220 38 38 / 0.2);
+    --sombra-panel: 0 0 0 1px rgb(69 10 10 / 0.6), 0 0 22px -14px rgb(220 38 38 / 0.45);
+    --rejilla-lienzo: rgb(220 38 38 / 0.06);
+    --rejilla-mascara: radial-gradient(ellipse 85% 75% at 50% 45%, transparent 38%, #000 100%);
+    --halo-boveda: rgb(220 38 38 / 0.24);
     accent-color: #dc2626;
   }
 
-  [data-tema='rojo'] *:focus-visible {
-    outline-color: #dc2626;
+  [data-tema='rojo'] ::selection {
+    background-color: #450a0a;
+    color: #ef4444;
   }
 
-  [data-tema='rojo'] ::selection {
-    background-color: #7f1d1d;
-    color: #f87171;
+  /* Foco visible preciso y monocromático por tema (en rojo nunca azul ni blanco) */
+  [data-tema] :focus-visible {
+    outline: 2px solid var(--acento-principal);
+    outline-offset: 2px;
+  }
+
+  /* Barras de desplazamiento finas con los colores del tema (sin grises en Filtro Rojo) */
+  [data-tema],
+  [data-tema] * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--borde-activo) transparent;
+  }
+
+  /* Lienzo base: micro-rejilla de coordenadas sutil, más densa hacia los bordes */
+  [data-tema]::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -9;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, var(--rejilla-lienzo) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--rejilla-lienzo) 1px, transparent 1px);
+    background-size: 32px 32px;
+    -webkit-mask-image: var(--rejilla-mascara);
+    mask-image: var(--rejilla-mascara);
   }
 
   button,
@@ -104,34 +158,48 @@
 }
 
 @layer utilities {
+  /* Tarjeta con profundidad: elevación suave y brillo de borde al pasar el cursor o enfocar */
   .tarjeta-3d {
     transform-style: preserve-3d;
-    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 240ms ease,
-      border-color 240ms ease,
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms ease,
+      border-color 180ms ease,
       opacity 200ms ease;
   }
 
   @media (hover: hover) and (pointer: fine) {
     .tarjeta-3d:hover {
       transform: perspective(900px) translateY(-2px) rotateX(1.2deg);
+      box-shadow: 0 14px 28px -16px var(--brillo-hud), var(--reflejo-borde);
     }
   }
 
-  /* ── Estética HUD de observatorio ─────────────────────────────── */
+  .tarjeta-3d:focus-visible {
+    box-shadow: 0 0 0 3px var(--acento-suave), 0 10px 24px -14px var(--brillo-hud);
+  }
+
+  /* ── Estética HUD de observatorio: escuadras técnicas de precisión ───
+     ::before dibuja las 4 escuadras de esquina y ::after las marcas de
+     centro de borde. Gradientes CSS puros, sin nodos DOM adicionales. */
   .hud-esquinas {
     position: relative;
   }
 
-  /* Esquinas técnicas discretas (marcas de retícula en las 4 esquinas) */
-  .hud-esquinas::before {
+  .hud-esquinas::before,
+  .hud-esquinas::after {
     content: '';
     position: absolute;
     inset: 6px;
     pointer-events: none;
-    border-radius: inherit;
-    --hud-l: 12px;
+    z-index: 2;
+    transition: inset 180ms ease, opacity 180ms ease, filter 220ms ease;
+  }
+
+  .hud-esquinas::before {
+    --hud-l: 14px;
     --hud-g: 1.5px;
+    opacity: 0.85;
+    filter: drop-shadow(0 0 3px var(--brillo-hud));
     background:
       linear-gradient(var(--hud-color), var(--hud-color)) top left / var(--hud-l) var(--hud-g) no-repeat,
       linear-gradient(var(--hud-color), var(--hud-color)) top left / var(--hud-g) var(--hud-l) no-repeat,
@@ -143,23 +211,56 @@
       linear-gradient(var(--hud-color), var(--hud-color)) bottom right / var(--hud-g) var(--hud-l) no-repeat;
   }
 
-  /* Oscuro: brillo cian tenue */
+  .hud-esquinas::after {
+    opacity: 0.4;
+    background:
+      linear-gradient(var(--hud-color), var(--hud-color)) top center / 26px 1px no-repeat,
+      linear-gradient(var(--hud-color), var(--hud-color)) bottom center / 26px 1px no-repeat,
+      linear-gradient(var(--hud-color), var(--hud-color)) left center / 1px 26px no-repeat,
+      linear-gradient(var(--hud-color), var(--hud-color)) right center / 1px 26px no-repeat;
+  }
+
+  /* Estados de precisión: las escuadras se expanden y se intensifican */
+  .hud-esquinas:hover::before,
+  .hud-esquinas:focus-within::before {
+    inset: 4px;
+    opacity: 1;
+    filter: drop-shadow(0 0 5px var(--brillo-hud));
+  }
+
+  .hud-esquinas:hover::after,
+  .hud-esquinas:focus-within::after {
+    inset: 4px;
+    opacity: 0.8;
+  }
+
+  /* Oscuro: acento cian orbital con resplandor frío */
   .hud-oscuro {
-    --hud-color: rgb(34 211 238 / 0.45);
+    --hud-color: rgb(56 189 248 / 0.6);
+    --brillo-hud: rgb(56 189 248 / 0.4);
     box-shadow:
-      0 0 0 1px rgb(34 211 238 / 0.04),
-      0 0 24px -12px rgb(34 211 238 / 0.35),
-      0 20px 25px -5px rgb(0 0 0 / 0.3);
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 0 0 1px rgb(56 189 248 / 0.04),
+      0 0 28px -14px rgb(56 189 248 / 0.4),
+      0 24px 48px -20px rgb(2 8 23 / 0.9);
   }
 
-  /* Claro: acabado limpio de carta técnica con borde definido */
+  /* Claro: carta técnica / blueprint con escuadras cobalto de alto contraste */
   .hud-claro {
-    --hud-color: rgb(51 65 85 / 0.5);
+    --hud-color: rgb(29 78 216 / 0.75);
+    --brillo-hud: rgb(29 78 216 / 0.22);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      0 14px 30px -18px rgb(30 58 138 / 0.45);
   }
 
-  /* Rojo: líneas finas rojo oscuro, sin brillo */
+  /* Rojo: líneas carmesí sobre negro, resplandor tenue y controlado (solo espectro rojo) */
   .hud-rojo {
-    --hud-color: rgb(153 27 27 / 0.9);
+    --hud-color: rgb(220 38 38 / 0.8);
+    --brillo-hud: rgb(220 38 38 / 0.35);
+    box-shadow:
+      inset 0 1px 0 rgb(220 38 38 / 0.2),
+      0 0 20px -12px rgb(220 38 38 / 0.45);
   }
 
   /* Rejilla técnica tenue para fondos de instrumentos */
@@ -176,8 +277,14 @@
     transform-origin: center;
   }
 
+  /* Indicador de alineación: pulso de opacidad con halo de radar en el color del instrumento */
   .alineacion-pulso {
     animation: alineacion-pulso 1.6s ease-in-out infinite;
+  }
+
+  /* Punto de estado en vivo (emblema orbital): onda de radar que se desvanece */
+  .hud-pulso-vivo {
+    animation: hud-pulso-vivo 2.2s ease-out infinite;
   }
 
   /* Deslizadores HUD: usan currentColor para respetar los 3 temas */
@@ -195,12 +302,14 @@
     height: 4px;
     border-radius: 9999px;
     background: color-mix(in srgb, currentColor 30%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
   }
 
   .rango-hud::-moz-range-track {
     height: 4px;
     border-radius: 9999px;
     background: color-mix(in srgb, currentColor 30%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
   }
 
   .rango-hud::-webkit-slider-thumb {
@@ -212,6 +321,8 @@
     border-radius: 9999px;
     background: currentColor;
     border: 3px solid color-mix(in srgb, currentColor 35%, black);
+    box-shadow: 0 0 10px -2px var(--brillo-hud);
+    transition: box-shadow 150ms ease, transform 150ms ease;
   }
 
   .rango-hud::-moz-range-thumb {
@@ -220,6 +331,28 @@
     border-radius: 9999px;
     background: currentColor;
     border: 3px solid color-mix(in srgb, currentColor 35%, black);
+    box-shadow: 0 0 10px -2px var(--brillo-hud);
+    transition: box-shadow 150ms ease, transform 150ms ease;
+  }
+
+  .rango-hud:hover::-webkit-slider-thumb {
+    box-shadow: 0 0 14px 0 var(--brillo-hud);
+  }
+
+  .rango-hud:hover::-moz-range-thumb {
+    box-shadow: 0 0 14px 0 var(--brillo-hud);
+  }
+
+  .rango-hud:focus-visible {
+    outline: none;
+  }
+
+  .rango-hud:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 35%, transparent);
+  }
+
+  .rango-hud:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 35%, transparent);
   }
 
   /* Barra de desplazamiento oculta para carruseles horizontales táctiles */
@@ -232,19 +365,37 @@
     display: none;
   }
 
-  /* ── Utilidades del sistema visual de precisión ─────────────────── */
-  /* Panel base del observatorio: superficie sólida y borde fino de 1px */
+  /* ── Utilidades del sistema visual HUD ───────────────────────────── */
+  /* Panel base del observatorio: cristal translúcido, borde de 1px con reflejo superior y sombra fría.
+     Con :focus-within sube de capa para que los desplegables internos nunca queden tapados. */
   .panel-observatorio {
-    background-color: var(--superficie-panel);
+    background-color: var(--superficie-vidrio);
+    -webkit-backdrop-filter: blur(14px) saturate(1.15);
+    backdrop-filter: blur(14px) saturate(1.15);
     border-color: var(--borde-sutil);
-    box-shadow: 0 1px 0 0 rgb(0 0 0 / 0.04);
-    transition: border-color 160ms ease, background-color 160ms ease;
+    box-shadow: var(--reflejo-borde), var(--sombra-panel);
+    transition: border-color 180ms ease, background-color 180ms ease, box-shadow 220ms ease;
+  }
+
+  .panel-observatorio:hover {
+    border-color: color-mix(in srgb, var(--borde-activo) 45%, var(--borde-sutil));
+  }
+
+  .panel-observatorio:focus-within {
+    z-index: 20;
+    border-color: var(--borde-activo);
   }
 
   /* Superficie elevada (tarjetas internas, menús y popovers) */
   .superficie-elevada {
     background-color: var(--superficie-elevada);
     border-color: var(--borde-sutil);
+    box-shadow: var(--reflejo-borde);
+    transition: border-color 160ms ease, background-color 160ms ease, box-shadow 200ms ease;
+  }
+
+  .superficie-elevada:hover {
+    border-color: color-mix(in srgb, var(--borde-activo) 45%, var(--borde-sutil));
   }
 
   /* Borde ultrafino semántico, compatible con los tres temas */
@@ -257,6 +408,7 @@
   /* Cifras de ancho fijo para datos astronómicos (coordenadas, magnitudes, horas) */
   .dato-tabular {
     font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1, 'zero' 1;
   }
 
   .texto-principal {
@@ -265,6 +417,118 @@
 
   .texto-secundario {
     color: var(--texto-secundario);
+  }
+
+  /* Marco de instrumentación de la Bóveda Celeste.
+     Sin backdrop-filter a propósito: el modal inmersivo (position: fixed) vive dentro de este
+     contenedor y un filtro en el ancestro rompería su posicionamiento. */
+  .boveda-marco {
+    background-color: var(--superficie-panel);
+    background-image: radial-gradient(120% 80% at 50% 0%, var(--acento-suave), transparent 60%);
+    border-color: var(--borde-sutil);
+    box-shadow: var(--reflejo-borde), var(--sombra-panel), 0 0 56px -18px var(--halo-boveda);
+    transition: border-color 180ms ease, box-shadow 220ms ease;
+  }
+
+  .boveda-marco:focus-within {
+    border-color: var(--borde-activo);
+  }
+
+  /* Barra de telemetría de cristal esmerilado (cabecera, estado y controles flotantes) */
+  .barra-telemetria {
+    background-color: color-mix(in srgb, var(--superficie-panel) 78%, transparent);
+    border-color: var(--borde-sutil);
+    box-shadow: var(--reflejo-borde);
+    -webkit-backdrop-filter: blur(10px) saturate(1.2);
+    backdrop-filter: blur(10px) saturate(1.2);
+  }
+
+  /* Variante realzada para chips y avisos sobre el lienzo: borde activo del tema */
+  .barra-telemetria-realzada {
+    border-color: var(--borde-activo);
+  }
+
+  /* Barra de mando superior con hilo luminoso inferior */
+  .barra-mando::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, var(--brillo-hud) 50%, transparent);
+  }
+
+  /* Barra de navegación inferior móvil flotante estilo HUD */
+  .barra-movil-hud {
+    background-color: color-mix(in srgb, var(--superficie-panel) 86%, transparent);
+    border: 1px solid var(--borde-sutil);
+    box-shadow: var(--reflejo-borde), 0 14px 32px -12px rgb(0 0 0 / 0.55), 0 0 24px -14px var(--brillo-hud);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+    backdrop-filter: blur(16px) saturate(1.2);
+  }
+
+  /* Cápsula de telemetría (ubicación + Bortle) en tipografía monoespaciada tabular */
+  .capsula-telemetria {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    background-color: color-mix(in srgb, var(--superficie-panel) 80%, transparent);
+    border: 1px solid var(--borde-sutil);
+    box-shadow: var(--reflejo-borde);
+    transition: border-color 160ms ease, box-shadow 200ms ease, background-color 160ms ease;
+  }
+
+  .capsula-telemetria:hover,
+  .capsula-telemetria[aria-expanded='true'] {
+    border-color: var(--borde-activo);
+    box-shadow: var(--reflejo-borde), 0 0 14px -6px var(--brillo-hud);
+  }
+
+  /* Botón de utilidad HUD (brújula, menú, GPS, pantalla activa) */
+  .boton-hud {
+    background-color: color-mix(in srgb, var(--superficie-panel) 80%, transparent);
+    border: 1px solid var(--borde-sutil);
+    box-shadow: var(--reflejo-borde);
+    transition: border-color 150ms ease, box-shadow 200ms ease, background-color 150ms ease;
+  }
+
+  .boton-hud:hover:not(:disabled) {
+    border-color: var(--borde-activo);
+    background-color: var(--superficie-elevada);
+    box-shadow: var(--reflejo-borde), 0 0 14px -6px var(--brillo-hud);
+  }
+
+  .boton-hud:active:not(:disabled) {
+    background-color: var(--acento-suave);
+  }
+
+  /* Control segmentado HUD (secciones y temas) */
+  .control-segmentado-hud {
+    background-color: color-mix(in srgb, var(--superficie-panel) 80%, transparent);
+    border: 1px solid var(--borde-sutil);
+    box-shadow: var(--reflejo-borde);
+  }
+
+  /* Segmento activo: relleno suave de acento, borde activo y resplandor tenue */
+  .segmento-hud-activo {
+    background-color: var(--acento-suave);
+    color: var(--texto-principal);
+    box-shadow: inset 0 0 0 1px var(--borde-activo), 0 0 14px -6px var(--brillo-hud);
+  }
+
+  .segmento-hud-inactivo:hover {
+    background-color: var(--superficie-elevada);
+  }
+
+  /* Indicador luminoso de la pestaña activa (barra inferior con degradado) */
+  .indicador-hud {
+    position: absolute;
+    pointer-events: none;
+    height: 2px;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, transparent, var(--acento-principal), transparent);
+    box-shadow: 0 0 10px 0 var(--brillo-hud);
   }
 }
 
@@ -282,9 +546,21 @@
   0%,
   100% {
     opacity: 1;
+    box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 35%, transparent);
   }
   50% {
-    opacity: 0.55;
+    opacity: 0.6;
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+@keyframes hud-pulso-vivo {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento-principal) 60%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 6px transparent;
   }
 }
 
@@ -296,8 +572,21 @@
   }
 
   .brujula-icono-animada,
-  .alineacion-pulso {
+  .alineacion-pulso,
+  .hud-pulso-vivo {
     animation: none;
+  }
+
+  .hud-esquinas::before,
+  .hud-esquinas::after,
+  .panel-observatorio,
+  .superficie-elevada,
+  .boveda-marco,
+  .capsula-telemetria,
+  .boton-hud,
+  .rango-hud::-webkit-slider-thumb,
+  .rango-hud::-moz-range-thumb {
+    transition: none;
   }
 }
 
