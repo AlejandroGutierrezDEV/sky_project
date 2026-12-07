@@ -110,27 +110,55 @@ function pintarNebulosa(
 }
 
 /**
- * Capa estática del tema oscuro: abismo profundo, nebulosidad ambiental de doble capa
- * (índigo + cian orbital) y reglas de coordenadas en los bordes.
- * Se pinta una sola vez por cambio de tamaño y se reutiliza en cada fotograma.
+ * Capa estática del tema oscuro: abismo profundo (`#04070f`), nebulosidad ambiental de doble capa
+ * (índigo orbital + cian eléctrico), retícula celeste sutil en perspectiva y reglas en los bordes.
+ * Se pinta una sola vez por cambio de tamaño y se reutiliza en cada fotograma sin realocar memoria.
  */
 function pintarBaseOscura(ctx: CanvasRenderingContext2D, ancho: number, alto: number): void {
   const fondo = ctx.createLinearGradient(0, 0, 0, alto);
-  fondo.addColorStop(0, '#03060c');
-  fondo.addColorStop(0.5, '#050912');
-  fondo.addColorStop(1, '#03060c');
+  fondo.addColorStop(0, '#04070f');
+  fondo.addColorStop(0.5, '#060c1a');
+  fondo.addColorStop(1, '#04070f');
   ctx.fillStyle = fondo;
   ctx.fillRect(0, 0, ancho, alto);
 
   const mayor = Math.max(ancho, alto);
-  // Nebulosa índigo (halo amplio + núcleo)
-  pintarNebulosa(ctx, ancho, alto, ancho * 0.16, alto * 0.18, mayor * 0.55, '99, 102, 241', 0.075);
-  pintarNebulosa(ctx, ancho, alto, ancho * 0.16, alto * 0.18, mayor * 0.22, '99, 102, 241', 0.05);
-  // Nebulosa cian orbital (halo amplio + núcleo)
-  pintarNebulosa(ctx, ancho, alto, ancho * 0.84, alto * 0.78, mayor * 0.5, '56, 189, 248', 0.05);
-  pintarNebulosa(ctx, ancho, alto, ancho * 0.84, alto * 0.78, mayor * 0.2, '56, 189, 248', 0.035);
+  // Nebulosa índigo orbital (halo amplio + núcleo)
+  pintarNebulosa(ctx, ancho, alto, ancho * 0.16, alto * 0.18, mayor * 0.56, '99, 102, 241', 0.085);
+  pintarNebulosa(ctx, ancho, alto, ancho * 0.16, alto * 0.18, mayor * 0.24, '99, 102, 241', 0.055);
+  // Nebulosa cian eléctrico (halo amplio + núcleo)
+  pintarNebulosa(ctx, ancho, alto, ancho * 0.84, alto * 0.78, mayor * 0.52, '56, 189, 248', 0.06);
+  pintarNebulosa(ctx, ancho, alto, ancho * 0.84, alto * 0.78, mayor * 0.22, '56, 189, 248', 0.04);
 
-  trazarMarcasBorde(ctx, ancho, alto, 'rgba(125, 170, 230, 0.12)', 'rgba(56, 189, 248, 0.3)');
+  // Retícula celeste sutil en perspectiva (arcos elípticos de altitud + meridianos orbitales)
+  const centroX = ancho * 0.5;
+  const centroY = alto * 0.52;
+  const radioMax = Math.hypot(ancho, alto) * 0.55;
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.055)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let r = PASO_RETICULA_MAYOR; r < radioMax; r += PASO_RETICULA_MAYOR) {
+    ctx.moveTo(centroX + r, centroY);
+    ctx.ellipse(centroX, centroY, r, r * 0.62, 0, 0, Math.PI * 2);
+  }
+  ctx.stroke();
+
+  // Radios azimutales sutiles cada 30° en perspectiva
+  ctx.strokeStyle = 'rgba(99, 102, 241, 0.045)';
+  ctx.beginPath();
+  for (let grados = 0; grados < 180; grados += 30) {
+    const rad = (grados * Math.PI) / 180;
+    const dx = Math.cos(rad) * radioMax;
+    const dy = Math.sin(rad) * radioMax * 0.62;
+    ctx.moveTo(centroX - dx, centroY - dy);
+    ctx.lineTo(centroX + dx, centroY + dy);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  trazarMarcasBorde(ctx, ancho, alto, 'rgba(125, 170, 230, 0.14)', 'rgba(56, 189, 248, 0.36)');
 }
 
 /**
@@ -268,6 +296,20 @@ export function StarfieldBackground({ tema }: Readonly<StarfieldBackgroundProps>
         ctx.beginPath();
         ctx.arc(px, py, est.radio, 0, Math.PI * 2);
         ctx.fill();
+
+        // Destello suave de difracción de 4 puntas solo en estrellas de mayor magnitud
+        if (est.radio >= 1.75) {
+          const brazo = est.radio * (2.6 + parpadeo * 1.1);
+          ctx.globalAlpha = alpha * 0.42;
+          ctx.strokeStyle = est.tinteOscuro;
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(px - brazo, py);
+          ctx.lineTo(px + brazo, py);
+          ctx.moveTo(px, py - brazo);
+          ctx.lineTo(px, py + brazo);
+          ctx.stroke();
+        }
       }
       ctx.globalAlpha = 1;
 

@@ -53,6 +53,7 @@ function crearMockContexto2D(): RegistroContextoCanvas {
 
   let fillActual: string | CanvasGradient | CanvasPattern = '';
   let strokeActual: string | CanvasGradient | CanvasPattern = '';
+  let shadowActual = 'rgba(0, 0, 0, 0)';
 
   const mock = {
     get fillStyle(): string | CanvasGradient | CanvasPattern {
@@ -81,7 +82,15 @@ function crearMockContexto2D(): RegistroContextoCanvas {
     font: '12px sans-serif',
     textAlign: 'left' as CanvasTextAlign,
     textBaseline: 'alphabetic' as CanvasTextBaseline,
-    shadowColor: 'rgba(0, 0, 0, 0)',
+    get shadowColor(): string {
+      return shadowActual;
+    },
+    set shadowColor(valor: string) {
+      shadowActual = valor;
+      if (valor !== 'rgba(0, 0, 0, 0)' && valor !== 'transparent') {
+        coloresUsados.push(valor);
+      }
+    },
     shadowBlur: 0,
     save: vi.fn(() => {
       registro.llamadasSave += 1;
@@ -226,6 +235,23 @@ describe('skyCanvasRenderer', () => {
     );
     expect(reg2D.textosDibujados).toEqual(['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO']);
 
+    const reg2DRojo = crearMockContexto2D();
+    dibujarBaseMapa2D(
+      reg2DRojo.ctx,
+      640,
+      640,
+      PARAMETROS_2D,
+      obtenerPaletaCeleste('rojo'),
+      'rojo',
+      false,
+      1
+    );
+    expect(reg2DRojo.textosDibujados).toEqual(['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO']);
+    expect(reg2DRojo.llamadasSave).toBe(reg2DRojo.llamadasRestore);
+    for (const color of reg2DRojo.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
+
     const reg3D = crearMockContexto2D();
     dibujarBaseMapa3D(
       reg3D.ctx,
@@ -237,6 +263,7 @@ describe('skyCanvasRenderer', () => {
       2
     );
     expect(reg3D.textosDibujados).toEqual(['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO']);
+    expect(reg3D.llamadasSave).toBe(reg3D.llamadasRestore);
     for (const color of reg3D.coloresUsados) {
       expect(esColorValidoEnFiltroRojo(color)).toBe(true);
     }
@@ -464,5 +491,34 @@ describe('skyCanvasRenderer', () => {
     );
     expect(registro.arcosDibujados).toBe(arcosAntes + 2);
     expect(registro.llamadasSave).toBe(registro.llamadasRestore);
+
+    const regReticulaRojo = crearMockContexto2D();
+    dibujarReticulaSeleccion(
+      regReticulaRojo.ctx,
+      { id: 'Saturn', nombre: 'Saturno', categoria: 'cuerpo' },
+      [
+        {
+          id: 'Saturn',
+          categoria: 'cuerpo',
+          nombreCorto: 'Saturno',
+          nombre: 'Saturno',
+          subtitulo: 'Planeta',
+          altitud: 50,
+          acimut: 140,
+          magnitud: 0.8,
+          x: 200,
+          y: 200,
+        },
+      ],
+      'rojo',
+      obtenerPaletaCeleste('rojo'),
+      0.5,
+      1
+    );
+    expect(regReticulaRojo.arcosDibujados).toBe(2);
+    expect(regReticulaRojo.llamadasSave).toBe(regReticulaRojo.llamadasRestore);
+    for (const color of regReticulaRojo.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
   });
 });
