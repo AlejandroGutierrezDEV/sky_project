@@ -76,6 +76,51 @@ describe('obtenerFichaTecnica y CELESTIAL_TECHNICAL_SHEETS (carga perezosa)', ()
     expect(obtenerFichaTecnica('Mars')?.visual.hasRings).toBeUndefined();
   });
 
+  it('expone imageUrl válida e imageCredit en planetas, Luna, Messier principales y estrellas destacadas manteniendo respaldo vectorial', () => {
+    const idsConFotografia = [
+      'Moon',
+      'Mercury',
+      'Venus',
+      'Mars',
+      'Jupiter',
+      'Saturn',
+      'Uranus',
+      'Neptune',
+      'M1',
+      'M8',
+      'M13',
+      'M27',
+      'M31',
+      'M42',
+      'M45',
+      'M51',
+      'M57',
+      'M104',
+      'Alp CMa',
+      'Alp Ori',
+      'Alp UMi',
+    ];
+
+    for (const id of idsConFotografia) {
+      const ficha = obtenerFichaTecnica(id);
+      expect(ficha).toBeDefined();
+      if (!ficha) continue;
+
+      expect(ficha.visual.imageUrl).toBeDefined();
+      expect(ficha.visual.imageUrl).toMatch(/^https:\/\/.+\?.+$/);
+      expect(ficha.visual.imageCredit?.trim().length).toBeGreaterThan(0);
+      expect(ficha.visual.primaryColor.trim().length).toBeGreaterThan(0);
+      expect(ficha.visual.altText.trim().length).toBeGreaterThan(0);
+    }
+
+    // Las constelaciones mantienen su diagrama interactivo sin sustituirlo por fotografía
+    for (const constelacion of CONSTELACIONES_IAU) {
+      const ficha = obtenerFichaTecnica(constelacion.codigo);
+      expect(ficha?.visual.kind).toBe('constellation_diagram');
+      expect(ficha?.visual.imageUrl).toBeUndefined();
+    }
+  });
+
   it('cachea las fichas generadas bajo demanda y admite IDs prefijados y acceso retrocompatible', () => {
     const primera = obtenerFichaTecnica('M31');
     const segunda = obtenerFichaTecnica('M31');

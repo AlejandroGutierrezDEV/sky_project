@@ -19,6 +19,17 @@ import type {
 
 /* ── Metadatos curados de Planetas y Luna ─────────────────────────── */
 
+const BASE_WIKIMEDIA_FILEPATH = 'https://commons.wikimedia.org/wiki/Special:FilePath/';
+
+function construirUrlImagenAstronomica(nombreArchivo: string, anchoPx = 640): string {
+  return `${BASE_WIKIMEDIA_FILEPATH}${nombreArchivo}?width=${anchoPx}`;
+}
+
+interface FotografiaAstronomica {
+  imageUrl: string;
+  imageCredit: string;
+}
+
 const FICHAS_SISTEMA_SOLAR: Readonly<Record<string, CelestialTechnicalSheet>> = {
   Moon: {
     id: 'Moon',
@@ -44,7 +55,9 @@ const FICHAS_SISTEMA_SOLAR: Readonly<Record<string, CelestialTechnicalSheet>> = 
       kind: 'planet_render',
       primaryColor: '#e2e8f0',
       secondaryColor: '#64748b',
-      altText: 'Representación detallada de la Luna con relieve de mares y cráteres',
+      imageUrl: construirUrlImagenAstronomica('FullMoon2010.jpg'),
+      imageCredit: 'Wikimedia Commons · Gregory H. Revera',
+      altText: 'Fotografía real de la Luna llena mostrando sus mares basálticos y cráteres',
     },
   },
   Mercury: {
@@ -71,7 +84,9 @@ const FICHAS_SISTEMA_SOLAR: Readonly<Record<string, CelestialTechnicalSheet>> = 
       kind: 'planet_render',
       primaryColor: '#cbd5e1',
       secondaryColor: '#64748b',
-      altText: 'Representación visual del planeta Mercurio de superficie rocosa grisácea',
+      imageUrl: construirUrlImagenAstronomica('Mercury_in_true_color.jpg'),
+      imageCredit: 'NASA / JHUAPL / Carnegie · MESSENGER',
+      altText: 'Fotografía real en color verdadero del planeta Mercurio con superficie cubierta de cráteres',
     },
   },
   Venus: {
@@ -98,7 +113,9 @@ const FICHAS_SISTEMA_SOLAR: Readonly<Record<string, CelestialTechnicalSheet>> = 
       kind: 'planet_render',
       primaryColor: '#fef08a',
       secondaryColor: '#ca8a04',
-      altText: 'Representación visual del planeta Venus envuelto en nubes doradas brillantes',
+      imageUrl: construirUrlImagenAstronomica('Venus_from_Mariner_10.jpg'),
+      imageCredit: 'NASA / JPL · Mariner 10',
+      altText: 'Fotografía real del planeta Venus envuelto en su densa cubierta nubosa',
     },
   },
   Mars: {
@@ -125,7 +142,9 @@ const FICHAS_SISTEMA_SOLAR: Readonly<Record<string, CelestialTechnicalSheet>> = 
       kind: 'planet_render',
       primaryColor: '#f87171',
       secondaryColor: '#991b1b',
-      altText: 'Representación visual del planeta Marte con superficie rojiza y casquete polar',
+      imageUrl: construirUrlImagenAstronomica('OSIRIS_Mars_true_color.jpg'),
+      imageCredit: 'ESA / Rosetta / MPS',
+      altText: 'Fotografía real en color verdadero del planeta Marte con superficie rojiza y casquete polar',
     },
   },
   Jupiter: {
@@ -152,7 +171,9 @@ const FICHAS_SISTEMA_SOLAR: Readonly<Record<string, CelestialTechnicalSheet>> = 
       kind: 'planet_render',
       primaryColor: '#fdba74',
       secondaryColor: '#9a3412',
-      altText: 'Representación visual del planeta Júpiter con bandas atmosféricas ocres y cálidas',
+      imageUrl: construirUrlImagenAstronomica('Jupiter_and_its_shrunken_Great_Red_Spot.jpg'),
+      imageCredit: 'NASA / ESA / Hubble',
+      altText: 'Fotografía real del planeta Júpiter mostrando sus bandas ecuatoriales y la Gran Mancha Roja',
     },
   },
   Saturn: {
@@ -180,7 +201,9 @@ const FICHAS_SISTEMA_SOLAR: Readonly<Record<string, CelestialTechnicalSheet>> = 
       primaryColor: '#fde047',
       secondaryColor: '#a16207',
       hasRings: true,
-      altText: 'Representación visual del planeta Saturno rodeado por su sistema de anillos dorados',
+      imageUrl: construirUrlImagenAstronomica('Saturn_during_Equinox.jpg'),
+      imageCredit: 'NASA / JPL / SSI · Cassini',
+      altText: 'Fotografía real del planeta Saturno rodeado por su sistema de anillos durante el equinoccio',
     },
   },
   Uranus: {
@@ -208,7 +231,9 @@ const FICHAS_SISTEMA_SOLAR: Readonly<Record<string, CelestialTechnicalSheet>> = 
       primaryColor: '#67e8f9',
       secondaryColor: '#0e7490',
       hasRings: true,
-      altText: 'Representación visual del planeta Urano en tono cian con anillos sutiles',
+      imageUrl: construirUrlImagenAstronomica('Uranus2.jpg'),
+      imageCredit: 'NASA / JPL · Voyager 2',
+      altText: 'Fotografía real del gigante helado Urano captada por la sonda Voyager 2',
     },
   },
   Neptune: {
@@ -235,7 +260,9 @@ const FICHAS_SISTEMA_SOLAR: Readonly<Record<string, CelestialTechnicalSheet>> = 
       kind: 'planet_render',
       primaryColor: '#60a5fa',
       secondaryColor: '#1e3a8a',
-      altText: 'Representación visual del planeta Neptuno en tono azul intenso',
+      imageUrl: construirUrlImagenAstronomica('Neptune_Full.jpg'),
+      imageCredit: 'NASA / JPL · Voyager 2',
+      altText: 'Fotografía real del planeta Neptuno en tono azul intenso captada por Voyager 2',
     },
   },
 };
@@ -815,6 +842,49 @@ function construirFichaConstelacion(constelacion: ConstelacionIAU): CelestialTec
 
 /* ── Fichas curadas y derivadas de los 110 objetos Messier ────────── */
 
+const FOTOGRAFIAS_MESSIER: Readonly<Record<string, FotografiaAstronomica>> = {
+  M1: {
+    imageUrl: construirUrlImagenAstronomica('Crab_Nebula.jpg'),
+    imageCredit: 'NASA / ESA / Hubble',
+  },
+  M8: {
+    imageUrl: construirUrlImagenAstronomica('Lagoon_Nebula_(M8).jpg'),
+    imageCredit: 'NOAO / AURA / NSF',
+  },
+  M13: {
+    imageUrl: construirUrlImagenAstronomica('Messier_13_Hubble_WikiSky.jpg'),
+    imageCredit: 'NASA / ESA / Hubble',
+  },
+  M27: {
+    imageUrl: construirUrlImagenAstronomica('M27_-_Dumbbell_Nebula.jpg'),
+    imageCredit: 'ESO / VLT',
+  },
+  M31: {
+    imageUrl: construirUrlImagenAstronomica('Andromeda_Galaxy_560mm_FL.jpg'),
+    imageCredit: 'Wikimedia Commons · Adam Evans',
+  },
+  M42: {
+    imageUrl: construirUrlImagenAstronomica('Orion_Nebula_-_Hubble_2006_mosaic_18000.jpg'),
+    imageCredit: 'NASA / ESA / Hubble',
+  },
+  M45: {
+    imageUrl: construirUrlImagenAstronomica('Pleiades_large.jpg'),
+    imageCredit: 'NASA / ESA / AURA / Caltech',
+  },
+  M51: {
+    imageUrl: construirUrlImagenAstronomica('Messier51_sRGB.jpg'),
+    imageCredit: 'NASA / ESA / Hubble',
+  },
+  M57: {
+    imageUrl: construirUrlImagenAstronomica('M57_The_Ring_Nebula.JPG'),
+    imageCredit: 'NASA / ESA / Hubble',
+  },
+  M104: {
+    imageUrl: construirUrlImagenAstronomica('M104_ngc4594_sombrero_galaxy_hi-res.jpg'),
+    imageCredit: 'NASA / ESA / Hubble',
+  },
+};
+
 const DESCRIPCIONES_MESSIER: Readonly<
   Record<string, { descripcion: string; distancia?: string; consejoExtra?: string }>
 > = {
@@ -1033,6 +1103,8 @@ function construirFichaMessier(obj: ObjetoMessier): CelestialTechnicalSheet {
     );
   }
 
+  const fotografiaMessier = FOTOGRAFIAS_MESSIER[obj.id];
+
   return {
     id: obj.id,
     name: titulo,
@@ -1045,12 +1117,35 @@ function construirFichaMessier(obj: ObjetoMessier): CelestialTechnicalSheet {
       kind: visualBase.kind,
       primaryColor: visualBase.primaryColor,
       secondaryColor: visualBase.secondaryColor,
-      altText: `Visualización estilizada de ${titulo}, ${ETIQUETA_TIPO_MESSIER[obj.tipo].toLowerCase()} en ${nombreConstelacion}`,
+      ...(fotografiaMessier
+        ? {
+            imageUrl: fotografiaMessier.imageUrl,
+            imageCredit: fotografiaMessier.imageCredit,
+          }
+        : {}),
+      altText: fotografiaMessier
+        ? `Fotografía astronómica real de ${titulo}, ${ETIQUETA_TIPO_MESSIER[obj.tipo].toLowerCase()} en ${nombreConstelacion}`
+        : `Visualización estilizada de ${titulo}, ${ETIQUETA_TIPO_MESSIER[obj.tipo].toLowerCase()} en ${nombreConstelacion}`,
     },
   };
 }
 
 /* ── Fichas curadas y derivadas de estrellas con nombre propio ────── */
+
+const FOTOGRAFIAS_ESTRELLAS: Readonly<Record<string, FotografiaAstronomica>> = {
+  'Alp CMa': {
+    imageUrl: construirUrlImagenAstronomica('Sirius_A_and_B_Hubble_photo.jpg'),
+    imageCredit: 'NASA / ESA / Hubble',
+  },
+  'Alp Ori': {
+    imageUrl: construirUrlImagenAstronomica('Betelgeuse_captured_by_ALMA.jpg'),
+    imageCredit: 'ALMA (ESO / NAOJ / NRAO)',
+  },
+  'Alp UMi': {
+    imageUrl: construirUrlImagenAstronomica('Polaris_alpha_ursae_minoris.jpg'),
+    imageCredit: 'NASA / ESA / Hubble',
+  },
+};
 
 const ESTRELLAS_CURADAS: Readonly<
   Record<string, { descripcion: string; distancia: string; espectro?: string }>
@@ -1220,6 +1315,8 @@ function construirFichaEstrella(estrella: EstrellaCatalogo): CelestialTechnicalS
     `Sirve como estrella guía de salto estelar para orientarte dentro de ${nombreConst}.`,
   ];
 
+  const fotografiaEstrella = FOTOGRAFIAS_ESTRELLAS[estrella.id];
+
   return {
     id: estrella.id,
     name: estrella.nombre,
@@ -1232,7 +1329,15 @@ function construirFichaEstrella(estrella: EstrellaCatalogo): CelestialTechnicalS
       kind: 'star_render',
       primaryColor: espectroInfo.colorPrimario,
       secondaryColor: espectroInfo.colorSecundario,
-      altText: `Representación luminosa de la estrella ${estrella.nombre} (${estrella.id}) de color ${espectroInfo.descripcionColor}`,
+      ...(fotografiaEstrella
+        ? {
+            imageUrl: fotografiaEstrella.imageUrl,
+            imageCredit: fotografiaEstrella.imageCredit,
+          }
+        : {}),
+      altText: fotografiaEstrella
+        ? `Fotografía astronómica real de la estrella ${estrella.nombre} (${estrella.id})`
+        : `Representación luminosa de la estrella ${estrella.nombre} (${estrella.id}) de color ${espectroInfo.descripcionColor}`,
     },
   };
 }

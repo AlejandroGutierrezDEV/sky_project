@@ -23,6 +23,8 @@ export interface CelestialVisualSpec {
   diagramPoints?: ReadonlyArray<{ x: number; y: number; magnitude?: number }>;
   diagramEdges?: ReadonlyArray<readonly [number, number]>;
   imageUrl?: string;
+  /** Crédito observacional o institucional (ej. "NASA / JPL / ESA") */
+  imageCredit?: string;
   altText: string;
 }
 
