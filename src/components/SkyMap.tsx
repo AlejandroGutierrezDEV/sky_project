@@ -1748,17 +1748,25 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   };
 
   const claseBotonVista = (activo: boolean) => {
-    if (!activo) return 'opacity-70 hover:opacity-100';
-    if (tema === 'rojo') return 'bg-red-950 text-red-500 border border-red-600';
-    if (tema === 'claro') return 'bg-blue-700 text-white';
-    return 'bg-sky-500/20 text-sky-200 border border-sky-400/60 shadow-[0_0_12px_-4px_rgb(56_189_248/0.6)]';
+    if (!activo) return 'segmento-hud-inactivo text-[var(--texto-secundario)] hover:text-[var(--texto-principal)]';
+    if (tema === 'rojo') {
+      return 'bg-red-950/90 text-red-400 border border-red-500 shadow-[0_0_12px_-4px_rgb(239_68_68/0.65)]';
+    }
+    if (tema === 'claro') {
+      return 'bg-sky-700 text-white border border-sky-800 shadow-sm';
+    }
+    return 'bg-sky-500/20 text-sky-200 border border-sky-400/70 shadow-[0_0_14px_-4px_rgb(56_189_248/0.75)]';
   };
 
   const claseBotonObjetivo = (activo: boolean) => {
-    if (!activo) return 'border-current/30 hover:bg-current/10';
-    if (tema === 'rojo') return 'border-red-500 bg-red-950/80 text-red-300';
-    if (tema === 'claro') return 'border-blue-700 bg-blue-700 text-white hover:bg-blue-800';
-    return 'border-sky-400/70 bg-sky-500/20 text-sky-100 hover:bg-sky-500/30';
+    if (!activo) return 'boton-hud text-[var(--texto-principal)]';
+    if (tema === 'rojo') {
+      return 'border-red-500 bg-red-950/85 text-red-400 shadow-[0_0_12px_-4px_rgb(239_68_68/0.55)]';
+    }
+    if (tema === 'claro') {
+      return 'border-sky-700 bg-sky-700 text-white hover:bg-sky-800';
+    }
+    return 'border-sky-400/75 bg-sky-500/20 text-sky-100 hover:bg-sky-500/30 shadow-[0_0_12px_-4px_rgb(56_189_248/0.55)]';
   };
 
   const etiquetaNelm =
@@ -1787,26 +1795,38 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
   const contenidoBoveda = (
     <>
-      {/* Cabecera compacta de 1 sola fila en vista normal / barra minimalista en modal inmersivo */}
+      {/* Cabecera compacta tipo cabina en vista normal / barra minimalista en modal inmersivo */}
       <div className={claseCabecera}>
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           {!bovedaExpandida && (
-            <h2 className="font-semibold text-xs sm:text-sm uppercase tracking-wider text-[var(--texto-secundario)] shrink-0">
-              Bóveda Celeste
-            </h2>
+            <div className="inline-flex items-center gap-2 shrink-0">
+              <span
+                aria-hidden="true"
+                className="hud-pulso-vivo w-2 h-2 rounded-full bg-[var(--acento-principal)]"
+              />
+              <h2 className="etiqueta-telemetria font-semibold text-[11px] sm:text-xs text-[var(--texto-principal)] shrink-0">
+                Bóveda Celeste
+              </h2>
+              <span
+                aria-hidden="true"
+                className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded border border-[var(--borde-luminoso)] bg-[var(--acento-suave)] font-mono text-[10px] font-semibold tracking-wider text-[var(--acento-texto)]"
+              >
+                {modoMapa}
+              </span>
+            </div>
           )}
 
           <div
             role="group"
             aria-label="Modo de proyección del mapa"
-            className="flex items-center gap-1 p-1 rounded-xl border border-current/20 bg-current/5 shrink-0"
+            className="control-segmentado-hud flex items-center gap-1 p-0.5 rounded-xl shrink-0"
           >
             <button
               type="button"
               aria-pressed={modoMapa === '2D'}
               aria-label="Vista 2D Planisferio"
               onClick={() => onCambiarModoMapa('2D')}
-              className={`min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonVista(
+              className={`min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-[color,background-color,box-shadow,border-color] motion-reduce:transition-none ${claseBotonVista(
                 modoMapa === '2D'
               )}`}
             >
@@ -1818,7 +1838,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               aria-pressed={modoMapa === '3D'}
               aria-label="Vista 3D Bóveda"
               onClick={() => onCambiarModoMapa('3D')}
-              className={`min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonVista(
+              className={`min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-[color,background-color,box-shadow,border-color] motion-reduce:transition-none ${claseBotonVista(
                 modoMapa === '3D'
               )}`}
             >
@@ -1837,9 +1857,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                 setCamara(CAMARA_INICIAL);
                 restablecerZoom();
               }}
-              className="shrink-0 min-h-11 sm:min-h-9 flex items-center gap-1 px-2.5 py-1 rounded-lg border border-current/25 hover:bg-current/10 cursor-pointer transition-colors motion-reduce:transition-none"
+              className="boton-hud shrink-0 min-h-11 sm:min-h-9 flex items-center gap-1 px-2.5 py-1 rounded-lg text-[var(--texto-principal)] cursor-pointer motion-reduce:transition-none"
             >
-              <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <RotateCcw className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
               <span>Centrar</span>
             </button>
           )}
@@ -1848,14 +1868,14 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             <div
               role="group"
               aria-label="Controles de zoom de la bóveda"
-              className="flex items-center gap-0.5 p-0.5 rounded-xl border border-current/20 bg-current/5 shrink-0"
+              className="control-segmentado-hud flex items-center gap-0.5 p-0.5 rounded-xl shrink-0"
             >
               <button
                 type="button"
                 aria-label="Alejar zoom"
                 disabled={zoomEfectivo.nivelZoom <= ZOOM_MINIMO}
                 onClick={() => ajustarZoomDelta(-PASO_ZOOM)}
-                className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-current/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
+                className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-[var(--superficie-elevada)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
               >
                 −
               </button>
@@ -1864,7 +1884,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                 aria-label="Restablecer zoom a 1x"
                 title="Restablecer zoom a 1.0× (tecla 0)"
                 onClick={restablecerZoom}
-                className="min-h-11 sm:min-h-9 px-2 inline-flex items-center justify-center rounded-lg font-mono text-xs font-semibold hover:bg-current/10 cursor-pointer transition-colors motion-reduce:transition-none"
+                className="dato-tabular min-h-11 sm:min-h-9 px-2 inline-flex items-center justify-center rounded-lg font-mono text-xs font-semibold text-[var(--acento-texto)] hover:bg-[var(--superficie-elevada)] cursor-pointer transition-colors motion-reduce:transition-none"
               >
                 {zoomEfectivo.nivelZoom.toFixed(1)}×
               </button>
@@ -1873,7 +1893,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                 aria-label="Acercar zoom"
                 disabled={zoomEfectivo.nivelZoom >= ZOOM_MAXIMO}
                 onClick={() => ajustarZoomDelta(PASO_ZOOM)}
-                className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-current/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
+                className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-[var(--superficie-elevada)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
               >
                 +
               </button>
@@ -1887,8 +1907,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           {etiquetaNelm && (
             <span
               title="Magnitud límite visible estimada según escala Bortle, brillo lunar e instrumento"
-              className="shrink-0 px-2 py-1 rounded-lg border border-current/20 bg-current/5 font-mono text-[11px] opacity-85"
+              className="dato-tabular shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--borde-luminoso)] bg-[var(--acento-suave)] font-mono text-[11px] font-semibold text-[var(--acento-texto)]"
             >
+              <span
+                aria-hidden="true"
+                className="w-1.5 h-1.5 rounded-full bg-[var(--acento-principal)]"
+              />
               {etiquetaNelm}
             </span>
           )}
@@ -1898,9 +1922,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               type="button"
               onClick={() => alternarBovedaExpandida(false)}
               aria-label="Cerrar bóveda inmersiva"
-              className="shrink-0 min-h-11 sm:min-h-9 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-current/25 hover:bg-current/10 font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+              className="boton-hud shrink-0 min-h-11 sm:min-h-9 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg font-medium text-[var(--texto-principal)] cursor-pointer motion-reduce:transition-none"
             >
-              <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <X className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
               <span>Cerrar</span>
               <span className="hidden sm:inline font-mono text-[10px] opacity-70">(Esc)</span>
             </button>
@@ -2013,9 +2037,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           {/* Insignia táctil discreta de acceso a Vista inmersiva en modo compacto */}
           {!bovedaExpandida && (
             <span
-              className={`pointer-events-none absolute bottom-2.5 right-2.5 z-[5] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium shadow-sm ${CLASES_TOOLTIP[tema]}`}
+              className={`pointer-events-none absolute bottom-2.5 right-2.5 z-[5] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-medium tracking-wide ${CLASES_TOOLTIP[tema]}`}
             >
-              <Maximize2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <Maximize2 className="w-3 h-3 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
               <span>Vista inmersiva</span>
             </span>
           )}
@@ -2102,32 +2126,50 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             bovedaExpandida ? obtenerClaseBarraFlotante(tema) : CLASES_TOOLTIP[tema]
           }`}
         >
-          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1 flex-1 min-w-0">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1 flex-1 min-w-0">
             <span
               aria-hidden="true"
               className="hud-pulso-vivo hidden sm:block w-1.5 h-1.5 shrink-0 rounded-full bg-[var(--acento-principal)]"
             />
             {hoverInfo ? (
               <>
-                <span className="font-bold text-sm">{hoverInfo.nombre}</span>
-                <span className="opacity-80">{hoverInfo.subtitulo}</span>
-                <span>Alt: {hoverInfo.altitud}°</span>
-                <span>Acimut: {hoverInfo.acimut}°</span>
-                {hoverInfo.magnitud !== null && <span>Mag: {hoverInfo.magnitud}</span>}
+                <span className="font-bold text-sm text-[var(--texto-principal)]">
+                  {hoverInfo.nombre}
+                </span>
+                <span className="text-[var(--texto-secundario)]">{hoverInfo.subtitulo}</span>
+                <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--acento-suave)] text-[var(--acento-texto)]">
+                  Alt: {hoverInfo.altitud}°
+                </span>
+                <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--acento-suave)] text-[var(--acento-texto)]">
+                  Acimut: {hoverInfo.acimut}°
+                </span>
+                {hoverInfo.magnitud !== null && (
+                  <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--superficie-elevada)] text-[var(--texto-principal)]">
+                    Mag: {hoverInfo.magnitud}
+                  </span>
+                )}
               </>
             ) : bovedaExpandida && astroSeleccionado ? (
               <>
-                <span className="font-bold text-sm">{astroSeleccionado.nombre}</span>
+                <span className="font-bold text-sm text-[var(--texto-principal)]">
+                  {astroSeleccionado.nombre}
+                </span>
                 {objetivoDetalleSeleccionado && (
                   <>
-                    <span>Mag {objetivoDetalleSeleccionado.magnitud.toFixed(1)}</span>
-                    <span>AR {formatearRA(objetivoDetalleSeleccionado.raHoras)}</span>
-                    <span>Dec {formatearDec(objetivoDetalleSeleccionado.decGrados)}</span>
+                    <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--acento-suave)] text-[var(--acento-texto)]">
+                      Mag {objetivoDetalleSeleccionado.magnitud.toFixed(1)}
+                    </span>
+                    <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--superficie-elevada)]">
+                      AR {formatearRA(objetivoDetalleSeleccionado.raHoras)}
+                    </span>
+                    <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--superficie-elevada)]">
+                      Dec {formatearDec(objetivoDetalleSeleccionado.decGrados)}
+                    </span>
                   </>
                 )}
               </>
             ) : (
-              <span className="font-sans opacity-70 text-center w-full sm:w-auto">
+              <span className="font-sans text-[var(--texto-secundario)] text-center w-full sm:w-auto">
                 {bovedaExpandida
                   ? 'Pulsa sobre cualquier astro para ver su ficha técnica o usa la rueda/pellizco para hacer zoom'
                   : 'Pasa el cursor sobre un astro · Pulsa sobre la bóveda para abrir la vista inmersiva'}

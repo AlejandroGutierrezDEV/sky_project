@@ -24,33 +24,45 @@
   }
 
   /* ── Tokens HUD de telemetría aeroespacial ──────────────────────────
-     Superficies, bordes de 1px, texto, acento orbital y brillos de instrumento.
-     Se activan mediante el atributo data-tema del contenedor raíz.
-     Tokens extra: --superficie-vidrio (paneles translúcidos), --brillo-hud (resplandor),
-     --hud-color (escuadras), --reflejo-borde (reflejo superior de 1px),
-     --sombra-panel (profundidad), --rejilla-lienzo (micro-rejilla) y --halo-boveda. */
+     Superficies, bordes luminosos de 1px, gradientes de cabina, texto y acento orbital.
+     Se activan mediante el atributo data-tema del contenedor raíz. */
   [data-tema='oscuro'] {
     color-scheme: dark;
-    --fondo-app: #03060c;
-    --superficie-lienzo: #03060c;
-    --superficie-panel: #0a111c;
-    --superficie-elevada: #111b2b;
-    --superficie-vidrio: rgb(8 14 26 / 0.72);
-    --borde-sutil: rgb(125 170 230 / 0.14);
-    --borde-activo: rgb(56 189 248 / 0.42);
+    --fondo-app: #04070f;
+    --superficie-lienzo: #04070f;
+    --superficie-panel: #080f1d;
+    --superficie-elevada: #0e192d;
+    --superficie-vidrio: rgb(7 13 25 / 0.76);
+    --gradiente-panel: linear-gradient(
+      158deg,
+      rgb(14 25 46 / 0.84) 0%,
+      rgb(6 11 22 / 0.78) 55%,
+      rgb(11 19 38 / 0.82) 100%
+    );
+    --gradiente-elevado: linear-gradient(
+      165deg,
+      rgb(18 31 56 / 0.78) 0%,
+      rgb(10 18 34 / 0.86) 100%
+    );
+    --borde-sutil: rgb(125 180 240 / 0.16);
+    --borde-activo: rgb(56 189 248 / 0.48);
+    --borde-luminoso: rgb(56 189 248 / 0.56);
     --texto-principal: #f1f5f9;
     --texto-secundario: #94a3b8;
     --acento-principal: #38bdf8;
     --acento-secundario: #6366f1;
     --acento-suave: rgb(56 189 248 / 0.14);
     --acento-texto: #7dd3fc;
-    --brillo-hud: rgb(56 189 248 / 0.4);
-    --hud-color: rgb(56 189 248 / 0.6);
-    --reflejo-borde: inset 0 1px 0 rgb(255 255 255 / 0.08);
-    --sombra-panel: 0 18px 40px -20px rgb(2 8 23 / 0.95), 0 0 0 1px rgb(56 189 248 / 0.03);
-    --rejilla-lienzo: rgb(125 170 230 / 0.05);
-    --rejilla-mascara: radial-gradient(ellipse 85% 75% at 50% 45%, transparent 38%, #000 100%);
-    --halo-boveda: rgb(56 189 248 / 0.22);
+    --brillo-hud: rgb(56 189 248 / 0.45);
+    --hud-color: #38bdf8;
+    --reflejo-borde: inset 0 1px 0 rgb(125 211 252 / 0.16);
+    --sombra-panel: 0 0 24px -6px rgb(56 189 248 / 0.22), 0 18px 42px -20px rgb(2 6 18 / 0.96);
+    --rejilla-lienzo: rgb(56 189 248 / 0.055);
+    --rejilla-mascara: radial-gradient(ellipse 85% 75% at 50% 45%, transparent 36%, #000 100%);
+    --halo-boveda: rgb(56 189 248 / 0.26);
+    --barra-pista: rgb(15 23 42 / 0.82);
+    --barra-relleno: linear-gradient(90deg, #6366f1 0%, #38bdf8 72%, #7dd3fc 100%);
+    --barra-brillo: 0 0 10px -1px rgb(56 189 248 / 0.55);
     accent-color: #38bdf8;
   }
 
@@ -62,27 +74,41 @@
   /* Modo Claro: estética Blueprint / carta celeste técnica con contraste WCAG AA (≥ 4.5:1) */
   [data-tema='claro'] {
     color-scheme: light;
-    --fondo-app: #f1f5f9;
-    --superficie-lienzo: #f1f5f9;
+    --fondo-app: #eef3f9;
+    --superficie-lienzo: #eef3f9;
     --superficie-panel: #ffffff;
-    --superficie-elevada: #eef3fa;
-    --superficie-vidrio: rgb(255 255 255 / 0.82);
-    --borde-sutil: rgb(29 78 216 / 0.22);
-    --borde-activo: rgb(29 78 216 / 0.55);
+    --superficie-elevada: #f3f7fd;
+    --superficie-vidrio: rgb(255 255 255 / 0.86);
+    --gradiente-panel: linear-gradient(
+      158deg,
+      rgb(255 255 255 / 0.95) 0%,
+      rgb(240 247 255 / 0.88) 100%
+    );
+    --gradiente-elevado: linear-gradient(
+      165deg,
+      rgb(248 251 255 / 0.96) 0%,
+      rgb(235 243 253 / 0.92) 100%
+    );
+    --borde-sutil: rgb(2 132 199 / 0.24);
+    --borde-activo: rgb(2 132 199 / 0.56);
+    --borde-luminoso: rgb(2 132 199 / 0.68);
     --texto-principal: #0b1220;
     --texto-secundario: #475569;
-    --acento-principal: #1d4ed8;
-    --acento-secundario: #0369a1;
-    --acento-suave: rgb(29 78 216 / 0.09);
-    --acento-texto: #1e40af;
-    --brillo-hud: rgb(29 78 216 / 0.22);
-    --hud-color: rgb(29 78 216 / 0.75);
-    --reflejo-borde: inset 0 1px 0 rgb(255 255 255 / 0.9);
-    --sombra-panel: 0 1px 0 rgb(29 78 216 / 0.06), 0 12px 26px -18px rgb(30 58 138 / 0.4);
-    --rejilla-lienzo: rgb(29 78 216 / 0.06);
+    --acento-principal: #0284c7;
+    --acento-secundario: #1d4ed8;
+    --acento-suave: rgb(2 132 199 / 0.1);
+    --acento-texto: #0369a1;
+    --brillo-hud: rgb(2 132 199 / 0.24);
+    --hud-color: #0284c7;
+    --reflejo-borde: inset 0 1px 0 rgb(255 255 255 / 0.95);
+    --sombra-panel: 0 1px 0 rgb(2 132 199 / 0.08), 0 14px 28px -18px rgb(15 23 42 / 0.3);
+    --rejilla-lienzo: rgb(2 132 199 / 0.065);
     --rejilla-mascara: linear-gradient(#000, #000);
-    --halo-boveda: rgb(29 78 216 / 0.16);
-    accent-color: #1d4ed8;
+    --halo-boveda: rgb(2 132 199 / 0.18);
+    --barra-pista: rgb(203 213 225 / 0.68);
+    --barra-relleno: linear-gradient(90deg, #1d4ed8 0%, #0284c7 100%);
+    --barra-brillo: none;
+    accent-color: #0284c7;
   }
 
   [data-tema='claro'] ::selection {
@@ -95,24 +121,38 @@
     color-scheme: dark;
     --fondo-app: #000000;
     --superficie-lienzo: #000000;
-    --superficie-panel: #070000;
-    --superficie-elevada: #120202;
-    --superficie-vidrio: rgb(7 0 0 / 0.82);
-    --borde-sutil: rgb(220 38 38 / 0.3);
-    --borde-activo: rgb(239 68 68 / 0.62);
-    --texto-principal: #f87171;
-    --texto-secundario: #ef4444;
+    --superficie-panel: #050000;
+    --superficie-elevada: #110101;
+    --superficie-vidrio: rgb(6 0 0 / 0.88);
+    --gradiente-panel: linear-gradient(
+      158deg,
+      rgb(22 2 2 / 0.88) 0%,
+      rgb(0 0 0 / 0.95) 100%
+    );
+    --gradiente-elevado: linear-gradient(
+      165deg,
+      rgb(30 3 3 / 0.82) 0%,
+      rgb(8 0 0 / 0.94) 100%
+    );
+    --borde-sutil: rgb(153 27 27 / 0.52);
+    --borde-activo: rgb(239 68 68 / 0.72);
+    --borde-luminoso: rgb(239 68 68 / 0.88);
+    --texto-principal: #ef4444;
+    --texto-secundario: #dc2626;
     --acento-principal: #ef4444;
     --acento-secundario: #991b1b;
-    --acento-suave: rgb(220 38 38 / 0.16);
-    --acento-texto: #f87171;
-    --brillo-hud: rgb(220 38 38 / 0.35);
-    --hud-color: rgb(220 38 38 / 0.8);
-    --reflejo-borde: inset 0 1px 0 rgb(220 38 38 / 0.2);
-    --sombra-panel: 0 0 0 1px rgb(69 10 10 / 0.6), 0 0 22px -14px rgb(220 38 38 / 0.45);
+    --acento-suave: rgb(153 27 27 / 0.24);
+    --acento-texto: #ef4444;
+    --brillo-hud: rgb(220 38 38 / 0.42);
+    --hud-color: #ef4444;
+    --reflejo-borde: inset 0 1px 0 rgb(220 38 38 / 0.24);
+    --sombra-panel: 0 0 0 1px rgb(69 10 10 / 0.75), 0 0 22px -10px rgb(220 38 38 / 0.48);
     --rejilla-lienzo: rgb(220 38 38 / 0.06);
     --rejilla-mascara: radial-gradient(ellipse 85% 75% at 50% 45%, transparent 38%, #000 100%);
-    --halo-boveda: rgb(220 38 38 / 0.24);
+    --halo-boveda: rgb(220 38 38 / 0.28);
+    --barra-pista: rgb(69 10 10 / 0.65);
+    --barra-relleno: linear-gradient(90deg, #991b1b 0%, #dc2626 55%, #ef4444 100%);
+    --barra-brillo: 0 0 10px -2px rgb(239 68 68 / 0.55);
     accent-color: #dc2626;
   }
 
@@ -196,10 +236,10 @@
   }
 
   .hud-esquinas::before {
-    --hud-l: 14px;
-    --hud-g: 1.5px;
-    opacity: 0.85;
-    filter: drop-shadow(0 0 3px var(--brillo-hud));
+    --hud-l: 12px;
+    --hud-g: 2px;
+    opacity: 0.88;
+    filter: drop-shadow(0 0 4px var(--brillo-hud));
     background:
       linear-gradient(var(--hud-color), var(--hud-color)) top left / var(--hud-l) var(--hud-g) no-repeat,
       linear-gradient(var(--hud-color), var(--hud-color)) top left / var(--hud-g) var(--hud-l) no-repeat,
@@ -212,12 +252,12 @@
   }
 
   .hud-esquinas::after {
-    opacity: 0.4;
+    opacity: 0.42;
     background:
-      linear-gradient(var(--hud-color), var(--hud-color)) top center / 26px 1px no-repeat,
-      linear-gradient(var(--hud-color), var(--hud-color)) bottom center / 26px 1px no-repeat,
-      linear-gradient(var(--hud-color), var(--hud-color)) left center / 1px 26px no-repeat,
-      linear-gradient(var(--hud-color), var(--hud-color)) right center / 1px 26px no-repeat;
+      linear-gradient(var(--hud-color), var(--hud-color)) top center / 28px 1px no-repeat,
+      linear-gradient(var(--hud-color), var(--hud-color)) bottom center / 28px 1px no-repeat,
+      linear-gradient(var(--hud-color), var(--hud-color)) left center / 1px 28px no-repeat,
+      linear-gradient(var(--hud-color), var(--hud-color)) right center / 1px 28px no-repeat;
   }
 
   /* Estados de precisión: las escuadras se expanden y se intensifican */
@@ -225,42 +265,41 @@
   .hud-esquinas:focus-within::before {
     inset: 4px;
     opacity: 1;
-    filter: drop-shadow(0 0 5px var(--brillo-hud));
+    filter: drop-shadow(0 0 6px var(--brillo-hud));
   }
 
   .hud-esquinas:hover::after,
   .hud-esquinas:focus-within::after {
     inset: 4px;
-    opacity: 0.8;
+    opacity: 0.85;
   }
 
-  /* Oscuro: acento cian orbital con resplandor frío */
+  /* Oscuro: acento cian orbital con resplandor frío y reflejo interior */
   .hud-oscuro {
-    --hud-color: rgb(56 189 248 / 0.6);
-    --brillo-hud: rgb(56 189 248 / 0.4);
+    --hud-color: #38bdf8;
+    --brillo-hud: rgb(56 189 248 / 0.45);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.08),
-      0 0 0 1px rgb(56 189 248 / 0.04),
-      0 0 28px -14px rgb(56 189 248 / 0.4),
-      0 24px 48px -20px rgb(2 8 23 / 0.9);
+      0 0 24px -6px rgb(56 189 248 / 0.22),
+      inset 0 1px 0 rgb(125 211 252 / 0.16),
+      0 24px 48px -20px rgb(2 8 23 / 0.92);
   }
 
-  /* Claro: carta técnica / blueprint con escuadras cobalto de alto contraste */
+  /* Claro: carta técnica / blueprint con escuadras cian aeroespacial de alto contraste */
   .hud-claro {
-    --hud-color: rgb(29 78 216 / 0.75);
-    --brillo-hud: rgb(29 78 216 / 0.22);
+    --hud-color: #0284c7;
+    --brillo-hud: rgb(2 132 199 / 0.24);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.9),
-      0 14px 30px -18px rgb(30 58 138 / 0.45);
+      inset 0 1px 0 rgb(255 255 255 / 0.95),
+      0 14px 30px -18px rgb(15 23 42 / 0.34);
   }
 
-  /* Rojo: líneas carmesí sobre negro, resplandor tenue y controlado (solo espectro rojo) */
+  /* Rojo: escuadras carmesí sobre negro puro, resplandor controlado (solo espectro rojo) */
   .hud-rojo {
-    --hud-color: rgb(220 38 38 / 0.8);
-    --brillo-hud: rgb(220 38 38 / 0.35);
+    --hud-color: #ef4444;
+    --brillo-hud: rgb(220 38 38 / 0.42);
     box-shadow:
-      inset 0 1px 0 rgb(220 38 38 / 0.2),
-      0 0 20px -12px rgb(220 38 38 / 0.45);
+      inset 0 1px 0 rgb(220 38 38 / 0.24),
+      0 0 22px -10px rgb(220 38 38 / 0.48);
   }
 
   /* Rejilla técnica tenue para fondos de instrumentos */
@@ -366,36 +405,46 @@
   }
 
   /* ── Utilidades del sistema visual HUD ───────────────────────────── */
-  /* Panel base del observatorio: cristal translúcido, borde de 1px con reflejo superior y sombra fría.
+  /* Panel base del observatorio: vidrio oscuro translúcido (blur 16px), borde luminoso y reflejo superior.
      Con :focus-within sube de capa para que los desplegables internos nunca queden tapados. */
   .panel-observatorio {
     background-color: var(--superficie-vidrio);
-    -webkit-backdrop-filter: blur(14px) saturate(1.15);
-    backdrop-filter: blur(14px) saturate(1.15);
+    background-image: var(--gradiente-panel);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+    backdrop-filter: blur(16px) saturate(1.2);
     border-color: var(--borde-sutil);
-    box-shadow: var(--reflejo-borde), var(--sombra-panel);
+    box-shadow: var(--sombra-panel), var(--reflejo-borde);
     transition: border-color 180ms ease, background-color 180ms ease, box-shadow 220ms ease;
   }
 
   .panel-observatorio:hover {
-    border-color: color-mix(in srgb, var(--borde-activo) 45%, var(--borde-sutil));
+    border-color: color-mix(in srgb, var(--borde-luminoso) 52%, var(--borde-sutil));
   }
 
   .panel-observatorio:focus-within {
     z-index: 20;
-    border-color: var(--borde-activo);
+    border-color: var(--borde-luminoso);
   }
 
   /* Superficie elevada (tarjetas internas, menús y popovers) */
   .superficie-elevada {
     background-color: var(--superficie-elevada);
+    background-image: var(--gradiente-elevado);
     border-color: var(--borde-sutil);
     box-shadow: var(--reflejo-borde);
     transition: border-color 160ms ease, background-color 160ms ease, box-shadow 200ms ease;
   }
 
   .superficie-elevada:hover {
-    border-color: color-mix(in srgb, var(--borde-activo) 45%, var(--borde-sutil));
+    border-color: color-mix(in srgb, var(--borde-luminoso) 50%, var(--borde-sutil));
+    box-shadow: var(--reflejo-borde), 0 0 16px -8px var(--brillo-hud);
+  }
+
+  /* Etiqueta técnica de telemetría (JetBrains Mono con tracking amplio) */
+  .etiqueta-telemetria {
+    font-family: var(--font-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
   }
 
   /* Borde ultrafino semántico, compatible con los tres temas */
@@ -424,28 +473,104 @@
      contenedor y un filtro en el ancestro rompería su posicionamiento. */
   .boveda-marco {
     background-color: var(--superficie-panel);
-    background-image: radial-gradient(120% 80% at 50% 0%, var(--acento-suave), transparent 60%);
+    background-image: radial-gradient(120% 80% at 50% 0%, var(--acento-suave), transparent 62%);
     border-color: var(--borde-sutil);
     box-shadow: var(--reflejo-borde), var(--sombra-panel), 0 0 56px -18px var(--halo-boveda);
     transition: border-color 180ms ease, box-shadow 220ms ease;
   }
 
   .boveda-marco:focus-within {
-    border-color: var(--borde-activo);
+    border-color: var(--borde-luminoso);
   }
 
   /* Barra de telemetría de cristal esmerilado (cabecera, estado y controles flotantes) */
   .barra-telemetria {
-    background-color: color-mix(in srgb, var(--superficie-panel) 78%, transparent);
+    background-color: color-mix(in srgb, var(--superficie-panel) 80%, transparent);
     border-color: var(--borde-sutil);
     box-shadow: var(--reflejo-borde);
-    -webkit-backdrop-filter: blur(10px) saturate(1.2);
-    backdrop-filter: blur(10px) saturate(1.2);
+    -webkit-backdrop-filter: blur(12px) saturate(1.2);
+    backdrop-filter: blur(12px) saturate(1.2);
   }
 
-  /* Variante realzada para chips y avisos sobre el lienzo: borde activo del tema */
+  /* Variante realzada para chips y avisos sobre el lienzo: borde luminoso del tema */
   .barra-telemetria-realzada {
-    border-color: var(--borde-activo);
+    border-color: var(--borde-luminoso);
+    box-shadow: var(--reflejo-borde), 0 0 18px -8px var(--brillo-hud);
+  }
+
+  /* Medidores y barras de progreso de telemetría segmentadas/luminosas */
+  .barra-telemetria[role='progressbar'],
+  .barra-telemetria-pista {
+    position: relative;
+    overflow: hidden;
+    border-radius: 9999px;
+    background-color: var(--barra-pista);
+    background-image: repeating-linear-gradient(
+      90deg,
+      transparent 0 10px,
+      color-mix(in srgb, var(--fondo-app) 48%, transparent) 10px 12px
+    );
+    border: 1px solid var(--borde-sutil);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .barra-telemetria-relleno {
+    position: relative;
+    height: 100%;
+    border-radius: 9999px;
+    background-image: var(--barra-relleno);
+    box-shadow: var(--barra-brillo);
+    transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Cortes de segmentación HUD sobre el relleno para lectura rápida tipo instrumento */
+  .barra-telemetria-relleno::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(
+      90deg,
+      transparent 0 10px,
+      color-mix(in srgb, var(--fondo-app) 38%, transparent) 10px 12px
+    );
+  }
+
+  /* Variantes semánticas para medidores de telemetría (selladas a rojo puro en Filtro Rojo) */
+  [data-tema='oscuro'] .barra-telemetria-relleno-optimo {
+    background-image: linear-gradient(90deg, #059669 0%, #34d399 100%);
+    box-shadow: 0 0 10px -1px rgb(52 211 153 / 0.5);
+  }
+
+  [data-tema='oscuro'] .barra-telemetria-relleno-alerta {
+    background-image: linear-gradient(90deg, #d97706 0%, #fbbf24 100%);
+    box-shadow: 0 0 10px -1px rgb(251 191 36 / 0.45);
+  }
+
+  [data-tema='oscuro'] .barra-telemetria-relleno-critico {
+    background-image: linear-gradient(90deg, #e11d48 0%, #fb7185 100%);
+    box-shadow: 0 0 10px -1px rgb(251 113 133 / 0.5);
+  }
+
+  [data-tema='claro'] .barra-telemetria-relleno-optimo {
+    background-image: linear-gradient(90deg, #047857 0%, #059669 100%);
+  }
+
+  [data-tema='claro'] .barra-telemetria-relleno-alerta {
+    background-image: linear-gradient(90deg, #b45309 0%, #d97706 100%);
+  }
+
+  [data-tema='claro'] .barra-telemetria-relleno-critico {
+    background-image: linear-gradient(90deg, #be123c 0%, #e11d48 100%);
+  }
+
+  [data-tema='rojo'] .barra-telemetria-relleno-optimo,
+  [data-tema='rojo'] .barra-telemetria-relleno-alerta,
+  [data-tema='rojo'] .barra-telemetria-relleno-critico {
+    background-image: var(--barra-relleno);
+    box-shadow: var(--barra-brillo);
   }
 
   /* Barra de mando superior con hilo luminoso inferior */
@@ -582,6 +707,7 @@
   .panel-observatorio,
   .superficie-elevada,
   .boveda-marco,
+  .barra-telemetria-relleno,
   .capsula-telemetria,
   .boton-hud,
   .rango-hud::-webkit-slider-thumb,

@@ -18,34 +18,41 @@ interface WeatherPanelProps {
 }
 
 const ESTILOS_VEREDICTO_OSCURO: Record<CondicionesMeteo['veredicto'], string> = {
-  Excelente: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400',
-  Aceptable: 'border-amber-500/40 bg-amber-500/15 text-amber-400',
-  Desfavorable: 'border-rose-500/40 bg-rose-500/15 text-rose-400',
+  Excelente:
+    'border-emerald-400/55 bg-emerald-500/15 text-emerald-300 shadow-[0_0_14px_-4px_rgb(52_211_153/0.55)]',
+  Aceptable:
+    'border-amber-400/55 bg-amber-500/15 text-amber-300 shadow-[0_0_14px_-4px_rgb(251_191_36/0.45)]',
+  Desfavorable:
+    'border-rose-400/55 bg-rose-500/15 text-rose-300 shadow-[0_0_14px_-4px_rgb(251_113_133/0.45)]',
 };
 
 const ESTILOS_VEREDICTO_CLARO: Record<CondicionesMeteo['veredicto'], string> = {
-  Excelente: 'border-emerald-700/40 bg-emerald-50 text-emerald-800',
-  Aceptable: 'border-amber-700/40 bg-amber-50 text-amber-800',
-  Desfavorable: 'border-rose-700/40 bg-rose-50 text-rose-800',
+  Excelente: 'border-emerald-700/50 bg-emerald-50 text-emerald-800',
+  Aceptable: 'border-amber-700/50 bg-amber-50 text-amber-800',
+  Desfavorable: 'border-rose-700/50 bg-rose-50 text-rose-800',
 };
 
 const ESTILOS_CALIDAD_OSCURO: Record<CalidadCieloCalculada['veredicto'], string> = {
-  Excelente: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400',
-  Bueno: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
-  Regular: 'border-amber-500/40 bg-amber-500/15 text-amber-400',
-  Malo: 'border-rose-500/40 bg-rose-500/15 text-rose-400',
+  Excelente:
+    'border-emerald-400/55 bg-emerald-500/15 text-emerald-300 shadow-[0_0_14px_-4px_rgb(52_211_153/0.55)]',
+  Bueno:
+    'border-sky-400/55 bg-sky-500/15 text-sky-300 shadow-[0_0_14px_-4px_rgb(56_189_248/0.55)]',
+  Regular:
+    'border-amber-400/55 bg-amber-500/15 text-amber-300 shadow-[0_0_14px_-4px_rgb(251_191_36/0.45)]',
+  Malo: 'border-rose-400/55 bg-rose-500/15 text-rose-300 shadow-[0_0_14px_-4px_rgb(251_113_133/0.45)]',
 };
 
 const ESTILOS_CALIDAD_CLARO: Record<CalidadCieloCalculada['veredicto'], string> = {
-  Excelente: 'border-emerald-700/40 bg-emerald-50 text-emerald-800',
-  Bueno: 'border-sky-700/40 bg-sky-50 text-sky-800',
-  Regular: 'border-amber-700/40 bg-amber-50 text-amber-800',
-  Malo: 'border-rose-700/40 bg-rose-50 text-rose-800',
+  Excelente: 'border-emerald-700/50 bg-emerald-50 text-emerald-800',
+  Bueno: 'border-sky-700/50 bg-sky-50 text-sky-800',
+  Regular: 'border-amber-700/50 bg-amber-50 text-amber-800',
+  Malo: 'border-rose-700/50 bg-rose-50 text-rose-800',
 };
 
 const ESTILOS_CALIDAD_ROJO: Record<CalidadCieloCalculada['veredicto'], string> = {
-  Excelente: 'border-red-600 bg-red-950/60 text-red-400',
-  Bueno: 'border-red-700 bg-red-950/45 text-red-500',
+  Excelente:
+    'border-red-500 bg-red-950/75 text-red-400 shadow-[0_0_12px_-4px_rgb(239_68_68/0.6)]',
+  Bueno: 'border-red-600 bg-red-950/55 text-red-400 shadow-[0_0_10px_-5px_rgb(220_38_38/0.5)]',
   Regular: 'border-red-800 bg-black text-red-500',
   Malo: 'border-red-900 bg-black text-red-600',
 };
@@ -69,9 +76,18 @@ const COLORES_BARRA_ROJO: Record<CondicionesMeteo['veredicto'], string> = {
 };
 
 function obtenerEstiloVeredicto(tema: TemaVisual, veredicto: CondicionesMeteo['veredicto']): string {
-  if (tema === 'rojo') return 'border-red-600 bg-red-950/50 text-red-500';
+  if (tema === 'rojo') {
+    return 'border-red-500 bg-red-950/65 text-red-400 shadow-[0_0_12px_-4px_rgb(239_68_68/0.55)]';
+  }
   if (tema === 'claro') return ESTILOS_VEREDICTO_CLARO[veredicto];
   return ESTILOS_VEREDICTO_OSCURO[veredicto];
+}
+
+/** Devuelve la variante semántica del relleno HUD según umbral ascendente de impacto negativo. */
+function obtenerClaseRellenoUmbral(valor: number, umbralAlerta: number, umbralCritico: number): string {
+  if (valor >= umbralCritico) return 'barra-telemetria-relleno-critico';
+  if (valor >= umbralAlerta) return 'barra-telemetria-relleno-alerta';
+  return 'barra-telemetria-relleno-optimo';
 }
 
 function obtenerEstiloCalidad(
@@ -102,19 +118,18 @@ export function WeatherPanel({
   calidadCielo,
   bortle,
 }: Readonly<WeatherPanelProps>) {
-  const colorBarra =
-    tema === 'rojo' ? 'bg-red-600' : tema === 'claro' ? 'bg-sky-600' : 'bg-sky-400';
+  const porcentajeViento = meteo ? Math.min(100, Math.max(0, Math.round((meteo.vientoKmh / 60) * 100))) : 0;
 
   return (
     <section className={`p-4 rounded-2xl border space-y-3 ${claseTarjeta}`}>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold text-sm uppercase tracking-wider opacity-75 flex items-center gap-2">
-          <Cloud className="w-4 h-4" aria-hidden="true" /> Condiciones del Cielo
+        <h2 className="etiqueta-telemetria font-semibold text-xs text-[var(--texto-secundario)] flex items-center gap-2">
+          <Cloud className="w-4 h-4 text-[var(--acento-texto)]" aria-hidden="true" /> Condiciones del Cielo
         </h2>
 
         {calidadCielo ? (
           <span
-            className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${obtenerEstiloCalidad(
+            className={`font-mono text-xs font-semibold px-2.5 py-0.5 rounded-full border ${obtenerEstiloCalidad(
               tema,
               calidadCielo.veredicto
             )}`}
@@ -124,7 +139,7 @@ export function WeatherPanel({
         ) : (
           meteo && (
             <span
-              className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${obtenerEstiloVeredicto(
+              className={`font-mono text-xs font-semibold px-2.5 py-0.5 rounded-full border ${obtenerEstiloVeredicto(
                 tema,
                 meteo.veredicto
               )}`}
@@ -136,12 +151,12 @@ export function WeatherPanel({
       </div>
 
       {calidadCielo && (
-        <div className="p-2.5 rounded-xl border border-current/15 bg-current/5 space-y-1.5 text-xs">
-          <p className="flex items-start gap-1.5 leading-snug opacity-90">
-            <Eye className="w-3.5 h-3.5 mt-0.5 shrink-0 opacity-75" aria-hidden="true" />
+        <div className="p-2.5 rounded-xl border border-[var(--borde-sutil)] bg-[var(--acento-suave)]/40 space-y-1.5 text-xs">
+          <p className="flex items-start gap-1.5 leading-snug text-[var(--texto-principal)]">
+            <Eye className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
             <span>{calidadCielo.motivoPrincipal}</span>
           </p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] opacity-80">
+          <div className="dato-tabular flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[var(--texto-secundario)]">
             <span>NELM: {calidadCielo.magnitudLimiteVisible.toFixed(1)} mag</span>
             {bortle !== undefined && <span>Bortle {bortle}</span>}
             <span>
@@ -162,48 +177,131 @@ export function WeatherPanel({
 
       {!cargando && meteo && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono opacity-75">
-            <span>Pronóstico: {meteo.horaPronostico}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[var(--texto-secundario)]">
+            <span className="dato-tabular">Pronóstico: {meteo.horaPronostico}</span>
             {meteo.esCache && (
-              <span className="px-2 py-0.5 rounded-full border border-current/25">
+              <span className="px-2 py-0.5 rounded-full border border-[var(--borde-activo)] text-[var(--acento-texto)]">
                 Desde caché
               </span>
             )}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono text-xs pt-1">
-            <div className="p-2 rounded-xl border border-current/15 bg-current/5 transition-colors hover:border-current/30">
-              <Cloud className="w-3.5 h-3.5 mx-auto mb-1 opacity-75" aria-hidden="true" />
-              <div className="font-bold text-sm">{meteo.nubesTotal}%</div>
-              <div className="text-[10px] opacity-65">Nubes</div>
+          {/* Medidores HUD principales: nubosidad total, viento, humedad y temperatura */}
+          <div className="grid grid-cols-2 gap-2 font-mono text-xs pt-0.5">
+            <div className="p-2.5 rounded-xl border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/55 space-y-1.5 transition-colors hover:border-[var(--borde-activo)]">
+              <div className="flex items-center justify-between gap-1">
+                <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] text-[var(--texto-secundario)]">
+                  <Cloud className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
+                  Nubes
+                </span>
+                <span className="dato-tabular font-bold text-sm text-[var(--texto-principal)]">
+                  {meteo.nubesTotal}%
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Nubosidad total"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={meteo.nubesTotal}
+                className="barra-telemetria w-full h-2"
+              >
+                <div
+                  className={`barra-telemetria-relleno ${obtenerClaseRellenoUmbral(
+                    meteo.nubesTotal,
+                    30,
+                    65
+                  )}`}
+                  style={{ width: `${Math.min(100, Math.max(0, meteo.nubesTotal))}%` }}
+                />
+              </div>
             </div>
-            <div className="p-2 rounded-xl border border-current/15 bg-current/5 transition-colors hover:border-current/30">
-              <Wind className="w-3.5 h-3.5 mx-auto mb-1 opacity-75" aria-hidden="true" />
-              <div className="font-bold text-sm">{meteo.vientoKmh}</div>
-              <div className="text-[10px] opacity-65">km/h</div>
+
+            <div className="p-2.5 rounded-xl border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/55 space-y-1.5 transition-colors hover:border-[var(--borde-activo)]">
+              <div className="flex items-center justify-between gap-1">
+                <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] text-[var(--texto-secundario)]">
+                  <Droplets className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
+                  Humedad
+                </span>
+                <span className="dato-tabular font-bold text-sm text-[var(--texto-principal)]">
+                  {meteo.humedad}%
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Humedad relativa"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={meteo.humedad}
+                className="barra-telemetria w-full h-2"
+              >
+                <div
+                  className={`barra-telemetria-relleno ${obtenerClaseRellenoUmbral(
+                    meteo.humedad,
+                    70,
+                    85
+                  )}`}
+                  style={{ width: `${Math.min(100, Math.max(0, meteo.humedad))}%` }}
+                />
+              </div>
             </div>
-            <div className="p-2 rounded-xl border border-current/15 bg-current/5 transition-colors hover:border-current/30">
-              <Droplets className="w-3.5 h-3.5 mx-auto mb-1 opacity-75" aria-hidden="true" />
-              <div className="font-bold text-sm">{meteo.humedad}%</div>
-              <div className="text-[10px] opacity-65">Humedad</div>
+
+            <div className="p-2.5 rounded-xl border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/55 space-y-1.5 transition-colors hover:border-[var(--borde-activo)]">
+              <div className="flex items-center justify-between gap-1">
+                <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] text-[var(--texto-secundario)]">
+                  <Wind className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
+                  Viento
+                </span>
+                <span className="dato-tabular font-bold text-sm text-[var(--texto-principal)]">
+                  {meteo.vientoKmh} <span className="text-[10px] font-normal opacity-75">km/h</span>
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Velocidad del viento"
+                aria-valuemin={0}
+                aria-valuemax={60}
+                aria-valuenow={Math.min(60, Math.max(0, meteo.vientoKmh))}
+                className="barra-telemetria w-full h-2"
+              >
+                <div
+                  className={`barra-telemetria-relleno ${obtenerClaseRellenoUmbral(
+                    meteo.vientoKmh,
+                    20,
+                    35
+                  )}`}
+                  style={{ width: `${porcentajeViento}%` }}
+                />
+              </div>
             </div>
-            <div className="p-2 rounded-xl border border-current/15 bg-current/5 transition-colors hover:border-current/30">
-              <Thermometer className="w-3.5 h-3.5 mx-auto mb-1 opacity-75" aria-hidden="true" />
-              <div className="font-bold text-sm">{meteo.temperatura}°</div>
-              <div className="text-[10px] opacity-65">Temp.</div>
+
+            <div className="p-2.5 rounded-xl border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/55 flex flex-col justify-between transition-colors hover:border-[var(--borde-activo)]">
+              <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] text-[var(--texto-secundario)]">
+                <Thermometer className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
+                Temp.
+              </span>
+              <div className="flex items-baseline justify-between gap-1 mt-1">
+                <span className="dato-tabular font-bold text-base leading-none text-[var(--texto-principal)]">
+                  {meteo.temperatura}°C
+                </span>
+                <span className="text-[10px] text-[var(--texto-secundario)]">Aire</span>
+              </div>
             </div>
           </div>
 
-          <div className="space-y-1.5 text-xs font-mono pt-1">
+          {/* Capas nubosas por altitud con barras segmentadas de telemetría */}
+          <div className="space-y-2 text-xs font-mono pt-1">
             {[
               { etiqueta: 'Nubes bajas (< 3 km)', valor: meteo.nubesBajas },
               { etiqueta: 'Nubes medias (3-8 km)', valor: meteo.nubesMedias },
               { etiqueta: 'Nubes altas (> 8 km)', valor: meteo.nubesAltas },
             ].map((capa) => (
               <div key={capa.etiqueta} className="space-y-1">
-                <div className="flex justify-between opacity-80">
-                  <span>{capa.etiqueta}</span>
-                  <span>{capa.valor}%</span>
+                <div className="flex justify-between items-baseline text-[11px]">
+                  <span className="text-[var(--texto-secundario)]">{capa.etiqueta}</span>
+                  <span className="dato-tabular font-semibold text-[var(--texto-principal)]">
+                    {capa.valor}%
+                  </span>
                 </div>
                 <div
                   role="progressbar"
@@ -211,11 +309,15 @@ export function WeatherPanel({
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={capa.valor}
-                  className="w-full h-1.5 rounded-full bg-current/15 overflow-hidden"
+                  className="barra-telemetria w-full h-2"
                 >
                   <div
-                    className={`h-full rounded-full transition-all motion-reduce:transition-none ${colorBarra}`}
-                    style={{ width: `${capa.valor}%` }}
+                    className={`barra-telemetria-relleno ${obtenerClaseRellenoUmbral(
+                      capa.valor,
+                      35,
+                      70
+                    )}`}
+                    style={{ width: `${Math.min(100, Math.max(0, capa.valor))}%` }}
                   />
                 </div>
               </div>

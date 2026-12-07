@@ -24,16 +24,34 @@ function obtenerEstadoVisibilidadCuerpo(cuerpo: CuerpoCeleste): {
 }
 
 function obtenerClaseTarjetaSeleccionada(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'border-red-500 ring-1 ring-red-500/50';
-  if (tema === 'claro') return 'border-sky-600 ring-1 ring-sky-600/30';
-  return 'border-sky-400/80 ring-1 ring-sky-400/40';
+  if (tema === 'rojo') {
+    return 'border-red-500 ring-1 ring-red-500/60 shadow-[0_0_20px_-6px_rgb(239_68_68/0.6)]';
+  }
+  if (tema === 'claro') {
+    return 'border-sky-600 ring-1 ring-sky-600/40 shadow-[0_0_16px_-6px_rgb(2_132_199/0.35)]';
+  }
+  return 'border-sky-400/85 ring-1 ring-sky-400/50 shadow-[0_0_22px_-6px_rgb(56_189_248/0.6)]';
 }
 
 function obtenerClaseBotonObjetivoPlaneta(tema: TemaVisual, activo: boolean): string {
-  if (!activo) return 'border-current/25 hover:bg-current/10';
-  if (tema === 'rojo') return 'border-red-500 bg-red-950/80 text-red-300';
-  if (tema === 'claro') return 'border-sky-600 bg-sky-600 text-slate-50 hover:bg-sky-700';
-  return 'border-cyan-400/70 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30';
+  if (!activo) return 'boton-hud text-[var(--texto-principal)]';
+  if (tema === 'rojo') {
+    return 'border-red-500 bg-red-950/85 text-red-400 shadow-[0_0_12px_-4px_rgb(239_68_68/0.55)]';
+  }
+  if (tema === 'claro') return 'border-sky-700 bg-sky-700 text-slate-50 hover:bg-sky-800';
+  return 'border-sky-400/75 bg-sky-500/20 text-sky-200 hover:bg-sky-500/30 shadow-[0_0_12px_-4px_rgb(56_189_248/0.55)]';
+}
+
+function calcularPorcentajeElevacion(altitud: number): number {
+  if (!Number.isFinite(altitud) || altitud <= 0) return 0;
+  return Math.min(100, Math.max(0, Math.round((altitud / 90) * 100)));
+}
+
+function obtenerClaseRellenoElevacion(altitud: number): string {
+  if (altitud >= 30) return 'barra-telemetria-relleno-optimo';
+  if (altitud > 10) return '';
+  if (altitud > 0) return 'barra-telemetria-relleno-alerta';
+  return '';
 }
 
 function construirObjetivoPlaneta(cuerpo: CuerpoCeleste): EntradaObjetivoSesion | null {
@@ -81,16 +99,16 @@ export function PanelSistemaSolar({
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2 px-1">
-        <h2 className="font-semibold text-sm uppercase tracking-wider opacity-75">
+        <h2 className="etiqueta-telemetria font-semibold text-xs text-[var(--texto-secundario)]">
           Sistema Solar y Luna
         </h2>
         <button
           type="button"
           onClick={abrirBrujula}
           aria-haspopup="dialog"
-          className="inline-flex items-center gap-1.5 px-3 min-h-11 sm:min-h-10 rounded-lg border border-current/25 hover:bg-current/10 text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+          className="boton-hud inline-flex items-center gap-1.5 px-3 min-h-11 sm:min-h-10 rounded-lg text-xs font-medium text-[var(--texto-principal)] cursor-pointer motion-reduce:transition-none"
         >
-          <Compass className="w-3.5 h-3.5 brujula-icono-animada" aria-hidden="true" />
+          <Compass className="w-3.5 h-3.5 brujula-icono-animada text-[var(--acento-texto)]" aria-hidden="true" />
           Apuntar con la brújula
         </button>
       </div>
@@ -109,6 +127,9 @@ export function PanelSistemaSolar({
         const objetivoPlaneta = construirObjetivoPlaneta(obj);
         const estaEnPlanificador =
           objetivoPlaneta !== null && idsEnSesion.has(objetivoPlaneta.id);
+        const porcentajeElevacion = calcularPorcentajeElevacion(obj.altitud);
+        const claseRellenoElevacion = obtenerClaseRellenoElevacion(obj.altitud);
+        const altitudAcotada = Math.max(0, Math.min(90, Math.round(obj.altitud)));
 
         return (
           <div
@@ -136,7 +157,7 @@ export function PanelSistemaSolar({
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="font-bold flex items-center gap-2">
+                    <span className="font-bold flex items-center gap-2 text-[var(--texto-principal)]">
                       <span
                         className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
                         style={{
@@ -145,14 +166,20 @@ export function PanelSistemaSolar({
                       />
                       {obj.nombre}
                     </span>
-                    <span className="text-xs px-2 py-0.5 rounded-full border border-current/25 shrink-0">
+                    <span
+                      className={`font-mono text-[10px] px-2 py-0.5 rounded-full border shrink-0 ${
+                        obj.altitud > 5
+                          ? 'border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)]'
+                          : 'border-[var(--borde-sutil)] text-[var(--texto-secundario)]'
+                      }`}
+                    >
                       {visibilidad.etiqueta}
                     </span>
                   </div>
 
-                  <div className="text-xs flex flex-wrap items-center justify-between gap-2 opacity-85 font-mono">
-                    <span className="flex items-center gap-1">
-                      <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+                  <div className="dato-tabular text-xs flex flex-wrap items-center justify-between gap-2 text-[var(--texto-secundario)] font-mono">
+                    <span className="flex items-center gap-1 text-[var(--texto-principal)]">
+                      <Compass className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
                       {obj.direccion} ({obj.acimut}°)
                     </span>
                     <span>Alt: {obj.altitud}°</span>
@@ -162,6 +189,29 @@ export function PanelSistemaSolar({
                         {obj.faseLunar} ({obj.iluminacion}%)
                       </span>
                     )}
+                  </div>
+
+                  {/* Barra visual HUD de elevación sobre el horizonte (0° a 90°) */}
+                  <div className="mt-2 space-y-1">
+                    <div className="flex items-center justify-between font-mono text-[10px] text-[var(--texto-secundario)]">
+                      <span className="etiqueta-telemetria text-[9px]">Elevación 0°–90°</span>
+                      <span className="dato-tabular text-[var(--texto-principal)]">
+                        {obj.altitud > 0 ? `${obj.altitud}°` : 'Bajo horizonte'}
+                      </span>
+                    </div>
+                    <div
+                      role="progressbar"
+                      aria-label={`Elevación de ${obj.nombre} sobre el horizonte`}
+                      aria-valuemin={0}
+                      aria-valuemax={90}
+                      aria-valuenow={altitudAcotada}
+                      className="barra-telemetria w-full h-1.5"
+                    >
+                      <div
+                        className={`barra-telemetria-relleno ${claseRellenoElevacion}`}
+                        style={{ width: `${porcentajeElevacion}%` }}
+                      />
+                    </div>
                   </div>
 
                   {obj.tipo === 'luna' && lunarData && (

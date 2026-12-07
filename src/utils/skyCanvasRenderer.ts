@@ -287,13 +287,20 @@ export function dibujarMarcadorObservador(
 /** Color RGB (formato `r, g, b`) del halo atmosférico por tema: cian orbital, cobalto técnico o carmesí. */
 function obtenerRgbHaloAtmosferico(tema: TemaVisual): string {
   if (tema === 'rojo') return '220, 38, 38';
-  if (tema === 'claro') return '29, 78, 216';
+  if (tema === 'claro') return '2, 132, 199';
   return '56, 189, 248';
 }
 
+/** Color de sombra/resplandor seguro por tema (estrictamente rojo en Filtro Rojo). */
+function obtenerColorResplandorHorizonte(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'rgba(239, 68, 68, 0.52)';
+  if (tema === 'claro') return 'rgba(2, 132, 199, 0.32)';
+  return 'rgba(56, 189, 248, 0.58)';
+}
+
 /**
- * Halo atmosférico exterior alrededor del disco del horizonte (vista 2D).
- * Gradiente radial sutil que se desvanece fuera del limbo; en Filtro Rojo usa solo carmesí.
+ * Halo atmosférico bioluminiscente exterior alrededor del disco del horizonte (vista 2D).
+ * En tema oscuro combina cian eléctrico e índigo orbital; en Filtro Rojo emplea solo carmesí.
  */
 export function dibujarHaloAtmosferico(
   ctx: CanvasRenderingContext2D,
@@ -304,14 +311,94 @@ export function dibujarHaloAtmosferico(
 ): void {
   if (!(radio > 0)) return;
   const rgb = obtenerRgbHaloAtmosferico(tema);
-  const intensidad = tema === 'claro' ? 0.2 : 0.3;
-  const halo = ctx.createRadialGradient(cx, cy, radio * 0.96, cx, cy, radio * 1.1);
+  const intensidad = tema === 'claro' ? 0.22 : tema === 'rojo' ? 0.34 : 0.38;
+  const halo = ctx.createRadialGradient(cx, cy, radio * 0.94, cx, cy, radio * 1.13);
   halo.addColorStop(0, `rgba(${rgb}, ${intensidad})`);
+  if (tema === 'oscuro') {
+    halo.addColorStop(0.55, 'rgba(99, 102, 241, 0.16)');
+  } else if (tema === 'rojo') {
+    halo.addColorStop(0.55, 'rgba(153, 27, 27, 0.16)');
+  } else {
+    halo.addColorStop(0.55, 'rgba(29, 78, 216, 0.08)');
+  }
   halo.addColorStop(1, `rgba(${rgb}, 0)`);
   ctx.beginPath();
-  ctx.arc(cx, cy, radio * 1.1, 0, Math.PI * 2);
+  ctx.arc(cx, cy, radio * 1.13, 0, Math.PI * 2);
   ctx.fillStyle = halo;
   ctx.fill();
+}
+
+/**
+ * Dibuja el doble anillo azimutal graduado alrededor del horizonte 2D:
+ * aro exterior calibrado y marcas radiales cada 15° (finas) y 45°/90° (destacadas).
+ */
+function dibujarAnilloAzimutal2D(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radio: number,
+  paleta: CelestialThemePalette,
+  tema: TemaVisual,
+  factorTrazo: number
+): void {
+  const separacionAro = 4.5 * factorTrazo;
+  const radioExterior = radio + separacionAro;
+  const colorAroExterior =
+    tema === 'rojo'
+      ? 'rgba(220, 38, 38, 0.48)'
+      : tema === 'claro'
+        ? 'rgba(2, 132, 199, 0.42)'
+        : 'rgba(56, 189, 248, 0.38)';
+  const colorMarcaFina =
+    tema === 'rojo'
+      ? 'rgba(220, 38, 38, 0.5)'
+      : tema === 'claro'
+        ? 'rgba(2, 132, 199, 0.52)'
+        : 'rgba(125, 211, 252, 0.45)';
+  const colorMarcaDestacada =
+    tema === 'rojo' ? '#ef4444' : tema === 'claro' ? '#0c4a6e' : paleta.horizonLine;
+
+  ctx.save();
+
+  // Segundo anillo concéntrico exterior de instrumento óptico
+  ctx.beginPath();
+  ctx.arc(cx, cy, radioExterior, 0, Math.PI * 2);
+  ctx.lineWidth = 1 * factorTrazo;
+  ctx.strokeStyle = colorAroExterior;
+  ctx.stroke();
+
+  // Marcas finas cada 15° (excluyendo múltiplos de 45°)
+  ctx.beginPath();
+  for (let az = 0; az < 360; az += 15) {
+    if (az % 45 === 0) continue;
+    const rad = (az * Math.PI) / 180;
+    const sinA = Math.sin(rad);
+    const cosA = Math.cos(rad);
+    const rFin = radioExterior + 2.6 * factorTrazo;
+    ctx.moveTo(cx - radio * sinA, cy - radio * cosA);
+    ctx.lineTo(cx - rFin * sinA, cy - rFin * cosA);
+  }
+  ctx.lineWidth = 0.9 * factorTrazo;
+  ctx.strokeStyle = colorMarcaFina;
+  ctx.stroke();
+
+  // Marcas destacadas cada 45° y 90°
+  ctx.beginPath();
+  for (let az = 0; az < 360; az += 45) {
+    const rad = (az * Math.PI) / 180;
+    const sinA = Math.sin(rad);
+    const cosA = Math.cos(rad);
+    const esPrincipal = az % 90 === 0;
+    const rInicio = radio - (esPrincipal ? 2.5 : 1.2) * factorTrazo;
+    const rFin = radioExterior + (esPrincipal ? 5.2 : 3.6) * factorTrazo;
+    ctx.moveTo(cx - rInicio * sinA, cy - rInicio * cosA);
+    ctx.lineTo(cx - rFin * sinA, cy - rFin * cosA);
+  }
+  ctx.lineWidth = 1.5 * factorTrazo;
+  ctx.strokeStyle = colorMarcaDestacada;
+  ctx.stroke();
+
+  ctx.restore();
 }
 
 export function dibujarBaseMapa2D(
@@ -335,31 +422,47 @@ export function dibujarBaseMapa2D(
 
   const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, radio);
   if (tema === 'claro') {
-    grad.addColorStop(0, '#eff6ff');
-    grad.addColorStop(1, paleta.domeSurface);
+    grad.addColorStop(0, '#f4f9ff');
+    grad.addColorStop(0.75, paleta.domeSurface);
+    grad.addColorStop(1, '#cbe1fb');
   } else if (tema === 'rojo') {
     grad.addColorStop(0, paleta.domeSurface);
-    grad.addColorStop(1, '#050000');
+    grad.addColorStop(0.76, '#090000');
+    grad.addColorStop(1, '#1c0202');
   } else {
-    grad.addColorStop(0, paleta.domeSurface);
-    grad.addColorStop(1, paleta.background);
+    grad.addColorStop(0, '#102247');
+    grad.addColorStop(0.72, '#070f21');
+    grad.addColorStop(0.95, '#0b1e3b');
+    grad.addColorStop(1, '#123052');
   }
 
   ctx.beginPath();
   ctx.arc(cx, cy, radio, 0, Math.PI * 2);
   ctx.fillStyle = grad;
   ctx.fill();
-  ctx.lineWidth = (incluirBajoHorizonte ? 1.2 : 2) * factorTrazo;
+
+  // Aro principal del horizonte con resplandor atmosférico controlado (elemento singular)
+  ctx.save();
+  ctx.shadowColor = obtenerColorResplandorHorizonte(tema);
+  ctx.shadowBlur = tema === 'claro' ? 6 : 12;
+  ctx.lineWidth = (incluirBajoHorizonte ? 1.35 : 2) * factorTrazo;
   ctx.strokeStyle = incluirBajoHorizonte ? paleta.gridPrimary : paleta.horizonLine;
   ctx.stroke();
+  ctx.restore();
+
+  dibujarAnilloAzimutal2D(ctx, cx, cy, radio, paleta, tema, factorTrazo);
 
   if (incluirBajoHorizonte) {
     // Línea sólida del horizonte real (altitud = 0°) a mitad de radio en vista de esfera completa
+    ctx.save();
+    ctx.shadowColor = obtenerColorResplandorHorizonte(tema);
+    ctx.shadowBlur = tema === 'claro' ? 4 : 9;
     ctx.beginPath();
     ctx.arc(cx, cy, radio * 0.5, 0, Math.PI * 2);
     ctx.lineWidth = 2 * factorTrazo;
     ctx.strokeStyle = paleta.horizonLine;
     ctx.stroke();
+    ctx.restore();
   }
 
   ctx.strokeStyle = paleta.gridPrimary;
@@ -434,17 +537,22 @@ export function dibujarBaseMapa3D(
   const cenit = proyectarCoordenadasHorizontalesBase(45, azimutCamaraDeg, parametros);
   const gradCupula = ctx.createRadialGradient(cenit.x, cenit.y, 12, cx, cy, radioAtmosfera);
   if (tema === 'claro') {
-    gradCupula.addColorStop(0, '#eff6ff');
-    gradCupula.addColorStop(0.65, paleta.domeSurface);
+    gradCupula.addColorStop(0, '#f4f9ff');
+    gradCupula.addColorStop(0.62, paleta.domeSurface);
     gradCupula.addColorStop(1, paleta.background);
-  } else {
+  } else if (tema === 'rojo') {
     gradCupula.addColorStop(0, paleta.domeSurface);
+    gradCupula.addColorStop(0.65, '#0a0000');
+    gradCupula.addColorStop(1, '#000000');
+  } else {
+    gradCupula.addColorStop(0, '#12264d');
+    gradCupula.addColorStop(0.55, '#09142b');
     gradCupula.addColorStop(1, paleta.background);
   }
   ctx.fillStyle = gradCupula;
   ctx.fillRect(0, 0, ancho, alto);
 
-  // Plano del horizonte (alt = 0°)
+  // Plano del horizonte (alt = 0°) con doble anillo graduado y resplandor controlado
   ctx.beginPath();
   const pasos = 72;
   for (let i = 0; i <= pasos; i++) {
@@ -461,12 +569,79 @@ export function dibujarBaseMapa3D(
     ctx.fill();
     ctx.restore();
   } else {
-    ctx.fillStyle = tema === 'rojo' ? 'rgba(30, 0, 0, 0.5)' : 'rgba(15, 23, 42, 0.55)';
+    ctx.fillStyle = tema === 'rojo' ? 'rgba(26, 0, 0, 0.58)' : 'rgba(11, 20, 40, 0.62)';
     ctx.fill();
   }
-  ctx.lineWidth = (tema === 'claro' ? 2 : 1.8) * factorTrazo;
+
+  ctx.save();
+  ctx.shadowColor = obtenerColorResplandorHorizonte(tema);
+  ctx.shadowBlur = tema === 'claro' ? 5 : 11;
+  ctx.lineWidth = (tema === 'claro' ? 2 : 1.9) * factorTrazo;
   ctx.strokeStyle = paleta.horizonLine;
   ctx.stroke();
+  ctx.restore();
+
+  // Segundo anillo exterior calibrado en el plano del horizonte 3D
+  const parametrosAroExterior: ParametrosProyeccionBoveda = {
+    ...parametros,
+    factorRadio: 1.038,
+  };
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i <= pasos; i++) {
+    const az = (i / pasos) * 360;
+    const p = proyectarCoordenadasHorizontalesBase(0, az, parametrosAroExterior);
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  }
+  ctx.closePath();
+  ctx.lineWidth = 1 * factorTrazo;
+  ctx.strokeStyle =
+    tema === 'rojo'
+      ? 'rgba(220, 38, 38, 0.48)'
+      : tema === 'claro'
+        ? 'rgba(2, 132, 199, 0.42)'
+        : 'rgba(56, 189, 248, 0.36)';
+  ctx.stroke();
+
+  // Marcas radiales finas cada 15° y destacadas cada 45°/90° en el perímetro 3D
+  const parametrosMarca15: ParametrosProyeccionBoveda = { ...parametros, factorRadio: 1.045 };
+  const parametrosMarca45: ParametrosProyeccionBoveda = { ...parametros, factorRadio: 1.058 };
+  const parametrosMarca90: ParametrosProyeccionBoveda = { ...parametros, factorRadio: 1.072 };
+
+  ctx.beginPath();
+  for (let az = 0; az < 360; az += 15) {
+    if (az % 45 === 0) continue;
+    const p0 = proyectarCoordenadasHorizontalesBase(0, az, parametros);
+    const p1 = proyectarCoordenadasHorizontalesBase(0, az, parametrosMarca15);
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+  }
+  ctx.lineWidth = 0.9 * factorTrazo;
+  ctx.strokeStyle =
+    tema === 'rojo'
+      ? 'rgba(220, 38, 38, 0.5)'
+      : tema === 'claro'
+        ? 'rgba(2, 132, 199, 0.5)'
+        : 'rgba(125, 211, 252, 0.45)';
+  ctx.stroke();
+
+  ctx.beginPath();
+  for (let az = 0; az < 360; az += 45) {
+    const p0 = proyectarCoordenadasHorizontalesBase(0, az, parametros);
+    const p1 = proyectarCoordenadasHorizontalesBase(
+      0,
+      az,
+      az % 90 === 0 ? parametrosMarca90 : parametrosMarca45
+    );
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+  }
+  ctx.lineWidth = 1.45 * factorTrazo;
+  ctx.strokeStyle =
+    tema === 'rojo' ? '#ef4444' : tema === 'claro' ? '#0c4a6e' : paleta.horizonLine;
+  ctx.stroke();
+  ctx.restore();
 
   // Anillos de altitud 30° y 60° en 3D
   ctx.strokeStyle = paleta.gridPrimary;
@@ -1137,31 +1312,40 @@ export function dibujarReticulaSeleccion(
   if (!objetivo) return;
 
   const factorTrazo = 1 / Math.sqrt(nivelZoom);
-  const colorPrincipal = tema === 'rojo' ? '#ff3b3b' : paleta.highlightAccent;
-  const radioBase = (objetivo.categoria === 'cuerpo' ? 14 : 11) * factorTrazo;
-  const radioPulso = radioBase + fasePulso * 4.5 * factorTrazo;
+  const colorPrincipal = tema === 'rojo' ? '#ef4444' : paleta.highlightAccent;
+  const colorResplandor =
+    tema === 'rojo'
+      ? 'rgba(239, 68, 68, 0.72)'
+      : tema === 'claro'
+        ? 'rgba(2, 132, 199, 0.42)'
+        : 'rgba(56, 189, 248, 0.75)';
+  const radioBase = (objetivo.categoria === 'cuerpo' ? 14.5 : 11.5) * factorTrazo;
+  const radioPulso = radioBase + fasePulso * 5 * factorTrazo;
 
   ctx.save();
+  ctx.strokeStyle = colorPrincipal;
+  ctx.shadowColor = colorResplandor;
+  ctx.shadowBlur = tema === 'claro' ? 5 : 10;
 
-  // Anillo exterior pulsante
+  // Anillo exterior pulsante con halo holográfico de seguimiento orbital
   ctx.beginPath();
   ctx.arc(objetivo.x, objetivo.y, radioPulso, 0, Math.PI * 2);
-  ctx.strokeStyle = colorPrincipal;
-  ctx.globalAlpha = 0.85 - fasePulso * 0.45;
-  ctx.lineWidth = 1.6 * factorTrazo;
+  ctx.globalAlpha = 0.88 - fasePulso * 0.46;
+  ctx.lineWidth = 1.65 * factorTrazo;
   ctx.stroke();
 
-  // Anillo interior y marcas de retícula
-  ctx.globalAlpha = 0.95;
+  // Anillo interior discontinuo de calibración
+  ctx.globalAlpha = 0.96;
   ctx.beginPath();
   ctx.arc(objetivo.x, objetivo.y, radioBase - factorTrazo, 0, Math.PI * 2);
-  ctx.lineWidth = 1.2 * factorTrazo;
-  ctx.setLineDash([3 * factorTrazo, 3 * factorTrazo]);
+  ctx.lineWidth = 1.25 * factorTrazo;
+  ctx.setLineDash([3.2 * factorTrazo, 3.2 * factorTrazo]);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  const tamMarca = 4.5 * factorTrazo;
-  const inicio = radioBase + factorTrazo;
+  // Cuatro marcas cardinales de mira + cuatro escuadras diagonales de fijación de blanco
+  const tamMarca = 5.2 * factorTrazo;
+  const inicio = radioBase + 1.2 * factorTrazo;
   ctx.beginPath();
   ctx.moveTo(objetivo.x - inicio - tamMarca, objetivo.y);
   ctx.lineTo(objetivo.x - inicio, objetivo.y);
@@ -1171,7 +1355,20 @@ export function dibujarReticulaSeleccion(
   ctx.lineTo(objetivo.x, objetivo.y - inicio);
   ctx.moveTo(objetivo.x, objetivo.y + inicio);
   ctx.lineTo(objetivo.x, objetivo.y + inicio + tamMarca);
-  ctx.lineWidth = 1.5 * factorTrazo;
+
+  // Escuadras tácticas de fijación en las 4 esquinas del objetivo
+  const offsetEsquina = radioBase + 2.5 * factorTrazo;
+  const brazoEsquina = 3.6 * factorTrazo;
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      const ex = objetivo.x + sx * offsetEsquina;
+      const ey = objetivo.y + sy * offsetEsquina;
+      ctx.moveTo(ex - sx * brazoEsquina, ey);
+      ctx.lineTo(ex, ey);
+      ctx.lineTo(ex, ey - sy * brazoEsquina);
+    }
+  }
+  ctx.lineWidth = 1.45 * factorTrazo;
   ctx.stroke();
 
   ctx.restore();

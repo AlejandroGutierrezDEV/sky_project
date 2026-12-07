@@ -214,7 +214,7 @@ export function Navbar({
             {activa && (
               <span
                 aria-hidden="true"
-                className="indicador-hud top-0 left-1/2 -translate-x-1/2 w-8"
+                className="indicador-hud top-0 left-1/2 -translate-x-1/2 w-10"
               />
             )}
             <span className="relative">
@@ -241,7 +241,7 @@ export function Navbar({
           }`}
         >
           {activa && (
-            <span aria-hidden="true" className="indicador-hud inset-x-2 -bottom-[3px]" />
+            <span aria-hidden="true" className="indicador-hud inset-x-1.5 -bottom-[3px]" />
           )}
           <Icono
             className={`w-3.5 h-3.5 shrink-0 ${activa ? 'text-[var(--acento-texto)]' : ''}`}
@@ -302,49 +302,59 @@ export function Navbar({
     <>
       <nav
         aria-label="Navegación principal"
-        className="barra-mando sticky top-0 z-30 pt-[env(safe-area-inset-top)] border-b border-[var(--borde-sutil)] bg-[var(--superficie-lienzo)]/80 backdrop-blur-xl text-[var(--texto-principal)] transition-colors duration-300 motion-reduce:transition-none"
+        className="barra-mando sticky top-0 z-30 pt-[env(safe-area-inset-top)] border-b border-[var(--borde-sutil)] bg-[var(--superficie-lienzo)]/85 backdrop-blur-2xl text-[var(--texto-principal)] shadow-[0_6px_28px_-14px_var(--brillo-hud)] transition-colors duration-300 motion-reduce:transition-none"
       >
         <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 h-14 flex items-center gap-2 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4">
-          {/* Bloque izquierdo: marca + ubicación */}
+          {/* Bloque izquierdo: emblema orbital luminoso + telemetría de estación */}
           <div className="flex min-w-0 flex-1 items-center gap-2 lg:gap-3">
             <button
               type="button"
               onClick={() => irASeccion('cielo')}
-              className="flex shrink-0 items-center justify-center sm:justify-start gap-2 min-w-11 lg:min-w-0 min-h-11 lg:min-h-8 cursor-pointer rounded-md"
+              className="group flex shrink-0 items-center justify-center sm:justify-start gap-2.5 min-w-11 lg:min-w-0 min-h-11 lg:min-h-8 cursor-pointer rounded-md"
               aria-label="SkyProject, ir a Cielo en Vivo"
             >
-              {/* Emblema orbital con pulso de estado en vivo */}
+              {/* Emblema orbital con núcleo luminoso y pulso de estado en vivo */}
               <span
-                className="boton-hud relative grid place-items-center w-8 h-8 rounded-lg text-[var(--acento-texto)]"
+                className="boton-hud relative grid place-items-center w-8 h-8 rounded-lg border-[var(--borde-activo)] text-[var(--acento-texto)] shadow-[0_0_16px_-5px_var(--brillo-hud)]"
                 aria-hidden="true"
               >
                 <svg viewBox="0 0 32 32" className="w-5 h-5" fill="none" stroke="currentColor">
+                  <circle cx="16" cy="16" r="10.5" strokeWidth="0.9" strokeOpacity="0.28" />
                   <ellipse
                     cx="16"
                     cy="16"
-                    rx="12"
+                    rx="12.5"
                     ry="5"
                     strokeWidth="1.6"
-                    strokeOpacity="0.6"
+                    strokeOpacity="0.72"
                     transform="rotate(-28 16 16)"
                   />
                   <path
-                    d="M16 2.5v4M16 25.5v4M2.5 16h4M25.5 16h4"
+                    d="M16 2.5v3.5M16 26v3.5M2.5 16h3.5M26 16h3.5"
                     strokeWidth="1.6"
                     strokeLinecap="round"
-                    strokeOpacity="0.55"
+                    strokeOpacity="0.65"
                   />
-                  <circle cx="16" cy="16" r="3" fill="currentColor" stroke="none" />
-                  <circle cx="26.6" cy="10.4" r="2" fill="currentColor" stroke="none" />
+                  <circle cx="16" cy="16" r="5" fill="currentColor" fillOpacity="0.22" stroke="none" />
+                  <circle cx="16" cy="16" r="2.9" fill="currentColor" stroke="none" />
+                  <circle cx="26.8" cy="10.2" r="2" fill="currentColor" stroke="none" />
                 </svg>
                 <span className="hud-pulso-vivo absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[var(--superficie-lienzo)] bg-[var(--acento-principal)]" />
               </span>
-              <span className="hidden sm:inline font-display text-[15px] font-semibold tracking-tight">
-                SkyProject
+              <span className="hidden sm:flex flex-col items-start leading-none">
+                <span className="font-display text-[15px] font-semibold tracking-tight">
+                  SkyProject
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="hidden xl:inline font-mono text-[9px] uppercase tracking-[0.18em] text-[var(--acento-texto)] opacity-80"
+                >
+                  Consola Orbital
+                </span>
               </span>
             </button>
 
-            <span aria-hidden="true" className="hidden sm:block h-4 w-px bg-[var(--borde-sutil)]" />
+            <span aria-hidden="true" className="hidden sm:block h-5 w-px bg-[var(--borde-sutil)]" />
 
             <button
               type="button"
@@ -356,10 +366,12 @@ export function Navbar({
               aria-controls="panel-ubicacion"
               aria-label={`Punto de observación: ${ubicacion.nombre}, Bortle ${bortleActual}. Editar ubicación y favoritos`}
               title="Configurar punto de observación, GPS y favoritos"
-              className="capsula-telemetria inline-flex min-w-0 max-w-[200px] 2xl:max-w-[340px] items-center gap-1.5 min-h-11 lg:min-h-8 lg:h-8 px-2.5 rounded-full text-[11px] cursor-pointer motion-reduce:transition-none"
+              className="capsula-telemetria inline-flex min-w-0 max-w-[205px] 2xl:max-w-[350px] items-center gap-1.5 min-h-11 lg:min-h-8 lg:h-8 px-2.5 rounded-full border-[var(--borde-activo)] text-[11px] cursor-pointer motion-reduce:transition-none"
             >
               <MapPin className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
-              <span className="truncate text-[var(--texto-principal)]">{ubicacion.nombre}</span>
+              <span className="truncate font-medium text-[var(--texto-principal)]">
+                {ubicacion.nombre}
+              </span>
               <span
                 aria-hidden="true"
                 className="hidden 2xl:inline shrink-0 whitespace-nowrap text-[var(--texto-secundario)] dato-tabular"
@@ -367,7 +379,7 @@ export function Navbar({
                 {formatearCoordenadaHud(ubicacion.latitud, 'N', 'S')}{' '}
                 {formatearCoordenadaHud(ubicacion.longitud, 'E', 'O')}
               </span>
-              <span className="shrink-0 whitespace-nowrap rounded px-1 py-0.5 text-[10px] font-semibold leading-none bg-[var(--acento-suave)] text-[var(--acento-texto)] dato-tabular">
+              <span className="shrink-0 whitespace-nowrap rounded-full border border-[var(--borde-luminoso)] px-1.5 py-0.5 text-[10px] font-semibold leading-none bg-[var(--acento-suave)] text-[var(--acento-texto)] dato-tabular">
                 Bortle {bortleActual}
               </span>
             </button>
