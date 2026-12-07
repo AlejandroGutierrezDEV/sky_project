@@ -10,6 +10,7 @@ import {
   adaptarEstrellasParaCarta,
   aplicarTransformacionZoomBoveda,
   calcularDesplazamientoZoomFocal,
+  calcularZoomFocalBoveda,
   convertirPunteroACoordenadasLogicas,
   equatorialToHorizontal,
   findNearestStar,
@@ -588,5 +589,41 @@ describe('Zoom focal de la bóveda celeste (calcularDesplazamientoZoomFocal)', (
       desplazamientoX: 0,
       desplazamientoY: 0,
     });
+  });
+
+  it('calcularZoomFocalBoveda mantiene inmóvil el astro bajo el foco y acota desplazamiento y rango [1, 5]', () => {
+    const focoX = 910;
+    const focoY = 210;
+    const estado0 = { nivelZoom: 1, desplazamientoX: 0, desplazamientoY: 0 };
+
+    const estado1 = calcularZoomFocalBoveda(estado0, 2.25, focoX, focoY, anchoLogico, altoLogico);
+    expect(estado1.nivelZoom).toBe(2.25);
+    const puntoPantalla1 = aplicarTransformacionZoomBoveda(focoX, focoY, {
+      centroX,
+      centroY,
+      ...estado1,
+    });
+    expect(puntoPantalla1.x).toBeCloseTo(focoX, 6);
+    expect(puntoPantalla1.y).toBeCloseTo(focoY, 6);
+
+    const estado2 = calcularZoomFocalBoveda(estado1, 3.5, focoX, focoY, anchoLogico, altoLogico);
+    expect(estado2.nivelZoom).toBe(3.5);
+    const puntoPantalla2 = aplicarTransformacionZoomBoveda(focoX, focoY, {
+      centroX,
+      centroY,
+      ...estado2,
+    });
+    expect(puntoPantalla2.x).toBeCloseTo(focoX, 6);
+    expect(puntoPantalla2.y).toBeCloseTo(focoY, 6);
+
+    // Restablece a origen en <= 1.001
+    const reiniciado = calcularZoomFocalBoveda(estado2, 1.0, focoX, focoY, anchoLogico, altoLogico);
+    expect(reiniciado).toEqual({ nivelZoom: 1, desplazamientoX: 0, desplazamientoY: 0 });
+
+    // Acota al máximo 5× y a los límites de pan
+    const extremo = calcularZoomFocalBoveda(estado0, 9, 2000, -500, anchoLogico, altoLogico);
+    expect(extremo.nivelZoom).toBe(5);
+    expect(extremo.desplazamientoX).toBe(-(anchoLogico * 4) / 2);
+    expect(extremo.desplazamientoY).toBe((altoLogico * 4) / 2);
   });
 });

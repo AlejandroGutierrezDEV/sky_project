@@ -346,6 +346,68 @@ function normalizarCero(valor: number): number {
   return Object.is(valor, -0) || Math.abs(valor) < 1e-12 ? 0 : valor;
 }
 
+/** Estado de zoom y desplazamiento (pan) lógico de la bóveda celeste. */
+export interface EstadoZoomBoveda {
+  nivelZoom: number;
+  desplazamientoX: number;
+  desplazamientoY: number;
+}
+
+/**
+ * Calcula el nuevo nivel de zoom acotado a `[1.0, 5.0]` y el desplazamiento lógico `(desplazamientoX, desplazamientoY)`
+ * para mantener exactamente inmóvil el punto del cielo situado bajo `(focoLogicoX, focoLogicoY)`.
+ * Acota el pan dentro de `±(lado * (nuevoZoom - 1)) / 2` y restablece el origen al volver a `<= 1.001`.
+ */
+export function calcularZoomFocalBoveda(
+  estadoActual: EstadoZoomBoveda,
+  nuevoZoomRaw: number,
+  focoLogicoX: number,
+  focoLogicoY: number,
+  anchoLogico: number,
+  altoLogico: number
+): EstadoZoomBoveda {
+  const nuevoZoomSeguro = Number.isFinite(nuevoZoomRaw) ? nuevoZoomRaw : ZOOM_MINIMO_BOVEDA;
+  const nuevoZoom = Math.max(
+    ZOOM_MINIMO_BOVEDA,
+    Math.min(ZOOM_MAXIMO_BOVEDA, Math.round(nuevoZoomSeguro * 100) / 100)
+  );
+  if (nuevoZoom <= ZOOM_MINIMO_BOVEDA + 0.001) {
+    return { nivelZoom: ZOOM_MINIMO_BOVEDA, desplazamientoX: 0, desplazamientoY: 0 };
+  }
+
+  const anchoSeguro = Number.isFinite(anchoLogico) && anchoLogico > 0 ? anchoLogico : 0;
+  const altoSeguro = Number.isFinite(altoLogico) && altoLogico > 0 ? altoLogico : 0;
+  const cx = anchoSeguro / 2;
+  const cy = altoSeguro / 2;
+  const zoomAnterior =
+    Number.isFinite(estadoActual.nivelZoom) && estadoActual.nivelZoom > 0
+      ? estadoActual.nivelZoom
+      : ZOOM_MINIMO_BOVEDA;
+  const desplActualX = Number.isFinite(estadoActual.desplazamientoX)
+    ? estadoActual.desplazamientoX
+    : 0;
+  const desplActualY = Number.isFinite(estadoActual.desplazamientoY)
+    ? estadoActual.desplazamientoY
+    : 0;
+  const focoXSeguro = Number.isFinite(focoLogicoX) ? focoLogicoX : cx;
+  const focoYSeguro = Number.isFinite(focoLogicoY) ? focoLogicoY : cy;
+
+  // Punto base del cielo bajo el cursor antes de cambiar el zoom
+  const baseX = (focoXSeguro - (cx + desplActualX)) / zoomAnterior + cx;
+  const baseY = (focoYSeguro - (cy + desplActualY)) / zoomAnterior + cy;
+  // Nuevo desplazamiento para que baseX/baseY siga exactamente debajo de focoLogicoX/focoLogicoY
+  const despXBruto = focoXSeguro - cx - (baseX - cx) * nuevoZoom;
+  const despYBruto = focoYSeguro - cy - (baseY - cy) * nuevoZoom;
+  const limiteX = (anchoSeguro * (nuevoZoom - 1)) / 2;
+  const limiteY = (altoSeguro * (nuevoZoom - 1)) / 2;
+
+  return {
+    nivelZoom: nuevoZoom,
+    desplazamientoX: normalizarCero(Math.max(-limiteX, Math.min(limiteX, despXBruto))),
+    desplazamientoY: normalizarCero(Math.max(-limiteY, Math.min(limiteY, despYBruto))),
+  };
+}
+
 /**
  * Calcula el nuevo nivel de zoom acotado a `[1.0, 5.0]` y el desplazamiento `(desplazamientoX, desplazamientoY)`
  * necesario para mantener inmóvil bajo el punto focal `(focoX, focoY)` el punto del cielo apuntado.

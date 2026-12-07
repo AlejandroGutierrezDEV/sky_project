@@ -36,7 +36,6 @@ import type {
   ModoMapa,
   ParametrosProyeccionBoveda,
   PuntoTrayectoria,
-  ResultadoZoomFocal,
   TemaVisual,
 } from '../types/astronomy';
 import { useObservatorio } from '../context/ObservatoryContext';
@@ -69,10 +68,10 @@ import {
 import {
   ZOOM_MAXIMO_BOVEDA,
   ZOOM_MINIMO_BOVEDA,
-  aplicarTransformacionZoomBoveda,
-  calcularDesplazamientoZoomFocal,
+  calcularZoomFocalBoveda,
   convertirPunteroACoordenadasLogicas,
   proyectarCoordenadasHorizontalesBase,
+  type EstadoZoomBoveda,
 } from '../utils/skyProjection';
 
 interface SkyMapProps extends ControlBovedaExpandidaProps {
@@ -158,7 +157,7 @@ const BUFFER_MAXIMO_PX = 4096;
 const DPR_MAXIMO = 3;
 const PASO_ZOOM = 0.25;
 const UMBRAL_ARRASTRE_PX = 6;
-const ESTADO_ZOOM_INICIAL: ResultadoZoomFocal = {
+const ESTADO_ZOOM_INICIAL: EstadoZoomBoveda = {
   nivelZoom: ZOOM_MINIMO_BOVEDA,
   desplazamientoX: 0,
   desplazamientoY: 0,
@@ -168,10 +167,10 @@ const DURACION_TRANSICION_CAMARA_MS = 480;
 const UMBRAL_BLOQUEO_CLIC_TRAS_ARRASTRE_MS = 400;
 
 function acotarEstadoZoom(
-  estado: ResultadoZoomFocal,
+  estado: EstadoZoomBoveda,
   anchoLogico: number,
   altoLogico: number
-): ResultadoZoomFocal {
+): EstadoZoomBoveda {
   const nivelAcotado = Math.max(
     ZOOM_MINIMO_BOVEDA,
     Math.min(ZOOM_MAXIMO_BOVEDA, Math.round(estado.nivelZoom * 100) / 100)
@@ -375,14 +374,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const [camara, setCamara] = useState<Camara3D>(CAMARA_INICIAL);
   const [hoverInfo, setHoverInfo] = useState<ObjetoHover | null>(null);
   const [bovedaExpandidaInterna, setBovedaExpandidaInterna] = useState(false);
-  const [estadoZoom, setEstadoZoom] = useState<ResultadoZoomFocal>(ESTADO_ZOOM_INICIAL);
+  const [estadoZoom, setEstadoZoom] = useState<EstadoZoomBoveda>(ESTADO_ZOOM_INICIAL);
 
   const esExpandidaControlada = props.bovedaExpandida !== undefined;
   const bovedaExpandida = esExpandidaControlada
     ? Boolean(props.bovedaExpandida)
     : bovedaExpandidaInterna;
-
-  const zoomEfectivo = bovedaExpandida ? estadoZoom : ESTADO_ZOOM_INICIAL;
 
   const alAlternarBovedaExpandidaProp = props.alAlternarBovedaExpandida;
   const alternarBovedaExpandida = useCallback(
@@ -403,6 +400,15 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     () => calcularDimensionesLienzo(tamanoLienzo, bovedaExpandida),
     [tamanoLienzo, bovedaExpandida]
   );
+  const zoomActivo = useMemo(
+    () =>
+      acotarEstadoZoom(
+        estadoZoom,
+        dimensionesLienzo.anchoLogicoDibujo,
+        dimensionesLienzo.altoLogicoDibujo
+      ),
+    [estadoZoom, dimensionesLienzo.anchoLogicoDibujo, dimensionesLienzo.altoLogicoDibujo]
+  );
   const bovedaExpandidaAnteriorRef = useRef(bovedaExpandida);
   const ultimoArrastreTimestampRef = useRef<number>(-10_000);
   const ultimoAperturaPointerUpRef = useRef<number>(-10_000);
@@ -421,12 +427,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     activo: boolean;
     distanciaInicial: number;
     zoomInicial: number;
-    focoInicialX: number;
-    focoInicialY: number;
     desplInicialX: number;
     desplInicialY: number;
   } | null>(null);
-  const estadoZoomRef = useRef<ResultadoZoomFocal>(zoomEfectivo);
+  const estadoZoomRef = useRef<EstadoZoomBoveda>(zoomActivo);
   const parametrosProyeccionIniciales: ParametrosProyeccionBoveda = {
     modo: modoMapa === '2D' ? '2d' : '3d',
     tamanoLogico: dimensionesLienzo.tamanoLogicoBase,
@@ -439,9 +443,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       calcularMargenRadio2D(dimensionesLienzo.tamanoLogicoBase),
     azimutCamaraDeg: camara.rotAz,
     altitudCamaraDeg: camara.tilt,
-    nivelZoom: zoomEfectivo.nivelZoom,
-    desplazamientoX: zoomEfectivo.desplazamientoX,
-    desplazamientoY: zoomEfectivo.desplazamientoY,
+    nivelZoom: zoomActivo.nivelZoom,
+    desplazamientoX: zoomActivo.desplazamientoX,
+    desplazamientoY: zoomActivo.desplazamientoY,
     incluirBajoHorizonte: !soloPorEncimaHorizonte,
   };
   const estadoComposicionRef = useRef<{
@@ -449,14 +453,14 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     tema: TemaVisual;
     modoMapa: ModoMapa;
     dimensiones: DimensionesLienzoHiDPI;
-    zoom: ResultadoZoomFocal;
+    zoom: EstadoZoomBoveda;
     parametrosProyeccion: ParametrosProyeccionBoveda;
   }>({
     astroSeleccionado,
     tema,
     modoMapa,
     dimensiones: dimensionesLienzo,
-    zoom: zoomEfectivo,
+    zoom: zoomActivo,
     parametrosProyeccion: parametrosProyeccionIniciales,
   });
   const datosAstrosRef = useRef({
@@ -469,7 +473,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const constelacionesInteractivasRef = useRef<ConstelacionInteractiva[]>([]);
   const arrastreRef = useRef<{
     activo: boolean;
-    modo: 'orbita3d' | 'pan' | 'clic';
+    modo: 'orbita3d' | 'pan2d' | 'clic';
     pointerId: number;
     inicioX: number;
     inicioY: number;
@@ -482,8 +486,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const hayAstroSeleccionado = astroSeleccionado !== null;
 
   useEffect(() => {
-    estadoZoomRef.current = zoomEfectivo;
-  }, [zoomEfectivo]);
+    estadoZoomRef.current = zoomActivo;
+  }, [zoomActivo]);
 
   const restablecerZoom = useCallback(() => {
     setEstadoZoom(ESTADO_ZOOM_INICIAL);
@@ -519,30 +523,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           const yBase = encontrado?.y ?? constelacion?.yCentro;
 
           if (xBase !== undefined && yBase !== undefined) {
-            const visual = aplicarTransformacionZoomBoveda(xBase, yBase, {
-              centroX: cx,
-              centroY: cy,
-              nivelZoom: prev.nivelZoom,
-              desplazamientoX: prev.desplazamientoX,
-              desplazamientoY: prev.desplazamientoY,
-            });
-            focoX = visual.x;
-            focoY = visual.y;
+            focoX = cx + prev.desplazamientoX + (xBase - cx) * prev.nivelZoom;
+            focoY = cy + prev.desplazamientoY + (yBase - cy) * prev.nivelZoom;
           }
         }
 
-        return calcularDesplazamientoZoomFocal({
-          nivelZoomActual: prev.nivelZoom,
-          desplazamientoXActual: prev.desplazamientoX,
-          desplazamientoYActual: prev.desplazamientoY,
-          nuevoZoom: prev.nivelZoom + delta,
-          centroX: cx,
-          centroY: cy,
-          anchoLogico: ancho,
-          altoLogico: alto,
-          focoX,
-          focoY,
-        });
+        return calcularZoomFocalBoveda(prev, prev.nivelZoom + delta, focoX, focoY, ancho, alto);
       });
     },
     [
@@ -770,9 +756,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     restablecerZoom,
   ]);
 
-  // Zoom con rueda del ratón en Modo Bóveda Expandida (listener no pasivo para evitar scroll de fondo)
+  // Zoom focal con rueda del ratón tanto en vista normal como en Modo Bóveda Expandida
   useEffect(() => {
-    if (!bovedaExpandida) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -781,16 +766,25 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       evento.preventDefault();
       const delta = evento.deltaY < 0 ? PASO_ZOOM : -PASO_ZOOM;
       const rect = canvas.getBoundingClientRect();
-      const { parametrosProyeccion } = estadoComposicionRef.current;
-      const coordenadas = convertirPunteroACoordenadasLogicas(
-        evento.clientX,
-        evento.clientY,
-        rect,
-        parametrosProyeccion
-      );
-      ajustarZoomDelta(
-        delta,
-        coordenadas ? { x: coordenadas.xLogico, y: coordenadas.yLogico } : undefined
+      const { anchoLogicoDibujo, altoLogicoDibujo } = estadoComposicionRef.current.dimensiones;
+      const focoX =
+        rect.width > 0
+          ? ((evento.clientX - rect.left) * anchoLogicoDibujo) / rect.width
+          : anchoLogicoDibujo / 2;
+      const focoY =
+        rect.height > 0
+          ? ((evento.clientY - rect.top) * altoLogicoDibujo) / rect.height
+          : altoLogicoDibujo / 2;
+
+      setEstadoZoom((prev) =>
+        calcularZoomFocalBoveda(
+          prev,
+          prev.nivelZoom + delta,
+          focoX,
+          focoY,
+          anchoLogicoDibujo,
+          altoLogicoDibujo
+        )
       );
     };
 
@@ -798,7 +792,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     return () => {
       canvas.removeEventListener('wheel', manejarWheel);
     };
-  }, [bovedaExpandida, ajustarZoomDelta]);
+  }, [bovedaExpandida]);
 
   // Devuelve el foco al lienzo de la bóveda tras cerrar la vista inmersiva
   useEffect(() => {
@@ -961,7 +955,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       anchoBufferPx,
       altoBufferPx,
     } = dimensionesLienzo;
-    const { nivelZoom, desplazamientoX, desplazamientoY } = zoomEfectivo;
+    const { nivelZoom, desplazamientoX, desplazamientoY } = zoomActivo;
 
     let cache = escenaBaseRef.current;
     if (!cache) {
@@ -1313,7 +1307,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       tema,
       modoMapa,
       dimensiones: dimensionesLienzo,
-      zoom: zoomEfectivo,
+      zoom: zoomActivo,
       parametrosProyeccion,
     };
 
@@ -1337,7 +1331,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     modoMapa,
     camara,
     dimensionesLienzo,
-    zoomEfectivo,
+    zoomActivo,
     bovedaExpandida,
     mostrarConstelaciones,
     mostrarEstrellas,
@@ -1507,20 +1501,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         arrastreRef.current.movido = true;
       }
 
-      if (bovedaExpandida && punterosActivosRef.current.size === 2) {
+      if (punterosActivosRef.current.size === 2) {
         const [p1, p2] = Array.from(punterosActivosRef.current.values());
-        const rect = canvasRef.current?.getBoundingClientRect();
-        const { anchoLogicoDibujo, altoLogicoDibujo } = estadoComposicionRef.current.dimensiones;
-        const centroCssX = (p1.x + p2.x) / 2;
-        const centroCssY = (p1.y + p2.y) / 2;
-        const focoInicialX =
-          rect && rect.width > 0
-            ? ((centroCssX - rect.left) * anchoLogicoDibujo) / rect.width
-            : anchoLogicoDibujo / 2;
-        const focoInicialY =
-          rect && rect.height > 0
-            ? ((centroCssY - rect.top) * altoLogicoDibujo) / rect.height
-            : altoLogicoDibujo / 2;
         cancelarAnimacionCamara();
         cancelarRafArrastre();
         arrastreRef.current = null;
@@ -1528,8 +1510,6 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           activo: true,
           distanciaInicial: Math.max(1, Math.hypot(p2.x - p1.x, p2.y - p1.y)),
           zoomInicial: estadoZoomRef.current.nivelZoom,
-          focoInicialX,
-          focoInicialY,
           desplInicialX: estadoZoomRef.current.desplazamientoX,
           desplInicialY: estadoZoomRef.current.desplazamientoY,
         };
@@ -1540,15 +1520,14 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       return;
     }
 
-    const puedePan =
-      bovedaExpandida && estadoZoomRef.current.nivelZoom > ZOOM_MINIMO_BOVEDA;
-    const modoGesto: 'orbita3d' | 'pan' | 'clic' = puedePan
-      ? 'pan'
+    const puedePan = estadoZoomRef.current.nivelZoom > ZOOM_MINIMO_BOVEDA;
+    const modoGesto: 'orbita3d' | 'pan2d' | 'clic' = puedePan
+      ? 'pan2d'
       : modoMapa === '3D'
         ? 'orbita3d'
         : 'clic';
 
-    if (modoGesto === 'orbita3d' || modoGesto === 'pan') {
+    if (modoGesto === 'orbita3d' || modoGesto === 'pan2d') {
       cancelarAnimacionCamara();
       cancelarRafArrastre();
       if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -1575,7 +1554,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     if (punterosActivosRef.current.has(e.pointerId)) {
       punterosActivosRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const pellizco = pellizcoRef.current;
-      if (bovedaExpandida && pellizco?.activo && punterosActivosRef.current.size >= 2) {
+      if (pellizco?.activo && punterosActivosRef.current.size >= 2) {
         const [p1, p2] = Array.from(punterosActivosRef.current.values());
         const distanciaActual = Math.hypot(p2.x - p1.x, p2.y - p1.y);
         const factor = distanciaActual / Math.max(1, pellizco.distanciaInicial);
@@ -1595,20 +1574,18 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             : altoLogicoDibujo / 2;
 
         setEstadoZoom(
-          calcularDesplazamientoZoomFocal({
-            nivelZoomActual: pellizco.zoomInicial,
-            desplazamientoXActual: pellizco.desplInicialX,
-            desplazamientoYActual: pellizco.desplInicialY,
+          calcularZoomFocalBoveda(
+            {
+              nivelZoom: pellizco.zoomInicial,
+              desplazamientoX: pellizco.desplInicialX,
+              desplazamientoY: pellizco.desplInicialY,
+            },
             nuevoZoom,
-            centroX: anchoLogicoDibujo / 2,
-            centroY: altoLogicoDibujo / 2,
-            anchoLogico: anchoLogicoDibujo,
-            altoLogico: altoLogicoDibujo,
-            focoX: pellizco.focoInicialX,
-            focoY: pellizco.focoInicialY,
-            focoDestinoX: focoActualX,
-            focoDestinoY: focoActualY,
-          })
+            focoActualX,
+            focoActualY,
+            anchoLogicoDibujo,
+            altoLogicoDibujo
+          )
         );
         return;
       }
@@ -1715,7 +1692,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               camaraRef.current = siguiente;
               return siguiente;
             });
-          } else if (modoArrastre === 'pan') {
+          } else if (modoArrastre === 'pan2d') {
             aplicarPanLogico(dxPendiente, dyPendiente);
           }
         }
@@ -1793,6 +1770,24 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       e.preventDefault();
       alternarBovedaExpandida(true);
       return;
+    }
+
+    if (!bovedaExpandida && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        ajustarZoomDelta(PASO_ZOOM);
+        return;
+      }
+      if (e.key === '-' || e.key === '_') {
+        e.preventDefault();
+        ajustarZoomDelta(-PASO_ZOOM);
+        return;
+      }
+      if (e.key === '0') {
+        e.preventDefault();
+        restablecerZoom();
+        return;
+      }
     }
 
     if (modoMapa !== '3D') return;
@@ -1942,41 +1937,39 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             </button>
           )}
 
-          {bovedaExpandida && (
-            <div
-              role="group"
-              aria-label="Controles de zoom de la bóveda"
-              className="control-segmentado-hud flex items-center gap-0.5 p-0.5 rounded-xl shrink-0"
+          <div
+            role="group"
+            aria-label="Controles de zoom de la bóveda"
+            className="control-segmentado-hud flex items-center gap-0.5 p-0.5 rounded-xl shrink-0"
+          >
+            <button
+              type="button"
+              aria-label="Alejar zoom"
+              disabled={zoomActivo.nivelZoom <= ZOOM_MINIMO_BOVEDA}
+              onClick={() => ajustarZoomDelta(-PASO_ZOOM)}
+              className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-[var(--superficie-elevada)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
             >
-              <button
-                type="button"
-                aria-label="Alejar zoom"
-                disabled={zoomEfectivo.nivelZoom <= ZOOM_MINIMO_BOVEDA}
-                onClick={() => ajustarZoomDelta(-PASO_ZOOM)}
-                className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-[var(--superficie-elevada)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
-              >
-                −
-              </button>
-              <button
-                type="button"
-                aria-label="Restablecer zoom a 1x"
-                title="Restablecer zoom a 1.0× (tecla 0)"
-                onClick={restablecerZoom}
-                className="dato-tabular min-h-11 sm:min-h-9 px-2 inline-flex items-center justify-center rounded-lg font-mono text-xs font-semibold text-[var(--acento-texto)] hover:bg-[var(--superficie-elevada)] cursor-pointer transition-colors motion-reduce:transition-none"
-              >
-                {zoomEfectivo.nivelZoom.toFixed(1)}×
-              </button>
-              <button
-                type="button"
-                aria-label="Acercar zoom"
-                disabled={zoomEfectivo.nivelZoom >= ZOOM_MAXIMO_BOVEDA}
-                onClick={() => ajustarZoomDelta(PASO_ZOOM)}
-                className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-[var(--superficie-elevada)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
-              >
-                +
-              </button>
-            </div>
-          )}
+              −
+            </button>
+            <button
+              type="button"
+              aria-label="Restablecer zoom a 1x"
+              title="Restablecer zoom a 1.0× (tecla 0)"
+              onClick={restablecerZoom}
+              className="dato-tabular min-h-11 sm:min-h-9 px-2 inline-flex items-center justify-center rounded-lg font-mono text-xs font-semibold text-[var(--acento-texto)] hover:bg-[var(--superficie-elevada)] cursor-pointer transition-colors motion-reduce:transition-none"
+            >
+              {zoomActivo.nivelZoom.toFixed(1)}×
+            </button>
+            <button
+              type="button"
+              aria-label="Acercar zoom"
+              disabled={zoomActivo.nivelZoom >= ZOOM_MAXIMO_BOVEDA}
+              onClick={() => ajustarZoomDelta(PASO_ZOOM)}
+              className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-[var(--superficie-elevada)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
+            >
+              +
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -2058,11 +2051,11 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                   ? 'border border-blue-700/30 shadow-lg shadow-blue-900/15'
                   : 'border border-sky-400/15 shadow-[0_0_44px_-14px_rgb(56_189_248/0.35)]'
             } ${
-              modoMapa === '3D' || (bovedaExpandida && zoomEfectivo.nivelZoom > ZOOM_MINIMO_BOVEDA)
+              modoMapa === '3D' || zoomActivo.nivelZoom > ZOOM_MINIMO_BOVEDA
                 ? 'cursor-grab active:cursor-grabbing touch-none'
                 : bovedaExpandida
                   ? 'cursor-crosshair touch-none'
-                  : 'cursor-pointer'
+                  : 'cursor-pointer touch-none'
             }`}
           />
 

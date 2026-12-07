@@ -243,6 +243,45 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     expect((botonAlejar as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('permite hacer zoom con botones, rueda y arrastrar (pan2d) en vista normal sin abrir el modal inmersivo', () => {
+    renderizarSkyMap();
+
+    const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
+    const botonAlejar = screen.getByRole('button', { name: /Alejar zoom/i });
+    const botonRestablecer = screen.getByRole('button', { name: /Restablecer zoom a 1x/i });
+    const botonAcercar = screen.getByRole('button', { name: /Acercar zoom/i });
+
+    expect(botonRestablecer.textContent).toBe('1.0×');
+    expect((botonAlejar as HTMLButtonElement).disabled).toBe(true);
+
+    // Zoom con botón (+) y rueda del ratón en vista normal
+    fireEvent.click(botonAcercar);
+    expect(botonRestablecer.textContent).toBe('1.3×');
+    fireEvent.wheel(canvas, { deltaY: -120, clientX: 250, clientY: 180 });
+    expect(botonRestablecer.textContent).toBe('1.5×');
+    expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
+
+    // Arrastrar (pan2d) en 2D cuando nivelZoom > 1 NO debe abrir la vista inmersiva
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 180, clientY: 160 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 230, clientY: 195 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 230, clientY: 195 });
+    fireEvent.click(canvas);
+    expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
+
+    // Pellizco de 2 dedos en vista normal escala el zoom y tampoco abre el modal inmersivo
+    fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 100, clientY: 150 });
+    fireEvent.pointerDown(canvas, { pointerId: 3, clientX: 200, clientY: 150 });
+    fireEvent.pointerMove(canvas, { pointerId: 3, clientX: 300, clientY: 150 });
+    fireEvent.pointerUp(canvas, { pointerId: 3, clientX: 300, clientY: 150 });
+    fireEvent.pointerUp(canvas, { pointerId: 2, clientX: 100, clientY: 150 });
+    expect(Number.parseFloat(botonRestablecer.textContent ?? '1')).toBeGreaterThan(1.5);
+    expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
+
+    // Restablecer desde la cabecera normal vuelve a 1.0×
+    fireEvent.click(botonRestablecer);
+    expect(botonRestablecer.textContent).toBe('1.0×');
+  });
+
   it('no cierra la Bóveda Expandida al pulsar Escape mientras hay un modal global abierto encima', () => {
     render(
       <ObservatoryProvider fechaInicial={new Date('2026-12-01T21:00:00Z')}>
