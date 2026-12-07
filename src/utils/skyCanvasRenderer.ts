@@ -188,8 +188,88 @@ export function intentarReservarEtiqueta(
 }
 
 /**
- * Dibuja el marcador vectorial del observador (silueta minimalista de persona
- * dentro de un anillo sutil de estación) respetando los 3 temas visuales.
+ * Dibuja la retícula cenital astronómica minimalista (`+` de precisión, aro discontinuo tenue y `90°`)
+ * para la vista `2d` del planisferio cenital, respetando los 3 temas visuales.
+ */
+function dibujarReticulaCenital2D(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  tema: TemaVisual,
+  escala: number
+): void {
+  const radioAro = 7.5 * escala;
+  const huecoCentro = 2.2 * escala;
+  const largoBrazo = 9.5 * escala;
+
+  const colores =
+    tema === 'rojo'
+      ? {
+          cruz: 'rgba(239, 68, 68, 0.72)',
+          aro: 'rgba(220, 38, 38, 0.5)',
+          punto: 'rgba(239, 68, 68, 0.85)',
+          etiqueta: 'rgba(239, 68, 68, 0.75)',
+        }
+      : tema === 'claro'
+        ? {
+            cruz: 'rgba(3, 105, 161, 0.72)',
+            aro: 'rgba(2, 132, 199, 0.45)',
+            punto: 'rgba(3, 105, 161, 0.85)',
+            etiqueta: 'rgba(12, 74, 110, 0.78)',
+          }
+        : {
+            cruz: 'rgba(125, 211, 252, 0.68)',
+            aro: 'rgba(56, 189, 248, 0.42)',
+            punto: 'rgba(186, 230, 253, 0.82)',
+            etiqueta: 'rgba(125, 211, 252, 0.72)',
+          };
+
+  ctx.save();
+
+  // Aro discontinuo tenue del cenit
+  ctx.beginPath();
+  ctx.setLineDash([2.2 * escala, 2.2 * escala]);
+  ctx.arc(x, y, radioAro, 0, Math.PI * 2);
+  ctx.lineWidth = 0.9 * escala;
+  ctx.strokeStyle = colores.aro;
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Cruz de precisión (+) con pequeño hueco central para no tapar astros cenitales
+  ctx.beginPath();
+  ctx.moveTo(x - largoBrazo, y);
+  ctx.lineTo(x - huecoCentro, y);
+  ctx.moveTo(x + huecoCentro, y);
+  ctx.lineTo(x + largoBrazo, y);
+  ctx.moveTo(x, y - largoBrazo);
+  ctx.lineTo(x, y - huecoCentro);
+  ctx.moveTo(x, y + huecoCentro);
+  ctx.lineTo(x, y + largoBrazo);
+  ctx.lineWidth = 1 * escala;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = colores.cruz;
+  ctx.stroke();
+
+  // Punto cenital mínimo
+  ctx.beginPath();
+  ctx.arc(x, y, 1 * escala, 0, Math.PI * 2);
+  ctx.fillStyle = colores.punto;
+  ctx.fill();
+
+  // Etiqueta discreta 90° junto a la retícula cenital
+  ctx.font = `${(9 * escala).toFixed(2)}px ui-monospace, SFMono-Regular, monospace`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'bottom';
+  ctx.fillStyle = colores.etiqueta;
+  ctx.fillText('90°', x + radioAro + 2.5 * escala, y - radioAro + 2 * escala);
+
+  ctx.restore();
+}
+
+/**
+ * Dibuja la referencia del observador en la bóveda celeste respetando los 3 temas visuales:
+ * - En modo `'2d'` (planisferio cenital): retícula cenital minimalista (`+`, aro discontinuo y `90°`).
+ * - En modo `'3d'` (bóveda): silueta vectorial del observador sobre el centro del plano horizontal.
  * En modo Filtro Rojo (`tema === 'rojo'`) emplea estrictamente negro puro y rojo.
  */
 export function dibujarMarcadorObservador(
@@ -197,9 +277,16 @@ export function dibujarMarcadorObservador(
   x: number,
   y: number,
   tema: TemaVisual,
-  nivelZoom = 1
+  nivelZoom = 1,
+  modo: '2d' | '3d' = '3d'
 ): void {
   const escala = 1 / Math.sqrt(Math.max(1, nivelZoom));
+
+  if (modo === '2d') {
+    dibujarReticulaCenital2D(ctx, x, y, tema, escala);
+    return;
+  }
+
   const radioHalo = 16 * escala;
   const radioAnillo = 10.5 * escala;
 
@@ -233,7 +320,7 @@ export function dibujarMarcadorObservador(
 
   ctx.save();
 
-  // Halo radial suave de estación del observador
+  // Halo radial suave de estación del observador sobre el plano del horizonte
   const gradHalo = ctx.createRadialGradient(x, y, radioAnillo * 0.4, x, y, radioHalo);
   gradHalo.addColorStop(0, colores.haloInicio);
   gradHalo.addColorStop(1, colores.haloFin);
