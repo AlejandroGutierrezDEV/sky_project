@@ -1,4 +1,11 @@
-import { useId, useState, type ReactNode } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
+import { Focus, RotateCcw } from 'lucide-react';
 import type { TemaVisual } from '../types/astronomy';
 import type { CelestialCategory, CelestialVisualSpec } from '../types/celestialDetails';
 
@@ -7,6 +14,33 @@ interface CelestialPreviewProps {
   category?: CelestialCategory;
   tema: TemaVisual;
   className?: string;
+}
+
+type NivelAumento = 1 | 2 | 3;
+
+interface DesplazamientoVisor {
+  x: number;
+  y: number;
+}
+
+const NIVELES_AUMENTO: readonly NivelAumento[] = [1, 2, 3];
+const ID_FILTRO_ROJO_ASTRONOMICO = 'filtro-rojo-astronomico';
+const MATRIZ_FILTRO_ROJO = '0.95 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0';
+
+function acotarValor(valor: number, minimo: number, maximo: number): number {
+  return Math.max(minimo, Math.min(maximo, valor));
+}
+
+function calcularLimitesDesplazamiento(
+  aumento: NivelAumento,
+  anchoContenedor: number,
+  altoContenedor: number
+): DesplazamientoVisor {
+  if (aumento <= 1) return { x: 0, y: 0 };
+  return {
+    x: ((aumento - 1) * anchoContenedor) / 2,
+    y: ((aumento - 1) * altoContenedor) / 2,
+  };
 }
 
 const ESTRELLAS_FONDO = [
@@ -58,6 +92,7 @@ interface ImagenConFallbackProps {
   altText: string;
   tema: TemaVisual;
   fallback: ReactNode;
+  onCambioEstado?: (estado: 'loading' | 'loaded' | 'error') => void;
 }
 
 function ImagenConFallback({
@@ -65,30 +100,45 @@ function ImagenConFallback({
   altText,
   tema,
   fallback,
+  onCambioEstado,
 }: Readonly<ImagenConFallbackProps>) {
   const [estado, setEstado] = useState<'loading' | 'loaded' | 'error'>('loading');
+
+  const actualizarEstado = (nuevoEstado: 'loaded' | 'error') => {
+    setEstado(nuevoEstado);
+    onCambioEstado?.(nuevoEstado);
+  };
 
   if (estado === 'error') {
     return <>{fallback}</>;
   }
 
   const fondoCarga =
-    tema === 'rojo' ? 'bg-red-950/30' : tema === 'claro' ? 'bg-slate-200' : 'bg-slate-800/60';
+    tema === 'rojo' ? 'bg-black' : tema === 'claro' ? 'bg-slate-900' : 'bg-slate-950';
 
   return (
-    <div className="relative w-full h-full flex items-center justify-center overflow-hidden">
+    <div className={`relative w-full h-full flex items-center justify-center overflow-hidden ${fondoCarga}`}>
       {estado === 'loading' && (
         <div
           aria-hidden="true"
-          className={`absolute inset-0 animate-pulse motion-reduce:animate-none ${fondoCarga}`}
-        />
+          className="absolute inset-0 opacity-75 animate-pulse motion-reduce:animate-none"
+        >
+          {fallback}
+        </div>
       )}
       <img
         src={imageUrl}
         alt={altText}
-        onLoad={() => setEstado('loaded')}
-        onError={() => setEstado('error')}
-        className={`w-full h-full object-cover transition-opacity duration-300 motion-reduce:transition-none ${
+        draggable={false}
+        decoding="async"
+        onLoad={() => actualizarEstado('loaded')}
+        onError={() => actualizarEstado('error')}
+        style={
+          tema === 'rojo'
+            ? { filter: `url(#${ID_FILTRO_ROJO_ASTRONOMICO})` }
+            : undefined
+        }
+        className={`relative w-full h-full object-cover select-none transition-opacity duration-300 motion-reduce:transition-none ${
           estado === 'loaded' ? 'opacity-100' : 'opacity-0'
         }`}
       />
@@ -107,8 +157,107 @@ export function CelestialPreview({
   className = '',
 }: Readonly<CelestialPreviewProps>) {
   const uid = useId();
+  const visorRef = useRef<HTMLDivElement | null>(null);
+  const estadoArrastreRef = useRef<{
+    activo: boolean;
+    pointerId: number;
+    inicioX: number;
+    inicioY: number;
+    baseX: number;
+    baseY: number;
+  } | null>(null);
+
+  const [nivelAumento, setNivelAumento] = useState<NivelAumento>(1);
+  const [desplazamiento, setDesplazamiento] = useState<DesplazamientoVisor>({ x: 0, y: 0 });
+  const [arrastrando, setArrastrando] = useState(false);
+  const [imagenConError, setImagenConError] = useState(false);
+
   const esRojo = tema === 'rojo';
   const esClaro = tema === 'claro';
+
+  const tieneFotografia =
+    Boolean(visual.imageUrl) && visual.kind !== 'constellation_diagram';
+  const mostrarCreditoFoto =
+    tieneFotografia && !imagenConError && Boolean(visual.imageCredit?.trim());
+
+  const cambiarNivelAumento = (nuevoNivel: NivelAumento) => {
+    setNivelAumento(nuevoNivel);
+    if (nuevoNivel === 1) {
+      setDesplazamiento({ x: 0, y: 0 });
+      return;
+    }
+    const rect = visorRef.current?.getBoundingClientRect();
+    const ancho = rect && rect.width > 0 ? rect.width : 272;
+    const alto = rect && rect.height > 0 ? rect.height : 272;
+    const limites = calcularLimitesDesplazamiento(nuevoNivel, ancho, alto);
+    setDesplazamiento((prev) => ({
+      x: acotarValor(prev.x, -limites.x, limites.x),
+      y: acotarValor(prev.y, -limites.y, limites.y),
+    }));
+  };
+
+  const restablecerEncuadre = () => {
+    setNivelAumento(1);
+    setDesplazamiento({ x: 0, y: 0 });
+  };
+
+  const alternarEnfoqueRapido = () => {
+    cambiarNivelAumento(nivelAumento === 1 ? 2 : 1);
+  };
+
+  const manejarPointerDown = (evento: ReactPointerEvent<HTMLDivElement>) => {
+    if (nivelAumento <= 1 || !evento.isPrimary) return;
+    if (evento.pointerType === 'mouse' && evento.button !== 0) return;
+
+    estadoArrastreRef.current = {
+      activo: true,
+      pointerId: evento.pointerId,
+      inicioX: evento.clientX,
+      inicioY: evento.clientY,
+      baseX: desplazamiento.x,
+      baseY: desplazamiento.y,
+    };
+    setArrastrando(true);
+    if (typeof evento.currentTarget.setPointerCapture === 'function') {
+      try {
+        evento.currentTarget.setPointerCapture(evento.pointerId);
+      } catch {
+        // Algunos entornos sintéticos no admiten captura de puntero
+      }
+    }
+  };
+
+  const manejarPointerMove = (evento: ReactPointerEvent<HTMLDivElement>) => {
+    const arrastre = estadoArrastreRef.current;
+    if (!arrastre || !arrastre.activo || arrastre.pointerId !== evento.pointerId) return;
+
+    const rect = visorRef.current?.getBoundingClientRect();
+    const ancho = rect && rect.width > 0 ? rect.width : 272;
+    const alto = rect && rect.height > 0 ? rect.height : 272;
+    const limites = calcularLimitesDesplazamiento(nivelAumento, ancho, alto);
+
+    const deltaX = evento.clientX - arrastre.inicioX;
+    const deltaY = evento.clientY - arrastre.inicioY;
+
+    setDesplazamiento({
+      x: acotarValor(arrastre.baseX + deltaX, -limites.x, limites.x),
+      y: acotarValor(arrastre.baseY + deltaY, -limites.y, limites.y),
+    });
+  };
+
+  const finalizarArrastre = (evento: ReactPointerEvent<HTMLDivElement>) => {
+    const arrastre = estadoArrastreRef.current;
+    if (!arrastre || arrastre.pointerId !== evento.pointerId) return;
+    estadoArrastreRef.current = null;
+    setArrastrando(false);
+    if (typeof evento.currentTarget.releasePointerCapture === 'function') {
+      try {
+        evento.currentTarget.releasePointerCapture(evento.pointerId);
+      } catch {
+        // Ignorar si ya fue liberado
+      }
+    }
+  };
 
   const primario = resolverColorTema(visual.primaryColor, tema, '#ef4444');
   const secundario = resolverColorTema(
@@ -545,32 +694,208 @@ export function CelestialPreview({
     );
   };
 
-  let contenido: ReactNode;
-  if (visual.kind === 'planet_render') {
-    contenido = renderPlaneta();
-  } else if (visual.kind === 'constellation_diagram') {
-    contenido = renderConstelacion();
-  } else if (visual.kind === 'galaxy_render') {
-    contenido = renderGalaxia();
-  } else if (visual.kind === 'image' && visual.imageUrl) {
-    contenido = (
+  const renderFallbackVectorial = (): ReactNode => {
+    if (visual.kind === 'planet_render') return renderPlaneta();
+    if (visual.kind === 'constellation_diagram') return renderConstelacion();
+    if (visual.kind === 'galaxy_render') return renderGalaxia();
+    if (visual.kind === 'image') {
+      if (category === 'planet' || category === 'moon') return renderPlaneta();
+      if (category === 'galaxy') return renderGalaxia();
+    }
+    return renderEstrella();
+  };
+
+  const contenido: ReactNode =
+    tieneFotografia && visual.imageUrl ? (
       <ImagenConFallback
         key={visual.imageUrl}
         imageUrl={visual.imageUrl}
         altText={visual.altText}
         tema={tema}
-        fallback={renderEstrella()}
+        fallback={renderFallbackVectorial()}
+        onCambioEstado={(nuevoEstado) => setImagenConError(nuevoEstado === 'error')}
       />
+    ) : (
+      renderFallbackVectorial()
     );
-  } else {
-    contenido = renderEstrella();
-  }
+
+  const encuadreModificado =
+    nivelAumento > 1 || desplazamiento.x !== 0 || desplazamiento.y !== 0;
+
+  const claseBarraControles = esRojo
+    ? 'border-red-900/80 bg-black text-red-400'
+    : esClaro
+      ? 'border-slate-300 bg-white text-slate-800'
+      : 'border-slate-800 bg-slate-900/80 text-slate-200';
+
+  const claseBotonNivelActivo = esRojo
+    ? 'border-red-500 bg-red-950/90 text-red-300'
+    : esClaro
+      ? 'border-sky-700 bg-sky-700 text-white'
+      : 'border-cyan-400/70 bg-cyan-500/20 text-cyan-200';
+
+  const claseBotonNivelInactivo = esRojo
+    ? 'border-red-900/70 bg-black text-red-500 hover:bg-red-950/60'
+    : esClaro
+      ? 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-200/70'
+      : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:bg-slate-800/80';
+
+  const claseCredito = esRojo
+    ? 'border-red-900/80 bg-black/85 text-red-400'
+    : esClaro
+      ? 'border-slate-700/60 bg-slate-950/75 text-slate-100'
+      : 'border-slate-700/70 bg-slate-950/80 text-slate-200';
+
+  const colorReticula = esRojo
+    ? 'rgba(220, 38, 38, 0.34)'
+    : esCartaClara
+      ? 'rgba(30, 58, 138, 0.22)'
+      : 'rgba(148, 163, 184, 0.24)';
+
+  const cursorVisor =
+    nivelAumento > 1
+      ? arrastrando
+        ? 'cursor-grabbing touch-none'
+        : 'cursor-grab touch-none'
+      : 'cursor-zoom-in';
 
   return (
-    <div
-      className={`relative aspect-square w-full max-w-68 mx-auto rounded-2xl border overflow-hidden select-none ${claseContenedor} ${className}`}
-    >
-      {contenido}
+    <div className={`w-full max-w-68 mx-auto space-y-2 ${className}`}>
+      {/* Definición SVG del filtro monocromático rojo estricto para fotografías astronómicas */}
+      {esRojo && (
+        <svg
+          aria-hidden="true"
+          width="0"
+          height="0"
+          className="absolute w-0 h-0 overflow-hidden pointer-events-none"
+        >
+          <defs>
+            <filter id={ID_FILTRO_ROJO_ASTRONOMICO} colorInterpolationFilters="sRGB">
+              <feColorMatrix type="matrix" values={MATRIZ_FILTRO_ROJO} />
+            </filter>
+          </defs>
+        </svg>
+      )}
+
+      {/* Visor astronómico interactivo con enfoque y encuadre acotado */}
+      <div
+        ref={visorRef}
+        onDoubleClick={alternarEnfoqueRapido}
+        onPointerDown={manejarPointerDown}
+        onPointerMove={manejarPointerMove}
+        onPointerUp={finalizarArrastre}
+        onPointerCancel={finalizarArrastre}
+        data-aumento={`${nivelAumento}x`}
+        className={`relative aspect-square w-full rounded-2xl border overflow-hidden select-none ${claseContenedor} ${cursorVisor}`}
+      >
+        <div
+          style={{
+            transform: `translate3d(${desplazamiento.x}px, ${desplazamiento.y}px, 0) scale(${nivelAumento})`,
+          }}
+          className={`w-full h-full will-change-transform ${
+            arrastrando
+              ? ''
+              : 'transition-transform duration-300 ease-out motion-reduce:transition-none'
+          }`}
+        >
+          {contenido}
+        </div>
+
+        {/* Anillo reticular sutil de instrumento óptico */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 240 240"
+          className="pointer-events-none absolute inset-0 w-full h-full"
+        >
+          <circle
+            cx="120"
+            cy="120"
+            r="106"
+            fill="none"
+            stroke={colorReticula}
+            strokeWidth="0.9"
+            strokeDasharray="4 5"
+          />
+          <g stroke={colorReticula} strokeWidth="1">
+            <line x1="120" y1="8" x2="120" y2="18" />
+            <line x1="120" y1="222" x2="120" y2="232" />
+            <line x1="8" y1="120" x2="18" y2="120" />
+            <line x1="222" y1="120" x2="232" y2="120" />
+          </g>
+        </svg>
+
+        {/* Indicador óptico de aumento activo */}
+        <span
+          aria-live="polite"
+          className={`pointer-events-none absolute top-2 left-2 px-2 py-0.5 rounded-full border font-mono text-[10px] font-semibold backdrop-blur-xs ${claseCredito}`}
+        >
+          {nivelAumento}×
+        </span>
+
+        {/* Crédito institucional discreto cuando se muestra fotografía real */}
+        {mostrarCreditoFoto && (
+          <span
+            className={`pointer-events-none absolute bottom-2 right-2 max-w-[80%] truncate px-2 py-0.5 rounded-md border text-[10px] leading-tight backdrop-blur-xs ${claseCredito}`}
+            title={visual.imageCredit}
+          >
+            {visual.imageCredit}
+          </span>
+        )}
+      </div>
+
+      {/* Barra de control óptica compacta y accesible */}
+      <div
+        role="group"
+        aria-label="Controles de enfoque y aumento óptico"
+        className={`flex items-center justify-between gap-1.5 p-1.5 rounded-xl border ${claseBarraControles}`}
+      >
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={alternarEnfoqueRapido}
+            aria-label={
+              nivelAumento === 1
+                ? 'Acercar enfoque óptico a 2×'
+                : 'Volver enfoque óptico a 1×'
+            }
+            className={`min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 inline-flex items-center justify-center rounded-lg border cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonNivelInactivo}`}
+          >
+            <Focus className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+
+          {NIVELES_AUMENTO.map((nivel) => {
+            const activo = nivelAumento === nivel;
+            return (
+              <button
+                key={nivel}
+                type="button"
+                aria-pressed={activo}
+                aria-label={`Aumento ${nivel}×`}
+                onClick={() => cambiarNivelAumento(nivel)}
+                className={`min-h-11 sm:min-h-8 px-2.5 rounded-lg border font-mono text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${
+                  activo ? claseBotonNivelActivo : claseBotonNivelInactivo
+                }`}
+              >
+                {nivel}×
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={restablecerEncuadre}
+          disabled={!encuadreModificado}
+          aria-label="Restablecer encuadre y aumento"
+          className={`min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 inline-flex items-center justify-center rounded-lg border transition-colors motion-reduce:transition-none ${
+            encuadreModificado
+              ? `${claseBotonNivelInactivo} cursor-pointer`
+              : 'border-transparent opacity-40 cursor-not-allowed'
+          }`}
+        >
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 }

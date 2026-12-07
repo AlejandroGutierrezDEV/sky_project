@@ -391,7 +391,12 @@ export function CelestialDetailSheet({
           {status === 'error' && (
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
               <div className="md:col-span-5 space-y-3">
-                <CelestialPreview visual={visualFallback} category="star" tema={tema} />
+                <CelestialPreview
+                  key={`error-${tituloVisible}`}
+                  visual={visualFallback}
+                  category="star"
+                  tema={tema}
+                />
                 {renderEstadoEfemerides(ephemeris, tema)}
               </div>
               <div className="md:col-span-7 space-y-4">
@@ -433,7 +438,12 @@ export function CelestialDetailSheet({
           {status === 'empty' && (
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
               <div className="md:col-span-5 space-y-3">
-                <CelestialPreview visual={visualFallback} category="star" tema={tema} />
+                <CelestialPreview
+                  key={`error-${tituloVisible}`}
+                  visual={visualFallback}
+                  category="star"
+                  tema={tema}
+                />
                 {renderEstadoEfemerides(ephemeris, tema)}
               </div>
               <div className="md:col-span-7 space-y-4">
@@ -506,6 +516,7 @@ export function CelestialDetailSheet({
               {/* Columna Izquierda: Visual grande + categoría + estado efemérico en vivo */}
               <div className="md:col-span-5 space-y-3.5">
                 <CelestialPreview
+                  key={sheet.id}
                   visual={sheet.visual}
                   category={sheet.category}
                   tema={tema}
