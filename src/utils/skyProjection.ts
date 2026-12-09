@@ -465,7 +465,10 @@ export function proyectarCoordenadasHorizontalesBase(
   if (parametros.modo === '2d') {
     const divisor = incluirBajoHorizonte ? 180 : 90;
     const radioProyectado = parametros.radioHorizonte * ((90 - altitudDeg) / divisor);
-    const acimutRad = acimutDeg * DEG_TO_RAD;
+    const azimutCamaraSeguro = Number.isFinite(parametros.azimutCamaraDeg)
+      ? parametros.azimutCamaraDeg
+      : 0;
+    const acimutRad = (acimutDeg - azimutCamaraSeguro) * DEG_TO_RAD;
 
     return {
       x: parametros.centroX - radioProyectado * Math.sin(acimutRad),

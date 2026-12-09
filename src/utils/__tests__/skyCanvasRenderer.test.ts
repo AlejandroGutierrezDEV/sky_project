@@ -9,6 +9,8 @@ import type {
 } from '../../types/astronomy';
 import { obtenerPaletaCeleste } from '../../theme/celestialPalettes';
 import {
+  RADIO_CAPTURA_HOVER_PX,
+  RADIO_RETENCION_HOVER_PX,
   adaptarPuntoProyectado,
   calcularEscalaFuenteZoom,
   dibujarBaseMapa2D,
@@ -17,11 +19,13 @@ import {
   dibujarCuerpos,
   dibujarEstrellas,
   dibujarEtiquetasPrioritarias,
+  dibujarIndicadorHover,
   dibujarMarcadorObservador,
   dibujarMessier,
   dibujarReticulaSeleccion,
   dibujarTrayectoria,
   obtenerColorEstrellaBV,
+  resolverAstroHoverConHisteresis,
   type ConstelacionInteractiva,
   type EtiquetaPendiente,
   type ObjetoHover,
@@ -532,5 +536,108 @@ describe('skyCanvasRenderer', () => {
     for (const color of regReticulaRojo.coloresUsados) {
       expect(esColorValidoEnFiltroRojo(color)).toBe(true);
     }
+  });
+
+  it('aplica histéresis espacial de hover (12 px entrada / 24 px salida / < 8 px si es más brillante)', () => {
+    const estrellaA: ObjetoHover = {
+      id: 'alp Ori',
+      categoria: 'estrella',
+      nombreCorto: 'Betelgeuse',
+      nombre: 'Betelgeuse',
+      subtitulo: 'Estrella (alp Ori)',
+      altitud: 40,
+      acimut: 180,
+      magnitud: 0.5,
+      x: 200,
+      y: 200,
+    };
+    const estrellaTenue: ObjetoHover = {
+      id: 'tenue-1',
+      categoria: 'estrella',
+      nombreCorto: 'Estrella tenue',
+      nombre: 'Estrella tenue',
+      subtitulo: 'Estrella tenue-1',
+      altitud: 40,
+      acimut: 182,
+      magnitud: 3.8,
+      x: 215,
+      y: 200,
+    };
+    const planetaBrillante: ObjetoHover = {
+      id: 'Jupiter',
+      categoria: 'cuerpo',
+      nombreCorto: 'Júpiter',
+      nombre: 'Júpiter',
+      subtitulo: 'Planeta',
+      altitud: 41,
+      acimut: 183,
+      magnitud: -2.4,
+      x: 218,
+      y: 200,
+    };
+    const interactivos = [estrellaA, estrellaTenue, planetaBrillante];
+
+    // Sin hover fijado: fuera de 12 px no captura
+    expect(
+      resolverAstroHoverConHisteresis(200 - RADIO_CAPTURA_HOVER_PX - 1, 200, 1, null, interactivos, [])
+    ).toBeNull();
+
+    // Dentro de <= 12 px captura Betelgeuse
+    const capturada = resolverAstroHoverConHisteresis(200 - 11, 200, 1, null, interactivos, []);
+    expect(capturada?.id).toBe('alp Ori');
+
+    // Con Betelgeuse fijada, acercarse a una estrella más tenue a 15 px de Betelgeuse (dentro de 24 px) la mantiene retenida
+    const retenida = resolverAstroHoverConHisteresis(215, 200, 1, capturada, [estrellaA, estrellaTenue], []);
+    expect(retenida?.id).toBe('alp Ori');
+
+    // Si aparece un astro más brillante a < 8 px (Júpiter en x=218, puntero en x=214 -> dist 4 px < 8 px y mag -2.4 < 0.5), reemplaza
+    const reemplazada = resolverAstroHoverConHisteresis(214, 200, 1, capturada, interactivos, []);
+    expect(reemplazada?.id).toBe('Jupiter');
+
+    // Si el puntero se aleja más de 24 px de Betelgeuse, se libera
+    const liberada = resolverAstroHoverConHisteresis(
+      200 - RADIO_RETENCION_HOVER_PX - 2,
+      200,
+      1,
+      capturada,
+      interactivos,
+      []
+    );
+    expect(liberada).toBeNull();
+  });
+
+  it('dibuja el indicador sutil de hover sin fugas de color en Filtro Rojo y lo omite si coincide con el astro seleccionado', () => {
+    const hoverObj: ObjetoHover = {
+      id: 'M42',
+      categoria: 'messier',
+      nombreCorto: 'M42 · Nebulosa de Orión',
+      nombre: 'M42 · Nebulosa de Orión',
+      subtitulo: 'Nebulosa · Orión',
+      altitud: 35,
+      acimut: 180,
+      magnitud: 4.0,
+      x: 300,
+      y: 260,
+    };
+
+    const regRojo = crearMockContexto2D();
+    dibujarIndicadorHover(regRojo.ctx, hoverObj, null, [hoverObj], 'rojo', 1.5);
+    expect(regRojo.arcosDibujados).toBe(2);
+    expect(regRojo.llamadasSave).toBe(regRojo.llamadasRestore);
+    for (const color of regRojo.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
+
+    // Si coincide con el astro ya seleccionado, no dibuja el anillo duplicado
+    const regOmitido = crearMockContexto2D();
+    dibujarIndicadorHover(
+      regOmitido.ctx,
+      hoverObj,
+      { id: 'M42', nombre: 'M42 · Nebulosa de Orión', categoria: 'messier' },
+      [hoverObj],
+      'oscuro',
+      1
+    );
+    expect(regOmitido.arcosDibujados).toBe(0);
   });
 });

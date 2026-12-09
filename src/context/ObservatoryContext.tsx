@@ -52,6 +52,7 @@ import type {
   Ubicacion,
 } from '../types/astronomy';
 import { normalizarSeccionActiva } from '../types/astronomy';
+import type { OpcionesSeleccionAstro } from '../types/celestialDetails';
 import type {
   ContextoSeleccionadoDetalle,
   ValorContextoObservatorio,
@@ -326,12 +327,12 @@ export function ObservatoryProvider({
   });
 
   const seleccionarAstro = useCallback(
-    (id: string | null) => {
+    (id: string | null, opciones?: OpcionesSeleccionAstro) => {
       if (id === null) {
         clearFocus();
         return;
       }
-      selectBody(id);
+      selectBody(id, opciones);
       setContadorFoco((prev) => prev + 1);
     },
     [clearFocus, selectBody]
