@@ -415,12 +415,13 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
         </h1>
         <p className="mt-3 max-w-3xl text-sm md:text-base opacity-80 leading-relaxed">
           Manual práctico para exprimir todas las herramientas de SkyProject sin conexión:
-          navegación panorámica por secciones, <strong>Bóveda Inmersiva directa</strong> con zoom{' '}
-          <span className="font-mono">1.0×–5.0×</span> y telemetría horaria IANA, lectura de
-          coordenadas horizontales, escala Bortle e impacto lunar, catálogos por instrumento,
-          Brújula 3D con modelo magnético WMM2025, planificador exportable, cuaderno de campo,
-          lluvias con interferencia lunar, contador de meteoros en vivo, copia de seguridad{' '}
-          <span className="font-mono">.json</span> y avisos meteorológicos a 48 h.
+          navegación panorámica por secciones, <strong>Bóveda Inmersiva directa</strong> con{' '}
+          <strong>zoom focal</strong> <span className="font-mono">1.0×–5.0×</span> y telemetría
+          horaria IANA, <strong>fotografías astronómicas reales</strong> con visor de enfoque,
+          lectura de coordenadas horizontales, escala Bortle e impacto lunar, catálogos por
+          instrumento, Brújula 3D con modelo magnético WMM2025, planificador exportable, cuaderno
+          de campo, lluvias con interferencia lunar, contador de meteoros en vivo, copia de
+          seguridad <span className="font-mono">.json</span> y avisos meteorológicos a 48 h.
         </p>
         <nav aria-label="Índice de la guía" className="mt-5 flex flex-wrap gap-2 text-xs">
           {[
@@ -486,21 +487,26 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-2.5">
               <ZoomIn className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Zoom libre 1.0×–5.0× y encuadre:</strong> en vista expandida, amplía o
-                reduce con <strong>pellizco táctil</strong>, <strong>rueda del ratón</strong>, los
-                botones <span className="font-mono">− / 1.0× / +</span> o las teclas{' '}
+                <strong>Zoom focal tipo Stellarium (1.0×–5.0×):</strong> disponible tanto en vista
+                compacta como en bóveda inmersiva (2D y 3D). Al girar la{' '}
+                <strong>rueda del ratón</strong> o hacer <strong>pellizco táctil</strong>, el mapa
+                amplía manteniendo fijo el punto exacto bajo tu cursor o dedos; si usas los botones{' '}
+                <span className="font-mono">− / 1.0× / +</span> o las teclas{' '}
                 <span className="font-mono">+</span>, <span className="font-mono">-</span> y{' '}
-                <span className="font-mono">0</span>. Arrastra el lienzo para desplazarte por la
-                zona ampliada con nitidez constante.
+                <span className="font-mono">0</span> con un <strong>astro seleccionado</strong>, el
+                zoom se centra sobre ese objetivo. Al volver a <span className="font-mono">1.0×</span>{' '}
+                el encuadre se centra automáticamente.
               </span>
             </li>
             <li className="flex gap-2.5">
               <Crosshair className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Marcador vectorial del observador:</strong> una silueta minimalista dentro
-                de un anillo de estación señala tu punto de referencia en el cenit (2D) o en el
-                centro del plano del horizonte (3D), adaptando sus trazos a los tres temas (en{' '}
-                <em>Filtro Rojo</em>, exclusivamente rojo sobre negro puro).
+                <strong>Retícula cenital 90° (2D) y observador centrado (3D):</strong> en el{' '}
+                <em>Planisferio 2D</em> una retícula cenital minimalista (<span className="font-mono">+ 90°</span>)
+                marca el punto justo sobre tu cabeza sin tapar astros cercanos al cenit, mientras que
+                en la <em>Bóveda 3D</em> la silueta del observador queda centrada sobre el plano del
+                horizonte junto al anillo azimutal graduado cada <span className="font-mono">15°/45°</span>{' '}
+                (en <em>Filtro Rojo</em>, exclusivamente rojo sobre negro puro).
               </span>
             </li>
             <li className="flex gap-2.5">
@@ -756,10 +762,15 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-2.5">
               <Sparkles className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Ficha técnica y color espectral:</strong> al tocar cualquier planeta, Luna,
-                constelación, objeto Messier o estrella se activa el <em>Modo Foco</em> con datos
-                físicos, consejos de observación y color real según el índice espectral{' '}
-                <span className="font-mono">B−V</span> (respetando siempre el Filtro Rojo).
+                <strong>Ficha técnica, fotografías reales offline y visor de enfoque:</strong> al
+                tocar cualquier planeta, la Luna, constelación, objeto Messier o estrella se activa
+                el <em>Modo Foco</em> con efemérides en vivo, consejos y color espectral{' '}
+                <span className="font-mono">B−V</span>. Los planetas, la Luna y los Messier
+                destacados muestran <strong>fotografías astronómicas reales precacheadas sin conexión</strong>{' '}
+                en un visor con auto-enfoque óptico, aumento <span className="font-mono">1×–3×</span>,
+                doble clic rápido y arrastre acotado (con respaldo vectorial automático y sellado
+                monocromático estricto en <em>Filtro Rojo</em>), sincronizadas también con las
+                tarjetas planetarias y el simulador de telescopio.
               </span>
             </li>
           </ul>

@@ -9,7 +9,6 @@ import {
   ZOOM_MINIMO_BOVEDA,
   adaptarEstrellasParaCarta,
   aplicarTransformacionZoomBoveda,
-  calcularDesplazamientoZoomFocal,
   calcularZoomFocalBoveda,
   convertirPunteroACoordenadasLogicas,
   equatorialToHorizontal,
@@ -408,39 +407,26 @@ describe('Proyección unificada de la bóveda celeste y transformación inversa 
   });
 });
 
-describe('Zoom focal de la bóveda celeste (calcularDesplazamientoZoomFocal)', () => {
+describe('Zoom focal de la bóveda celeste (calcularZoomFocalBoveda)', () => {
   const anchoLogico = 1200;
   const altoLogico = 800;
   const centroX = anchoLogico / 2;
   const centroY = altoLogico / 2;
 
-  it('mantiene inmóvil el punto del cielo bajo el foco al ampliar y reducir de forma encadenada', () => {
+  it('mantiene inmóvil el punto del cielo bajo el cursor al ampliar y reducir de forma encadenada', () => {
     const focoX = 820;
     const focoY = 260;
+    const estado0 = { nivelZoom: 1, desplazamientoX: 0, desplazamientoY: 0 };
 
-    // Estado inicial 1.0× sin pan: el punto base bajo el foco coincide con el foco
     const baseInicial = invertirTransformacionZoomBoveda(focoX, focoY, {
       centroX,
       centroY,
-      nivelZoom: 1,
-      desplazamientoX: 0,
-      desplazamientoY: 0,
+      ...estado0,
     });
 
-    // Ampliar 1.0× → 2.0× sobre (focoX, focoY)
-    const paso1 = calcularDesplazamientoZoomFocal({
-      nivelZoomActual: 1,
-      desplazamientoXActual: 0,
-      desplazamientoYActual: 0,
-      nuevoZoom: 2.0,
-      centroX,
-      centroY,
-      anchoLogico,
-      altoLogico,
-      focoX,
-      focoY,
-    });
-    expect(paso1.nivelZoom).toBe(2.0);
+    // Ampliar 1.0× → 2.25× sobre (focoX, focoY)
+    const paso1 = calcularZoomFocalBoveda(estado0, 2.25, focoX, focoY, anchoLogico, altoLogico);
+    expect(paso1.nivelZoom).toBe(2.25);
     const pantallaPaso1 = aplicarTransformacionZoomBoveda(baseInicial.x, baseInicial.y, {
       centroX,
       centroY,
@@ -449,19 +435,8 @@ describe('Zoom focal de la bóveda celeste (calcularDesplazamientoZoomFocal)', (
     expect(pantallaPaso1.x).toBeCloseTo(focoX, 6);
     expect(pantallaPaso1.y).toBeCloseTo(focoY, 6);
 
-    // Ampliar de nuevo 2.0× → 3.5× sobre el mismo foco
-    const paso2 = calcularDesplazamientoZoomFocal({
-      nivelZoomActual: paso1.nivelZoom,
-      desplazamientoXActual: paso1.desplazamientoX,
-      desplazamientoYActual: paso1.desplazamientoY,
-      nuevoZoom: 3.5,
-      centroX,
-      centroY,
-      anchoLogico,
-      altoLogico,
-      focoX,
-      focoY,
-    });
+    // Ampliar de nuevo 2.25× → 3.5× sobre el mismo foco
+    const paso2 = calcularZoomFocalBoveda(paso1, 3.5, focoX, focoY, anchoLogico, altoLogico);
     expect(paso2.nivelZoom).toBe(3.5);
     const pantallaPaso2 = aplicarTransformacionZoomBoveda(baseInicial.x, baseInicial.y, {
       centroX,
@@ -471,19 +446,8 @@ describe('Zoom focal de la bóveda celeste (calcularDesplazamientoZoomFocal)', (
     expect(pantallaPaso2.x).toBeCloseTo(focoX, 6);
     expect(pantallaPaso2.y).toBeCloseTo(focoY, 6);
 
-    // Reducir 3.5× → 1.75× manteniendo el mismo punto bajo el foco
-    const paso3 = calcularDesplazamientoZoomFocal({
-      nivelZoomActual: paso2.nivelZoom,
-      desplazamientoXActual: paso2.desplazamientoX,
-      desplazamientoYActual: paso2.desplazamientoY,
-      nuevoZoom: 1.75,
-      centroX,
-      centroY,
-      anchoLogico,
-      altoLogico,
-      focoX,
-      focoY,
-    });
+    // Reducir 3.5× → 1.75× manteniendo el mismo punto bajo el cursor
+    const paso3 = calcularZoomFocalBoveda(paso2, 1.75, focoX, focoY, anchoLogico, altoLogico);
     expect(paso3.nivelZoom).toBe(1.75);
     const pantallaPaso3 = aplicarTransformacionZoomBoveda(baseInicial.x, baseInicial.y, {
       centroX,
@@ -492,98 +456,58 @@ describe('Zoom focal de la bóveda celeste (calcularDesplazamientoZoomFocal)', (
     });
     expect(pantallaPaso3.x).toBeCloseTo(focoX, 6);
     expect(pantallaPaso3.y).toBeCloseTo(focoY, 6);
+
+    // Cambiar de punto focal con zoom y pan ya activos mantiene invariante el nuevo punto apuntado
+    const nuevoFocoX = 430;
+    const nuevoFocoY = 510;
+    const baseNuevoFoco = invertirTransformacionZoomBoveda(nuevoFocoX, nuevoFocoY, {
+      centroX,
+      centroY,
+      ...paso3,
+    });
+    const paso4 = calcularZoomFocalBoveda(paso3, 2.8, nuevoFocoX, nuevoFocoY, anchoLogico, altoLogico);
+    const pantallaPaso4 = aplicarTransformacionZoomBoveda(baseNuevoFoco.x, baseNuevoFoco.y, {
+      centroX,
+      centroY,
+      ...paso4,
+    });
+    expect(pantallaPaso4.x).toBeCloseTo(nuevoFocoX, 6);
+    expect(pantallaPaso4.y).toBeCloseTo(nuevoFocoY, 6);
   });
 
-  it('mantiene anclado el punto bajo el punto medio de pellizco incluso con desplazamiento simultáneo', () => {
-    const focoInicialX = 480;
-    const focoInicialY = 310;
-    const focoDestinoX = 530;
-    const focoDestinoY = 355;
+  it('restablece exactamente a { nivelZoom: 1, desplazamientoX: 0, desplazamientoY: 0 } cuando nuevoZoom <= 1.001 y protege valores no finitos', () => {
+    const estadoAmpliado = { nivelZoom: 2.5, desplazamientoX: 180, desplazamientoY: -95 };
 
-    const resultado = calcularDesplazamientoZoomFocal({
-      nivelZoomActual: 1.5,
-      desplazamientoXActual: 40,
-      desplazamientoYActual: -25,
-      nuevoZoom: 2.4,
-      centroX,
-      centroY,
+    for (const zoomReinicio of [1.001, 1.0, 0.5, -2]) {
+      const reinicio = calcularZoomFocalBoveda(
+        estadoAmpliado,
+        zoomReinicio,
+        760,
+        320,
+        anchoLogico,
+        altoLogico
+      );
+      expect(reinicio).toEqual({
+        nivelZoom: ZOOM_MINIMO_BOVEDA,
+        desplazamientoX: 0,
+        desplazamientoY: 0,
+      });
+      expect(Object.is(reinicio.desplazamientoX, -0)).toBe(false);
+      expect(Object.is(reinicio.desplazamientoY, -0)).toBe(false);
+    }
+
+    const noFinito = calcularZoomFocalBoveda(
+      {
+        nivelZoom: Number.NaN,
+        desplazamientoX: Number.POSITIVE_INFINITY,
+        desplazamientoY: Number.NaN,
+      },
+      Number.NaN,
+      Number.NaN,
+      Number.NaN,
       anchoLogico,
-      altoLogico,
-      focoX: focoInicialX,
-      focoY: focoInicialY,
-      focoDestinoX,
-      focoDestinoY,
-    });
-
-    const puntoBase = invertirTransformacionZoomBoveda(focoInicialX, focoInicialY, {
-      centroX,
-      centroY,
-      nivelZoom: 1.5,
-      desplazamientoX: 40,
-      desplazamientoY: -25,
-    });
-    const puntoTrasPellizco = aplicarTransformacionZoomBoveda(puntoBase.x, puntoBase.y, {
-      centroX,
-      centroY,
-      ...resultado,
-    });
-
-    expect(puntoTrasPellizco.x).toBeCloseTo(focoDestinoX, 6);
-    expect(puntoTrasPellizco.y).toBeCloseTo(focoDestinoY, 6);
-  });
-
-  it('respeta los límites de pan ±(lado * (zoom - 1)) / 2, acota el zoom a [1.0, 5.0] y restablece en <= 1.001', () => {
-    // En el borde extremo, el desplazamiento nunca supera el límite geométrico
-    const borde = calcularDesplazamientoZoomFocal({
-      nivelZoomActual: 1,
-      desplazamientoXActual: 0,
-      desplazamientoYActual: 0,
-      nuevoZoom: 8.5,
-      centroX,
-      centroY,
-      anchoLogico,
-      altoLogico,
-      focoX: 1500,
-      focoY: -300,
-    });
-    const limiteMaxX = (anchoLogico * (ZOOM_MAXIMO_BOVEDA - 1)) / 2;
-    const limiteMaxY = (altoLogico * (ZOOM_MAXIMO_BOVEDA - 1)) / 2;
-    expect(borde.nivelZoom).toBe(ZOOM_MAXIMO_BOVEDA);
-    expect(borde.desplazamientoX).toBe(-limiteMaxX);
-    expect(borde.desplazamientoY).toBe(limiteMaxY);
-
-    // Al volver a <= 1.001 se reinicia exactamente a { 1, 0, 0 }
-    const reinicio = calcularDesplazamientoZoomFocal({
-      nivelZoomActual: 2.5,
-      desplazamientoXActual: 180,
-      desplazamientoYActual: -95,
-      nuevoZoom: 1.001,
-      centroX,
-      centroY,
-      anchoLogico,
-      altoLogico,
-      focoX: 760,
-      focoY: 320,
-    });
-    expect(reinicio).toEqual({
-      nivelZoom: ZOOM_MINIMO_BOVEDA,
-      desplazamientoX: 0,
-      desplazamientoY: 0,
-    });
-
-    // Valores no finitos no producen NaN
-    const noFinito = calcularDesplazamientoZoomFocal({
-      nivelZoomActual: Number.NaN,
-      desplazamientoXActual: Number.POSITIVE_INFINITY,
-      desplazamientoYActual: Number.NaN,
-      nuevoZoom: Number.NaN,
-      centroX,
-      centroY,
-      anchoLogico,
-      altoLogico,
-      focoX: Number.NaN,
-      focoY: Number.NaN,
-    });
+      altoLogico
+    );
     expect(noFinito).toEqual({
       nivelZoom: ZOOM_MINIMO_BOVEDA,
       desplazamientoX: 0,
@@ -591,39 +515,19 @@ describe('Zoom focal de la bóveda celeste (calcularDesplazamientoZoomFocal)', (
     });
   });
 
-  it('calcularZoomFocalBoveda mantiene inmóvil el astro bajo el foco y acota desplazamiento y rango [1, 5]', () => {
-    const focoX = 910;
-    const focoY = 210;
+  it('acota el zoom a [1.0, 5.0] y mantiene el pan dentro de los límites ±(lado * (nuevoZoom - 1)) / 2', () => {
     const estado0 = { nivelZoom: 1, desplazamientoX: 0, desplazamientoY: 0 };
+    const limiteMaxX = (anchoLogico * (ZOOM_MAXIMO_BOVEDA - 1)) / 2;
+    const limiteMaxY = (altoLogico * (ZOOM_MAXIMO_BOVEDA - 1)) / 2;
 
-    const estado1 = calcularZoomFocalBoveda(estado0, 2.25, focoX, focoY, anchoLogico, altoLogico);
-    expect(estado1.nivelZoom).toBe(2.25);
-    const puntoPantalla1 = aplicarTransformacionZoomBoveda(focoX, focoY, {
-      centroX,
-      centroY,
-      ...estado1,
-    });
-    expect(puntoPantalla1.x).toBeCloseTo(focoX, 6);
-    expect(puntoPantalla1.y).toBeCloseTo(focoY, 6);
+    const extremoPos = calcularZoomFocalBoveda(estado0, 8.5, 2000, -500, anchoLogico, altoLogico);
+    expect(extremoPos.nivelZoom).toBe(ZOOM_MAXIMO_BOVEDA);
+    expect(extremoPos.desplazamientoX).toBe(-limiteMaxX);
+    expect(extremoPos.desplazamientoY).toBe(limiteMaxY);
 
-    const estado2 = calcularZoomFocalBoveda(estado1, 3.5, focoX, focoY, anchoLogico, altoLogico);
-    expect(estado2.nivelZoom).toBe(3.5);
-    const puntoPantalla2 = aplicarTransformacionZoomBoveda(focoX, focoY, {
-      centroX,
-      centroY,
-      ...estado2,
-    });
-    expect(puntoPantalla2.x).toBeCloseTo(focoX, 6);
-    expect(puntoPantalla2.y).toBeCloseTo(focoY, 6);
-
-    // Restablece a origen en <= 1.001
-    const reiniciado = calcularZoomFocalBoveda(estado2, 1.0, focoX, focoY, anchoLogico, altoLogico);
-    expect(reiniciado).toEqual({ nivelZoom: 1, desplazamientoX: 0, desplazamientoY: 0 });
-
-    // Acota al máximo 5× y a los límites de pan
-    const extremo = calcularZoomFocalBoveda(estado0, 9, 2000, -500, anchoLogico, altoLogico);
-    expect(extremo.nivelZoom).toBe(5);
-    expect(extremo.desplazamientoX).toBe(-(anchoLogico * 4) / 2);
-    expect(extremo.desplazamientoY).toBe((altoLogico * 4) / 2);
+    const extremoNeg = calcularZoomFocalBoveda(estado0, 6.2, -900, 1800, anchoLogico, altoLogico);
+    expect(extremoNeg.nivelZoom).toBe(ZOOM_MAXIMO_BOVEDA);
+    expect(extremoNeg.desplazamientoX).toBe(limiteMaxX);
+    expect(extremoNeg.desplazamientoY).toBe(-limiteMaxY);
   });
 });

@@ -120,6 +120,20 @@ describe('obtenerFichaTecnica y CELESTIAL_TECHNICAL_SHEETS (carga perezosa)', ()
     }
   });
 
+  it('garantiza rutas /astros/*.jpg normalizadas en minúsculas y sin URLs externas en todo el catálogo SSOT', () => {
+    const rutasUnicas = new Set<string>();
+
+    for (const id of VALID_CELESTIAL_IDS) {
+      const ruta = obtenerUrlFotografiaAstro(id);
+      if (!ruta) continue;
+      expect(ruta).toMatch(/^\/astros\/[a-z0-9_-]+\.jpg$/);
+      expect(ruta).toBe(ruta.toLowerCase());
+      rutasUnicas.add(ruta);
+    }
+
+    expect(rutasUnicas.size).toBe(13);
+  });
+
   it('cachea las fichas generadas bajo demanda y admite IDs prefijados y acceso retrocompatible', () => {
     const primera = obtenerFichaTecnica('M31');
     const segunda = obtenerFichaTecnica('M31');

@@ -3,7 +3,6 @@ import type {
   EstrellaCatalogo,
   ParametrosProyeccionBoveda,
   PuntoProyectadoBoveda,
-  ResultadoZoomFocal,
 } from '../types/astronomy';
 import type {
   HorizontalCoordinates,
@@ -14,7 +13,7 @@ import type {
   StarChartObserver,
 } from '../types/starChart';
 
-export type { ParametrosProyeccionBoveda, PuntoProyectadoBoveda, ResultadoZoomFocal };
+export type { ParametrosProyeccionBoveda, PuntoProyectadoBoveda };
 
 /** Límites oficiales de zoom interactivo de la bóveda celeste. */
 export const ZOOM_MINIMO_BOVEDA = 1.0;
@@ -325,23 +324,6 @@ export function calcularBaseY3D(
   return centroY + radio3D * FACTOR_DESPLAZAMIENTO_BASE_3D * Math.cos(tiltRad);
 }
 
-/** Parámetros de entrada para calcular un cambio de zoom focal manteniendo inmóvil el punto apuntado. */
-export interface ParametrosZoomFocal {
-  nivelZoomActual: number;
-  desplazamientoXActual: number;
-  desplazamientoYActual: number;
-  nuevoZoom: number;
-  centroX: number;
-  centroY: number;
-  anchoLogico: number;
-  altoLogico: number;
-  focoX: number;
-  focoY: number;
-  /** Coordenada destino opcional del punto focal para gestos combinados de pellizco y desplazamiento. */
-  focoDestinoX?: number;
-  focoDestinoY?: number;
-}
-
 function normalizarCero(valor: number): number {
   return Object.is(valor, -0) || Math.abs(valor) < 1e-12 ? 0 : valor;
 }
@@ -405,78 +387,6 @@ export function calcularZoomFocalBoveda(
     nivelZoom: nuevoZoom,
     desplazamientoX: normalizarCero(Math.max(-limiteX, Math.min(limiteX, despXBruto))),
     desplazamientoY: normalizarCero(Math.max(-limiteY, Math.min(limiteY, despYBruto))),
-  };
-}
-
-/**
- * Calcula el nuevo nivel de zoom acotado a `[1.0, 5.0]` y el desplazamiento `(desplazamientoX, desplazamientoY)`
- * necesario para mantener inmóvil bajo el punto focal `(focoX, focoY)` el punto del cielo apuntado.
- * Acota el pan al rango `± (lado * (nuevoZoom - 1)) / 2` y restablece el origen cuando `nuevoZoom <= 1.001`.
- */
-export function calcularDesplazamientoZoomFocal(
-  parametros: ParametrosZoomFocal
-): ResultadoZoomFocal {
-  const nuevoZoomBruto = Number.isFinite(parametros.nuevoZoom)
-    ? parametros.nuevoZoom
-    : ZOOM_MINIMO_BOVEDA;
-  const zoomAcotado = clamp(
-    Math.round(nuevoZoomBruto * 100) / 100,
-    ZOOM_MINIMO_BOVEDA,
-    ZOOM_MAXIMO_BOVEDA
-  );
-
-  if (zoomAcotado <= ZOOM_MINIMO_BOVEDA + 0.001) {
-    return {
-      nivelZoom: ZOOM_MINIMO_BOVEDA,
-      desplazamientoX: 0,
-      desplazamientoY: 0,
-    };
-  }
-
-  const zoomAnterior =
-    Number.isFinite(parametros.nivelZoomActual) && parametros.nivelZoomActual > 0
-      ? parametros.nivelZoomActual
-      : ZOOM_MINIMO_BOVEDA;
-  const desplActualX = Number.isFinite(parametros.desplazamientoXActual)
-    ? parametros.desplazamientoXActual
-    : 0;
-  const desplActualY = Number.isFinite(parametros.desplazamientoYActual)
-    ? parametros.desplazamientoYActual
-    : 0;
-  const centroX = Number.isFinite(parametros.centroX) ? parametros.centroX : 0;
-  const centroY = Number.isFinite(parametros.centroY) ? parametros.centroY : 0;
-  const anchoSeguro =
-    Number.isFinite(parametros.anchoLogico) && parametros.anchoLogico > 0
-      ? parametros.anchoLogico
-      : 0;
-  const altoSeguro =
-    Number.isFinite(parametros.altoLogico) && parametros.altoLogico > 0
-      ? parametros.altoLogico
-      : 0;
-  const focoX = Number.isFinite(parametros.focoX) ? parametros.focoX : centroX;
-  const focoY = Number.isFinite(parametros.focoY) ? parametros.focoY : centroY;
-  const focoDestinoX =
-    parametros.focoDestinoX !== undefined && Number.isFinite(parametros.focoDestinoX)
-      ? parametros.focoDestinoX
-      : focoX;
-  const focoDestinoY =
-    parametros.focoDestinoY !== undefined && Number.isFinite(parametros.focoDestinoY)
-      ? parametros.focoDestinoY
-      : focoY;
-
-  const posBaseX = (focoX - (centroX + desplActualX)) / zoomAnterior + centroX;
-  const posBaseY = (focoY - (centroY + desplActualY)) / zoomAnterior + centroY;
-
-  const nuevoDesplX = focoDestinoX - centroX - (posBaseX - centroX) * zoomAcotado;
-  const nuevoDesplY = focoDestinoY - centroY - (posBaseY - centroY) * zoomAcotado;
-
-  const limitePanX = (anchoSeguro * (zoomAcotado - 1)) / 2;
-  const limitePanY = (altoSeguro * (zoomAcotado - 1)) / 2;
-
-  return {
-    nivelZoom: zoomAcotado,
-    desplazamientoX: normalizarCero(clamp(nuevoDesplX, -limitePanX, limitePanX)),
-    desplazamientoY: normalizarCero(clamp(nuevoDesplY, -limitePanY, limitePanY)),
   };
 }
 
