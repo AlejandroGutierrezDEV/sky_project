@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Bookmark, BookmarkCheck, Compass } from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
 import { obtenerUrlFotografiaAstro } from '../data/celestialDetails';
@@ -83,6 +83,57 @@ interface MiniaturaPlanetaProps {
   tema: TemaVisual;
 }
 
+const RGB_AURA_PLANETA_OSCURO: Readonly<Record<string, string>> = {
+  Sun: '251, 191, 36',
+  Moon: '203, 213, 225',
+  Mercury: '203, 213, 225',
+  Venus: '254, 240, 138',
+  Mars: '248, 113, 113',
+  Jupiter: '251, 146, 60',
+  Saturn: '253, 224, 71',
+  Uranus: '103, 232, 249',
+  Neptune: '96, 165, 250',
+};
+
+const RGB_AURA_PLANETA_CLARO: Readonly<Record<string, string>> = {
+  Sun: '217, 119, 6',
+  Moon: '100, 116, 139',
+  Mercury: '100, 116, 139',
+  Venus: '202, 138, 4',
+  Mars: '220, 38, 38',
+  Jupiter: '217, 119, 6',
+  Saturn: '202, 138, 4',
+  Uranus: '8, 145, 178',
+  Neptune: '37, 99, 235',
+};
+
+/**
+ * Calcula el estilo radial ambiental sutil alrededor de cada cuerpo planetario o lunar.
+ * En Filtro Rojo (`tema === 'rojo'`) emplea estrictamente rojo tenue `rgba(220, 38, 38, 0.22)`.
+ */
+function obtenerEstiloAuraPlaneta(id: string, tema: TemaVisual): CSSProperties {
+  if (tema === 'rojo') {
+    return {
+      backgroundImage:
+        'radial-gradient(circle, rgba(220, 38, 38, 0.22) 0%, rgba(153, 27, 27, 0.1) 56%, transparent 76%)',
+      boxShadow: '0 0 18px -2px rgba(220, 38, 38, 0.22)',
+    };
+  }
+
+  const esClaro = tema === 'claro';
+  const rgb = esClaro
+    ? (RGB_AURA_PLANETA_CLARO[id] ?? '2, 132, 199')
+    : (RGB_AURA_PLANETA_OSCURO[id] ?? '148, 163, 184');
+  const alfaCentro = esClaro ? 0.22 : 0.34;
+  const alfaMedio = esClaro ? 0.09 : 0.14;
+  const alfaSombra = esClaro ? 0.24 : 0.32;
+
+  return {
+    backgroundImage: `radial-gradient(circle, rgba(${rgb}, ${alfaCentro}) 0%, rgba(${rgb}, ${alfaMedio}) 58%, transparent 78%)`,
+    boxShadow: `0 0 18px -3px rgba(${rgb}, ${alfaSombra})`,
+  };
+}
+
 function MiniaturaPlaneta({ id, nombre, color, tema }: Readonly<MiniaturaPlanetaProps>) {
   const urlFoto = obtenerUrlFotografiaAstro(id);
   const [urlCargada, setUrlCargada] = useState<string | null>(null);
@@ -91,6 +142,7 @@ function MiniaturaPlaneta({ id, nombre, color, tema }: Readonly<MiniaturaPlaneta
 
   const imagenCargada = Boolean(urlFoto) && urlCargada === urlFoto;
   const mostrarFoto = Boolean(urlFoto) && urlConError !== urlFoto;
+  const estiloAura = obtenerEstiloAuraPlaneta(id, tema);
 
   useEffect(() => {
     if (!urlFoto || imagenCargada || !mostrarFoto) return;
@@ -107,32 +159,38 @@ function MiniaturaPlaneta({ id, nombre, color, tema }: Readonly<MiniaturaPlaneta
   }, [urlFoto, imagenCargada, mostrarFoto]);
 
   return (
-    <div className="w-14 h-14 rounded-full overflow-hidden bg-black border border-[var(--borde-sutil)] shrink-0 flex items-center justify-center">
-      {mostrarFoto && urlFoto ? (
-        <img
-          ref={imagenRef}
-          src={urlFoto}
-          alt={`Fotografía real de ${nombre}`}
-          draggable={false}
-          decoding="async"
-          onLoad={() => setUrlCargada(urlFoto)}
-          onError={() => setUrlConError(urlFoto)}
-          style={
-            tema === 'rojo'
-              ? { filter: `url(#${ID_FILTRO_ROJO_ASTRONOMICO})` }
-              : undefined
-          }
-          className={`w-full h-full object-contain bg-black select-none transition-opacity duration-150 motion-reduce:transition-none ${
-            imagenCargada ? 'opacity-100' : 'opacity-0'
-          } ${id === 'Saturn' ? 'p-0.5' : ''}`}
-        />
-      ) : (
-        <span
-          aria-hidden="true"
-          className="w-5 h-5 rounded-full inline-block"
-          style={{ backgroundColor: tema === 'rojo' ? '#ef4444' : color }}
-        />
-      )}
+    <div
+      data-aura-planeta={id}
+      style={estiloAura}
+      className="relative w-15 h-15 rounded-full p-[3px] shrink-0 flex items-center justify-center transition-shadow duration-200 motion-reduce:transition-none"
+    >
+      <div className="w-full h-full rounded-full overflow-hidden bg-black flex items-center justify-center">
+        {mostrarFoto && urlFoto ? (
+          <img
+            ref={imagenRef}
+            src={urlFoto}
+            alt={`Fotografía real de ${nombre}`}
+            draggable={false}
+            decoding="async"
+            onLoad={() => setUrlCargada(urlFoto)}
+            onError={() => setUrlConError(urlFoto)}
+            style={
+              tema === 'rojo'
+                ? { filter: `url(#${ID_FILTRO_ROJO_ASTRONOMICO})` }
+                : undefined
+            }
+            className={`w-full h-full object-contain bg-black select-none transition-opacity duration-150 motion-reduce:transition-none ${
+              imagenCargada ? 'opacity-100' : 'opacity-0'
+            } ${id === 'Saturn' ? 'p-0.5' : ''}`}
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="w-5 h-5 rounded-full inline-block"
+            style={{ backgroundColor: tema === 'rojo' ? '#ef4444' : color }}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -224,13 +282,19 @@ export function PanelSistemaSolar({
             >
               <div className="flex items-center gap-3.5">
                 {esLunaConFase ? (
-                  <MoonPhase3D
-                    iluminacion={obj.iluminacion ?? 0}
-                    faseLunar={obj.faseLunar ?? ''}
-                    anguloFase={obj.anguloFase}
-                    latitud={ubicacion.latitud}
-                    tema={tema}
-                  />
+                  <div
+                    data-aura-planeta="Moon"
+                    style={obtenerEstiloAuraPlaneta('Moon', tema)}
+                    className="relative rounded-full p-[3px] shrink-0 flex items-center justify-center transition-shadow duration-200 motion-reduce:transition-none"
+                  >
+                    <MoonPhase3D
+                      iluminacion={obj.iluminacion ?? 0}
+                      faseLunar={obj.faseLunar ?? ''}
+                      anguloFase={obj.anguloFase}
+                      latitud={ubicacion.latitud}
+                      tema={tema}
+                    />
+                  </div>
                 ) : (
                   obj.tipo === 'planeta' && (
                     <MiniaturaPlaneta

@@ -93,23 +93,56 @@ function obtenerClaseIconoCategoria(
   }
 }
 
+function obtenerClaseContenedorIcono(
+  tema: TemaVisual,
+  category: DailyHighlightItem['category']
+): string {
+  if (tema === 'rojo') return 'border-red-800/80 bg-red-950/55';
+  if (tema === 'claro') {
+    switch (category) {
+      case 'lunar':
+        return 'border-indigo-200 bg-indigo-50/90';
+      case 'solar':
+        return 'border-amber-200 bg-amber-50/90';
+      case 'planetary':
+        return 'border-sky-200 bg-sky-50/90';
+      case 'meteor':
+        return 'border-violet-200 bg-violet-50/90';
+      case 'visibility':
+        return 'border-emerald-200 bg-emerald-50/90';
+    }
+  }
+  switch (category) {
+    case 'lunar':
+      return 'border-indigo-400/25 bg-indigo-500/12';
+    case 'solar':
+      return 'border-amber-400/25 bg-amber-500/12';
+    case 'planetary':
+      return 'border-cyan-400/25 bg-cyan-500/12';
+    case 'meteor':
+      return 'border-fuchsia-400/25 bg-fuchsia-500/12';
+    case 'visibility':
+      return 'border-emerald-400/25 bg-emerald-500/12';
+  }
+}
+
 function obtenerClaseBadge(
   tema: TemaVisual,
   priority: DailyHighlightItem['priority']
 ): string {
   if (tema === 'rojo') {
-    if (priority === 1) return 'border-red-500 bg-red-950/75 text-red-400';
-    if (priority === 2) return 'border-red-700 bg-red-950/45 text-red-500';
-    return 'border-red-900 bg-black text-red-500';
+    if (priority === 1) return 'border-red-500/90 bg-red-950/80 text-red-400';
+    if (priority === 2) return 'border-red-700/85 bg-red-950/45 text-red-500';
+    return 'border-red-900/90 bg-black text-red-500';
   }
   if (tema === 'claro') {
-    if (priority === 1) return 'border-sky-700/40 bg-sky-100 text-sky-900';
-    if (priority === 2) return 'border-emerald-700/35 bg-emerald-50 text-emerald-800';
-    return 'border-slate-300 bg-slate-100 text-slate-700';
+    if (priority === 1) return 'border-sky-700/35 bg-sky-100/90 text-sky-900';
+    if (priority === 2) return 'border-emerald-700/30 bg-emerald-50/90 text-emerald-900';
+    return 'border-slate-300/90 bg-slate-100/90 text-slate-700';
   }
-  if (priority === 1) return 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200';
-  if (priority === 2) return 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300';
-  return 'border-slate-600/60 bg-slate-800/70 text-slate-300';
+  if (priority === 1) return 'border-cyan-400/45 bg-cyan-500/15 text-cyan-100';
+  if (priority === 2) return 'border-emerald-400/38 bg-emerald-500/14 text-emerald-200';
+  return 'border-slate-600/60 bg-slate-800/75 text-slate-200';
 }
 
 function obtenerClaseBordeItem(
@@ -118,17 +151,27 @@ function obtenerClaseBordeItem(
 ): string {
   if (tema === 'rojo') {
     return priority === 1
-      ? 'border-red-600/80 bg-red-950/25 hover:border-red-500'
-      : 'border-red-900/70 bg-black/70 hover:border-red-700';
+      ? 'border-red-600/85 bg-red-950/28 hover:border-red-500'
+      : 'border-red-900/75 bg-black/75 hover:border-red-700';
   }
   if (tema === 'claro') {
     return priority === 1
-      ? 'border-sky-300 bg-white/90 hover:border-sky-500 shadow-xs'
-      : 'border-slate-200 bg-white/75 hover:border-slate-300';
+      ? 'border-sky-300/90 bg-white/95 hover:border-sky-500 shadow-xs'
+      : 'border-slate-200/90 bg-white/80 hover:border-slate-300';
   }
   return priority === 1
-    ? 'border-cyan-400/35 bg-slate-900/70 hover:border-cyan-400/60'
-    : 'border-current/15 bg-current/5 hover:border-sky-400/40';
+    ? 'border-cyan-400/38 bg-slate-900/78 hover:border-cyan-400/65 shadow-[inset_0_1px_0_rgba(125,211,252,0.12)]'
+    : 'border-current/15 bg-slate-950/45 hover:border-sky-400/40';
+}
+
+function obtenerClaseBotonVerHora(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'border-red-700/85 bg-red-950/40 text-red-400 hover:bg-red-950/80 hover:border-red-500';
+  }
+  if (tema === 'claro') {
+    return 'border-sky-700/30 bg-sky-50/80 text-sky-900 hover:bg-sky-100 hover:border-sky-600/50';
+  }
+  return 'border-sky-400/30 bg-sky-500/10 text-sky-100 hover:bg-sky-500/20 hover:border-sky-400/55';
 }
 
 function obtenerClaseBotonReintento(tema: TemaVisual): string {
@@ -171,8 +214,8 @@ export function TodayHighlightsWidget({
   const headingId = useId();
   const claseSkeleton = obtenerClaseSkeleton(tema);
   const claseRejilla = compacto
-    ? 'grid grid-cols-1 sm:grid-cols-2 gap-3'
-    : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3';
+    ? 'grid grid-cols-1 sm:grid-cols-2 gap-3.5'
+    : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5';
   const horaActualizacion = lastUpdated
     ? formatearHoraEnZona(lastUpdated, timezone)
     : null;
@@ -180,9 +223,9 @@ export function TodayHighlightsWidget({
   return (
     <section
       aria-labelledby={headingId}
-      className={`p-4 md:p-5 rounded-2xl border space-y-3.5 ${claseTarjeta}`}
+      className={`p-4 md:p-5 rounded-2xl border space-y-4 ${claseTarjeta}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <Sparkles
             className={`w-4 h-4 shrink-0 ${obtenerClaseIconoCategoria(tema, 'planetary')}`}
@@ -190,7 +233,7 @@ export function TodayHighlightsWidget({
           />
           <h2
             id={headingId}
-            className="font-semibold text-sm uppercase tracking-wider opacity-85"
+            className="font-semibold text-sm uppercase tracking-wider opacity-90"
           >
             Destacados de hoy
           </h2>
@@ -201,15 +244,15 @@ export function TodayHighlightsWidget({
           )}
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] font-mono opacity-75">
+        <div className="flex items-center gap-2 text-[11px] font-mono opacity-80">
           <span
-            className="px-2 py-0.5 rounded-full border border-current/20 bg-current/5"
+            className="px-2.5 py-0.5 rounded-full border border-current/20 bg-current/5"
             title="Zona horaria IANA aplicada a los horarios de hoy"
           >
             {timezone}
           </span>
           {horaActualizacion && !isLoading && !error && (
-            <span className="hidden sm:inline opacity-80">
+            <span className="hidden sm:inline dato-tabular opacity-85">
               Act. {horaActualizacion}
             </span>
           )}
@@ -240,7 +283,7 @@ export function TodayHighlightsWidget({
           {SKELETON_SLOTS.map((slot) => (
             <div
               key={slot}
-              className="min-h-[126px] p-3.5 rounded-xl border border-current/15 bg-current/5 flex flex-col justify-between gap-2.5"
+              className="min-h-[142px] p-4 rounded-xl border border-current/15 bg-current/5 flex flex-col justify-between gap-3.5"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className={`h-4 w-24 rounded-md motion-safe:animate-pulse ${claseSkeleton}`} />
@@ -332,19 +375,26 @@ export function TodayHighlightsWidget({
             return (
               <li
                 key={item.id}
-                className={`tarjeta-3d min-h-[126px] p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 ${obtenerClaseBordeItem(
+                className={`tarjeta-3d min-h-[142px] p-4 rounded-xl border flex flex-col justify-between gap-3.5 ${obtenerClaseBordeItem(
                   tema,
                   item.priority
                 )}`}
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wide opacity-75">
-                      {renderIconoCategoria(item.category, iconoColor)}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 text-[10.5px] font-mono font-medium uppercase tracking-wider opacity-85">
+                      <span
+                        className={`w-6 h-6 rounded-lg border inline-flex items-center justify-center shrink-0 ${obtenerClaseContenedorIcono(
+                          tema,
+                          item.category
+                        )}`}
+                      >
+                        {renderIconoCategoria(item.category, iconoColor)}
+                      </span>
                       <span>{ETIQUETA_CATEGORIA[item.category]}</span>
                     </span>
                     <span
-                      className={`text-[10px] font-mono font-medium px-2 py-0.5 rounded-full border shrink-0 ${obtenerClaseBadge(
+                      className={`text-[10px] font-mono font-semibold tracking-wide px-2.5 py-0.5 rounded-full border shrink-0 ${obtenerClaseBadge(
                         tema,
                         item.priority
                       )}`}
@@ -353,16 +403,20 @@ export function TodayHighlightsWidget({
                     </span>
                   </div>
 
-                  <h3 className="font-semibold text-sm leading-snug">{item.title}</h3>
-                  <p className="text-xs opacity-80 leading-relaxed">{item.subtitle}</p>
+                  <div className="space-y-1.5">
+                    <h3 className="font-display font-semibold text-sm sm:text-[14.5px] leading-snug tracking-tight">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs opacity-80 leading-relaxed">{item.subtitle}</p>
+                  </div>
                 </div>
 
-                <div className="pt-1.5 border-t border-current/10 flex items-center justify-between gap-2 text-[11px] font-mono opacity-80">
+                <div className="pt-2.5 border-t border-current/10 flex items-center justify-between gap-2.5 text-[11px] font-mono">
                   {tieneHoraValida && item.timestamp && horaFormateada ? (
                     <>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="w-3 h-3 shrink-0 opacity-75" aria-hidden="true" />
-                        <time dateTime={item.timestamp.toISOString()}>
+                      <span className="inline-flex items-center gap-1.5 dato-tabular font-semibold opacity-90">
+                        <Clock className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
+                        <time dateTime={item.timestamp.toISOString()} className="dato-tabular">
                           {horaFormateada}
                         </time>
                       </span>
@@ -371,7 +425,9 @@ export function TodayHighlightsWidget({
                           type="button"
                           onClick={() => onSelectTimestamp(item.timestamp as Date)}
                           aria-label={`Ver ${item.title} a las ${horaFormateada} en el mapa celeste`}
-                          className="min-h-11 sm:min-h-7 inline-flex items-center px-3 sm:px-2 py-1 sm:py-0.5 rounded-md border border-current/25 hover:bg-current/10 font-sans font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+                          className={`min-h-11 sm:min-h-7 inline-flex items-center px-3 sm:px-2.5 py-1 sm:py-0.5 rounded-lg border font-sans text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonVerHora(
+                            tema
+                          )}`}
                         >
                           Ver hora
                         </button>

@@ -15,9 +15,99 @@ import type {
 } from '../types/astronomy';
 import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
 import {
+  DISTANCIA_CAMARA_BOVEDA_3D,
+  FACTOR_RADIO_BOVEDA_3D,
+  calcularBaseY3D,
+  equatorialToHorizontal,
+  proyectarCoordenadasHorizontales,
   proyectarCoordenadasHorizontalesBase,
   recortarSegmentoAlHorizonte,
+  type PuntoHorizontal,
 } from './skyProjection';
+
+/** Nodo ecuatorial J2000 sobre el plano galáctico (b = 0°) para trazar la banda de la Vía Láctea. */
+export interface NodoGalacticoJ2000 {
+  readonly raHoras: number;
+  readonly decGrados: number;
+}
+
+/**
+ * Polilínea ligera y cerrada de 25 nodos sobre el plano galáctico (l = 0°…360°, b = 0°, época J2000).
+ * Recorre Sagitario (centro galáctico), Cisne, Casiopea, Auriga/Tauro, Carina y Cruz del Sur.
+ */
+export const NODOS_VIA_LACTEA_J2000: readonly NodoGalacticoJ2000[] = [
+  { raHoras: 17.76, decGrados: -28.94 },
+  { raHoras: 18.298, decGrados: -15.9 },
+  { raHoras: 18.768, decGrados: -2.61 },
+  { raHoras: 19.229, decGrados: 10.72 },
+  { raHoras: 19.732, decGrados: 23.89 },
+  { raHoras: 20.349, decGrados: 36.61 },
+  { raHoras: 21.2, decGrados: 48.33 },
+  { raHoras: 22.5, decGrados: 57.86 },
+  { raHoras: 0.43, decGrados: 62.73 },
+  { raHoras: 2.532, decGrados: 60.5 },
+  { raHoras: 4.074, decGrados: 52.42 },
+  { raHoras: 5.07, decGrados: 41.35 },
+  { raHoras: 5.76, decGrados: 28.94 },
+  { raHoras: 6.298, decGrados: 15.9 },
+  { raHoras: 6.768, decGrados: 2.61 },
+  { raHoras: 7.229, decGrados: -10.72 },
+  { raHoras: 7.732, decGrados: -23.89 },
+  { raHoras: 8.349, decGrados: -36.61 },
+  { raHoras: 9.2, decGrados: -48.33 },
+  { raHoras: 10.5, decGrados: -57.86 },
+  { raHoras: 12.43, decGrados: -62.73 },
+  { raHoras: 14.532, decGrados: -60.5 },
+  { raHoras: 16.074, decGrados: -52.42 },
+  { raHoras: 17.07, decGrados: -41.35 },
+  { raHoras: 17.76, decGrados: -28.94 },
+];
+
+/** Opacidad máxima por nodo para la bruma difusa de la Vía Láctea (sin restar legibilidad). */
+export const OPACIDAD_MAXIMA_VIA_LACTEA = 0.022;
+
+const SUBDIVISIONES_VIA_LACTEA = 3;
+const ALTITUD_MINIMA_VIA_LACTEA_DEG = 4;
+const RANGO_ATENUACION_HORIZONTE_DEG = 16;
+const FACTOR_LIMBO_ESFERA_3D =
+  DISTANCIA_CAMARA_BOVEDA_3D /
+  Math.sqrt(DISTANCIA_CAMARA_BOVEDA_3D * DISTANCIA_CAMARA_BOVEDA_3D - 1);
+
+const IDS_PLANETAS_HALO_INTENSO = new Set(['Venus', 'Jupiter', 'Mars', 'Saturn']);
+
+/** Convierte un color hexadecimal `#rrggbb` en tripleta `r, g, b` para gradientes `rgba(...)`. */
+function hexARgbTriplet(hex: string, fallbackRgb = '248, 250, 252'): string {
+  const limpio = hex.trim();
+  if (!/^#[0-9a-fA-F]{6}$/.test(limpio)) return fallbackRgb;
+  const r = Number.parseInt(limpio.slice(1, 3), 16);
+  const g = Number.parseInt(limpio.slice(3, 5), 16);
+  const b = Number.parseInt(limpio.slice(5, 7), 16);
+  return `${r}, ${g}, ${b}`;
+}
+
+/**
+ * Convierte la polilínea ecuatorial J2000 de la Vía Láctea a coordenadas horizontales
+ * para un observador y fecha concretos mediante `equatorialToHorizontal` (`astronomy-engine`).
+ */
+export function calcularNodosViaLacteaHorizontales(
+  latitud: number,
+  longitud: number,
+  fecha: Date
+): PuntoHorizontal[] {
+  if (
+    !Number.isFinite(latitud) ||
+    !Number.isFinite(longitud) ||
+    !(fecha instanceof Date) ||
+    Number.isNaN(fecha.getTime())
+  ) {
+    return [];
+  }
+  const observador = { latitude: latitud, longitude: longitud, date: fecha };
+  return NODOS_VIA_LACTEA_J2000.map((nodo) => {
+    const hor = equatorialToHorizontal(nodo.raHoras, nodo.decGrados, observador);
+    return { altitud: hor.altitudeDeg, acimut: hor.azimuthDeg };
+  });
+}
 
 export interface PuntoProyectado {
   x: number;
@@ -672,20 +762,44 @@ export function dibujarBaseMapa2D(
   ctx.fillRect(0, 0, ancho, alto);
   dibujarHaloAtmosferico(ctx, cx, cy, radio, tema);
 
-  const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, radio);
+  const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, radio);
   if (tema === 'claro') {
-    grad.addColorStop(0, '#f4f9ff');
-    grad.addColorStop(0.75, paleta.domeSurface);
-    grad.addColorStop(1, '#cbe1fb');
+    if (incluirBajoHorizonte) {
+      grad.addColorStop(0, '#d5e6fb');
+      grad.addColorStop(0.45, '#edf5ff');
+      grad.addColorStop(0.52, '#d4e4f7');
+      grad.addColorStop(1, '#c4d9f2');
+    } else {
+      grad.addColorStop(0, '#d5e6fb');
+      grad.addColorStop(0.56, paleta.domeSurface);
+      grad.addColorStop(0.88, '#eef6ff');
+      grad.addColorStop(1, '#c6dff9');
+    }
   } else if (tema === 'rojo') {
-    grad.addColorStop(0, paleta.domeSurface);
-    grad.addColorStop(0.76, '#090000');
-    grad.addColorStop(1, '#1c0202');
+    if (incluirBajoHorizonte) {
+      grad.addColorStop(0, '#000000');
+      grad.addColorStop(0.38, '#090000');
+      grad.addColorStop(0.49, '#240303');
+      grad.addColorStop(0.53, '#080000');
+      grad.addColorStop(1, '#000000');
+    } else {
+      grad.addColorStop(0, '#000000');
+      grad.addColorStop(0.56, '#090000');
+      grad.addColorStop(0.86, '#1a0202');
+      grad.addColorStop(1, '#2f0505');
+    }
+  } else if (incluirBajoHorizonte) {
+    grad.addColorStop(0, '#030714');
+    grad.addColorStop(0.36, '#07132c');
+    grad.addColorStop(0.49, '#122f58');
+    grad.addColorStop(0.52, '#070e1f');
+    grad.addColorStop(1, '#04070f');
   } else {
-    grad.addColorStop(0, '#102247');
-    grad.addColorStop(0.72, '#070f21');
-    grad.addColorStop(0.95, '#0b1e3b');
-    grad.addColorStop(1, '#123052');
+    grad.addColorStop(0, '#030714');
+    grad.addColorStop(0.48, '#061128');
+    grad.addColorStop(0.82, '#0c1f42');
+    grad.addColorStop(0.94, '#122e58');
+    grad.addColorStop(1, '#193f70');
   }
 
   ctx.beginPath();
@@ -791,20 +905,24 @@ export function dibujarBaseMapa3D(
   ctx.fillStyle = paleta.background;
   ctx.fillRect(0, 0, ancho, alto);
 
-  // Halo atmosférico panorámico detrás del hemisferio celeste
-  const cenit = proyectarCoordenadasHorizontalesBase(45, azimutCamaraDeg, parametros);
-  const gradCupula = ctx.createRadialGradient(cenit.x, cenit.y, 12, cx, cy, radioAtmosfera);
+  // Gradiente radial desde el cenit profundo hacia un resplandor atmosférico tenue en el horizonte
+  const cenit = proyectarCoordenadasHorizontalesBase(90, azimutCamaraDeg, parametros);
+  const gradCupula = ctx.createRadialGradient(cenit.x, cenit.y, 6, cx, cy, radioAtmosfera);
   if (tema === 'claro') {
-    gradCupula.addColorStop(0, '#f4f9ff');
-    gradCupula.addColorStop(0.62, paleta.domeSurface);
+    gradCupula.addColorStop(0, '#d5e6fb');
+    gradCupula.addColorStop(0.52, paleta.domeSurface);
+    gradCupula.addColorStop(0.82, '#eef6ff');
     gradCupula.addColorStop(1, paleta.background);
   } else if (tema === 'rojo') {
-    gradCupula.addColorStop(0, paleta.domeSurface);
-    gradCupula.addColorStop(0.65, '#0a0000');
+    gradCupula.addColorStop(0, '#000000');
+    gradCupula.addColorStop(0.54, '#0a0000');
+    gradCupula.addColorStop(0.82, '#240303');
     gradCupula.addColorStop(1, '#000000');
   } else {
-    gradCupula.addColorStop(0, '#12264d');
-    gradCupula.addColorStop(0.55, '#09142b');
+    gradCupula.addColorStop(0, '#030714');
+    gradCupula.addColorStop(0.46, '#07122a');
+    gradCupula.addColorStop(0.76, '#0f274e');
+    gradCupula.addColorStop(0.88, '#163766');
     gradCupula.addColorStop(1, paleta.background);
   }
   ctx.fillStyle = gradCupula;
@@ -827,7 +945,28 @@ export function dibujarBaseMapa3D(
     ctx.fill();
     ctx.restore();
   } else {
-    ctx.fillStyle = tema === 'rojo' ? 'rgba(26, 0, 0, 0.58)' : 'rgba(11, 20, 40, 0.62)';
+    const centroHorizonte = proyectarCoordenadasHorizontalesBase(0, azimutCamaraDeg, {
+      ...parametros,
+      factorRadio: 0,
+    });
+    const gradHorizonte = ctx.createRadialGradient(
+      centroHorizonte.x,
+      centroHorizonte.y,
+      4,
+      centroHorizonte.x,
+      centroHorizonte.y,
+      parametros.radioHorizonte
+    );
+    if (tema === 'rojo') {
+      gradHorizonte.addColorStop(0, 'rgba(14, 0, 0, 0.72)');
+      gradHorizonte.addColorStop(0.78, 'rgba(28, 2, 2, 0.62)');
+      gradHorizonte.addColorStop(1, 'rgba(48, 6, 6, 0.56)');
+    } else {
+      gradHorizonte.addColorStop(0, 'rgba(6, 13, 28, 0.74)');
+      gradHorizonte.addColorStop(0.75, 'rgba(11, 24, 48, 0.64)');
+      gradHorizonte.addColorStop(1, 'rgba(22, 52, 92, 0.54)');
+    }
+    ctx.fillStyle = gradHorizonte;
     ctx.fill();
   }
 
@@ -967,6 +1106,130 @@ export function dibujarBaseMapa3D(
     }
   }
   ctx.globalAlpha = 1;
+}
+
+/**
+ * Dibuja una bruma galáctica difusa de la Vía Láctea mediante una cadena de gradientes radiales
+ * suaves (`createRadialGradient`) interpolados sobre la polilínea ecuatorial galáctica (J2000) y
+ * proyectados con `proyectarCoordenadasHorizontales`.
+ * Atenúa gradualmente la opacidad cerca del horizonte (`alt > 4°`) y recorta siempre al interior
+ * de la bóveda (`ctx.clip()`) para evitar bordes duros y preservar el sellado en Filtro Rojo.
+ */
+export function dibujarViaLacteaSutil(
+  ctx: CanvasRenderingContext2D,
+  nodosHorizontales: readonly PuntoHorizontal[],
+  parametros: ParametrosProyeccionBoveda,
+  tema: TemaVisual,
+  nivelZoom = 1
+): void {
+  if (nodosHorizontales.length < 2 || !(parametros.radioHorizonte > 0)) return;
+
+  // Comprobación rápida sin asignar memoria: si ningún nodo supera 4°, no hay bruma visible
+  let hayTramoVisible = false;
+  for (let i = 0; i < nodosHorizontales.length; i++) {
+    if (nodosHorizontales[i].altitud > ALTITUD_MINIMA_VIA_LACTEA_DEG) {
+      hayTramoVisible = true;
+      break;
+    }
+  }
+  if (!hayTramoVisible) return;
+
+  const parametrosEnLienzo: ParametrosProyeccionBoveda = {
+    ...parametros,
+    nivelZoom: 1,
+    desplazamientoX: 0,
+    desplazamientoY: 0,
+    incluirBajoHorizonte: false,
+  };
+
+  const rgb =
+    tema === 'rojo'
+      ? '185, 28, 28'
+      : tema === 'claro'
+        ? '71, 85, 105'
+        : '165, 195, 235';
+  const escalaTema = tema === 'claro' ? 0.7 : 1;
+  const factorZoom = 1 / Math.pow(Math.max(1, nivelZoom), 0.2);
+  const radioBase = parametros.radioHorizonte * 0.16 * factorZoom;
+
+  ctx.save();
+
+  // Recorte estricto al interior de la bóveda del horizonte para evitar desbordes
+  ctx.beginPath();
+  if (parametros.modo === '2d') {
+    const radioHorizonteReal = parametros.incluirBajoHorizonte
+      ? parametros.radioHorizonte * 0.5
+      : parametros.radioHorizonte;
+    ctx.arc(parametros.centroX, parametros.centroY, radioHorizonteReal, 0, Math.PI * 2);
+  } else {
+    const pasosHorizonte = 24;
+    for (let i = 0; i <= pasosHorizonte; i++) {
+      const az = parametros.azimutCamaraDeg + 90 + (i / pasosHorizonte) * 180;
+      const p = proyectarCoordenadasHorizontalesBase(0, az, parametrosEnLienzo);
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    }
+    const radioLimbo3D =
+      parametros.radioHorizonte * FACTOR_RADIO_BOVEDA_3D * FACTOR_LIMBO_ESFERA_3D;
+    const baseY = calcularBaseY3D(
+      parametros.centroY,
+      parametros.radioHorizonte,
+      parametros.altitudCamaraDeg
+    );
+    ctx.arc(parametros.centroX, baseY, radioLimbo3D, 0, Math.PI, true);
+    ctx.closePath();
+  }
+  ctx.clip();
+
+  ctx.globalAlpha = 1;
+
+  for (let i = 0; i < nodosHorizontales.length - 1; i++) {
+    const desde = nodosHorizontales[i];
+    const hasta = nodosHorizontales[i + 1];
+    if (
+      desde.altitud <= ALTITUD_MINIMA_VIA_LACTEA_DEG &&
+      hasta.altitud <= ALTITUD_MINIMA_VIA_LACTEA_DEG
+    ) {
+      continue;
+    }
+
+    const deltaAz = ((hasta.acimut - desde.acimut + 540) % 360) - 180;
+    for (let paso = 0; paso < SUBDIVISIONES_VIA_LACTEA; paso++) {
+      const t = paso / SUBDIVISIONES_VIA_LACTEA;
+      const altitudDeg = desde.altitud + (hasta.altitud - desde.altitud) * t;
+      if (altitudDeg <= ALTITUD_MINIMA_VIA_LACTEA_DEG) continue;
+
+      const factorHorizonte = Math.max(
+        0,
+        Math.min(1, (altitudDeg - ALTITUD_MINIMA_VIA_LACTEA_DEG) / RANGO_ATENUACION_HORIZONTE_DEG)
+      );
+      if (factorHorizonte <= 0) continue;
+
+      const acimutDeg = (((desde.acimut + deltaAz * t) % 360) + 360) % 360;
+      const punto = proyectarCoordenadasHorizontales(altitudDeg, acimutDeg, parametrosEnLienzo);
+      if (!punto.visible || !Number.isFinite(punto.x) || !Number.isFinite(punto.y)) continue;
+
+      const escalaPerspectiva =
+        parametros.modo === '3d'
+          ? Math.max(0.75, Math.min(1.25, punto.escala ?? 1))
+          : 1;
+      const radio = radioBase * escalaPerspectiva;
+      const alfaCentro = 0.022 * factorHorizonte * escalaTema;
+      const alfaMedio = 0.009 * factorHorizonte * escalaTema;
+
+      const grad = ctx.createRadialGradient(punto.x, punto.y, 0, punto.x, punto.y, radio);
+      grad.addColorStop(0, `rgba(${rgb}, ${alfaCentro.toFixed(4)})`);
+      grad.addColorStop(0.5, `rgba(${rgb}, ${alfaMedio.toFixed(4)})`);
+      grad.addColorStop(1, `rgba(${rgb}, 0)`);
+
+      ctx.beginPath();
+      ctx.arc(punto.x, punto.y, radio, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
 }
 
 export function dibujarConstelaciones(
@@ -1122,30 +1385,73 @@ export function dibujarEstrellas(
       ctx.globalAlpha = 0.4;
     }
 
-    // Halo luminoso sutil para estrellas muy brillantes
-    if (data.magnitud < 1.5) {
-      const radioHalo = tamano * 3.2;
+    // Difracción sutil y halo radial suave para estrellas brillantes (mag < 1.6)
+    if (data.magnitud < 1.6) {
+      const factorBrillo = Math.min(1, Math.max(0.35, (1.6 - data.magnitud) / 3.0));
+      const radioHalo = tamano * (2.9 + factorBrillo * 1.45);
       const halo = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, radioHalo);
       if (tema === 'rojo') {
-        halo.addColorStop(0, 'rgba(239, 68, 68, 0.35)');
-        halo.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        const alfaCentro = (0.3 + factorBrillo * 0.14).toFixed(3);
+        const alfaMedio = (0.12 + factorBrillo * 0.07).toFixed(3);
+        const alfaBorde = (0.04 + factorBrillo * 0.03).toFixed(3);
+        halo.addColorStop(0, `rgba(239, 68, 68, ${alfaCentro})`);
+        halo.addColorStop(0.35, `rgba(220, 38, 38, ${alfaMedio})`);
+        halo.addColorStop(0.7, `rgba(153, 27, 27, ${alfaBorde})`);
+        halo.addColorStop(1, 'rgba(153, 27, 27, 0)');
       } else if (tema === 'claro') {
-        halo.addColorStop(0, `${colorEstrella}38`);
-        halo.addColorStop(1, `${colorEstrella}00`);
+        const rgb = hexARgbTriplet(colorEstrella, '15, 23, 42');
+        const alfaCentro = (0.2 + factorBrillo * 0.12).toFixed(3);
+        const alfaMedio = (0.08 + factorBrillo * 0.05).toFixed(3);
+        halo.addColorStop(0, `rgba(${rgb}, ${alfaCentro})`);
+        halo.addColorStop(0.42, `rgba(${rgb}, ${alfaMedio})`);
+        halo.addColorStop(1, `rgba(${rgb}, 0)`);
       } else {
-        halo.addColorStop(0, `${colorEstrella}66`);
-        halo.addColorStop(1, `${colorEstrella}00`);
+        const rgb = hexARgbTriplet(colorEstrella, '248, 250, 252');
+        const alfaCentro = (0.42 + factorBrillo * 0.22).toFixed(3);
+        const alfaMedio = (0.18 + factorBrillo * 0.11).toFixed(3);
+        const alfaBorde = (0.05 + factorBrillo * 0.04).toFixed(3);
+        halo.addColorStop(0, `rgba(${rgb}, ${alfaCentro})`);
+        halo.addColorStop(0.34, `rgba(${rgb}, ${alfaMedio})`);
+        halo.addColorStop(0.68, `rgba(${rgb}, ${alfaBorde})`);
+        halo.addColorStop(1, `rgba(${rgb}, 0)`);
       }
       ctx.beginPath();
       ctx.arc(pos.x, pos.y, radioHalo, 0, Math.PI * 2);
       ctx.fillStyle = halo;
       ctx.fill();
+
+      // Espigas ópticas muy tenues en estrellas de primera magnitud (< 0.85)
+      if (data.magnitud < 0.85) {
+        const largoEspiga = tamano * (2.05 + factorBrillo * 1.1);
+        ctx.beginPath();
+        ctx.moveTo(pos.x - largoEspiga, pos.y);
+        ctx.lineTo(pos.x + largoEspiga, pos.y);
+        ctx.moveTo(pos.x, pos.y - largoEspiga);
+        ctx.lineTo(pos.x, pos.y + largoEspiga);
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 0.65 * factorRadioEstrella;
+        ctx.strokeStyle =
+          tema === 'rojo'
+            ? 'rgba(239, 68, 68, 0.24)'
+            : tema === 'claro'
+              ? `rgba(${hexARgbTriplet(colorEstrella, '15, 23, 42')}, 0.18)`
+              : `rgba(${hexARgbTriplet(colorEstrella, '248, 250, 252')}, 0.26)`;
+        ctx.stroke();
+      }
     }
 
     ctx.beginPath();
     ctx.arc(pos.x, pos.y, tamano, 0, Math.PI * 2);
     ctx.fillStyle = colorEstrella;
     ctx.fill();
+
+    // Núcleo estelar nítido en estrellas brillantes (solo en oscuro; en rojo se preserva espectro rojo puro)
+    if (data.magnitud < 1.6 && tema === 'oscuro') {
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, tamano * 0.48, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.88)';
+      ctx.fill();
+    }
     ctx.restore();
 
     if (data.nombre && data.magnitud <= magMaxEtiqueta) {
@@ -1340,15 +1646,39 @@ export function dibujarCuerpos(
       ctx.globalAlpha = 0.45;
     }
 
-    // Halo exterior
+    // Halo radial suave y atmosférico alrededor de planetas visibles y la Luna
+    const esPlanetaDestacado =
+      cuerpo.tipo === 'luna' || IDS_PLANETAS_HALO_INTENSO.has(cuerpo.id);
+    const radioHaloCuerpo =
+      (esPlanetaDestacado ? rCuerpo * 3.05 : rCuerpo * 2.3) + 2.5 * factorTrazo;
+    const haloCuerpo = ctx.createRadialGradient(
+      pos.x,
+      pos.y,
+      rCuerpo * 0.35,
+      pos.x,
+      pos.y,
+      radioHaloCuerpo
+    );
+    if (tema === 'rojo') {
+      haloCuerpo.addColorStop(0, esPlanetaDestacado ? 'rgba(239, 68, 68, 0.36)' : 'rgba(220, 38, 38, 0.26)');
+      haloCuerpo.addColorStop(0.45, 'rgba(220, 38, 38, 0.14)');
+      haloCuerpo.addColorStop(0.78, 'rgba(153, 27, 27, 0.04)');
+      haloCuerpo.addColorStop(1, 'rgba(153, 27, 27, 0)');
+    } else if (tema === 'claro') {
+      const rgb = hexARgbTriplet(colorCuerpo, '15, 23, 42');
+      haloCuerpo.addColorStop(0, esPlanetaDestacado ? `rgba(${rgb}, 0.3)` : 'rgba(15, 23, 42, 0.18)');
+      haloCuerpo.addColorStop(0.55, 'rgba(15, 23, 42, 0.09)');
+      haloCuerpo.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    } else {
+      const rgb = hexARgbTriplet(colorCuerpo, '248, 250, 252');
+      haloCuerpo.addColorStop(0, esPlanetaDestacado ? `rgba(${rgb}, 0.44)` : `rgba(${rgb}, 0.28)`);
+      haloCuerpo.addColorStop(0.42, esPlanetaDestacado ? `rgba(${rgb}, 0.2)` : `rgba(${rgb}, 0.11)`);
+      haloCuerpo.addColorStop(0.75, `rgba(${rgb}, 0.05)`);
+      haloCuerpo.addColorStop(1, `rgba(${rgb}, 0)`);
+    }
     ctx.beginPath();
-    ctx.arc(pos.x, pos.y, rCuerpo + 5 * factorTrazo, 0, Math.PI * 2);
-    ctx.fillStyle =
-      tema === 'rojo'
-        ? 'rgba(255, 0, 0, 0.2)'
-        : tema === 'claro'
-          ? 'rgba(15, 23, 42, 0.14)'
-          : `${colorCuerpo}33`;
+    ctx.arc(pos.x, pos.y, radioHaloCuerpo, 0, Math.PI * 2);
+    ctx.fillStyle = haloCuerpo;
     ctx.fill();
 
     // Anillo inclinado de Saturno

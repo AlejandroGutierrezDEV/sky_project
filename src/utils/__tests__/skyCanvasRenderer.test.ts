@@ -9,10 +9,13 @@ import type {
 } from '../../types/astronomy';
 import { obtenerPaletaCeleste } from '../../theme/celestialPalettes';
 import {
+  NODOS_VIA_LACTEA_J2000,
+  OPACIDAD_MAXIMA_VIA_LACTEA,
   RADIO_CAPTURA_HOVER_PX,
   RADIO_RETENCION_HOVER_PX,
   adaptarPuntoProyectado,
   calcularEscalaFuenteZoom,
+  calcularNodosViaLacteaHorizontales,
   dibujarBaseMapa2D,
   dibujarBaseMapa3D,
   dibujarConstelaciones,
@@ -24,6 +27,7 @@ import {
   dibujarMessier,
   dibujarReticulaSeleccion,
   dibujarTrayectoria,
+  dibujarViaLacteaSutil,
   obtenerColorEstrellaBV,
   resolverAstroHoverConHisteresis,
   type ConstelacionInteractiva,
@@ -113,6 +117,7 @@ function crearMockContexto2D(): RegistroContextoCanvas {
     ellipse: vi.fn(() => {
       registro.elipsesDibujadas += 1;
     }),
+    clip: vi.fn(),
     fill: vi.fn(),
     stroke: vi.fn(),
     fillRect: vi.fn(),
@@ -639,5 +644,145 @@ describe('skyCanvasRenderer', () => {
       1
     );
     expect(regOmitido.arcosDibujados).toBe(0);
+  });
+
+  it('proyecta y dibuja la bruma difusa de la Vía Láctea con gradientes radiales, clip al horizonte, sin stroke y sin fugas en Filtro Rojo', () => {
+    const nodos = calcularNodosViaLacteaHorizontales(
+      40.4168,
+      -3.7038,
+      new Date('2026-08-15T22:00:00Z')
+    );
+    expect(nodos).toHaveLength(NODOS_VIA_LACTEA_J2000.length);
+
+    const extraerAlphaRgba = (color: string): number => {
+      const m = color.match(/^rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)$/i);
+      return m ? Number(m[1]) : 1;
+    };
+
+    for (const tema of ['oscuro', 'claro', 'rojo'] as const) {
+      const reg = crearMockContexto2D();
+      dibujarViaLacteaSutil(reg.ctx, nodos, PARAMETROS_2D, tema, 1);
+
+      expect(reg.llamadasSave).toBe(reg.llamadasRestore);
+      expect(reg.ctx.clip).toHaveBeenCalledTimes(1);
+      expect(reg.ctx.stroke).not.toHaveBeenCalled();
+      expect(reg.ctx.createRadialGradient).toHaveBeenCalled();
+      expect(reg.coloresUsados.length).toBeGreaterThanOrEqual(3);
+      for (const color of reg.coloresUsados) {
+        expect(extraerAlphaRgba(color)).toBeLessThanOrEqual(OPACIDAD_MAXIMA_VIA_LACTEA);
+        if (tema === 'rojo') {
+          expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+        }
+      }
+    }
+
+    // También recorta y dibuja sin stroke en vista 3D
+    const reg3D = crearMockContexto2D();
+    dibujarViaLacteaSutil(reg3D.ctx, nodos, PARAMETROS_3D, 'rojo', 1);
+    expect(reg3D.llamadasSave).toBe(reg3D.llamadasRestore);
+    expect(reg3D.ctx.clip).toHaveBeenCalledTimes(1);
+    expect(reg3D.ctx.stroke).not.toHaveBeenCalled();
+    for (const color of reg3D.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
+
+    // Si todos los nodos están <= 4° sobre el horizonte, no dibuja ningún gradiente
+    const regBajo = crearMockContexto2D();
+    dibujarViaLacteaSutil(
+      regBajo.ctx,
+      [
+        { altitud: -20, acimut: 10 },
+        { altitud: 3.5, acimut: 40 },
+      ],
+      PARAMETROS_2D,
+      'oscuro',
+      1
+    );
+    expect(regBajo.coloresUsados).toHaveLength(0);
+    expect(regBajo.ctx.createRadialGradient).not.toHaveBeenCalled();
+  });
+
+  it('renderiza halos radiales en estrellas mag < 1.6 y planetas visibles respetando estrictamente Filtro Rojo', () => {
+    const proyectar = (alt: number, az: number): PuntoProyectado =>
+      adaptarPuntoProyectado(proyectarCoordenadasHorizontalesBase(alt, az, PARAMETROS_2D));
+
+    const estrellas: EstrellaCalculada[] = [
+      {
+        id: 'alf CMa',
+        nombre: 'Sirio',
+        magnitud: -1.46,
+        raHoras: 6.75,
+        decGrados: -16.7,
+        indiceColorBV: 0.0,
+        altitud: 32,
+        acimut: 185,
+        visible: true,
+      },
+      {
+        id: 'alf Gem',
+        nombre: 'Cástor',
+        magnitud: 1.58,
+        raHoras: 7.57,
+        decGrados: 31.89,
+        indiceColorBV: 0.03,
+        altitud: 54,
+        acimut: 120,
+        visible: true,
+      },
+      {
+        id: 'bet CMa',
+        nombre: 'Mirzam',
+        magnitud: 1.98,
+        raHoras: 6.38,
+        decGrados: -17.95,
+        indiceColorBV: -0.24,
+        altitud: 28,
+        acimut: 192,
+        visible: true,
+      },
+    ];
+
+    const planetas: CuerpoCeleste[] = [
+      {
+        id: 'Venus',
+        nombre: 'Venus',
+        tipo: 'planeta',
+        altitud: 24,
+        acimut: 250,
+        direccion: 'O',
+        magnitud: -4.1,
+        visible: true,
+        color: '#fef08a',
+      },
+      {
+        id: 'Jupiter',
+        nombre: 'Júpiter',
+        tipo: 'planeta',
+        altitud: 46,
+        acimut: 165,
+        direccion: 'S',
+        magnitud: -2.5,
+        visible: true,
+        color: '#fdba74',
+      },
+    ];
+
+    const regOscuro = crearMockContexto2D();
+    const paletaOscuro = obtenerPaletaCeleste('oscuro');
+    dibujarEstrellas(regOscuro.ctx, estrellas, proyectar, paletaOscuro, 'oscuro', [], true, undefined, 1);
+    // Sirio (-1.46) y Cástor (1.58 < 1.6) generan 2 halos radiales; Mirzam (1.98) no
+    expect(regOscuro.ctx.createRadialGradient).toHaveBeenCalledTimes(2);
+
+    const regRojo = crearMockContexto2D();
+    const paletaRojo = obtenerPaletaCeleste('rojo');
+    dibujarEstrellas(regRojo.ctx, estrellas, proyectar, paletaRojo, 'rojo', [], true, undefined, 1);
+    dibujarCuerpos(regRojo.ctx, planetas, 'rojo', paletaRojo, proyectar, [], true, 1);
+
+    expect(regRojo.llamadasSave).toBe(regRojo.llamadasRestore);
+    // 2 halos estelares + 2 halos planetarios radiales
+    expect(regRojo.ctx.createRadialGradient).toHaveBeenCalledTimes(4);
+    for (const color of regRojo.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
   });
 });

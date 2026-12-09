@@ -52,6 +52,7 @@ import {
   RETARDO_ESTABILIZACION_HOVER_MS,
   adaptarPuntoProyectado,
   calcularEscalaFuenteZoom,
+  calcularNodosViaLacteaHorizontales,
   dibujarBaseMapa2D,
   dibujarBaseMapa3D,
   dibujarConstelaciones,
@@ -63,6 +64,7 @@ import {
   dibujarMessier,
   dibujarReticulaSeleccion,
   dibujarTrayectoria,
+  dibujarViaLacteaSutil,
   distanciaPuntoASegmento,
   resolverAstroHoverConHisteresis,
   type CajaEtiqueta,
@@ -255,40 +257,48 @@ function obtenerClaseFondoInmersivo(tema: TemaVisual): string {
 
 function obtenerClaseBarraFlotanteInmersiva(tema: TemaVisual): string {
   if (tema === 'rojo') {
-    return 'bg-black/90 backdrop-blur-md border-red-800/80 text-red-500';
+    return 'bg-black/92 backdrop-blur-md border-red-800/85 text-red-500 shadow-[0_0_24px_-10px_rgba(220,38,38,0.42),inset_0_1px_0_rgba(220,38,38,0.22)]';
   }
   if (tema === 'claro') {
-    return 'bg-white/80 backdrop-blur-md border-sky-700/25 text-slate-900 shadow-md';
+    return 'bg-white/88 backdrop-blur-xl border-sky-700/25 text-slate-900 shadow-[0_12px_28px_-14px_rgba(15,23,42,0.22),inset_0_1px_0_rgba(255,255,255,0.95)]';
   }
-  return 'bg-slate-950/70 backdrop-blur-md border-sky-400/25 text-slate-100 shadow-lg shadow-black/40';
+  return 'bg-slate-950/78 backdrop-blur-xl border-sky-400/28 text-slate-100 shadow-[0_14px_32px_-14px_rgba(2,6,23,0.88),inset_0_1px_0_rgba(125,211,252,0.16)]';
 }
 
 function obtenerClaseTarjetaAstro(tema: TemaVisual): string {
   if (tema === 'rojo') {
-    return 'bg-black/92 backdrop-blur-md border-red-700/90 text-red-500';
+    return 'bg-black/94 backdrop-blur-md border-red-600/90 text-red-500 shadow-[0_0_26px_-10px_rgba(220,38,38,0.52),inset_0_1px_0_rgba(220,38,38,0.26)]';
   }
   if (tema === 'claro') {
-    return 'bg-white/92 backdrop-blur-md border-sky-700/35 text-slate-900 shadow-lg';
+    return 'bg-white/95 backdrop-blur-xl border-sky-700/35 text-slate-950 shadow-[0_14px_32px_-14px_rgba(15,23,42,0.28),inset_0_1px_0_rgba(255,255,255,0.96)]';
   }
-  return 'bg-slate-950/88 backdrop-blur-md border-sky-400/35 text-slate-100 shadow-xl shadow-black/50';
+  return 'bg-slate-950/90 backdrop-blur-xl border-sky-400/40 text-slate-50 shadow-[0_18px_42px_-14px_rgba(2,6,23,0.92),0_0_24px_-10px_rgba(56,189,248,0.34),inset_0_1px_0_rgba(125,211,252,0.18)]';
 }
 
 function obtenerClaseMetricaTarjeta(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'border-red-900/90 bg-red-950/50 text-red-400';
-  if (tema === 'claro') return 'border-sky-200 bg-sky-50 text-sky-900';
-  return 'border-sky-400/25 bg-sky-500/10 text-sky-200';
+  if (tema === 'rojo') return 'border-red-800/90 bg-red-950/55 text-red-400';
+  if (tema === 'claro') return 'border-sky-700/25 bg-sky-50/90 text-sky-950';
+  return 'border-sky-400/30 bg-sky-500/12 text-sky-100';
 }
 
 function obtenerClaseBotonPrimarioTarjeta(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'border-red-500 bg-red-950/90 text-red-400 hover:bg-red-900/60';
-  if (tema === 'claro') return 'border-sky-700 bg-sky-700 text-white hover:bg-sky-800';
-  return 'border-sky-400/70 bg-sky-500/25 text-sky-100 hover:bg-sky-500/35';
+  if (tema === 'rojo') {
+    return 'border-red-500 bg-red-950/90 text-red-400 hover:bg-red-900/65 shadow-[0_0_14px_-6px_rgba(239,68,68,0.55)]';
+  }
+  if (tema === 'claro') {
+    return 'border-sky-700 bg-sky-700 text-white hover:bg-sky-800 shadow-xs';
+  }
+  return 'border-sky-400/75 bg-sky-500/25 text-sky-50 hover:bg-sky-500/35 shadow-[0_0_16px_-6px_rgba(56,189,248,0.5)]';
 }
 
 function obtenerClaseBotonSecundarioTarjeta(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'border-red-800/90 bg-black text-red-400 hover:bg-red-950/70';
-  if (tema === 'claro') return 'border-slate-300 bg-white/85 text-slate-800 hover:bg-slate-100';
-  return 'border-slate-700 bg-slate-900/75 text-slate-200 hover:bg-slate-800/85';
+  if (tema === 'rojo') {
+    return 'border-red-800/90 bg-black text-red-400 hover:bg-red-950/75 hover:border-red-600';
+  }
+  if (tema === 'claro') {
+    return 'border-slate-300/90 bg-white/90 text-slate-800 hover:bg-sky-50 hover:border-sky-400/60';
+  }
+  return 'border-slate-700/90 bg-slate-900/80 text-slate-100 hover:bg-slate-800/90 hover:border-sky-400/45';
 }
 
 function obtenerClaseBotonCardinal(tema: TemaVisual, activo: boolean): string {
@@ -498,6 +508,15 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const listaEstrellasFoco = estrellasCompletas ?? estrellas;
   const listaMessierFoco = messierCompletos ?? messier;
   const listaConstelacionesFoco = constelacionesCompletas ?? constelaciones;
+  const nodosViaLactea = useMemo(
+    () =>
+      calcularNodosViaLacteaHorizontales(
+        obs.ubicacion.latitud,
+        obs.ubicacion.longitud,
+        obs.fechaSeleccionada
+      ),
+    [obs.ubicacion.latitud, obs.ubicacion.longitud, obs.fechaSeleccionada]
+  );
 
   const camaraRef = useRef<Camara3D>(CAMARA_INICIAL);
   const animacionCamaraRef = useRef<number>(0);
@@ -1414,6 +1433,11 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       ctxBase.save();
     }
 
+    // Banda sutil de la Vía Láctea bajo los asterismos y estrellas (recortada al horizonte)
+    if (focusedBodyId === null) {
+      dibujarViaLacteaSutil(ctxBase, nodosViaLactea, parametrosProyeccion, tema, nivelZoom);
+    }
+
     // Retícula cenital minimalista (2D) o marcador del observador en el centro del plano horizontal (3D)
     dibujarMarcadorObservador(
       ctxBase,
@@ -1700,6 +1724,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     magnitudLimiteVisible,
     astroSeleccionado,
     focusedBodyId,
+    nodosViaLactea,
     componerCanvasVisible,
   ]);
 
@@ -2403,19 +2428,21 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       <div
         role="region"
         aria-label="Tarjeta de astro seleccionado"
-        className={`pointer-events-auto w-full max-w-2xl mx-auto px-3.5 py-2.5 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-2.5 ${obtenerClaseTarjetaAstro(
+        className={`pointer-events-auto w-full max-w-2xl mx-auto px-4 py-3 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-3 transition-[opacity,transform,border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseTarjetaAstro(
           tema
         )}`}
       >
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            <span className="font-bold text-sm truncate">{detalleAstroSeleccionado.nombre}</span>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 min-w-0">
+            <span className="font-display font-bold text-sm sm:text-[15px] tracking-tight truncate">
+              {detalleAstroSeleccionado.nombre}
+            </span>
             <span className="text-[11px] opacity-80 truncate">
               {detalleAstroSeleccionado.subtitulo}
             </span>
             {!detalleAstroSeleccionado.sobreHorizonte && (
               <span
-                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[10px] ${obtenerClaseMetricaTarjeta(
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-mono text-[10px] font-medium ${obtenerClaseMetricaTarjeta(
                   tema
                 )}`}
               >
@@ -2424,24 +2451,30 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               </span>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] dato-tabular">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold dato-tabular tracking-tight">
             {detalleAstroSeleccionado.magnitud !== null && (
               <span
-                className={`px-1.5 py-0.5 rounded border ${obtenerClaseMetricaTarjeta(tema)}`}
+                className={`dato-tabular px-2 py-0.5 rounded-md border ${obtenerClaseMetricaTarjeta(
+                  tema
+                )}`}
               >
                 Mag {detalleAstroSeleccionado.magnitud.toFixed(1)}
               </span>
             )}
             {detalleAstroSeleccionado.altitud !== null && (
               <span
-                className={`px-1.5 py-0.5 rounded border ${obtenerClaseMetricaTarjeta(tema)}`}
+                className={`dato-tabular px-2 py-0.5 rounded-md border ${obtenerClaseMetricaTarjeta(
+                  tema
+                )}`}
               >
                 Alt {detalleAstroSeleccionado.altitud.toFixed(1)}°
               </span>
             )}
             {detalleAstroSeleccionado.acimut !== null && (
               <span
-                className={`px-1.5 py-0.5 rounded border ${obtenerClaseMetricaTarjeta(tema)}`}
+                className={`dato-tabular px-2 py-0.5 rounded-md border ${obtenerClaseMetricaTarjeta(
+                  tema
+                )}`}
               >
                 Az {detalleAstroSeleccionado.acimut.toFixed(1)}°
               </span>
@@ -2449,14 +2482,14 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {objetivoDetalleSeleccionado && onToggleObjetivo && (
             <button
               type="button"
               aria-pressed={esObjetivoEnSesion}
               aria-label="Añadir o quitar de objetivos de esta noche"
               onClick={() => onToggleObjetivo(objetivoDetalleSeleccionado)}
-              className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonObjetivo(
+              className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${claseBotonObjetivo(
                 esObjetivoEnSesion
               )}`}
             >
@@ -2473,7 +2506,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             type="button"
             onClick={obs.abrirBrujula}
             aria-label={`Apuntar ${detalleAstroSeleccionado.nombre} en brújula 3D`}
-            className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+            className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
               tema
             )}`}
           >
@@ -2486,7 +2519,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               type="button"
               onClick={() => onToggleSheet(true)}
               aria-label={`Ver ficha técnica de ${detalleAstroSeleccionado.nombre}`}
-              className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPrimarioTarjeta(
+              className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-lg border font-semibold cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonPrimarioTarjeta(
                 tema
               )}`}
             >
@@ -2499,7 +2532,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             type="button"
             onClick={deseleccionarAstro}
             aria-label="Deseleccionar astro"
-            className={`min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 inline-flex items-center justify-center rounded-lg border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+            className={`min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 inline-flex items-center justify-center rounded-lg border cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
               tema
             )}`}
           >
@@ -2613,7 +2646,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           className={`absolute top-2.5 sm:top-3 inset-x-2.5 sm:inset-x-4 z-20 transition-opacity duration-300 motion-reduce:transition-none ${claseVisibilidadFlotante}`}
         >
           <div
-            className={`w-full flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl border text-xs ${obtenerClaseBarraFlotanteInmersiva(
+            className={`w-full flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2 rounded-2xl border text-xs transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseBarraFlotanteInmersiva(
               tema
             )}`}
           >
@@ -2811,7 +2844,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           <div
             role="region"
             aria-label="Controles rápidos de tiempo y capas en bóveda expandida"
-            className={`w-full px-3 py-2 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-2 transition-opacity duration-300 motion-reduce:transition-none ${obtenerClaseBarraFlotanteInmersiva(
+            className={`w-full px-3.5 py-2 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-2.5 transition-[opacity,border-color,box-shadow] duration-300 motion-reduce:transition-none ${obtenerClaseBarraFlotanteInmersiva(
               tema
             )} ${claseVisibilidadFlotante}`}
           >
@@ -2875,7 +2908,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               </button>
               <span
                 aria-label="Hora local simulada y estado solar"
-                className="min-h-8 max-w-full px-2.5 py-1 rounded-lg border border-current/20 bg-current/5 font-mono text-[11px] inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums"
+                className="dato-tabular min-h-8 max-w-full px-2.5 py-1 rounded-lg border border-current/25 bg-current/5 font-mono text-[11px] inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums"
               >
                 <Clock className="w-3 h-3 shrink-0 opacity-75" aria-hidden="true" />
                 <span className="font-semibold">{horaSimulada}</span>
@@ -2944,7 +2977,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     <div className="relative w-full flex-1 min-h-0 flex flex-col justify-between gap-1.5">
       {/* Cabecera compacta tipo cabina en vista normal */}
       <div
-        className={`relative z-20 w-full shrink-0 flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-xs ${obtenerClaseBarraFlotante(
+        className={`relative z-20 w-full shrink-0 flex flex-wrap items-center justify-between gap-2.5 px-3 py-2 rounded-xl border text-xs transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseBarraFlotante(
           tema
         )}`}
       >
@@ -3152,18 +3185,18 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             />
             {hoverInfo ? (
               <>
-                <span className="font-bold text-sm text-[var(--texto-principal)]">
+                <span className="font-display font-bold text-sm tracking-tight text-[var(--texto-principal)]">
                   {hoverInfo.nombre}
                 </span>
                 <span className="text-[var(--texto-secundario)]">{hoverInfo.subtitulo}</span>
-                <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--acento-suave)] text-[var(--acento-texto)]">
+                <span className="dato-tabular font-semibold px-2 py-0.5 rounded-md border border-[var(--borde-sutil)] bg-[var(--acento-suave)] text-[var(--acento-texto)]">
                   Alt: {hoverInfo.altitud}°
                 </span>
-                <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--acento-suave)] text-[var(--acento-texto)]">
+                <span className="dato-tabular font-semibold px-2 py-0.5 rounded-md border border-[var(--borde-sutil)] bg-[var(--acento-suave)] text-[var(--acento-texto)]">
                   Acimut: {hoverInfo.acimut}°
                 </span>
                 {hoverInfo.magnitud !== null && (
-                  <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--superficie-elevada)] text-[var(--texto-principal)]">
+                  <span className="dato-tabular font-semibold px-2 py-0.5 rounded-md border border-[var(--borde-sutil)] bg-[var(--superficie-elevada)] text-[var(--texto-principal)]">
                     Mag: {hoverInfo.magnitud}
                   </span>
                 )}

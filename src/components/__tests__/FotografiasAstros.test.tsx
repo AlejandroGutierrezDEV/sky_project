@@ -87,6 +87,13 @@ describe('Integración offline de fotografías astronómicas (/astros/*.jpg)', (
     expect(screen.queryByRole('img', { name: 'Fotografía real de Luna' })).toBeNull();
     expect(container.querySelector('svg[role="img"]')).toBeTruthy();
 
+    // Cada planeta recibe un resplandor radial acorde a su tono natural en tema oscuro
+    const auraSaturno = container.querySelector('[data-aura-planeta="Saturn"]') as HTMLElement | null;
+    const auraNeptuno = container.querySelector('[data-aura-planeta="Neptune"]') as HTMLElement | null;
+    expect(auraSaturno?.style.backgroundImage).toContain('radial-gradient');
+    expect(auraNeptuno?.style.backgroundImage).toContain('radial-gradient');
+    expect(auraSaturno?.style.backgroundImage).not.toBe(auraNeptuno?.style.backgroundImage);
+
     // Si una miniatura falla, degrada al marcador de color sin romper la tarjeta
     fireEvent.error(imgSaturno);
     expect(screen.queryByRole('img', { name: 'Fotografía real de Saturno' })).toBeNull();
@@ -104,6 +111,13 @@ describe('Integración offline de fotografías astronómicas (/astros/*.jpg)', (
     const imgMarte = screen.getByRole('img', { name: 'Fotografía real de Marte' }) as HTMLImageElement;
     expect(imgMarte.getAttribute('src')).toBe('/astros/mars.jpg');
     expect(imgMarte.style.filter).toMatch(/^url\(["']?#filtro-rojo-astronomico["']?\)$/);
+
+    // El aura óptica planetaria en tema rojo usa estrictamente rgba(220, 38, 38, 0.22)
+    const auraMarte = container.querySelector('[data-aura-planeta="Mars"]') as HTMLElement | null;
+    const auraNeptuno = container.querySelector('[data-aura-planeta="Neptune"]') as HTMLElement | null;
+    expect(auraMarte).toBeTruthy();
+    expect(auraMarte?.style.backgroundImage).toContain('rgba(220, 38, 38, 0.22)');
+    expect(auraNeptuno?.style.backgroundImage).toContain('rgba(220, 38, 38, 0.22)');
   });
 
   it('SimuladorTelescopio renderiza la foto real escalada según radioPx, cambia con ocular/Barlow, soporta tema rojo y degrada en error', () => {
