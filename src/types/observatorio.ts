@@ -1,5 +1,10 @@
 import type { EntradaObjetivoSesion } from '../hooks/usePlanificadorSesion';
-import type { LiveEphemerisSnapshot, SheetLoadStatus, CelestialTechnicalSheet } from './celestialDetails';
+import type {
+  CelestialTechnicalSheet,
+  LiveEphemerisSnapshot,
+  OpcionesSeleccionAstro,
+  SheetLoadStatus,
+} from './celestialDetails';
 import type { WeatherAlertCoordinates } from './weatherAlerts';
 import type {
   AstroSeleccionado,
@@ -45,7 +50,7 @@ export interface EstadoObservatorio {
   tema: TemaVisual;
   cambiarTema: (nuevoTema: TemaVisual) => void;
   astroSeleccionadoId: string | null;
-  seleccionarAstro: (id: string | null) => void;
+  seleccionarAstro: (id: string | null, opciones?: OpcionesSeleccionAstro) => void;
   claveDiaCivil: string; // Formato YYYY-MM-DD calculado explícitamente en ubicacion.timezone (IANA)
 }
 

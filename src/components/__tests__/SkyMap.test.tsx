@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@capacitor/core', () => ({
@@ -40,6 +40,62 @@ vi.mock('@capacitor-community/keep-awake', () => ({
 import { ObservatoryProvider, useObservatorio } from '../../context/ObservatoryContext';
 import { BarraControlTiempoCapas } from '../BarraControlTiempoCapas';
 import { SkyMap } from '../SkyMap';
+import type { CuerpoCeleste } from '../../types/astronomy';
+
+function crearMockContextoCanvasSkyMap(): CanvasRenderingContext2D {
+  const gradiente = { addColorStop: vi.fn() };
+  return {
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    lineJoin: 'miter',
+    lineCap: 'butt',
+    miterLimit: 10,
+    globalAlpha: 1,
+    font: '12px sans-serif',
+    textAlign: 'left',
+    textBaseline: 'alphabetic',
+    shadowColor: 'transparent',
+    shadowBlur: 0,
+    imageSmoothingEnabled: true,
+    imageSmoothingQuality: 'high',
+    setTransform: vi.fn(),
+    clearRect: vi.fn(),
+    fillRect: vi.fn(),
+    drawImage: vi.fn(),
+    save: vi.fn(),
+    restore: vi.fn(),
+    translate: vi.fn(),
+    scale: vi.fn(),
+    beginPath: vi.fn(),
+    closePath: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    quadraticCurveTo: vi.fn(),
+    arc: vi.fn(),
+    ellipse: vi.fn(),
+    clip: vi.fn(),
+    fill: vi.fn(),
+    stroke: vi.fn(),
+    setLineDash: vi.fn(),
+    fillText: vi.fn(),
+    strokeText: vi.fn(),
+    measureText: vi.fn((texto: string) => ({ width: texto.length * 6 })),
+    createRadialGradient: vi.fn(() => gradiente),
+  } as unknown as CanvasRenderingContext2D;
+}
+
+function EstadoObservatorioTest() {
+  const { isSheetOpen, brujulaAbierta, astroSeleccionado } = useObservatorio();
+  return (
+    <div
+      data-testid="estado-obs"
+      data-sheet-open={String(isSheetOpen)}
+      data-brujula-abierta={String(brujulaAbierta)}
+      data-astro-id={astroSeleccionado?.id ?? ''}
+    />
+  );
+}
 
 function BotonAbrirModalesPrueba() {
   const { abrirCuaderno, cerrarCuaderno, abrirContadorMeteoros, cerrarContadorMeteoros } =
@@ -112,9 +168,14 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     cleanup();
     document.body.style.overflow = '';
     vi.unstubAllGlobals();
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      writable: true,
+      value: vi.fn(() => null),
+    });
   });
 
   it('muestra la cabecera limpia sin el botón Expandir bóveda y con aviso accesible sobre el lienzo', () => {
@@ -129,7 +190,7 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     expect(textosAyuda).toHaveLength(1);
   });
 
-  it('abre el modal inmersivo (95vw × 94dvh) con un clic limpio en el lienzo, bloquea el scroll y cierra con Escape o botón Cerrar', () => {
+  it('abre el modal inmersivo a pantalla completa (100vw × 100dvh) con un clic limpio en el lienzo, bloquea el scroll y cierra con Escape o botón Salir', () => {
     renderizarSkyMap();
 
     const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
@@ -140,8 +201,10 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
       name: /Bóveda Celeste Expandida/i,
     });
     expect(dialogoExpandido).toBeTruthy();
-    expect(dialogoExpandido.className).toContain('w-[95vw]');
-    expect(dialogoExpandido.className).toContain('h-[94dvh]');
+    expect(dialogoExpandido.className).toContain('fixed');
+    expect(dialogoExpandido.className).toContain('inset-0');
+    expect(dialogoExpandido.className).toContain('w-screen');
+    expect(dialogoExpandido.className).toContain('h-[100dvh]');
     expect(document.body.style.overflow).toBe('hidden');
 
     expect(screen.getByRole('button', { name: /Cerrar bóveda inmersiva/i })).toBeTruthy();
@@ -162,7 +225,7 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     const canvasTrasEscape = screen.getByRole('img', { name: /celeste interactiv/i });
     expect(document.activeElement).toBe(canvasTrasEscape);
 
-    // Reabrir con clic limpio y cerrar mediante el botón Cerrar
+    // Reabrir con clic limpio y cerrar mediante el botón Salir
     fireEvent.pointerDown(canvasTrasEscape, { pointerId: 2, clientX: 140, clientY: 140 });
     fireEvent.pointerUp(canvasTrasEscape, { pointerId: 2, clientX: 140, clientY: 140 });
 
@@ -368,5 +431,154 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     for (const checkbox of checkboxes) {
       expect(checkbox.className).toContain('accent-red-600');
     }
+  });
+
+  it('ofrece accesos rápidos a puntos cardinales (N, E, S, O) en la Bóveda Inmersiva tanto en 2D como en 3D', () => {
+    const matchMediaOriginal = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn((query: string) => ({
+        matches: query.includes('prefers-reduced-motion'),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    try {
+      renderizarSkyMap();
+
+      const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
+      fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 100, clientY: 100 });
+      fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 100, clientY: 100 });
+
+      const btnN = screen.getByRole('button', { name: /Orientar vista al Norte/i });
+      const btnE = screen.getByRole('button', { name: /Orientar vista al Este/i });
+      const btnS = screen.getByRole('button', { name: /Orientar vista al Sur/i });
+      const btnO = screen.getByRole('button', { name: /Orientar vista al Oeste/i });
+
+      expect(btnN.getAttribute('aria-pressed')).toBe('true');
+      expect(btnE.getAttribute('aria-pressed')).toBe('false');
+
+      // En 2D, pulsar E / S / O orienta inmediatamente hacia ese cardinal
+      fireEvent.click(btnE);
+      expect(btnE.getAttribute('aria-pressed')).toBe('true');
+      expect(btnN.getAttribute('aria-pressed')).toBe('false');
+
+      fireEvent.click(btnS);
+      expect(btnS.getAttribute('aria-pressed')).toBe('true');
+
+      // Cambiar a 3D y orientar al Oeste
+      fireEvent.click(screen.getByRole('button', { name: /Vista 3D Bóveda/i }));
+      fireEvent.click(btnO);
+      expect(btnO.getAttribute('aria-pressed')).toBe('true');
+
+      // Centrar vuelve al Norte (0°)
+      fireEvent.click(screen.getByRole('button', { name: /Centrar bóveda celeste/i }));
+      expect(btnN.getAttribute('aria-pressed')).toBe('true');
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        value: matchMediaOriginal,
+      });
+    }
+  });
+
+  it('muestra la tarjeta flotante compacta al pulsar un astro antes de abrir la ficha técnica completa', () => {
+    const ctxMock = crearMockContextoCanvasSkyMap();
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      writable: true,
+      value: vi.fn(() => ctxMock),
+    });
+
+    const jupiterEnCenit: CuerpoCeleste = {
+      id: 'Jupiter',
+      nombre: 'Júpiter',
+      tipo: 'planeta',
+      altitud: 90,
+      acimut: 180,
+      direccion: 'S',
+      magnitud: -2.4,
+      constelacionIAU: 'TAU',
+      visible: true,
+      color: '#f59e0b',
+    };
+
+    render(
+      <ObservatoryProvider fechaInicial={new Date('2026-12-01T21:00:00Z')}>
+        <EstadoObservatorioTest />
+        <SkyMap
+          bovedaExpandida
+          cuerpos={[jupiterEnCenit]}
+          estrellas={[]}
+          messier={[]}
+          constelaciones={[]}
+        />
+      </ObservatoryProvider>
+    );
+
+    const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 640,
+      height: 480,
+      right: 640,
+      bottom: 480,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    // Júpiter está en el cenit (90°), que se proyecta exactamente en el centro del lienzo (320, 240)
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 320, clientY: 240 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 320, clientY: 240 });
+
+    // Se selecciona el astro, pero la ficha técnica completa permanece cerrada
+    const estado = screen.getByTestId('estado-obs');
+    expect(estado.getAttribute('data-astro-id')).toBe('Jupiter');
+    expect(estado.getAttribute('data-sheet-open')).toBe('false');
+
+    // Aparece la tarjeta flotante compacta con telemetría y acciones
+    const tarjeta = screen.getByRole('region', { name: /Tarjeta de astro seleccionado/i });
+    expect(tarjeta.textContent).toContain('Júpiter');
+    expect(tarjeta.textContent).toContain('Mag -2.4');
+    expect(tarjeta.textContent).toContain('Alt 90.0°');
+    expect(tarjeta.textContent).toContain('Az 180.0°');
+
+    // Botón Brújula 3D abre la brújula con el objetivo fijado
+    fireEvent.click(screen.getByRole('button', { name: /Apuntar Júpiter en brújula 3D/i }));
+    expect(estado.getAttribute('data-brujula-abierta')).toBe('true');
+
+    // Botón principal "Ver ficha técnica" despliega entonces la ficha técnica completa
+    fireEvent.click(screen.getByRole('button', { name: /Ver ficha técnica de Júpiter/i }));
+    expect(estado.getAttribute('data-sheet-open')).toBe('true');
+  });
+
+  it('auto-oculta los controles flotantes tras 3.5 s de inactividad en Bóveda Inmersiva y los restaura al mover el puntero', () => {
+    vi.useFakeTimers();
+    window.localStorage.setItem('skyproject_tema', 'rojo');
+
+    renderizarSkyMap();
+
+    const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 100, clientY: 100 });
+
+    const dialogo = screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i });
+    expect(dialogo.className).toContain('bg-black');
+    expect(dialogo.getAttribute('data-controles-ocultos')).toBe('false');
+
+    act(() => {
+      vi.advanceTimersByTime(3550);
+    });
+    expect(dialogo.getAttribute('data-controles-ocultos')).toBe('true');
+
+    fireEvent.pointerMove(dialogo, { clientX: 200, clientY: 200 });
+    expect(dialogo.getAttribute('data-controles-ocultos')).toBe('false');
   });
 });

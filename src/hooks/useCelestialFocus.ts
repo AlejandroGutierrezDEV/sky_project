@@ -3,6 +3,7 @@ import { VALID_CELESTIAL_IDS, obtenerFichaTecnica } from '../data/celestialDetai
 import {
   isValidCelestialId,
   type CelestialTechnicalSheet,
+  type OpcionesSeleccionAstro,
   type SheetLoadStatus,
   type UseCelestialFocusResult,
 } from '../types/celestialDetails';
@@ -103,16 +104,17 @@ export function useCelestialFocus(
   );
 
   const selectBody = useCallback(
-    (bodyId: string) => {
+    (bodyId: string, opciones?: OpcionesSeleccionAstro) => {
       if (!isValidCelestialId(bodyId, validIds)) {
         return;
       }
 
       abortarCargaEnCurso();
 
+      const abrirFicha = opciones?.abrirFicha ?? true;
       setSelectedBodyId(bodyId);
       setIsFocusActive(true);
-      setIsSheetOpen(true);
+      setIsSheetOpen(abrirFicha);
       setErrorMessage(null);
 
       if (loadSheetAsync) {

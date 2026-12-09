@@ -387,6 +387,73 @@ describe('Proyección unificada de la bóveda celeste y transformación inversa 
     }
   });
 
+  it('soporta rotación azimutal libre en modo 2D manteniendo hit-testing 1:1 y cardinales sincronizados', () => {
+    // Al orientar al Este (90°), el Este queda arriba (cx, cy - r) y el Sur a la izquierda (cx - r, cy)
+    const parametrosEste2D: ParametrosProyeccionBoveda = {
+      ...parametrosBase2D,
+      azimutCamaraDeg: 90,
+    };
+    const esteArriba = proyectarCoordenadasHorizontales(0, 90, parametrosEste2D);
+    expect(esteArriba.x).toBeCloseTo(320, 6);
+    expect(esteArriba.y).toBeCloseTo(320 - 280, 6);
+
+    const surIzquierda = proyectarCoordenadasHorizontales(0, 180, parametrosEste2D);
+    expect(surIzquierda.x).toBeCloseTo(320 - 280, 6);
+    expect(surIzquierda.y).toBeCloseTo(320, 6);
+
+    // Al orientar al Sur (180°), el Sur queda arriba y el Norte abajo
+    const parametrosSur2D: ParametrosProyeccionBoveda = {
+      ...parametrosBase2D,
+      azimutCamaraDeg: 180,
+    };
+    const surArriba = proyectarCoordenadasHorizontales(0, 180, parametrosSur2D);
+    expect(surArriba.x).toBeCloseTo(320, 6);
+    expect(surArriba.y).toBeCloseTo(320 - 280, 6);
+
+    const norteAbajo = proyectarCoordenadasHorizontales(0, 0, parametrosSur2D);
+    expect(norteAbajo.x).toBeCloseTo(320, 6);
+    expect(norteAbajo.y).toBeCloseTo(320 + 280, 6);
+
+    // Coherencia exacta 1:1 de hit-testing en 2D rotado con zoom 2.5× y pan activo
+    const parametrosRotadosZoom: ParametrosProyeccionBoveda = {
+      ...parametrosBase2D,
+      azimutCamaraDeg: 227.5,
+      nivelZoom: 2.5,
+      desplazamientoX: -54,
+      desplazamientoY: 38,
+    };
+    const rect = { left: 16, top: 32, width: 480, height: 480 };
+    const muestras = [
+      { alt: 65, az: 35 },
+      { alt: 22, az: 227.5 },
+      { alt: 5, az: 315 },
+    ];
+
+    for (const muestra of muestras) {
+      const puntoBase = proyectarCoordenadasHorizontalesBase(
+        muestra.alt,
+        muestra.az,
+        parametrosRotadosZoom
+      );
+      const puntoPantalla = proyectarCoordenadasHorizontales(
+        muestra.alt,
+        muestra.az,
+        parametrosRotadosZoom
+      );
+      const clientX = rect.left + puntoPantalla.x * (rect.width / parametrosRotadosZoom.tamanoLogico);
+      const clientY = rect.top + puntoPantalla.y * (rect.height / parametrosRotadosZoom.tamanoLogico);
+      const recuperado = convertirPunteroACoordenadasLogicas(
+        clientX,
+        clientY,
+        rect,
+        parametrosRotadosZoom
+      );
+      expect(recuperado).not.toBeNull();
+      expect(recuperado!.xBase).toBeCloseTo(puntoBase.x, 6);
+      expect(recuperado!.yBase).toBeCloseTo(puntoBase.y, 6);
+    }
+  });
+
   it('protege convertirPunteroACoordenadasLogicas cuando el lienzo tiene ancho o alto 0', () => {
     expect(
       convertirPunteroACoordenadasLogicas(

@@ -50,6 +50,11 @@ export interface LiveEphemerisSnapshot {
 
 export type SheetLoadStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error';
 
+export interface OpcionesSeleccionAstro {
+  /** Si es `false`, fija el astro seleccionado y precarga su ficha sin desplegar el modal completo. */
+  abrirFicha?: boolean;
+}
+
 export interface UseCelestialFocusResult {
   selectedBodyId: string | null;
   isFocusActive: boolean;
@@ -57,7 +62,7 @@ export interface UseCelestialFocusResult {
   sheetStatus: SheetLoadStatus;
   sheetData: CelestialTechnicalSheet | null;
   errorMessage: string | null;
-  selectBody: (bodyId: string) => void;
+  selectBody: (bodyId: string, opciones?: OpcionesSeleccionAstro) => void;
   toggleSheet: (open?: boolean) => void;
   clearFocus: () => void;
 }

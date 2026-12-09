@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type FocusEvent,
   type KeyboardEvent,
   type PointerEvent,
 } from 'react';
@@ -41,12 +42,14 @@ import type {
 import { useObservatorio } from '../context/ObservatoryContext';
 import { BuscadorAstrosCombobox } from './BuscadorAstrosCombobox';
 import { obtenerEstrellasDeConstelacion } from '../data/celestialDetails';
+import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
 import type { EntradaObjetivoSesion } from '../hooks/usePlanificadorSesion';
 import { obtenerPaletaCeleste } from '../theme/celestialPalettes';
-import { formatearDec, formatearRA } from '../utils/exportarSesion';
 import { formatearHoraEnZona } from '../utils/lunarCalculations';
 import {
   ETIQUETA_INSTRUMENTO,
+  ETIQUETA_TIPO_MESSIER,
+  RETARDO_ESTABILIZACION_HOVER_MS,
   adaptarPuntoProyectado,
   calcularEscalaFuenteZoom,
   dibujarBaseMapa2D,
@@ -55,10 +58,12 @@ import {
   dibujarCuerpos,
   dibujarEstrellas,
   dibujarEtiquetasPrioritarias,
+  dibujarIndicadorHover,
   dibujarMarcadorObservador,
   dibujarMessier,
   dibujarReticulaSeleccion,
   dibujarTrayectoria,
+  resolverAstroHoverConHisteresis,
   type CajaEtiqueta,
   type ConstelacionInteractiva,
   type EtiquetaPendiente,
@@ -165,6 +170,25 @@ const ESTADO_ZOOM_INICIAL: EstadoZoomBoveda = {
 const CAMARA_INICIAL: Camara3D = { rotAz: 0, tilt: 32 };
 const DURACION_TRANSICION_CAMARA_MS = 480;
 const UMBRAL_BLOQUEO_CLIC_TRAS_ARRASTRE_MS = 400;
+const TIEMPO_AUTO_OCULTAR_CONTROLES_MS = 3500;
+const RADIO_MINIMO_GIRO_CIRCULAR_PX = 24;
+
+const PUNTOS_CARDINALES_RAPIDOS = [
+  { clave: 'N', etiqueta: 'Orientar vista al Norte (0°)', azimut: 0 },
+  { clave: 'E', etiqueta: 'Orientar vista al Este (90°)', azimut: 90 },
+  { clave: 'S', etiqueta: 'Orientar vista al Sur (180°)', azimut: 180 },
+  { clave: 'O', etiqueta: 'Orientar vista al Oeste (270°)', azimut: 270 },
+] as const;
+
+interface DetalleTarjetaAstro {
+  id: string;
+  nombre: string;
+  subtitulo: string;
+  magnitud: number | null;
+  altitud: number | null;
+  acimut: number | null;
+  sobreHorizonte: boolean;
+}
 
 function acotarEstadoZoom(
   estado: EstadoZoomBoveda,
@@ -237,14 +261,63 @@ function calcularMargenRadio2D(tamano: number): number {
   return Math.max(28, Math.min(38, Math.round(tamano * 0.06)));
 }
 
-function obtenerClaseBackdropExpandido(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'bg-black/90 backdrop-blur-sm';
-  if (tema === 'claro') return 'bg-slate-900/55 backdrop-blur-sm';
-  return 'bg-slate-950/80 backdrop-blur-sm';
+function obtenerClaseFondoInmersivo(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'bg-black text-red-500';
+  if (tema === 'claro') return 'bg-[#eef3f9] text-[var(--texto-principal)]';
+  return 'bg-[#020617] text-[var(--texto-principal)]';
 }
 
-function obtenerClaseSuperficieExpandida(tema: TemaVisual): string {
-  return `boveda-marco hud-esquinas hud-${tema} text-[var(--texto-principal)]`;
+function obtenerClaseBarraFlotanteInmersiva(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'bg-black/90 backdrop-blur-md border-red-800/80 text-red-500';
+  }
+  if (tema === 'claro') {
+    return 'bg-white/80 backdrop-blur-md border-sky-700/25 text-slate-900 shadow-md';
+  }
+  return 'bg-slate-950/70 backdrop-blur-md border-sky-400/25 text-slate-100 shadow-lg shadow-black/40';
+}
+
+function obtenerClaseTarjetaAstro(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'bg-black/92 backdrop-blur-md border-red-700/90 text-red-500';
+  }
+  if (tema === 'claro') {
+    return 'bg-white/92 backdrop-blur-md border-sky-700/35 text-slate-900 shadow-lg';
+  }
+  return 'bg-slate-950/88 backdrop-blur-md border-sky-400/35 text-slate-100 shadow-xl shadow-black/50';
+}
+
+function obtenerClaseMetricaTarjeta(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'border-red-900/90 bg-red-950/50 text-red-400';
+  if (tema === 'claro') return 'border-sky-200 bg-sky-50 text-sky-900';
+  return 'border-sky-400/25 bg-sky-500/10 text-sky-200';
+}
+
+function obtenerClaseBotonPrimarioTarjeta(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'border-red-500 bg-red-950/90 text-red-400 hover:bg-red-900/60';
+  if (tema === 'claro') return 'border-sky-700 bg-sky-700 text-white hover:bg-sky-800';
+  return 'border-sky-400/70 bg-sky-500/25 text-sky-100 hover:bg-sky-500/35';
+}
+
+function obtenerClaseBotonSecundarioTarjeta(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'border-red-800/90 bg-black text-red-400 hover:bg-red-950/70';
+  if (tema === 'claro') return 'border-slate-300 bg-white/85 text-slate-800 hover:bg-slate-100';
+  return 'border-slate-700 bg-slate-900/75 text-slate-200 hover:bg-slate-800/85';
+}
+
+function obtenerClaseBotonCardinal(tema: TemaVisual, activo: boolean): string {
+  if (activo) {
+    if (tema === 'rojo') return 'bg-red-950/90 text-red-400 border-red-500';
+    if (tema === 'claro') return 'bg-sky-700 text-white border-sky-800 shadow-sm';
+    return 'bg-sky-500/25 text-sky-200 border-sky-400/75';
+  }
+  if (tema === 'rojo') {
+    return 'border-transparent text-red-500/85 hover:text-red-400 hover:bg-red-950/60';
+  }
+  if (tema === 'claro') {
+    return 'border-transparent text-slate-700 hover:text-slate-950 hover:bg-sky-100/80';
+  }
+  return 'border-transparent text-slate-300 hover:text-sky-100 hover:bg-sky-500/15';
 }
 
 function obtenerClaseBarraFlotante(tema: TemaVisual): string {
@@ -252,6 +325,15 @@ function obtenerClaseBarraFlotante(tema: TemaVisual): string {
   if (tema === 'rojo') return base;
   if (tema === 'claro') return `${base} shadow-sm`;
   return `${base} shadow-lg shadow-black/30`;
+}
+
+function obtenerConstelacionEstrellaMapa(idEstrella: string): string | null {
+  const partes = idEstrella.trim().split(/\s+/);
+  const sufijo = partes[partes.length - 1] ?? '';
+  if (/^[A-Za-z]{3}$/.test(sufijo)) {
+    return obtenerNombreConstelacionIAU(sufijo.toUpperCase());
+  }
+  return null;
 }
 
 function normalizarAcimut(grados: number): number {
@@ -336,23 +418,24 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     props.soloPorEncimaHorizonte ?? obs.filtrosCatalogo.soloPorEncimaHorizonte;
   const astroSeleccionado =
     props.astroSeleccionado !== undefined ? props.astroSeleccionado : obs.astroSeleccionado;
-  const focusedBodyId =
-    props.focusedBodyId !== undefined
-      ? props.focusedBodyId
-      : obs.isFocusActive
-        ? obs.astroSeleccionadoId
-        : null;
   const focusedBodyName =
     props.focusedBodyName ?? obs.sheetData?.name ?? obs.contextoSeleccionado.fallbackName;
   const isSheetOpen = props.isSheetOpen ?? obs.isSheetOpen;
   const onToggleSheet = props.onToggleSheet ?? obs.toggleSheet;
   const onClearFocus = props.onClearFocus ?? obs.clearFocus;
   const trayectoria = props.trayectoria ?? obs.trayectoriaAstro;
-  const onSeleccionarAstro =
-    props.onSeleccionarAstro ??
-    ((astro: AstroSeleccionado | null) => {
-      obs.seleccionarAstro(astro ? astro.id : null);
-    });
+  const onSeleccionarAstroProp = props.onSeleccionarAstro;
+  const seleccionarAstroObs = obs.seleccionarAstro;
+  const onSeleccionarAstro = useCallback(
+    (astro: AstroSeleccionado | null) => {
+      if (onSeleccionarAstroProp) {
+        onSeleccionarAstroProp(astro);
+      } else {
+        seleccionarAstroObs(astro ? astro.id : null);
+      }
+    },
+    [onSeleccionarAstroProp, seleccionarAstroObs]
+  );
   const contadorFoco = props.contadorFoco ?? obs.contadorFoco;
   const magnitudLimiteVisible = props.magnitudLimiteVisible ?? obs.magnitudLimiteEfectiva;
   const bortle = props.bortle ?? obs.bortleActual;
@@ -375,6 +458,18 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const [hoverInfo, setHoverInfo] = useState<ObjetoHover | null>(null);
   const [bovedaExpandidaInterna, setBovedaExpandidaInterna] = useState(false);
   const [estadoZoom, setEstadoZoom] = useState<EstadoZoomBoveda>(ESTADO_ZOOM_INICIAL);
+  const [controlesInmersivosOcultos, setControlesInmersivosOcultos] = useState(false);
+  const [controlInmersivoEnfocado, setControlInmersivoEnfocado] = useState(false);
+  const [idSeleccionadoDesdeMapa, setIdSeleccionadoDesdeMapa] = useState<string | null>(null);
+
+  const focusedBodyId =
+    props.focusedBodyId !== undefined
+      ? props.focusedBodyId
+      : obs.isFocusActive &&
+          obs.astroSeleccionadoId &&
+          obs.astroSeleccionadoId !== idSeleccionadoDesdeMapa
+        ? obs.astroSeleccionadoId
+        : null;
 
   const esExpandidaControlada = props.bovedaExpandida !== undefined;
   const bovedaExpandida = esExpandidaControlada
@@ -386,6 +481,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     (expandida: boolean) => {
       if (!expandida) {
         setEstadoZoom(ESTADO_ZOOM_INICIAL);
+        setControlesInmersivosOcultos(false);
+        setControlInmersivoEnfocado(false);
+      } else {
+        setControlesInmersivosOcultos(false);
       }
       if (!esExpandidaControlada) {
         setBovedaExpandidaInterna(expandida);
@@ -421,7 +520,18 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const camaraRef = useRef<Camara3D>(CAMARA_INICIAL);
   const animacionCamaraRef = useRef<number>(0);
   const rafArrastreRef = useRef<number>(0);
-  const deltaArrastrePendienteRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
+  const deltaArrastrePendienteRef = useRef<{ dx: number; dy: number; dRot2d: number }>({
+    dx: 0,
+    dy: 0,
+    dRot2d: 0,
+  });
+  const hoverCanvasRef = useRef<ObjetoHover | null>(null);
+  const timerHoverRef = useRef<number>(0);
+  const rafHoverRef = useRef<number>(0);
+  const fasePulsoActualRef = useRef<number>(0.5);
+  const timerAutoOcultarRef = useRef<number>(0);
+  const controlesOcultosRef = useRef<boolean>(false);
+  const autoOcultarBloqueadoRef = useRef<boolean>(true);
   const punterosActivosRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const pellizcoRef = useRef<{
     activo: boolean;
@@ -473,7 +583,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const constelacionesInteractivasRef = useRef<ConstelacionInteractiva[]>([]);
   const arrastreRef = useRef<{
     activo: boolean;
-    modo: 'orbita3d' | 'pan2d' | 'clic';
+    modo: 'orbita3d' | 'rotar2d' | 'pan2d';
     pointerId: number;
     inicioX: number;
     inicioY: number;
@@ -484,6 +594,118 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   } | null>(null);
 
   const hayAstroSeleccionado = astroSeleccionado !== null;
+  const autoOcultarBloqueado =
+    !bovedaExpandida ||
+    obs.timeLapseActivo ||
+    hayAstroSeleccionado ||
+    controlInmersivoEnfocado ||
+    isSheetOpen ||
+    obs.brujulaAbierta ||
+    obs.cuadernoAbierto ||
+    obs.contadorMeteorosAbierto ||
+    obs.planificadorAbierto;
+
+  useEffect(() => {
+    autoOcultarBloqueadoRef.current = autoOcultarBloqueado;
+  }, [autoOcultarBloqueado]);
+
+  useEffect(() => {
+    controlesOcultosRef.current = controlesInmersivosOcultos;
+  }, [controlesInmersivosOcultos]);
+
+  const detalleAstroSeleccionado = useMemo<DetalleTarjetaAstro | null>(() => {
+    if (!astroSeleccionado) return null;
+
+    if (astroSeleccionado.categoria === 'cuerpo') {
+      const cuerpo = cuerpos.find((c) => c.id === astroSeleccionado.id);
+      if (cuerpo) {
+        const subtitulo =
+          cuerpo.tipo === 'luna'
+            ? cuerpo.faseLunar
+              ? `Luna · ${cuerpo.faseLunar}`
+              : 'Luna'
+            : cuerpo.constelacionIAU
+              ? `Planeta · ${obtenerNombreConstelacionIAU(cuerpo.constelacionIAU)}`
+              : 'Planeta del Sistema Solar';
+        return {
+          id: cuerpo.id,
+          nombre: cuerpo.nombre,
+          subtitulo,
+          magnitud: Number.isFinite(cuerpo.magnitud) ? cuerpo.magnitud : null,
+          altitud: Number.isFinite(cuerpo.altitud) ? cuerpo.altitud : null,
+          acimut: Number.isFinite(cuerpo.acimut) ? cuerpo.acimut : null,
+          sobreHorizonte: cuerpo.altitud > 0,
+        };
+      }
+    } else if (astroSeleccionado.categoria === 'messier') {
+      const obj = listaMessierFoco.find((m) => m.id === astroSeleccionado.id);
+      if (obj) {
+        const nombre = obj.nombreComun
+          ? `${obj.id} · ${obj.nombreComun}`
+          : `${obj.id} · ${obj.nombreNGC}`;
+        return {
+          id: obj.id,
+          nombre,
+          subtitulo: `${ETIQUETA_TIPO_MESSIER[obj.tipo]} · ${obtenerNombreConstelacionIAU(
+            obj.constelacionIAU
+          )}`,
+          magnitud: Number.isFinite(obj.magnitud) ? obj.magnitud : null,
+          altitud: Number.isFinite(obj.altitud) ? obj.altitud : null,
+          acimut: Number.isFinite(obj.acimut) ? obj.acimut : null,
+          sobreHorizonte: obj.altitud >= 0,
+        };
+      }
+    } else if (astroSeleccionado.categoria === 'estrella') {
+      const estrella = listaEstrellasFoco.find((e) => e.id === astroSeleccionado.id);
+      if (estrella) {
+        const constelacion = obtenerConstelacionEstrellaMapa(estrella.id);
+        return {
+          id: estrella.id,
+          nombre: estrella.nombre ?? estrella.id,
+          subtitulo: constelacion ? `Estrella · ${constelacion}` : `Estrella (${estrella.id})`,
+          magnitud: Number.isFinite(estrella.magnitud) ? estrella.magnitud : null,
+          altitud: Number.isFinite(estrella.altitud) ? estrella.altitud : null,
+          acimut: Number.isFinite(estrella.acimut) ? estrella.acimut : null,
+          sobreHorizonte: estrella.altitud >= 0,
+        };
+      }
+    } else {
+      const constelacion = listaConstelacionesFoco.find((c) => c.codigo === astroSeleccionado.id);
+      if (constelacion) {
+        const tieneVisible = constelacion.segmentos.some(
+          (s) => s.desde.altitud >= 0 && s.hasta.altitud >= 0
+        );
+        return {
+          id: constelacion.codigo,
+          nombre: constelacion.nombreEs,
+          subtitulo: `Constelación · ${constelacion.nombreLatin}`,
+          magnitud: null,
+          altitud: Number.isFinite(constelacion.centroAltitud) ? constelacion.centroAltitud : null,
+          acimut: Number.isFinite(constelacion.centroAcimut) ? constelacion.centroAcimut : null,
+          sobreHorizonte: tieneVisible || constelacion.centroAltitud >= 0,
+        };
+      }
+    }
+
+    const efemeride = obs.contextoSeleccionado.ephemeris;
+    return {
+      id: astroSeleccionado.id,
+      nombre: astroSeleccionado.nombre,
+      subtitulo: obs.contextoSeleccionado.fallbackSubtitle,
+      magnitud: efemeride?.magnitude ?? null,
+      altitud: efemeride?.altitudeDeg ?? null,
+      acimut: efemeride?.azimuthDeg ?? null,
+      sobreHorizonte: efemeride?.isAboveHorizon ?? true,
+    };
+  }, [
+    astroSeleccionado,
+    cuerpos,
+    listaMessierFoco,
+    listaEstrellasFoco,
+    listaConstelacionesFoco,
+    obs.contextoSeleccionado.ephemeris,
+    obs.contextoSeleccionado.fallbackSubtitle,
+  ]);
 
   useEffect(() => {
     estadoZoomRef.current = zoomActivo;
@@ -621,7 +843,132 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     }
     deltaArrastrePendienteRef.current.dx = 0;
     deltaArrastrePendienteRef.current.dy = 0;
+    deltaArrastrePendienteRef.current.dRot2d = 0;
   }, []);
+
+  const animarCamaraHacia = useCallback(
+    (destino: Camara3D) => {
+      cancelarAnimacionCamara();
+
+      const prefiereMovimientoReducido =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      const origen = camaraRef.current;
+      const deltaAz = diferenciaAngularCorta(origen.rotAz, destino.rotAz);
+      const deltaTilt = destino.tilt - origen.tilt;
+
+      if (Math.abs(deltaAz) < 0.1 && Math.abs(deltaTilt) < 0.1) {
+        camaraRef.current = destino;
+        setCamara(destino);
+        return;
+      }
+
+      if (prefiereMovimientoReducido) {
+        camaraRef.current = destino;
+        setCamara(destino);
+        return;
+      }
+
+      let inicio = 0;
+      const paso = (tiempo: number) => {
+        if (inicio === 0) inicio = tiempo;
+        const progreso = Math.min(1, (tiempo - inicio) / DURACION_TRANSICION_CAMARA_MS);
+        const suavizado = 1 - Math.pow(1 - progreso, 3);
+        const siguiente: Camara3D = {
+          rotAz: normalizarAcimut(origen.rotAz + deltaAz * suavizado),
+          tilt: origen.tilt + deltaTilt * suavizado,
+        };
+        camaraRef.current = siguiente;
+        setCamara(siguiente);
+
+        if (progreso < 1) {
+          animacionCamaraRef.current = window.requestAnimationFrame(paso);
+        } else {
+          animacionCamaraRef.current = 0;
+        }
+      };
+
+      animacionCamaraRef.current = window.requestAnimationFrame(paso);
+    },
+    [cancelarAnimacionCamara]
+  );
+
+  const orientarACardinal = useCallback(
+    (azimutDestino: number) => {
+      cancelarRafArrastre();
+      if (
+        estadoZoomRef.current.desplazamientoX !== 0 ||
+        estadoZoomRef.current.desplazamientoY !== 0
+      ) {
+        setEstadoZoom((prev) => ({
+          ...prev,
+          desplazamientoX: 0,
+          desplazamientoY: 0,
+        }));
+      }
+      animarCamaraHacia({
+        rotAz: normalizarAcimut(azimutDestino),
+        tilt: camaraRef.current.tilt,
+      });
+    },
+    [cancelarRafArrastre, animarCamaraHacia]
+  );
+
+  const centrarVista = useCallback(() => {
+    cancelarRafArrastre();
+    restablecerZoom();
+    animarCamaraHacia(CAMARA_INICIAL);
+  }, [cancelarRafArrastre, restablecerZoom, animarCamaraHacia]);
+
+  const reiniciarTemporizadorAutoOcultar = useCallback(() => {
+    if (timerAutoOcultarRef.current !== 0) {
+      window.clearTimeout(timerAutoOcultarRef.current);
+      timerAutoOcultarRef.current = 0;
+    }
+    if (controlesOcultosRef.current) {
+      controlesOcultosRef.current = false;
+      setControlesInmersivosOcultos(false);
+    }
+    if (autoOcultarBloqueadoRef.current) return;
+
+    timerAutoOcultarRef.current = window.setTimeout(() => {
+      timerAutoOcultarRef.current = 0;
+      if (!autoOcultarBloqueadoRef.current) {
+        controlesOcultosRef.current = true;
+        setControlesInmersivosOcultos(true);
+      }
+    }, TIEMPO_AUTO_OCULTAR_CONTROLES_MS);
+  }, []);
+
+  useEffect(() => {
+    if (autoOcultarBloqueado) {
+      if (timerAutoOcultarRef.current !== 0) {
+        window.clearTimeout(timerAutoOcultarRef.current);
+        timerAutoOcultarRef.current = 0;
+      }
+      if (controlesOcultosRef.current) {
+        controlesOcultosRef.current = false;
+        setControlesInmersivosOcultos(false);
+      }
+      return;
+    }
+
+    timerAutoOcultarRef.current = window.setTimeout(() => {
+      timerAutoOcultarRef.current = 0;
+      if (!autoOcultarBloqueadoRef.current) {
+        controlesOcultosRef.current = true;
+        setControlesInmersivosOcultos(true);
+      }
+    }, TIEMPO_AUTO_OCULTAR_CONTROLES_MS);
+
+    return () => {
+      if (timerAutoOcultarRef.current !== 0) {
+        window.clearTimeout(timerAutoOcultarRef.current);
+        timerAutoOcultarRef.current = 0;
+      }
+    };
+  }, [autoOcultarBloqueado]);
 
   useEffect(() => {
     cancelarRafArrastre();
@@ -632,6 +979,18 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     return () => {
       cancelarRafArrastre();
       cancelarAnimacionCamara();
+      if (timerHoverRef.current !== 0) {
+        window.clearTimeout(timerHoverRef.current);
+        timerHoverRef.current = 0;
+      }
+      if (rafHoverRef.current !== 0) {
+        window.cancelAnimationFrame(rafHoverRef.current);
+        rafHoverRef.current = 0;
+      }
+      if (timerAutoOcultarRef.current !== 0) {
+        window.clearTimeout(timerAutoOcultarRef.current);
+        timerAutoOcultarRef.current = 0;
+      }
     };
   }, [cancelarRafArrastre, cancelarAnimacionCamara]);
 
@@ -703,6 +1062,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     document.body.style.overflow = 'hidden';
 
     const manejarTecladoExpandida = (evento: globalThis.KeyboardEvent) => {
+      reiniciarTemporizadorAutoOcultar();
+
       if (evento.key === 'Escape') {
         const hayDialogoSuperior = Boolean(
           document.querySelector('[data-modal-superior="true"]')
@@ -754,6 +1115,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     alternarBovedaExpandida,
     ajustarZoomDelta,
     restablecerZoom,
+    reiniciarTemporizadorAutoOcultar,
   ]);
 
   // Zoom focal con rueda del ratón tanto en vista normal como en Modo Bóveda Expandida
@@ -886,6 +1248,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   }, [astroSeleccionado, modoMapa, contadorFoco, soloPorEncimaHorizonte]);
 
   const componerCanvasVisible = useCallback((fasePulso: number) => {
+    fasePulsoActualRef.current = fasePulso;
     const canvas = canvasRef.current;
     const base = escenaBaseRef.current;
     if (!canvas || !base) return;
@@ -919,7 +1282,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(base.canvas, 0, 0, anchoLogicoDibujo, altoLogicoDibujo);
 
-    if (astroActual) {
+    const hoverActual = hoverCanvasRef.current;
+    if (hoverActual || astroActual) {
       ctx.save();
       const { centroX, centroY, radioHorizonte } = parametrosProyeccion;
       if (zoom.nivelZoom > 1 || zoom.desplazamientoX !== 0 || zoom.desplazamientoY !== 0) {
@@ -932,15 +1296,27 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         ctx.arc(centroX, centroY, radioHorizonte, 0, Math.PI * 2);
         ctx.clip();
       }
-      dibujarReticulaSeleccion(
-        ctx,
-        astroActual,
-        puntosInteractivosRef.current,
-        temaActual,
-        obtenerPaletaCeleste(temaActual),
-        fasePulso,
-        zoom.nivelZoom
-      );
+      if (hoverActual) {
+        dibujarIndicadorHover(
+          ctx,
+          hoverActual,
+          astroActual,
+          puntosInteractivosRef.current,
+          temaActual,
+          zoom.nivelZoom
+        );
+      }
+      if (astroActual) {
+        dibujarReticulaSeleccion(
+          ctx,
+          astroActual,
+          puntosInteractivosRef.current,
+          temaActual,
+          obtenerPaletaCeleste(temaActual),
+          fasePulso,
+          zoom.nivelZoom
+        );
+      }
       ctx.restore();
     }
   }, []);
@@ -1464,8 +1840,137 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const buscarAstroEnPuntero = (e: PointerEvent<HTMLCanvasElement>): ObjetoHover | null =>
     buscarAstroEnCoordenadas(e.clientX, e.clientY, e.pointerType === 'touch');
 
-  const inspeccionarPuntero = (e: PointerEvent<HTMLCanvasElement>) => {
-    setHoverInfo(buscarAstroEnPuntero(e));
+  const programarComposicionHover = useCallback(() => {
+    if (rafHoverRef.current !== 0) return;
+    rafHoverRef.current = window.requestAnimationFrame(() => {
+      rafHoverRef.current = 0;
+      componerCanvasVisible(fasePulsoActualRef.current);
+    });
+  }, [componerCanvasVisible]);
+
+  const limpiarHover = useCallback(() => {
+    if (timerHoverRef.current !== 0) {
+      window.clearTimeout(timerHoverRef.current);
+      timerHoverRef.current = 0;
+    }
+    if (hoverCanvasRef.current !== null) {
+      hoverCanvasRef.current = null;
+      programarComposicionHover();
+    }
+    setHoverInfo((prev) => (prev === null ? prev : null));
+  }, [programarComposicionHover]);
+
+  const inspeccionarPuntero = useCallback(
+    (clientX: number, clientY: number) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const { zoom, parametrosProyeccion } = estadoComposicionRef.current;
+      const coordenadas = convertirPunteroACoordenadasLogicas(
+        clientX,
+        clientY,
+        rect,
+        parametrosProyeccion
+      );
+      if (!coordenadas) return;
+
+      const anterior = hoverCanvasRef.current;
+      const siguiente = resolverAstroHoverConHisteresis(
+        coordenadas.xBase,
+        coordenadas.yBase,
+        zoom.nivelZoom,
+        anterior,
+        puntosInteractivosRef.current,
+        constelacionesInteractivasRef.current
+      );
+
+      hoverCanvasRef.current = siguiente;
+      const cambioObjetivo =
+        anterior?.id !== siguiente?.id || anterior?.categoria !== siguiente?.categoria;
+
+      if (!cambioObjetivo) return;
+
+      programarComposicionHover();
+
+      if (timerHoverRef.current !== 0) {
+        window.clearTimeout(timerHoverRef.current);
+      }
+      timerHoverRef.current = window.setTimeout(() => {
+        timerHoverRef.current = 0;
+        const objetivoEstable = hoverCanvasRef.current;
+        setHoverInfo((prev) => {
+          if (
+            prev?.id === objetivoEstable?.id &&
+            prev?.categoria === objetivoEstable?.categoria
+          ) {
+            return prev;
+          }
+          return objetivoEstable;
+        });
+      }, RETARDO_ESTABILIZACION_HOVER_MS);
+    },
+    [programarComposicionHover]
+  );
+
+  const seleccionarAstroDesdeMapa = useCallback(
+    (encontrado: ObjetoHover) => {
+      setIdSeleccionadoDesdeMapa(encontrado.id);
+      if (onSeleccionarAstroProp) {
+        onSeleccionarAstroProp({
+          id: encontrado.id,
+          nombre: encontrado.nombreCorto,
+          categoria: encontrado.categoria,
+        });
+      } else {
+        seleccionarAstroObs(encontrado.id, { abrirFicha: false });
+      }
+    },
+    [onSeleccionarAstroProp, seleccionarAstroObs]
+  );
+
+  const deseleccionarAstro = useCallback(() => {
+    setIdSeleccionadoDesdeMapa(null);
+    if (onClearFocus) {
+      onClearFocus();
+    } else {
+      onSeleccionarAstro(null);
+    }
+  }, [onClearFocus, onSeleccionarAstro]);
+
+  const calcularDeltaRotacion2D = (
+    xAnterior: number,
+    yAnterior: number,
+    xActual: number,
+    yActual: number
+  ): number => {
+    const dx = xActual - xAnterior;
+    const canvas = canvasRef.current;
+    const rect = canvas?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) {
+      return dx * 0.45;
+    }
+
+    const cxCss = rect.left + rect.width / 2;
+    const cyCss = rect.top + rect.height / 2;
+    const radioAnterior = Math.hypot(xAnterior - cxCss, yAnterior - cyCss);
+    const radioActual = Math.hypot(xActual - cxCss, yActual - cyCss);
+
+    if (
+      radioAnterior < RADIO_MINIMO_GIRO_CIRCULAR_PX ||
+      radioActual < RADIO_MINIMO_GIRO_CIRCULAR_PX
+    ) {
+      return dx * 0.45;
+    }
+
+    const anguloAnterior = Math.atan2(yAnterior - cyCss, xAnterior - cxCss);
+    const anguloActual = Math.atan2(yActual - cyCss, xActual - cxCss);
+    const deltaRad = Math.atan2(
+      Math.sin(anguloActual - anguloAnterior),
+      Math.cos(anguloActual - anguloAnterior)
+    );
+    return (deltaRad * 180) / Math.PI;
   };
 
   const aplicarPanLogico = (dxCss: number, dyCss: number) => {
@@ -1492,6 +1997,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   };
 
   const manejarPointerDown = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (bovedaExpandida) {
+      reiniciarTemporizadorAutoOcultar();
+    }
     punterosActivosRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (punterosActivosRef.current.size >= 2) {
@@ -1521,20 +2029,16 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     }
 
     const puedePan = estadoZoomRef.current.nivelZoom > ZOOM_MINIMO_BOVEDA;
-    const modoGesto: 'orbita3d' | 'pan2d' | 'clic' = puedePan
+    const modoGesto: 'orbita3d' | 'rotar2d' | 'pan2d' = puedePan
       ? 'pan2d'
       : modoMapa === '3D'
         ? 'orbita3d'
-        : 'clic';
+        : 'rotar2d';
 
-    if (modoGesto === 'orbita3d' || modoGesto === 'pan2d') {
-      cancelarAnimacionCamara();
-      cancelarRafArrastre();
-      if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      }
-    } else {
-      inspeccionarPuntero(e);
+    cancelarAnimacionCamara();
+    cancelarRafArrastre();
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.setPointerCapture(e.pointerId);
     }
 
     arrastreRef.current = {
@@ -1551,6 +2055,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   };
 
   const manejarPointerMove = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (bovedaExpandida) {
+      reiniciarTemporizadorAutoOcultar();
+    }
+
     if (punterosActivosRef.current.has(e.pointerId)) {
       punterosActivosRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const pellizco = pellizcoRef.current;
@@ -1598,34 +2106,48 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     if (arrastre && arrastre.activo && arrastre.pointerId === e.pointerId) {
       const dx = e.clientX - arrastre.ultimoX;
       const dy = e.clientY - arrastre.ultimoY;
+      const dRot2d =
+        arrastre.modo === 'rotar2d'
+          ? calcularDeltaRotacion2D(arrastre.ultimoX, arrastre.ultimoY, e.clientX, e.clientY)
+          : 0;
       if (Math.hypot(e.clientX - arrastre.inicioX, e.clientY - arrastre.inicioY) >= UMBRAL_ARRASTRE_PX) {
         arrastre.movido = true;
       }
       arrastre.ultimoX = e.clientX;
       arrastre.ultimoY = e.clientY;
 
-      if (arrastre.modo === 'clic') {
-        inspeccionarPuntero(e);
-        return;
-      }
-
       deltaArrastrePendienteRef.current.dx += dx;
       deltaArrastrePendienteRef.current.dy += dy;
+      deltaArrastrePendienteRef.current.dRot2d += dRot2d;
 
       if (rafArrastreRef.current === 0) {
         const modoArrastre = arrastre.modo;
         rafArrastreRef.current = window.requestAnimationFrame(() => {
           rafArrastreRef.current = 0;
-          const { dx: dxAcum, dy: dyAcum } = deltaArrastrePendienteRef.current;
+          const {
+            dx: dxAcum,
+            dy: dyAcum,
+            dRot2d: dRotAcum,
+          } = deltaArrastrePendienteRef.current;
           deltaArrastrePendienteRef.current.dx = 0;
           deltaArrastrePendienteRef.current.dy = 0;
-          if (dxAcum === 0 && dyAcum === 0) return;
+          deltaArrastrePendienteRef.current.dRot2d = 0;
+          if (dxAcum === 0 && dyAcum === 0 && dRotAcum === 0) return;
 
           if (modoArrastre === 'orbita3d') {
             setCamara((prev) => {
               const siguiente: Camara3D = {
                 rotAz: normalizarAcimut(prev.rotAz - dxAcum * 0.45),
                 tilt: Math.max(12, Math.min(85, prev.tilt + dyAcum * 0.35)),
+              };
+              camaraRef.current = siguiente;
+              return siguiente;
+            });
+          } else if (modoArrastre === 'rotar2d') {
+            setCamara((prev) => {
+              const siguiente: Camara3D = {
+                ...prev,
+                rotAz: normalizarAcimut(prev.rotAz + dRotAcum),
               };
               camaraRef.current = siguiente;
               return siguiente;
@@ -1638,7 +2160,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       return;
     }
 
-    inspeccionarPuntero(e);
+    inspeccionarPuntero(e.clientX, e.clientY);
   };
 
   const manejarPointerUp = (e: PointerEvent<HTMLCanvasElement>) => {
@@ -1679,15 +2201,28 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
     if (arrastre && arrastre.pointerId === e.pointerId) {
       if (rafArrastreRef.current !== 0) {
-        const { dx: dxPendiente, dy: dyPendiente } = deltaArrastrePendienteRef.current;
+        const {
+          dx: dxPendiente,
+          dy: dyPendiente,
+          dRot2d: dRotPendiente,
+        } = deltaArrastrePendienteRef.current;
         const modoArrastre = arrastre.modo;
         cancelarRafArrastre();
-        if (dxPendiente !== 0 || dyPendiente !== 0) {
+        if (dxPendiente !== 0 || dyPendiente !== 0 || dRotPendiente !== 0) {
           if (modoArrastre === 'orbita3d') {
             setCamara((prev) => {
               const siguiente: Camara3D = {
                 rotAz: normalizarAcimut(prev.rotAz - dxPendiente * 0.45),
                 tilt: Math.max(12, Math.min(85, prev.tilt + dyPendiente * 0.35)),
+              };
+              camaraRef.current = siguiente;
+              return siguiente;
+            });
+          } else if (modoArrastre === 'rotar2d') {
+            setCamara((prev) => {
+              const siguiente: Camara3D = {
+                ...prev,
+                rotAz: normalizarAcimut(prev.rotAz + dRotPendiente),
               };
               camaraRef.current = siguiente;
               return siguiente;
@@ -1705,36 +2240,42 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       return;
     }
 
-    // Vista normal (compacta): un clic o toque limpio (< 6 px y un solo puntero) abre el modal inmersivo
+    const encontrado = buscarAstroEnPuntero(e);
+
+    // Vista normal (compacta): si se pulsa un astro se fija en tarjeta flotante; si es cielo vacío se abre la vista inmersiva
     if (!bovedaExpandida) {
       ultimoAperturaPointerUpRef.current = performance.now();
+      if (encontrado) {
+        if (
+          astroSeleccionado &&
+          astroSeleccionado.id === encontrado.id &&
+          onToggleSheet &&
+          !isSheetOpen
+        ) {
+          onToggleSheet(true);
+          return;
+        }
+        seleccionarAstroDesdeMapa(encontrado);
+        return;
+      }
       alternarBovedaExpandida(true);
       return;
     }
 
-    // Modal inmersivo: seleccionar astro y abrir su ficha técnica o herramientas sin cerrar la bóveda
-    if (modoMapa === '3D') {
-      inspeccionarPuntero(e);
-    }
-
-    const encontrado = buscarAstroEnPuntero(e);
+    // Bóveda Inmersiva: fijar astro en tarjeta flotante discreta antes de abrir la ficha completa
     if (encontrado) {
       if (
-        focusedBodyId !== null &&
-        encontrado.id === focusedBodyId &&
+        astroSeleccionado &&
+        astroSeleccionado.id === encontrado.id &&
         onToggleSheet &&
         !isSheetOpen
       ) {
         onToggleSheet(true);
         return;
       }
-      onSeleccionarAstro({
-        id: encontrado.id,
-        nombre: encontrado.nombreCorto,
-        categoria: encontrado.categoria,
-      });
-    } else if (astroSeleccionado && focusedBodyId === null) {
-      onSeleccionarAstro(null);
+      seleccionarAstroDesdeMapa(encontrado);
+    } else if (astroSeleccionado) {
+      deseleccionarAstro();
     }
   };
 
@@ -1790,8 +2331,6 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       }
     }
 
-    if (modoMapa !== '3D') return;
-
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
       cancelarAnimacionCamara();
@@ -1802,26 +2341,41 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       cancelarAnimacionCamara();
       cancelarRafArrastre();
       setCamara((prev) => ({ ...prev, rotAz: normalizarAcimut(prev.rotAz + 10) }));
-    } else if (e.key === 'ArrowUp') {
+    } else if (modoMapa === '3D' && e.key === 'ArrowUp') {
       e.preventDefault();
       cancelarAnimacionCamara();
       cancelarRafArrastre();
       setCamara((prev) => ({ ...prev, tilt: Math.min(85, prev.tilt + 5) }));
-    } else if (e.key === 'ArrowDown') {
+    } else if (modoMapa === '3D' && e.key === 'ArrowDown') {
       e.preventDefault();
       cancelarAnimacionCamara();
       cancelarRafArrastre();
       setCamara((prev) => ({ ...prev, tilt: Math.max(12, prev.tilt - 5) }));
     } else if (e.key === 'r' || e.key === 'R' || e.key === 'Home') {
       e.preventDefault();
-      cancelarAnimacionCamara();
-      cancelarRafArrastre();
-      setCamara(CAMARA_INICIAL);
+      centrarVista();
     }
   };
 
+  const manejarFocusControlesInmersivos = () => {
+    setControlInmersivoEnfocado(true);
+    reiniciarTemporizadorAutoOcultar();
+  };
+
+  const manejarBlurControlesInmersivos = (e: FocusEvent<HTMLDivElement>) => {
+    const destino = e.relatedTarget;
+    if (destino instanceof Node && e.currentTarget.contains(destino)) {
+      return;
+    }
+    setControlInmersivoEnfocado(false);
+  };
+
   const claseBotonVista = (activo: boolean) => {
-    if (!activo) return 'segmento-hud-inactivo text-[var(--texto-secundario)] hover:text-[var(--texto-principal)]';
+    if (!activo) {
+      return tema === 'rojo'
+        ? 'text-red-500/80 hover:text-red-400 hover:bg-red-950/60'
+        : 'segmento-hud-inactivo text-[var(--texto-secundario)] hover:text-[var(--texto-principal)]';
+    }
     if (tema === 'rojo') {
       return 'bg-red-950/90 text-red-400 border border-red-500 shadow-[0_0_12px_-4px_rgb(239_68_68/0.65)]';
     }
@@ -1853,442 +2407,431 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           }`
       : null;
 
-  const claseCabecera = bovedaExpandida
-    ? `relative z-20 w-full shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl border text-xs ${obtenerClaseBarraFlotante(
-        tema
-      )}`
-    : `relative z-20 w-full shrink-0 flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-xs ${obtenerClaseBarraFlotante(
-        tema
-      )}`;
-
   const claseCheckboxCapa = tema === 'rojo' ? 'accent-red-600' : undefined;
   const horaSimulada = bovedaExpandida
     ? formatearHoraEnZona(obs.fechaSeleccionada, obs.coordinates.timezone)
     : '';
+  const controlesOcultosActivos = bovedaExpandida && controlesInmersivosOcultos && !autoOcultarBloqueado;
+  const claseVisibilidadFlotante = controlesOcultosActivos
+    ? 'opacity-0 pointer-events-none'
+    : 'opacity-100 pointer-events-auto';
 
-  const contenidoBoveda = (
-    <>
-      {/* Cabecera compacta tipo cabina en vista normal / barra minimalista en modal inmersivo */}
-      <div className={claseCabecera}>
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          {!bovedaExpandida && (
-            <div className="inline-flex items-center gap-2 shrink-0">
+  const tarjetaFlotanteAstro =
+    detalleAstroSeleccionado && !isSheetOpen ? (
+      <div
+        role="region"
+        aria-label="Tarjeta de astro seleccionado"
+        className={`pointer-events-auto w-full max-w-2xl mx-auto px-3.5 py-2.5 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-2.5 ${obtenerClaseTarjetaAstro(
+          tema
+        )}`}
+      >
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span className="font-bold text-sm truncate">{detalleAstroSeleccionado.nombre}</span>
+            <span className="text-[11px] opacity-80 truncate">
+              {detalleAstroSeleccionado.subtitulo}
+            </span>
+            {!detalleAstroSeleccionado.sobreHorizonte && (
               <span
-                aria-hidden="true"
-                className="hud-pulso-vivo w-2 h-2 rounded-full bg-[var(--acento-principal)]"
-              />
-              <h2 className="etiqueta-telemetria font-semibold text-[11px] sm:text-xs text-[var(--texto-principal)] shrink-0">
-                Bóveda Celeste
-              </h2>
-              <span
-                aria-hidden="true"
-                className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded border border-[var(--borde-luminoso)] bg-[var(--acento-suave)] font-mono text-[10px] font-semibold tracking-wider text-[var(--acento-texto)]"
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[10px] ${obtenerClaseMetricaTarjeta(
+                  tema
+                )}`}
               >
-                {modoMapa}
+                <EyeOff className="w-3 h-3 shrink-0" aria-hidden="true" />
+                Bajo el horizonte
               </span>
-            </div>
-          )}
-
-          <div
-            role="group"
-            aria-label="Modo de proyección del mapa"
-            className="control-segmentado-hud flex items-center gap-1 p-0.5 rounded-xl shrink-0"
-          >
-            <button
-              type="button"
-              aria-pressed={modoMapa === '2D'}
-              aria-label="Vista 2D Planisferio"
-              onClick={() => onCambiarModoMapa('2D')}
-              className={`min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-[color,background-color,box-shadow,border-color] motion-reduce:transition-none ${claseBotonVista(
-                modoMapa === '2D'
-              )}`}
-            >
-              <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{bovedaExpandida ? '2D Planisferio' : '2D'}</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={modoMapa === '3D'}
-              aria-label="Vista 3D Bóveda"
-              onClick={() => onCambiarModoMapa('3D')}
-              className={`min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-[color,background-color,box-shadow,border-color] motion-reduce:transition-none ${claseBotonVista(
-                modoMapa === '3D'
-              )}`}
-            >
-              <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{bovedaExpandida ? '3D Bóveda' : '3D'}</span>
-            </button>
+            )}
           </div>
-
-          {modoMapa === '3D' && (
-            <button
-              type="button"
-              aria-label="Centrar bóveda celeste"
-              onClick={() => {
-                cancelarAnimacionCamara();
-                cancelarRafArrastre();
-                setCamara(CAMARA_INICIAL);
-                restablecerZoom();
-              }}
-              className="boton-hud shrink-0 min-h-11 sm:min-h-9 flex items-center gap-1 px-2.5 py-1 rounded-lg text-[var(--texto-principal)] cursor-pointer motion-reduce:transition-none"
-            >
-              <RotateCcw className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
-              <span>Centrar</span>
-            </button>
-          )}
-
-          <div
-            role="group"
-            aria-label="Controles de zoom de la bóveda"
-            className="control-segmentado-hud flex items-center gap-0.5 p-0.5 rounded-xl shrink-0"
-          >
-            <button
-              type="button"
-              aria-label="Alejar zoom"
-              disabled={zoomActivo.nivelZoom <= ZOOM_MINIMO_BOVEDA}
-              onClick={() => ajustarZoomDelta(-PASO_ZOOM)}
-              className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-[var(--superficie-elevada)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
-            >
-              −
-            </button>
-            <button
-              type="button"
-              aria-label="Restablecer zoom a 1x"
-              title="Restablecer zoom a 1.0× (tecla 0)"
-              onClick={restablecerZoom}
-              className="dato-tabular min-h-11 sm:min-h-9 px-2 inline-flex items-center justify-center rounded-lg font-mono text-xs font-semibold text-[var(--acento-texto)] hover:bg-[var(--superficie-elevada)] cursor-pointer transition-colors motion-reduce:transition-none"
-            >
-              {zoomActivo.nivelZoom.toFixed(1)}×
-            </button>
-            <button
-              type="button"
-              aria-label="Acercar zoom"
-              disabled={zoomActivo.nivelZoom >= ZOOM_MAXIMO_BOVEDA}
-              onClick={() => ajustarZoomDelta(PASO_ZOOM)}
-              className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-[var(--superficie-elevada)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
-            >
-              +
-            </button>
+          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] dato-tabular">
+            {detalleAstroSeleccionado.magnitud !== null && (
+              <span
+                className={`px-1.5 py-0.5 rounded border ${obtenerClaseMetricaTarjeta(tema)}`}
+              >
+                Mag {detalleAstroSeleccionado.magnitud.toFixed(1)}
+              </span>
+            )}
+            {detalleAstroSeleccionado.altitud !== null && (
+              <span
+                className={`px-1.5 py-0.5 rounded border ${obtenerClaseMetricaTarjeta(tema)}`}
+              >
+                Alt {detalleAstroSeleccionado.altitud.toFixed(1)}°
+              </span>
+            )}
+            {detalleAstroSeleccionado.acimut !== null && (
+              <span
+                className={`px-1.5 py-0.5 rounded border ${obtenerClaseMetricaTarjeta(tema)}`}
+              >
+                Az {detalleAstroSeleccionado.acimut.toFixed(1)}°
+              </span>
+            )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <BuscadorAstrosCombobox className={bovedaExpandida ? 'w-44 sm:w-64' : 'w-44 sm:w-56'} />
-
-          {etiquetaNelm && (
-            <span
-              title="Magnitud límite visible estimada según escala Bortle, brillo lunar e instrumento"
-              className="dato-tabular shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--borde-luminoso)] bg-[var(--acento-suave)] font-mono text-[11px] font-semibold text-[var(--acento-texto)]"
-            >
-              <span
-                aria-hidden="true"
-                className="w-1.5 h-1.5 rounded-full bg-[var(--acento-principal)]"
-              />
-              {etiquetaNelm}
-            </span>
-          )}
-
-          {bovedaExpandida && (
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          {objetivoDetalleSeleccionado && onToggleObjetivo && (
             <button
               type="button"
-              onClick={() => alternarBovedaExpandida(false)}
-              aria-label="Cerrar bóveda inmersiva"
-              className="boton-hud shrink-0 min-h-11 sm:min-h-9 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg font-medium text-[var(--texto-principal)] cursor-pointer motion-reduce:transition-none"
+              aria-pressed={esObjetivoEnSesion}
+              aria-label="Añadir o quitar de objetivos de esta noche"
+              onClick={() => onToggleObjetivo(objetivoDetalleSeleccionado)}
+              className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonObjetivo(
+                esObjetivoEnSesion
+              )}`}
             >
-              <X className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
-              <span>Cerrar</span>
-              <span className="hidden sm:inline font-mono text-[10px] opacity-70">(Esc)</span>
+              {esObjetivoEnSesion ? (
+                <BookmarkCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <Bookmark className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">Objetivo</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={obs.abrirBrujula}
+            aria-label={`Apuntar ${detalleAstroSeleccionado.nombre} en brújula 3D`}
+            className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+              tema
+            )}`}
+          >
+            <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Brújula 3D</span>
+          </button>
+
+          {onToggleSheet && (
+            <button
+              type="button"
+              onClick={() => onToggleSheet(true)}
+              aria-label={`Ver ficha técnica de ${detalleAstroSeleccionado.nombre}`}
+              className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPrimarioTarjeta(
+                tema
+              )}`}
+            >
+              <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Ver ficha técnica</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={deseleccionarAstro}
+            aria-label="Deseleccionar astro"
+            className={`min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 inline-flex items-center justify-center rounded-lg border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+              tema
+            )}`}
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
         </div>
       </div>
+    ) : null;
 
-      {/* Contenedor panorámico del lienzo (ajustado por ResizeObserver a todo el ancho y alto disponibles) */}
-      <div
-        ref={contenedorCanvasRef}
-        className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden"
-      >
-        <div
-          className={`flex items-center justify-center shrink-0 max-w-full max-h-full ${
-            bovedaExpandida ? 'absolute' : 'relative lg:absolute'
-          }`}
-          style={{
-            width: `${dimensionesLienzo.anchoVisualCss}px`,
-            height: `${dimensionesLienzo.altoVisualCss}px`,
-          }}
-        >
-          <canvas
-            ref={canvasRef}
-            tabIndex={0}
-            role="img"
-            title={
-              !bovedaExpandida
-                ? 'Pulsa sobre la bóveda para abrir la vista inmersiva'
-                : undefined
-            }
-            aria-label={
-              bovedaExpandida
-                ? modoMapa === '3D'
-                  ? 'Bóveda celeste interactiva en 3D con estrellas, constelaciones, objetos Messier y planetas'
-                  : 'Mapa celeste interactivo con estrellas, constelaciones, objetos Messier y planetas'
-                : modoMapa === '3D'
-                  ? 'Bóveda celeste interactiva en 3D. Pulsa para abrir la vista inmersiva o arrastra para girar'
-                  : 'Mapa celeste interactivo. Pulsa para abrir la vista inmersiva'
-            }
-            onClick={manejarClickCanvas}
-            onKeyDown={manejarKeyDown}
-            onPointerDown={manejarPointerDown}
-            onPointerMove={manejarPointerMove}
-            onPointerUp={manejarPointerUp}
-            onPointerCancel={manejarPointerCancel}
-            onPointerLeave={() => {
-              if (!arrastreRef.current?.activo) setHoverInfo(null);
-            }}
-            className={`w-full h-full max-w-full max-h-full rounded-2xl ${
+  const grupoCardinales = (
+    <div
+      role="group"
+      aria-label="Orientación rápida a puntos cardinales"
+      className={`flex items-center gap-0.5 p-0.5 rounded-xl border shrink-0 ${
+        tema === 'rojo'
+          ? 'bg-black/90 border-red-800/80'
+          : 'control-segmentado-hud'
+      }`}
+    >
+      {PUNTOS_CARDINALES_RAPIDOS.map((punto) => {
+        const activo = Math.abs(diferenciaAngularCorta(camara.rotAz, punto.azimut)) <= 22.5;
+        return (
+          <button
+            key={punto.clave}
+            type="button"
+            aria-label={punto.etiqueta}
+            aria-pressed={activo}
+            onClick={() => orientarACardinal(punto.azimut)}
+            className={`min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 inline-flex items-center justify-center rounded-lg border font-mono text-xs font-bold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonCardinal(
+              tema,
+              activo
+            )}`}
+          >
+            {punto.clave}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const lienzoInteractivo = (
+    <canvas
+      ref={canvasRef}
+      tabIndex={0}
+      role="img"
+      title={
+        !bovedaExpandida
+          ? 'Pulsa sobre la bóveda para abrir la vista inmersiva'
+          : undefined
+      }
+      aria-label={
+        bovedaExpandida
+          ? modoMapa === '3D'
+            ? 'Bóveda celeste interactiva en 3D con estrellas, constelaciones, objetos Messier y planetas'
+            : 'Mapa celeste interactivo en 2D con rotación libre, estrellas, constelaciones, objetos Messier y planetas'
+          : modoMapa === '3D'
+            ? 'Bóveda celeste interactiva en 3D. Pulsa para abrir la vista inmersiva o arrastra para girar'
+            : 'Mapa celeste interactivo en 2D. Pulsa para abrir la vista inmersiva o arrastra para girar'
+      }
+      onClick={manejarClickCanvas}
+      onKeyDown={manejarKeyDown}
+      onPointerDown={manejarPointerDown}
+      onPointerMove={manejarPointerMove}
+      onPointerUp={manejarPointerUp}
+      onPointerCancel={manejarPointerCancel}
+      onPointerLeave={() => {
+        if (!arrastreRef.current?.activo) {
+          limpiarHover();
+        }
+      }}
+      className={
+        bovedaExpandida
+          ? 'w-full h-full block cursor-grab active:cursor-grabbing touch-none'
+          : `w-full h-full max-w-full max-h-full rounded-2xl cursor-grab active:cursor-grabbing touch-none ${
               tema === 'rojo'
                 ? 'border border-red-800/70'
                 : tema === 'claro'
                   ? 'border border-blue-700/30 shadow-lg shadow-blue-900/15'
                   : 'border border-sky-400/15 shadow-[0_0_44px_-14px_rgb(56_189_248/0.35)]'
-            } ${
-              modoMapa === '3D' || zoomActivo.nivelZoom > ZOOM_MINIMO_BOVEDA
-                ? 'cursor-grab active:cursor-grabbing touch-none'
-                : bovedaExpandida
-                  ? 'cursor-crosshair touch-none'
-                  : 'cursor-pointer touch-none'
-            }`}
-          />
+            }`
+      }
+    />
+  );
 
-          {/* Chip flotante de control del Modo Foco */}
+  if (bovedaExpandida) {
+    return (
+      <div
+        role="dialog"
+        aria-modal={true}
+        aria-label="Bóveda Celeste Expandida"
+        data-controles-ocultos={String(controlesOcultosActivos)}
+        className={`fixed inset-0 z-50 w-screen h-[100dvh] overflow-hidden ${obtenerClaseFondoInmersivo(
+          tema
+        )}`}
+        onPointerMove={reiniciarTemporizadorAutoOcultar}
+        onPointerDown={reiniciarTemporizadorAutoOcultar}
+      >
+        {/* Lienzo celeste a pantalla completa real (100vw × 100dvh) sin marcos */}
+        <div
+          ref={contenedorCanvasRef}
+          className="absolute inset-0 w-full h-full overflow-hidden"
+        >
+          {lienzoInteractivo}
+        </div>
+
+        {/* Barra superior flotante translúcida auto-ocultable */}
+        <div
+          data-barra-inmersiva="superior"
+          onFocusCapture={manejarFocusControlesInmersivos}
+          onBlurCapture={manejarBlurControlesInmersivos}
+          className={`absolute top-2.5 sm:top-3 inset-x-2.5 sm:inset-x-4 z-20 transition-opacity duration-300 motion-reduce:transition-none ${claseVisibilidadFlotante}`}
+        >
+          <div
+            className={`w-full flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl border text-xs ${obtenerClaseBarraFlotanteInmersiva(
+              tema
+            )}`}
+          >
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+              <div
+                role="group"
+                aria-label="Modo de proyección del mapa"
+                className={`flex items-center gap-1 p-0.5 rounded-xl border shrink-0 ${
+                  tema === 'rojo'
+                    ? 'bg-black/90 border-red-800/80'
+                    : 'control-segmentado-hud'
+                }`}
+              >
+                <button
+                  type="button"
+                  aria-pressed={modoMapa === '2D'}
+                  aria-label="Vista 2D Planisferio"
+                  onClick={() => onCambiarModoMapa('2D')}
+                  className={`min-h-11 sm:min-h-8 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-[color,background-color,box-shadow,border-color] motion-reduce:transition-none ${claseBotonVista(
+                    modoMapa === '2D'
+                  )}`}
+                >
+                  <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>2D Planisferio</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={modoMapa === '3D'}
+                  aria-label="Vista 3D Bóveda"
+                  onClick={() => onCambiarModoMapa('3D')}
+                  className={`min-h-11 sm:min-h-8 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-[color,background-color,box-shadow,border-color] motion-reduce:transition-none ${claseBotonVista(
+                    modoMapa === '3D'
+                  )}`}
+                >
+                  <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>3D Bóveda</span>
+                </button>
+              </div>
+
+              {grupoCardinales}
+
+              <button
+                type="button"
+                aria-label="Centrar bóveda celeste"
+                onClick={centrarVista}
+                className={`shrink-0 min-h-11 sm:min-h-8 flex items-center gap-1 px-2.5 py-1 rounded-lg border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+                  tema
+                )}`}
+              >
+                <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Centrar</span>
+              </button>
+
+              <div
+                role="group"
+                aria-label="Controles de zoom de la bóveda"
+                className={`flex items-center gap-0.5 p-0.5 rounded-xl border shrink-0 ${
+                  tema === 'rojo'
+                    ? 'bg-black/90 border-red-800/80'
+                    : 'control-segmentado-hud'
+                }`}
+              >
+                <button
+                  type="button"
+                  aria-label="Alejar zoom"
+                  disabled={zoomActivo.nivelZoom <= ZOOM_MINIMO_BOVEDA}
+                  onClick={() => ajustarZoomDelta(-PASO_ZOOM)}
+                  className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-current/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  aria-label="Restablecer zoom a 1x"
+                  title="Restablecer zoom a 1.0× (tecla 0)"
+                  onClick={restablecerZoom}
+                  className="dato-tabular min-h-11 sm:min-h-8 px-2 inline-flex items-center justify-center rounded-lg font-mono text-xs font-semibold hover:bg-current/10 cursor-pointer transition-colors motion-reduce:transition-none"
+                >
+                  {zoomActivo.nivelZoom.toFixed(1)}×
+                </button>
+                <button
+                  type="button"
+                  aria-label="Acercar zoom"
+                  disabled={zoomActivo.nivelZoom >= ZOOM_MAXIMO_BOVEDA}
+                  onClick={() => ajustarZoomDelta(PASO_ZOOM)}
+                  className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-current/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+              <BuscadorAstrosCombobox className="w-40 sm:w-56" />
+
+              {etiquetaNelm && (
+                <span
+                  title="Magnitud límite visible estimada según escala Bortle, brillo lunar e instrumento"
+                  className={`dato-tabular shrink-0 hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-semibold ${obtenerClaseMetricaTarjeta(
+                    tema
+                  )}`}
+                >
+                  {etiquetaNelm}
+                </span>
+              )}
+
+              <button
+                type="button"
+                onClick={() => alternarBovedaExpandida(false)}
+                aria-label="Cerrar bóveda inmersiva"
+                className={`shrink-0 min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+                  tema
+                )}`}
+              >
+                <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Salir</span>
+                <span className="hidden sm:inline font-mono text-[10px] opacity-75">(Esc)</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Chip compacto del Modo Foco si se activó desde buscador externo */}
           {focusedBodyId !== null && (
             <div
               role="status"
               aria-live="polite"
-              className={`absolute top-2.5 inset-x-2.5 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-10 px-3 py-1.5 rounded-xl border text-xs flex flex-wrap items-center justify-center gap-2 shadow-lg ${CLASES_TOOLTIP[tema]}`}
+              className={`mt-2 w-fit mx-auto px-3 py-1.5 rounded-xl border text-xs flex flex-wrap items-center justify-center gap-2 ${obtenerClaseBarraFlotanteInmersiva(
+                tema
+              )}`}
             >
-              <span className="inline-flex items-center gap-1.5 font-semibold max-w-44 sm:max-w-56 truncate">
+              <span className="inline-flex items-center gap-1.5 font-semibold max-w-52 truncate">
                 <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">
                   En foco: {focusedBodyName ?? astroSeleccionado?.nombre ?? focusedBodyId}
                 </span>
               </span>
-
-              <div className="flex items-center gap-1.5">
-                {onToggleSheet && (
-                  <button
-                    type="button"
-                    onClick={() => onToggleSheet()}
-                    aria-label={
-                      isSheetOpen
-                        ? 'Ocultar ficha técnica manteniendo el foco'
-                        : 'Ver ficha técnica del objeto enfocado'
-                    }
-                    className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonObjetivo(
-                      !isSheetOpen
-                    )}`}
-                  >
-                    <FileText className="w-3 h-3 shrink-0" aria-hidden="true" />
-                    <span>{isSheetOpen ? 'Ocultar ficha' : 'Ver ficha'}</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => (onClearFocus ? onClearFocus() : onSeleccionarAstro(null))}
-                  aria-label="Salir del modo foco y mostrar todo el cielo"
-                  className="min-h-11 sm:min-h-8 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-current/30 hover:bg-current/10 font-medium cursor-pointer transition-colors motion-reduce:transition-none"
-                >
-                  <X className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  <span>Mostrar todo</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Insignia táctil discreta de acceso a Vista inmersiva en modo compacto */}
-          {!bovedaExpandida && (
-            <span
-              className={`pointer-events-none absolute bottom-2.5 right-2.5 z-[5] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-medium tracking-wide ${CLASES_TOOLTIP[tema]}`}
-            >
-              <Maximize2 className="w-3 h-3 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
-              <span>Vista inmersiva</span>
-            </span>
-          )}
-
-          {/* Aviso discreto cuando el astro en foco se encuentra bajo el horizonte */}
-          {avisoBajoHorizonte && (
-            <div
-              role="status"
-              className={`pointer-events-none absolute left-1/2 bottom-3 -translate-x-1/2 max-w-[85%] px-3.5 py-2 rounded-xl border text-xs text-center shadow-lg ${CLASES_TOOLTIP[tema]}`}
-            >
-              <span className="inline-flex items-center gap-1.5 font-semibold">
-                <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                {avisoBajoHorizonte.nombre} está bajo el horizonte
-              </span>
-              <span className="block font-mono text-[11px] opacity-80 mt-0.5">
-                Alt {avisoBajoHorizonte.altitud.toFixed(1)}° · Az{' '}
-                {avisoBajoHorizonte.acimut.toFixed(1)}°
-              </span>
+              <button
+                type="button"
+                onClick={deseleccionarAstro}
+                aria-label="Salir del modo foco y mostrar todo el cielo"
+                className="min-h-11 sm:min-h-7 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-current/30 hover:bg-current/10 font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+              >
+                <X className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Mostrar todo</span>
+              </button>
             </div>
           )}
         </div>
-      </div>
 
-      {/* Tarjeta de trayectoria en vista normal */}
-      {!bovedaExpandida && astroSeleccionado && astroSeleccionado.categoria !== 'constelacion' && (
+        {/* Bloque inferior flotante: tarjeta de astro seleccionado + telemetría de hover + controles de tiempo y capas */}
         <div
-          className={`w-full shrink-0 px-3 py-2 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${CLASES_TOOLTIP[tema]}`}
+          data-barra-inmersiva="inferior"
+          onFocusCapture={manejarFocusControlesInmersivos}
+          onBlurCapture={manejarBlurControlesInmersivos}
+          className="absolute bottom-2.5 sm:bottom-3 inset-x-2.5 sm:inset-x-4 z-20 flex flex-col gap-2 pointer-events-none"
         >
-          <div className="min-w-0 space-y-0.5">
-            <div className="font-semibold flex flex-wrap items-center gap-2">
-              <span>Trayectoria ±6h: {astroSeleccionado.nombre}</span>
-              {objetivoDetalleSeleccionado && (
-                <span className="font-mono text-[11px] opacity-80">
-                  Mag {objetivoDetalleSeleccionado.magnitud.toFixed(1)}
-                </span>
-              )}
-            </div>
-            {objetivoDetalleSeleccionado && (
-              <div className="font-mono text-[11px] opacity-75 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                {objetivoDetalleSeleccionado.constelacion && (
-                  <span>{objetivoDetalleSeleccionado.constelacion}</span>
-                )}
-                <span>AR {formatearRA(objetivoDetalleSeleccionado.raHoras)}</span>
-                <span>Dec {formatearDec(objetivoDetalleSeleccionado.decGrados)}</span>
-              </div>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {objetivoDetalleSeleccionado && onToggleObjetivo && (
-              <button
-                type="button"
-                aria-pressed={esObjetivoEnSesion}
-                onClick={() => onToggleObjetivo(objetivoDetalleSeleccionado)}
-                className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonObjetivo(
-                  esObjetivoEnSesion
+          {tarjetaFlotanteAstro}
+
+          {!tarjetaFlotanteAstro && hoverInfo && (
+            <div
+              aria-live="polite"
+              aria-atomic="true"
+              className={`mx-auto max-w-full px-3.5 py-1.5 rounded-xl border text-xs font-mono flex flex-wrap items-center justify-center gap-x-2 gap-y-1 transition-opacity duration-300 motion-reduce:transition-none ${obtenerClaseBarraFlotanteInmersiva(
+                tema
+              )} ${controlesOcultosActivos ? 'opacity-0' : 'opacity-100'}`}
+            >
+              <span className="font-bold text-sm">{hoverInfo.nombre}</span>
+              <span className="opacity-80">{hoverInfo.subtitulo}</span>
+              <span
+                className={`dato-tabular px-1.5 py-0.5 rounded border ${obtenerClaseMetricaTarjeta(
+                  tema
                 )}`}
               >
-                {esObjetivoEnSesion ? (
-                  <BookmarkCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                ) : (
-                  <Bookmark className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                )}
-                <span>Objetivo esta noche</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => onSeleccionarAstro(null)}
-              aria-label="Quitar selección de astro"
-              className="min-h-11 sm:min-h-8 flex items-center gap-1 px-2.5 py-1 rounded-lg border border-current/25 hover:bg-current/10 cursor-pointer transition-colors motion-reduce:transition-none"
-            >
-              <X className="w-3.5 h-3.5" aria-hidden="true" /> Limpiar
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Pie inferior: barra de estado estable (+ controles de tiempo/capas y accesos en Modal Inmersivo) */}
-      <div className="w-full shrink-0 flex flex-col gap-2">
-        <div
-          aria-live="polite"
-          aria-atomic="true"
-          className={`w-full min-h-11 px-3.5 py-2 rounded-xl border text-xs font-mono flex flex-wrap items-center justify-between gap-2 ${
-            bovedaExpandida ? obtenerClaseBarraFlotante(tema) : CLASES_TOOLTIP[tema]
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1 flex-1 min-w-0">
-            <span
-              aria-hidden="true"
-              className="hud-pulso-vivo hidden sm:block w-1.5 h-1.5 shrink-0 rounded-full bg-[var(--acento-principal)]"
-            />
-            {hoverInfo ? (
-              <>
-                <span className="font-bold text-sm text-[var(--texto-principal)]">
-                  {hoverInfo.nombre}
-                </span>
-                <span className="text-[var(--texto-secundario)]">{hoverInfo.subtitulo}</span>
-                <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--acento-suave)] text-[var(--acento-texto)]">
-                  Alt: {hoverInfo.altitud}°
-                </span>
-                <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--acento-suave)] text-[var(--acento-texto)]">
-                  Acimut: {hoverInfo.acimut}°
-                </span>
-                {hoverInfo.magnitud !== null && (
-                  <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--superficie-elevada)] text-[var(--texto-principal)]">
-                    Mag: {hoverInfo.magnitud}
-                  </span>
-                )}
-              </>
-            ) : bovedaExpandida && astroSeleccionado ? (
-              <>
-                <span className="font-bold text-sm text-[var(--texto-principal)]">
-                  {astroSeleccionado.nombre}
-                </span>
-                {objetivoDetalleSeleccionado && (
-                  <>
-                    <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--acento-suave)] text-[var(--acento-texto)]">
-                      Mag {objetivoDetalleSeleccionado.magnitud.toFixed(1)}
-                    </span>
-                    <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--superficie-elevada)]">
-                      AR {formatearRA(objetivoDetalleSeleccionado.raHoras)}
-                    </span>
-                    <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--superficie-elevada)]">
-                      Dec {formatearDec(objetivoDetalleSeleccionado.decGrados)}
-                    </span>
-                  </>
-                )}
-              </>
-            ) : (
-              <span className="font-sans text-[var(--texto-secundario)] text-center w-full sm:w-auto">
-                {bovedaExpandida
-                  ? 'Pulsa sobre cualquier astro para ver su ficha técnica o usa la rueda/pellizco para hacer zoom'
-                  : 'Pasa el cursor sobre un astro · Pulsa sobre la bóveda para abrir la vista inmersiva'}
+                Alt: {hoverInfo.altitud}°
               </span>
-            )}
-          </div>
-
-          {bovedaExpandida && (
-            <div className="flex flex-wrap items-center gap-1.5 font-sans shrink-0">
-              {astroSeleccionado && onToggleSheet && (
-                <button
-                  type="button"
-                  onClick={() => onToggleSheet()}
-                  aria-label={
-                    isSheetOpen
-                      ? 'Ocultar ficha técnica del astro seleccionado'
-                      : 'Abrir ficha técnica del astro seleccionado'
-                  }
-                  className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonObjetivo(
-                    !isSheetOpen
+              <span
+                className={`dato-tabular px-1.5 py-0.5 rounded border ${obtenerClaseMetricaTarjeta(
+                  tema
+                )}`}
+              >
+                Acimut: {hoverInfo.acimut}°
+              </span>
+              {hoverInfo.magnitud !== null && (
+                <span
+                  className={`dato-tabular px-1.5 py-0.5 rounded border ${obtenerClaseMetricaTarjeta(
+                    tema
                   )}`}
                 >
-                  <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>{isSheetOpen ? 'Ocultar ficha' : 'Ver ficha'}</span>
-                </button>
+                  Mag: {hoverInfo.magnitud}
+                </span>
               )}
-
-              <button
-                type="button"
-                onClick={obs.abrirBrujula}
-                aria-label="Apuntar en brújula 3D"
-                className="min-h-11 sm:min-h-8 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-current/25 hover:bg-current/10 font-medium cursor-pointer transition-colors motion-reduce:transition-none"
-              >
-                <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Brújula 3D</span>
-              </button>
             </div>
           )}
-        </div>
 
-        {/* Franja inferior de controles esenciales de tiempo y capas en Modal Inmersivo */}
-        {bovedaExpandida && (
           <div
             role="region"
             aria-label="Controles rápidos de tiempo y capas en bóveda expandida"
-            className={`w-full px-3 py-2 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${obtenerClaseBarraFlotante(
+            className={`w-full px-3 py-2 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-2 transition-opacity duration-300 motion-reduce:transition-none ${obtenerClaseBarraFlotanteInmersiva(
               tema
-            )}`}
+            )} ${claseVisibilidadFlotante}`}
           >
             <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
               <button
@@ -2399,34 +2942,17 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                 />
                 <span>Messier</span>
               </label>
+              <button
+                type="button"
+                onClick={obs.abrirBrujula}
+                aria-label="Apuntar en brújula 3D"
+                className="min-h-11 sm:min-h-8 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-current/25 hover:bg-current/10 font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+              >
+                <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Brújula 3D</span>
+              </button>
             </div>
           </div>
-        )}
-      </div>
-    </>
-  );
-
-  if (bovedaExpandida) {
-    return (
-      <div
-        className={`fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-3 ${obtenerClaseBackdropExpandido(
-          tema
-        )}`}
-        onPointerDown={(e) => {
-          if (e.target === e.currentTarget) {
-            alternarBovedaExpandida(false);
-          }
-        }}
-      >
-        <div
-          role="dialog"
-          aria-modal={true}
-          aria-label="Bóveda Celeste Expandida"
-          className={`w-[95vw] h-[94dvh] max-w-none rounded-2xl border flex flex-col justify-between gap-2 p-2.5 sm:p-3.5 overflow-hidden ${obtenerClaseSuperficieExpandida(
-            tema
-          )}`}
-        >
-          {contenidoBoveda}
         </div>
       </div>
     );
@@ -2434,7 +2960,240 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
   return (
     <div className="relative w-full flex-1 min-h-0 flex flex-col justify-between gap-1.5">
-      {contenidoBoveda}
+      {/* Cabecera compacta tipo cabina en vista normal */}
+      <div
+        className={`relative z-20 w-full shrink-0 flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-xs ${obtenerClaseBarraFlotante(
+          tema
+        )}`}
+      >
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <div className="inline-flex items-center gap-2 shrink-0">
+            <span
+              aria-hidden="true"
+              className="hud-pulso-vivo w-2 h-2 rounded-full bg-[var(--acento-principal)]"
+            />
+            <h2 className="etiqueta-telemetria font-semibold text-[11px] sm:text-xs text-[var(--texto-principal)] shrink-0">
+              Bóveda Celeste
+            </h2>
+            <span
+              aria-hidden="true"
+              className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded border border-[var(--borde-luminoso)] bg-[var(--acento-suave)] font-mono text-[10px] font-semibold tracking-wider text-[var(--acento-texto)]"
+            >
+              {modoMapa}
+            </span>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Modo de proyección del mapa"
+            className="control-segmentado-hud flex items-center gap-1 p-0.5 rounded-xl shrink-0"
+          >
+            <button
+              type="button"
+              aria-pressed={modoMapa === '2D'}
+              aria-label="Vista 2D Planisferio"
+              onClick={() => onCambiarModoMapa('2D')}
+              className={`min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-[color,background-color,box-shadow,border-color] motion-reduce:transition-none ${claseBotonVista(
+                modoMapa === '2D'
+              )}`}
+            >
+              <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>2D</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={modoMapa === '3D'}
+              aria-label="Vista 3D Bóveda"
+              onClick={() => onCambiarModoMapa('3D')}
+              className={`min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-[color,background-color,box-shadow,border-color] motion-reduce:transition-none ${claseBotonVista(
+                modoMapa === '3D'
+              )}`}
+            >
+              <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>3D</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Centrar bóveda celeste"
+            onClick={centrarVista}
+            className="boton-hud shrink-0 min-h-11 sm:min-h-9 flex items-center gap-1 px-2.5 py-1 rounded-lg text-[var(--texto-principal)] cursor-pointer motion-reduce:transition-none"
+          >
+            <RotateCcw className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
+            <span>Centrar</span>
+          </button>
+
+          <div
+            role="group"
+            aria-label="Controles de zoom de la bóveda"
+            className="control-segmentado-hud flex items-center gap-0.5 p-0.5 rounded-xl shrink-0"
+          >
+            <button
+              type="button"
+              aria-label="Alejar zoom"
+              disabled={zoomActivo.nivelZoom <= ZOOM_MINIMO_BOVEDA}
+              onClick={() => ajustarZoomDelta(-PASO_ZOOM)}
+              className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-[var(--superficie-elevada)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              aria-label="Restablecer zoom a 1x"
+              title="Restablecer zoom a 1.0× (tecla 0)"
+              onClick={restablecerZoom}
+              className="dato-tabular min-h-11 sm:min-h-9 px-2 inline-flex items-center justify-center rounded-lg font-mono text-xs font-semibold text-[var(--acento-texto)] hover:bg-[var(--superficie-elevada)] cursor-pointer transition-colors motion-reduce:transition-none"
+            >
+              {zoomActivo.nivelZoom.toFixed(1)}×
+            </button>
+            <button
+              type="button"
+              aria-label="Acercar zoom"
+              disabled={zoomActivo.nivelZoom >= ZOOM_MAXIMO_BOVEDA}
+              onClick={() => ajustarZoomDelta(PASO_ZOOM)}
+              className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-[var(--superficie-elevada)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <BuscadorAstrosCombobox className="w-44 sm:w-56" />
+
+          {etiquetaNelm && (
+            <span
+              title="Magnitud límite visible estimada según escala Bortle, brillo lunar e instrumento"
+              className="dato-tabular shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--borde-luminoso)] bg-[var(--acento-suave)] font-mono text-[11px] font-semibold text-[var(--acento-texto)]"
+            >
+              <span
+                aria-hidden="true"
+                className="w-1.5 h-1.5 rounded-full bg-[var(--acento-principal)]"
+              />
+              {etiquetaNelm}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Contenedor panorámico del lienzo (ajustado por ResizeObserver a todo el ancho y alto disponibles) */}
+      <div
+        ref={contenedorCanvasRef}
+        className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden"
+      >
+        <div
+          className="relative lg:absolute flex items-center justify-center shrink-0 max-w-full max-h-full"
+          style={{
+            width: `${dimensionesLienzo.anchoVisualCss}px`,
+            height: `${dimensionesLienzo.altoVisualCss}px`,
+          }}
+        >
+          {lienzoInteractivo}
+
+          {/* Chip flotante de control del Modo Foco si se activó externamente */}
+          {focusedBodyId !== null && (
+            <div
+              role="status"
+              aria-live="polite"
+              className={`absolute top-2.5 inset-x-2.5 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-10 px-3 py-1.5 rounded-xl border text-xs flex flex-wrap items-center justify-center gap-2 shadow-lg ${CLASES_TOOLTIP[tema]}`}
+            >
+              <span className="inline-flex items-center gap-1.5 font-semibold max-w-44 sm:max-w-56 truncate">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  En foco: {focusedBodyName ?? astroSeleccionado?.nombre ?? focusedBodyId}
+                </span>
+              </span>
+
+              <button
+                type="button"
+                onClick={deseleccionarAstro}
+                aria-label="Salir del modo foco y mostrar todo el cielo"
+                className="min-h-11 sm:min-h-8 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-current/30 hover:bg-current/10 font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+              >
+                <X className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Mostrar todo</span>
+              </button>
+            </div>
+          )}
+
+          {/* Insignia táctil discreta de acceso a Vista inmersiva en modo compacto */}
+          <button
+            type="button"
+            onClick={() => alternarBovedaExpandida(true)}
+            aria-label="Abrir vista inmersiva de la bóveda celeste"
+            className={`absolute right-2.5 z-[5] inline-flex items-center gap-1.5 min-h-11 sm:min-h-8 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-medium tracking-wide cursor-pointer transition-colors motion-reduce:transition-none ${
+              tarjetaFlotanteAstro ? 'top-2.5' : 'bottom-2.5'
+            } ${CLASES_TOOLTIP[tema]}`}
+          >
+            <Maximize2 className="w-3 h-3 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
+            <span>Vista inmersiva</span>
+          </button>
+
+          {/* Tarjeta flotante discreta de astro seleccionado antes de abrir ficha completa */}
+          {tarjetaFlotanteAstro && (
+            <div className="absolute inset-x-2.5 bottom-2.5 z-10 pointer-events-none">
+              {tarjetaFlotanteAstro}
+            </div>
+          )}
+
+          {/* Aviso discreto cuando el astro en foco está bajo el horizonte y no se muestra tarjeta */}
+          {avisoBajoHorizonte && !tarjetaFlotanteAstro && (
+            <div
+              role="status"
+              className={`pointer-events-none absolute left-1/2 bottom-3 -translate-x-1/2 max-w-[85%] px-3.5 py-2 rounded-xl border text-xs text-center shadow-lg ${CLASES_TOOLTIP[tema]}`}
+            >
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                {avisoBajoHorizonte.nombre} está bajo el horizonte
+              </span>
+              <span className="block font-mono text-[11px] opacity-80 mt-0.5">
+                Alt {avisoBajoHorizonte.altitud.toFixed(1)}° · Az{' '}
+                {avisoBajoHorizonte.acimut.toFixed(1)}°
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Pie inferior: barra de estado estable con hover estabilizado */}
+      <div className="w-full shrink-0 flex flex-col gap-2">
+        <div
+          aria-live="polite"
+          aria-atomic="true"
+          className={`w-full min-h-11 px-3.5 py-2 rounded-xl border text-xs font-mono flex flex-wrap items-center justify-between gap-2 ${CLASES_TOOLTIP[tema]}`}
+        >
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1 flex-1 min-w-0">
+            <span
+              aria-hidden="true"
+              className="hud-pulso-vivo hidden sm:block w-1.5 h-1.5 shrink-0 rounded-full bg-[var(--acento-principal)]"
+            />
+            {hoverInfo ? (
+              <>
+                <span className="font-bold text-sm text-[var(--texto-principal)]">
+                  {hoverInfo.nombre}
+                </span>
+                <span className="text-[var(--texto-secundario)]">{hoverInfo.subtitulo}</span>
+                <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--acento-suave)] text-[var(--acento-texto)]">
+                  Alt: {hoverInfo.altitud}°
+                </span>
+                <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--acento-suave)] text-[var(--acento-texto)]">
+                  Acimut: {hoverInfo.acimut}°
+                </span>
+                {hoverInfo.magnitud !== null && (
+                  <span className="dato-tabular px-1.5 py-0.5 rounded border border-[var(--borde-sutil)] bg-[var(--superficie-elevada)] text-[var(--texto-principal)]">
+                    Mag: {hoverInfo.magnitud}
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="font-sans text-[var(--texto-secundario)] text-center w-full sm:w-auto">
+                Pasa el cursor sobre un astro · Pulsa sobre la bóveda para abrir la vista inmersiva
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

@@ -83,6 +83,168 @@ export const ETIQUETA_INSTRUMENTO: Readonly<Record<InstrumentoObservacion, strin
   Telescopio: 'Telescopio',
 };
 
+/** Umbrales de histéresis espacial (px lógicos) y estabilización temporal de hover en la bóveda. */
+export const RADIO_CAPTURA_HOVER_PX = 12;
+export const RADIO_RETENCION_HOVER_PX = 24;
+export const RADIO_DESPLAZAMIENTO_HOVER_PX = 8;
+export const RETARDO_ESTABILIZACION_HOVER_MS = 70;
+
+const PRIORIDAD_CATEGORIA_HOVER: Readonly<Record<CategoriaAstro, number>> = {
+  cuerpo: 4,
+  messier: 3,
+  estrella: 2,
+  constelacion: 1,
+};
+
+function distanciaPuntoASegmentoRenderer(
+  px: number,
+  py: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number
+): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function convertirConstelacionAObjetoHover(constelacion: ConstelacionInteractiva): ObjetoHover {
+  return {
+    id: constelacion.codigo,
+    categoria: 'constelacion',
+    nombreCorto: constelacion.nombreEs,
+    nombre: constelacion.nombreEs,
+    subtitulo: `Constelación · ${constelacion.nombreLatin}`,
+    altitud: constelacion.centroAltitud,
+    acimut: constelacion.centroAcimut,
+    magnitud: null,
+    x: constelacion.xCentro,
+    y: constelacion.yCentro,
+  };
+}
+
+function distanciaAConstelacionBase(
+  xBase: number,
+  yBase: number,
+  constelacion: ConstelacionInteractiva
+): number {
+  let distMin = Math.hypot(constelacion.xCentro - xBase, constelacion.yCentro - yBase);
+  for (const seg of constelacion.segmentos2D) {
+    const dSeg = distanciaPuntoASegmentoRenderer(xBase, yBase, seg.x1, seg.y1, seg.x2, seg.y2);
+    if (dSeg < distMin) {
+      distMin = dSeg;
+    }
+  }
+  return distMin;
+}
+
+/**
+ * Resuelve el astro bajo el puntero aplicando histéresis espacial para eliminar vibraciones:
+ * - Sin objetivo fijado: exige distancia `<= 12 px` lógicos.
+ * - Con objetivo fijado: lo retiene hasta superar `24 px` lógicos, salvo que aparezca otro astro
+ *   significativamente más cercano (`< 8 px` lógicos) y más brillante (menor magnitud).
+ */
+export function resolverAstroHoverConHisteresis(
+  xBase: number,
+  yBase: number,
+  nivelZoom: number,
+  actual: ObjetoHover | null,
+  interactivos: readonly ObjetoHover[],
+  constelaciones: readonly ConstelacionInteractiva[]
+): ObjetoHover | null {
+  if (!Number.isFinite(xBase) || !Number.isFinite(yBase)) return null;
+  const zoomSeguro = Number.isFinite(nivelZoom) && nivelZoom > 0 ? nivelZoom : 1;
+
+  if (actual) {
+    let actualizado: ObjetoHover | null = null;
+    let distActualLogica = Number.POSITIVE_INFINITY;
+
+    if (actual.categoria === 'constelacion') {
+      const constEncontrada = constelaciones.find((c) => c.codigo === actual.id);
+      if (constEncontrada) {
+        distActualLogica = distanciaAConstelacionBase(xBase, yBase, constEncontrada) * zoomSeguro;
+        actualizado = convertirConstelacionAObjetoHover(constEncontrada);
+      }
+    } else {
+      const puntoEncontrado = interactivos.find(
+        (item) => item.id === actual.id && item.categoria === actual.categoria
+      );
+      if (puntoEncontrado) {
+        distActualLogica = Math.hypot(puntoEncontrado.x - xBase, puntoEncontrado.y - yBase) * zoomSeguro;
+        actualizado = puntoEncontrado;
+      }
+    }
+
+    if (actualizado && distActualLogica <= RADIO_RETENCION_HOVER_PX) {
+      const magActual = actualizado.magnitud ?? 99;
+      let mejorReemplazo: { obj: ObjetoHover; dist: number; mag: number } | null = null;
+
+      for (const candidato of interactivos) {
+        if (candidato.categoria === 'constelacion') continue;
+        if (candidato.id === actualizado.id && candidato.categoria === actualizado.categoria) continue;
+        const distLogica = Math.hypot(candidato.x - xBase, candidato.y - yBase) * zoomSeguro;
+        if (distLogica >= RADIO_DESPLAZAMIENTO_HOVER_PX) continue;
+        const magCandidato = candidato.magnitud ?? 99;
+        if (magCandidato >= magActual) continue;
+        if (actualizado.categoria !== 'constelacion' && distLogica >= distActualLogica) continue;
+
+        if (
+          !mejorReemplazo ||
+          magCandidato < mejorReemplazo.mag ||
+          (magCandidato === mejorReemplazo.mag && distLogica < mejorReemplazo.dist)
+        ) {
+          mejorReemplazo = { obj: candidato, dist: distLogica, mag: magCandidato };
+        }
+      }
+
+      return mejorReemplazo ? mejorReemplazo.obj : actualizado;
+    }
+  }
+
+  // Captura inicial (sin astro fijado o fuera del radio de retención de 24 px): exigir <= 12 px lógicos
+  const candidatos: Array<{ obj: ObjetoHover; dist: number }> = [];
+  let distMin = RADIO_CAPTURA_HOVER_PX;
+
+  for (const obj of interactivos) {
+    if (obj.categoria === 'constelacion') continue;
+    const distLogica = Math.hypot(obj.x - xBase, obj.y - yBase) * zoomSeguro;
+    if (distLogica <= RADIO_CAPTURA_HOVER_PX) {
+      candidatos.push({ obj, dist: distLogica });
+      if (distLogica < distMin) distMin = distLogica;
+    }
+  }
+
+  if (candidatos.length > 0) {
+    const cercanos = candidatos.filter((c) => c.dist <= distMin + 4);
+    cercanos.sort((a, b) => {
+      const diffPrio =
+        PRIORIDAD_CATEGORIA_HOVER[b.obj.categoria] - PRIORIDAD_CATEGORIA_HOVER[a.obj.categoria];
+      if (diffPrio !== 0) return diffPrio;
+      const diffDist = a.dist - b.dist;
+      if (Math.abs(diffDist) > 1.5) return diffDist;
+      return (a.obj.magnitud ?? 99) - (b.obj.magnitud ?? 99);
+    });
+    return cercanos[0].obj;
+  }
+
+  let mejorConst: ConstelacionInteractiva | null = null;
+  let distConstMin = RADIO_CAPTURA_HOVER_PX;
+
+  for (const constelacion of constelaciones) {
+    const distLogica = distanciaAConstelacionBase(xBase, yBase, constelacion) * zoomSeguro;
+    if (distLogica <= distConstMin) {
+      distConstMin = distLogica;
+      mejorConst = constelacion;
+    }
+  }
+
+  return mejorConst ? convertirConstelacionAObjetoHover(mejorConst) : null;
+}
+
 const CARDINALES = [
   { label: 'N', az: 0, destacar: true },
   { label: 'NE', az: 45, destacar: false },
@@ -426,10 +588,12 @@ function dibujarAnilloAzimutal2D(
   radio: number,
   paleta: CelestialThemePalette,
   tema: TemaVisual,
-  factorTrazo: number
+  factorTrazo: number,
+  azimutCamaraDeg = 0
 ): void {
   const separacionAro = 4.5 * factorTrazo;
   const radioExterior = radio + separacionAro;
+  const azimutSeguro = Number.isFinite(azimutCamaraDeg) ? azimutCamaraDeg : 0;
   const colorAroExterior =
     tema === 'rojo'
       ? 'rgba(220, 38, 38, 0.48)'
@@ -454,11 +618,11 @@ function dibujarAnilloAzimutal2D(
   ctx.strokeStyle = colorAroExterior;
   ctx.stroke();
 
-  // Marcas finas cada 15° (excluyendo múltiplos de 45°)
+  // Marcas finas cada 15° (excluyendo múltiplos de 45°) sincronizadas con la rotación 2D
   ctx.beginPath();
   for (let az = 0; az < 360; az += 15) {
     if (az % 45 === 0) continue;
-    const rad = (az * Math.PI) / 180;
+    const rad = ((az - azimutSeguro) * Math.PI) / 180;
     const sinA = Math.sin(rad);
     const cosA = Math.cos(rad);
     const rFin = radioExterior + 2.6 * factorTrazo;
@@ -469,10 +633,10 @@ function dibujarAnilloAzimutal2D(
   ctx.strokeStyle = colorMarcaFina;
   ctx.stroke();
 
-  // Marcas destacadas cada 45° y 90°
+  // Marcas destacadas cada 45° y 90° sincronizadas con la rotación 2D
   ctx.beginPath();
   for (let az = 0; az < 360; az += 45) {
-    const rad = (az * Math.PI) / 180;
+    const rad = ((az - azimutSeguro) * Math.PI) / 180;
     const sinA = Math.sin(rad);
     const cosA = Math.cos(rad);
     const esPrincipal = az % 90 === 0;
@@ -537,7 +701,10 @@ export function dibujarBaseMapa2D(
   ctx.stroke();
   ctx.restore();
 
-  dibujarAnilloAzimutal2D(ctx, cx, cy, radio, paleta, tema, factorTrazo);
+  const azimutCamaraSeguro = Number.isFinite(parametros.azimutCamaraDeg)
+    ? parametros.azimutCamaraDeg
+    : 0;
+  dibujarAnilloAzimutal2D(ctx, cx, cy, radio, paleta, tema, factorTrazo, azimutCamaraSeguro);
 
   if (incluirBajoHorizonte) {
     // Línea sólida del horizonte real (altitud = 0°) a mitad de radio en vista de esfera completa
@@ -565,12 +732,15 @@ export function dibujarBaseMapa2D(
     ctx.stroke();
   }
 
+  const anguloMeridianoRad = (-azimutCamaraSeguro * Math.PI) / 180;
+  const sinMer = Math.sin(anguloMeridianoRad);
+  const cosMer = Math.cos(anguloMeridianoRad);
   ctx.strokeStyle = paleta.gridSecondary;
   ctx.beginPath();
-  ctx.moveTo(cx, cy - radio);
-  ctx.lineTo(cx, cy + radio);
-  ctx.moveTo(cx - radio, cy);
-  ctx.lineTo(cx + radio, cy);
+  ctx.moveTo(cx - radio * sinMer, cy - radio * cosMer);
+  ctx.lineTo(cx + radio * sinMer, cy + radio * cosMer);
+  ctx.moveTo(cx - radio * cosMer, cy + radio * sinMer);
+  ctx.lineTo(cx + radio * cosMer, cy - radio * sinMer);
   ctx.stroke();
   ctx.setLineDash([]);
 
@@ -1456,6 +1626,91 @@ export function dibujarReticulaSeleccion(
     }
   }
   ctx.lineWidth = 1.45 * factorTrazo;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Dibuja un anillo sutil y estable de preselección (hover) sobre `<canvas>` para el astro
+ * apuntado por el puntero, diferenciado visualmente de `dibujarReticulaSeleccion` (sin pulso
+ * nervioso) y compatible con los 3 temas (`oscuro`, `claro` y `rojo` estricto).
+ */
+export function dibujarIndicadorHover(
+  ctx: CanvasRenderingContext2D,
+  hoverAstro: ObjetoHover | null,
+  astroSeleccionado: AstroSeleccionado | null,
+  interactivos: readonly ObjetoHover[],
+  tema: TemaVisual,
+  nivelZoom = 1
+): void {
+  if (!hoverAstro) return;
+  if (
+    astroSeleccionado &&
+    astroSeleccionado.id === hoverAstro.id &&
+    astroSeleccionado.categoria === hoverAstro.categoria
+  ) {
+    return;
+  }
+
+  const objetivo =
+    hoverAstro.categoria === 'constelacion'
+      ? hoverAstro
+      : (interactivos.find(
+          (item) => item.id === hoverAstro.id && item.categoria === hoverAstro.categoria
+        ) ?? hoverAstro);
+
+  const factorTrazo = 1 / Math.sqrt(Math.max(1, nivelZoom));
+  const radioBase = (objetivo.categoria === 'cuerpo' ? 12.5 : 9.5) * factorTrazo;
+
+  const colores =
+    tema === 'rojo'
+      ? {
+          anillo: 'rgba(239, 68, 68, 0.78)',
+          halo: 'rgba(220, 38, 38, 0.18)',
+          marcas: 'rgba(220, 38, 38, 0.68)',
+        }
+      : tema === 'claro'
+        ? {
+            anillo: 'rgba(2, 132, 199, 0.8)',
+            halo: 'rgba(2, 132, 199, 0.14)',
+            marcas: 'rgba(3, 105, 161, 0.72)',
+          }
+        : {
+            anillo: 'rgba(125, 211, 252, 0.82)',
+            halo: 'rgba(56, 189, 248, 0.16)',
+            marcas: 'rgba(125, 211, 252, 0.7)',
+          };
+
+  ctx.save();
+
+  // Halo suave estático alrededor del astro preseleccionado
+  ctx.beginPath();
+  ctx.arc(objetivo.x, objetivo.y, radioBase + 2.5 * factorTrazo, 0, Math.PI * 2);
+  ctx.fillStyle = colores.halo;
+  ctx.fill();
+
+  // Aro fino de preselección sin pulso
+  ctx.beginPath();
+  ctx.arc(objetivo.x, objetivo.y, radioBase, 0, Math.PI * 2);
+  ctx.lineWidth = 1.2 * factorTrazo;
+  ctx.strokeStyle = colores.anillo;
+  ctx.stroke();
+
+  // Cuatro marcas discretas exteriores
+  const inicio = radioBase + 1.5 * factorTrazo;
+  const fin = inicio + 3 * factorTrazo;
+  ctx.beginPath();
+  ctx.moveTo(objetivo.x - fin, objetivo.y);
+  ctx.lineTo(objetivo.x - inicio, objetivo.y);
+  ctx.moveTo(objetivo.x + inicio, objetivo.y);
+  ctx.lineTo(objetivo.x + fin, objetivo.y);
+  ctx.moveTo(objetivo.x, objetivo.y - fin);
+  ctx.lineTo(objetivo.x, objetivo.y - inicio);
+  ctx.moveTo(objetivo.x, objetivo.y + inicio);
+  ctx.lineTo(objetivo.x, objetivo.y + fin);
+  ctx.lineWidth = 1 * factorTrazo;
+  ctx.strokeStyle = colores.marcas;
   ctx.stroke();
 
   ctx.restore();
