@@ -102,11 +102,15 @@ function getCardFallbackClass(tema: TemaVisual): string {
 
 function getAccentButtonClass(tema: TemaVisual, active: boolean): string {
   if (!active) {
-    return 'border-current/25 hover:bg-current/10';
+    return 'border-[var(--borde-sutil)] bg-[var(--superficie-elevada)]/65 text-[var(--texto-secundario)] hover:text-[var(--texto-principal)] hover:border-[var(--borde-activo)]';
   }
-  if (tema === 'rojo') return 'border-red-500 bg-red-950/80 text-red-300';
-  if (tema === 'claro') return 'border-sky-700 bg-sky-700 text-white hover:bg-sky-800';
-  return 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30';
+  if (tema === 'rojo') {
+    return 'border-red-500 bg-red-950/75 text-red-400 font-semibold';
+  }
+  if (tema === 'claro') {
+    return 'border-sky-700 bg-sky-700 text-white hover:bg-sky-800 font-semibold';
+  }
+  return 'border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] hover:brightness-110 font-semibold';
 }
 
 function getOptionClass(tema: TemaVisual): string {
@@ -292,24 +296,24 @@ export function StarChartTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-current/20 bg-current/5">
-            <MapPin className="w-3.5 h-3.5 opacity-75" aria-hidden="true" />
+          <span className="capsula-telemetria inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[var(--texto-principal)]">
+            <MapPin className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
             <span>{locationName}</span>
             {error === null && (
-              <span className="opacity-70">
+              <span className="dato-tabular text-[var(--texto-secundario)]">
                 ({observer.latitude.toFixed(2)}°, {observer.longitude.toFixed(2)}°)
               </span>
             )}
           </span>
           <span
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-current/20 bg-current/5"
+            className="capsula-telemetria dato-tabular inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[var(--texto-principal)]"
             title="Tiempo Sidéreo Local aproximado"
           >
-            <Clock className="w-3.5 h-3.5 opacity-75" aria-hidden="true" />
+            <Clock className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
             TSL {siderealLabel}
           </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-current/20 bg-current/5">
-            <Eye className="w-3.5 h-3.5 opacity-75" aria-hidden="true" />
+          <span className="capsula-telemetria dato-tabular inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[var(--texto-principal)]">
+            <Eye className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
             {visibleCount} visibles
           </span>
         </div>
@@ -319,12 +323,12 @@ export function StarChartTab({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Columna principal del lienzo */}
         <div className={`lg:col-span-8 p-4 md:p-6 rounded-2xl border ${cardClass} space-y-4`}>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold uppercase tracking-wider opacity-75 flex items-center gap-1.5">
-              <Compass className="w-4 h-4" aria-hidden="true" />
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--borde-sutil)] text-xs">
+            <span className="etiqueta-telemetria font-semibold text-[var(--texto-secundario)] flex items-center gap-1.5">
+              <Compass className="w-4 h-4 text-[var(--acento-texto)]" aria-hidden="true" />
               Bóveda celeste cenital
             </span>
-            <span className="font-mono opacity-75">
+            <span className="dato-tabular font-mono text-[var(--texto-secundario)]">
               {error === null
                 ? `${formatearFechaCortaEnZona(date, timezone)} · ${formatearHoraEnZona(
                     date,
@@ -404,18 +408,22 @@ export function StarChartTab({
                 </div>
               )}
 
-              {/* Resumen discreto bajo el canvas */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-current/15 text-[11px] opacity-75">
+              {/* Leyenda y telemetría discreta bajo el canvas */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--borde-sutil)] text-[11px] text-[var(--texto-secundario)]">
                 <span>
                   Toca o haz clic sobre cualquier estrella para inspeccionar sus
                   coordenadas.
                 </span>
-                {activeHoverOrSelected && activeHoverOrSelected.visible && (
-                  <span className="font-mono">
+                {activeHoverOrSelected && activeHoverOrSelected.visible ? (
+                  <span className="dato-tabular font-mono text-[var(--texto-principal)] px-2 py-0.5 rounded-md border border-[var(--borde-sutil)] bg-[var(--superficie-elevada)]">
                     {activeHoverOrSelected.star.name} · Alt{' '}
                     {activeHoverOrSelected.horizontal.altitudeDeg.toFixed(1)}° · Az{' '}
                     {activeHoverOrSelected.horizontal.azimuthDeg.toFixed(1)}°{' '}
                     {azimuthToCardinal(activeHoverOrSelected.horizontal.azimuthDeg)}
+                  </span>
+                ) : (
+                  <span className="dato-tabular font-mono">
+                    Cenit 90° · Horizonte 0° · N↑ E← O→
                   </span>
                 )}
               </div>
@@ -430,8 +438,8 @@ export function StarChartTab({
         >
           {/* Control temporal */}
           <div className={`p-4 rounded-2xl border ${cardClass} space-y-3`}>
-            <h2 className="font-semibold text-xs uppercase tracking-wider opacity-75 flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+            <h2 className="etiqueta-telemetria font-semibold text-xs text-[var(--texto-secundario)] flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
               Control temporal
             </h2>
 
@@ -439,14 +447,14 @@ export function StarChartTab({
               <button
                 type="button"
                 onClick={() => shiftHours(-1)}
-                className="min-h-10 rounded-xl border border-current/25 hover:bg-current/10 text-xs font-mono font-semibold cursor-pointer transition-colors motion-reduce:transition-none"
+                className="boton-hud dato-tabular min-h-11 sm:min-h-10 rounded-xl text-xs font-mono font-semibold text-[var(--texto-principal)] cursor-pointer transition-colors duration-200 motion-reduce:transition-none"
               >
                 -1h
               </button>
               <button
                 type="button"
                 onClick={resetToNow}
-                className={`min-h-10 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${getAccentButtonClass(
+                className={`min-h-11 sm:min-h-10 rounded-xl border text-xs cursor-pointer transition-colors duration-200 motion-reduce:transition-none ${getAccentButtonClass(
                   tema,
                   true
                 )}`}
@@ -456,84 +464,72 @@ export function StarChartTab({
               <button
                 type="button"
                 onClick={() => shiftHours(1)}
-                className="min-h-10 rounded-xl border border-current/25 hover:bg-current/10 text-xs font-mono font-semibold cursor-pointer transition-colors motion-reduce:transition-none"
+                className="boton-hud dato-tabular min-h-11 sm:min-h-10 rounded-xl text-xs font-mono font-semibold text-[var(--texto-principal)] cursor-pointer transition-colors duration-200 motion-reduce:transition-none"
               >
                 +1h
               </button>
             </div>
 
             <label className="block space-y-1 text-xs">
-              <span className="opacity-75">Fecha y hora local</span>
+              <span className="text-[var(--texto-secundario)]">Fecha y hora local</span>
               <input
                 type="datetime-local"
                 aria-label={`Fecha y hora de la carta astronómica (${timezone})`}
                 value={Number.isNaN(date.getTime()) ? '' : formatearFechaInputEnZona(date, timezone)}
                 onChange={handleDateChange}
-                className={`w-full min-h-10 px-3 py-1.5 rounded-xl border border-current/25 bg-transparent font-mono text-xs ${inputSchemeClass}`}
+                className={`dato-tabular w-full min-h-11 sm:min-h-10 px-3 py-1.5 rounded-xl border border-[var(--borde-sutil)] bg-[var(--superficie-elevada)]/60 font-mono text-xs text-[var(--texto-principal)] ${inputSchemeClass}`}
               />
             </label>
           </div>
 
           {/* Control de capas y magnitud límite */}
           <div className={`p-4 rounded-2xl border ${cardClass} space-y-3.5`}>
-            <h2 className="font-semibold text-xs uppercase tracking-wider opacity-75 flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+            <h2 className="etiqueta-telemetria font-semibold text-xs text-[var(--texto-secundario)] flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
               Capas visibles
             </h2>
 
             <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                aria-pressed={layers.showConstellations}
-                onClick={() => toggleLayer('showConstellations')}
-                className={`min-h-10 px-2.5 py-1.5 rounded-xl border text-xs font-medium text-left cursor-pointer transition-colors motion-reduce:transition-none ${getAccentButtonClass(
-                  tema,
-                  layers.showConstellations
-                )}`}
-              >
-                Constelaciones
-              </button>
-              <button
-                type="button"
-                aria-pressed={layers.showConstellationLabels}
-                onClick={() => toggleLayer('showConstellationLabels')}
-                className={`min-h-10 px-2.5 py-1.5 rounded-xl border text-xs font-medium text-left cursor-pointer transition-colors motion-reduce:transition-none ${getAccentButtonClass(
-                  tema,
-                  layers.showConstellationLabels
-                )}`}
-              >
-                Nombres const.
-              </button>
-              <button
-                type="button"
-                aria-pressed={layers.showStarLabels}
-                onClick={() => toggleLayer('showStarLabels')}
-                className={`min-h-10 px-2.5 py-1.5 rounded-xl border text-xs font-medium text-left cursor-pointer transition-colors motion-reduce:transition-none ${getAccentButtonClass(
-                  tema,
-                  layers.showStarLabels
-                )}`}
-              >
-                Nombres estrellas
-              </button>
-              <button
-                type="button"
-                aria-pressed={layers.showAltAzGrid}
-                onClick={() => toggleLayer('showAltAzGrid')}
-                className={`min-h-10 px-2.5 py-1.5 rounded-xl border text-xs font-medium text-left cursor-pointer transition-colors motion-reduce:transition-none ${getAccentButtonClass(
-                  tema,
-                  layers.showAltAzGrid
-                )}`}
-              >
-                Cuadrícula Alt/Az
-              </button>
+              {(
+                [
+                  { clave: 'showConstellations' as const, etiqueta: 'Constelaciones' },
+                  { clave: 'showConstellationLabels' as const, etiqueta: 'Nombres const.' },
+                  { clave: 'showStarLabels' as const, etiqueta: 'Nombres estrellas' },
+                  { clave: 'showAltAzGrid' as const, etiqueta: 'Cuadrícula Alt/Az' },
+                ] as const
+              ).map(({ clave, etiqueta }) => {
+                const activa = layers[clave];
+                return (
+                  <button
+                    key={clave}
+                    type="button"
+                    aria-pressed={activa}
+                    onClick={() => toggleLayer(clave)}
+                    className={`min-h-11 sm:min-h-10 px-2.5 py-1.5 rounded-xl border text-xs flex items-center justify-between gap-2 text-left cursor-pointer transition-colors duration-200 motion-reduce:transition-none ${getAccentButtonClass(
+                      tema,
+                      activa
+                    )}`}
+                  >
+                    <span className="truncate">{etiqueta}</span>
+                    <span
+                      aria-hidden="true"
+                      className={`w-2 h-2 rounded-full shrink-0 transition-opacity duration-200 motion-reduce:transition-none ${
+                        activa
+                          ? 'bg-current opacity-100'
+                          : 'border border-current opacity-40'
+                      }`}
+                    />
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="space-y-1 pt-1">
+            <div className="space-y-1 pt-2 border-t border-[var(--borde-sutil)]">
               <div className="flex items-center justify-between text-xs">
-                <label htmlFor={idDeslizadorMag} className="opacity-80">
+                <label htmlFor={idDeslizadorMag} className="text-[var(--texto-secundario)]">
                   Magnitud límite
                 </label>
-                <span className="font-mono font-semibold">
+                <span className="dato-tabular font-mono font-semibold text-[var(--texto-principal)]">
                   ≤ {layers.maxMagnitude.toFixed(1)}
                 </span>
               </div>
@@ -547,7 +543,7 @@ export function StarChartTab({
                 onChange={(e) => setMaxMagnitude(Number(e.target.value))}
                 className="rango-hud"
               />
-              <div className="flex justify-between text-[10px] font-mono opacity-60">
+              <div className="dato-tabular flex justify-between text-[10px] font-mono text-[var(--texto-secundario)]">
                 <span>Más brillantes ({MIN_MAGNITUDE_LIMIT.toFixed(1)})</span>
                 <span>Más tenues ({MAX_MAGNITUDE_LIMIT.toFixed(1)})</span>
               </div>
@@ -557,8 +553,8 @@ export function StarChartTab({
           {/* Panel de inspección de estrella */}
           <div className={`p-4 rounded-2xl border ${cardClass} space-y-3`}>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-semibold text-xs uppercase tracking-wider opacity-75 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+              <h2 className="etiqueta-telemetria font-semibold text-xs text-[var(--texto-secundario)] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
                 Inspección estelar
               </h2>
               {selectedStar && (
@@ -566,7 +562,7 @@ export function StarChartTab({
                   type="button"
                   onClick={() => setSelectedStar(null)}
                   aria-label="Cerrar inspección de estrella"
-                  className="p-1 rounded-lg opacity-70 hover:opacity-100 hover:bg-current/10 cursor-pointer"
+                  className="p-1.5 rounded-lg text-[var(--texto-secundario)] hover:text-[var(--texto-principal)] hover:bg-[var(--superficie-elevada)] cursor-pointer transition-colors duration-200 motion-reduce:transition-none"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -574,13 +570,13 @@ export function StarChartTab({
             </div>
 
             <label className="block space-y-1 text-xs">
-              <span className="opacity-75">Selector rápido de estrellas visibles</span>
+              <span className="text-[var(--texto-secundario)]">Selector rápido de estrellas visibles</span>
               <select
                 aria-label="Seleccionar una estrella visible en la carta"
                 value={selectedStar?.star.id ?? ''}
                 onChange={(e) => selectStarById(e.target.value || null)}
                 disabled={visibleStars.length === 0 || error !== null}
-                className={`w-full min-h-10 px-3 py-1.5 rounded-xl border border-current/25 bg-transparent text-xs cursor-pointer disabled:opacity-50 ${inputSchemeClass}`}
+                className={`w-full min-h-11 sm:min-h-10 px-3 py-1.5 rounded-xl border border-[var(--borde-sutil)] bg-[var(--superficie-elevada)]/60 text-xs text-[var(--texto-principal)] cursor-pointer disabled:opacity-50 ${inputSchemeClass}`}
               >
                 <option value="" className={getOptionClass(tema)}>
                   {visibleStars.length > 0
@@ -601,12 +597,12 @@ export function StarChartTab({
             </label>
 
             {selectedStar ? (
-              <div className="p-3.5 rounded-xl border border-current/20 bg-current/5 space-y-3">
+              <div className="superficie-elevada borde-fino p-3.5 rounded-xl space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="font-display font-bold text-base leading-tight flex items-center gap-2">
+                    <h3 className="font-display font-bold text-base leading-tight flex items-center gap-2 text-[var(--texto-principal)]">
                       <span
-                        className="w-3 h-3 rounded-full inline-block shrink-0 border border-current/25"
+                        className="w-3 h-3 rounded-full inline-block shrink-0 border border-[var(--borde-sutil)]"
                         style={{
                           backgroundColor:
                             tema === 'rojo'
@@ -617,12 +613,12 @@ export function StarChartTab({
                       />
                       {selectedStar.star.name}
                     </h3>
-                    <p className="text-xs opacity-75 mt-0.5">
+                    <p className="text-xs text-[var(--texto-secundario)] mt-0.5">
                       {obtenerNombreConstelacionIAU(selectedStar.star.constellation)} (
                       {selectedStar.star.constellation})
                     </p>
                   </div>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full border border-current/25 shrink-0">
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] shrink-0">
                     {selectedStar.horizontal.altitudeDeg < 0
                       ? 'Bajo horizonte'
                       : selectedStar.visible
@@ -631,36 +627,36 @@ export function StarChartTab({
                   </span>
                 </div>
 
-                <dl className="grid grid-cols-2 gap-2.5 text-xs">
-                  <div className="p-2 rounded-lg border border-current/15">
-                    <dt className="text-[10px] uppercase tracking-wider opacity-65">
+                <dl className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="p-2.5 rounded-lg border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/60">
+                    <dt className="etiqueta-telemetria text-[10px] text-[var(--texto-secundario)]">
                       Magnitud
                     </dt>
-                    <dd className="font-mono font-semibold mt-0.5">
+                    <dd className="dato-tabular font-mono font-semibold text-[var(--texto-principal)] mt-0.5">
                       {selectedStar.star.magnitude.toFixed(2)}
                     </dd>
                   </div>
-                  <div className="p-2 rounded-lg border border-current/15">
-                    <dt className="text-[10px] uppercase tracking-wider opacity-65">
+                  <div className="p-2.5 rounded-lg border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/60">
+                    <dt className="etiqueta-telemetria text-[10px] text-[var(--texto-secundario)]">
                       Clase espectral
                     </dt>
-                    <dd className="font-mono font-semibold mt-0.5">
+                    <dd className="dato-tabular font-mono font-semibold text-[var(--texto-principal)] mt-0.5">
                       {getSpectralLabel(selectedStar.star.spectralClass)}
                     </dd>
                   </div>
-                  <div className="p-2 rounded-lg border border-current/15">
-                    <dt className="text-[10px] uppercase tracking-wider opacity-65">
+                  <div className="p-2.5 rounded-lg border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/60">
+                    <dt className="etiqueta-telemetria text-[10px] text-[var(--texto-secundario)]">
                       Altitud
                     </dt>
-                    <dd className="font-mono font-semibold mt-0.5">
+                    <dd className="dato-tabular font-mono font-semibold text-[var(--texto-principal)] mt-0.5">
                       {selectedStar.horizontal.altitudeDeg.toFixed(1)}°
                     </dd>
                   </div>
-                  <div className="p-2 rounded-lg border border-current/15">
-                    <dt className="text-[10px] uppercase tracking-wider opacity-65">
+                  <div className="p-2.5 rounded-lg border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/60">
+                    <dt className="etiqueta-telemetria text-[10px] text-[var(--texto-secundario)]">
                       Azimut
                     </dt>
-                    <dd className="font-mono font-semibold mt-0.5">
+                    <dd className="dato-tabular font-mono font-semibold text-[var(--texto-principal)] mt-0.5">
                       {selectedStar.horizontal.azimuthDeg.toFixed(1)}°{' '}
                       {azimuthToCardinal(selectedStar.horizontal.azimuthDeg)}
                     </dd>
@@ -668,7 +664,7 @@ export function StarChartTab({
                 </dl>
               </div>
             ) : (
-              <p className="text-xs opacity-70 leading-relaxed">
+              <p className="text-xs text-[var(--texto-secundario)] leading-relaxed">
                 Selecciona una estrella en el planisferio o desde la lista desplegable
                 para ver su constelación, magnitud, tipo espectral y posición horizontal
                 exacta.

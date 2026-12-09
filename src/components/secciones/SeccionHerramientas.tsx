@@ -1,7 +1,17 @@
-import { useId, useMemo } from 'react';
-import { BookText, Compass, Lightbulb, Sparkles, Telescope } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
+import {
+  BookText,
+  ClipboardList,
+  Compass,
+  Download,
+  Lightbulb,
+  Sparkles,
+  Telescope,
+  type LucideIcon,
+} from 'lucide-react';
 import { useObservatorio } from '../../context/ObservatoryContext';
 import type { SubpanelHerramientas } from '../../types/astronomy';
+import { exportarCopiaSeguridadJson } from '../../utils/backupObservatorio';
 import { ContadorMeteorosModal } from '../ContadorMeteorosModal';
 import { CuadernoObservacionModal } from '../CuadernoObservacionModal';
 import { SimuladorTelescopio } from '../SimuladorTelescopio';
@@ -13,11 +23,22 @@ export interface SeccionHerramientasProps {
   totalMeteorosSesion: number;
 }
 
+interface TarjetaAccesoHerramienta {
+  id: string;
+  titulo: string;
+  descripcion: string;
+  Icono: LucideIcon;
+  activa: boolean;
+  estadoEtiqueta: string;
+  onAccion: () => void;
+}
+
 /**
  * Sección Herramientas de Equipo y Campo (`seccionActiva === 'herramientas'`):
- * Navegación rápida mediante subpaneles integrados entre el Simulador de Telescopio
- * y Oculares, el Contador de Meteoros en Vivo (+ adaptación ocular 20 min) y el
- * Cuaderno de Campo Astronómico, con accesos directos a Brújula 3D y Pantalla Activa.
+ * Navegación rápida mediante subpaneles integrados y tarjetas de campo entre el
+ * Simulador de Telescopio y Oculares, el Planificador Nocturno, el Cuaderno de Campo,
+ * el Contador de Meteoros en Vivo y la Copia de Seguridad (.json), con accesos
+ * directos a Brújula 3D y Pantalla Activa.
  */
 export function SeccionHerramientas({
   totalRegistrosCuaderno,
@@ -25,15 +46,30 @@ export function SeccionHerramientas({
   totalMeteorosSesion,
 }: Readonly<SeccionHerramientasProps>) {
   const {
+    ubicacion,
+    claveDiaCivil,
     subpanelHerramientas,
     setSubpanelHerramientas,
     abrirBrujula,
+    abrirPlanificador,
+    planificadorAbierto,
+    totalObjetivosSesion,
     pantallaActiva,
     pantallaActivaSoportada,
     alternarPantallaActiva,
   } = useObservatorio();
 
   const idPanelHerramienta = useId();
+  const [avisoBackup, setAvisoBackup] = useState<string | null>(null);
+
+  const manejarExportarBackup = () => {
+    try {
+      exportarCopiaSeguridadJson(claveDiaCivil, ubicacion.timezone);
+      setAvisoBackup('Copia de seguridad (.json) descargada correctamente.');
+    } catch {
+      setAvisoBackup('No se pudo exportar la copia de seguridad en este dispositivo.');
+    }
+  };
 
   const opcionesSubpanel = useMemo<readonly OpcionSubpanel<SubpanelHerramientas>[]>(
     () => [
@@ -54,8 +90,66 @@ export function SeccionHerramientas({
     [sesionMeteorosActiva, totalMeteorosSesion, totalRegistrosCuaderno]
   );
 
+  const tarjetasHerramientas: readonly TarjetaAccesoHerramienta[] = [
+    {
+      id: 'telescopio',
+      titulo: 'Simulador de Telescopio',
+      descripcion: 'Campo visual real, oculares y ~119 objetivos',
+      Icono: Telescope,
+      activa: subpanelHerramientas === 'telescopio',
+      estadoEtiqueta: subpanelHerramientas === 'telescopio' ? 'Abierto' : 'Abrir',
+      onAccion: () => setSubpanelHerramientas('telescopio'),
+    },
+    {
+      id: 'planificador',
+      titulo: 'Planificador Nocturno',
+      descripcion: 'Objetivos ordenados por culminación meridiana',
+      Icono: ClipboardList,
+      activa: planificadorAbierto,
+      estadoEtiqueta:
+        totalObjetivosSesion > 0 ? `${totalObjetivosSesion} en lista` : 'Abrir',
+      onAccion: abrirPlanificador,
+    },
+    {
+      id: 'cuaderno',
+      titulo: 'Cuaderno de Campo',
+      descripcion: 'Bitácora offline, seeing y progreso Messier',
+      Icono: BookText,
+      activa: subpanelHerramientas === 'cuaderno',
+      estadoEtiqueta:
+        subpanelHerramientas === 'cuaderno'
+          ? 'Abierto'
+          : totalRegistrosCuaderno > 0
+            ? `${totalRegistrosCuaderno} notas`
+            : 'Abrir',
+      onAccion: () => setSubpanelHerramientas('cuaderno'),
+    },
+    {
+      id: 'meteoros',
+      titulo: 'Contador de Meteoros',
+      descripcion: 'Conteo táctil y adaptación ocular de 20 min',
+      Icono: Sparkles,
+      activa: subpanelHerramientas === 'meteoros',
+      estadoEtiqueta: sesionMeteorosActiva
+        ? `En vivo · ${totalMeteorosSesion}`
+        : subpanelHerramientas === 'meteoros'
+          ? 'Abierto'
+          : 'Abrir',
+      onAccion: () => setSubpanelHerramientas('meteoros'),
+    },
+    {
+      id: 'backup',
+      titulo: 'Copia de Seguridad',
+      descripcion: 'Respaldo local (.json) de favoritos y cuaderno',
+      Icono: Download,
+      activa: false,
+      estadoEtiqueta: 'Exportar .json',
+      onAccion: manejarExportarBackup,
+    },
+  ];
+
   return (
-    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3.5 lg:h-full lg:min-h-0">
       <h1 className="sr-only">SkyProject · Herramientas de campo</h1>
 
       {/* Cabecera fija con selector de herramienta y utilidades de campo */}
@@ -75,7 +169,7 @@ export function SeccionHerramientas({
             type="button"
             onClick={abrirBrujula}
             aria-haspopup="dialog"
-            className="inline-flex items-center gap-1.5 min-h-11 lg:min-h-9 px-3 rounded-xl border border-[var(--borde-sutil)] bg-[var(--superficie-elevada)] text-[var(--texto-principal)] hover:border-[var(--borde-activo)] text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+            className="boton-hud inline-flex items-center gap-1.5 min-h-11 lg:min-h-9 px-3 rounded-xl text-[var(--texto-principal)] text-xs font-medium cursor-pointer transition-colors duration-200 motion-reduce:transition-none"
           >
             <Compass className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
             <span>Brújula 3D</span>
@@ -88,9 +182,9 @@ export function SeccionHerramientas({
                 void alternarPantallaActiva();
               }}
               aria-pressed={pantallaActiva}
-              className={`inline-flex items-center gap-1.5 min-h-11 lg:min-h-9 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${
+              className={`inline-flex items-center gap-1.5 min-h-11 lg:min-h-9 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors duration-200 motion-reduce:transition-none ${
                 pantallaActiva
-                  ? 'border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)]'
+                  ? 'border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] font-semibold'
                   : 'border-[var(--borde-sutil)] text-[var(--texto-secundario)] hover:text-[var(--texto-principal)] hover:border-[var(--borde-activo)]'
               }`}
             >
@@ -100,6 +194,73 @@ export function SeccionHerramientas({
           )}
         </div>
       </div>
+
+      {/* Tarjetas de acceso directo a herramientas de campo */}
+      <div
+        aria-label="Accesos rápidos de herramientas de campo"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 shrink-0"
+      >
+        {tarjetasHerramientas.map(({ id, titulo, descripcion, Icono, activa, estadoEtiqueta, onAccion }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={onAccion}
+            aria-pressed={id !== 'backup' ? activa : undefined}
+            className={`group text-left rounded-2xl border p-3 min-h-11 flex flex-col justify-between gap-2 cursor-pointer transition-colors duration-200 motion-reduce:transition-none ${
+              activa
+                ? 'panel-observatorio border-[var(--borde-activo)] shadow-[inset_0_0_0_1px_var(--borde-activo)]'
+                : 'superficie-elevada borde-fino hover:border-[var(--borde-activo)]'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span
+                className={`grid place-items-center w-8 h-8 rounded-xl border shrink-0 transition-colors duration-200 motion-reduce:transition-none ${
+                  activa
+                    ? 'border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)]'
+                    : 'border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/70 text-[var(--acento-texto)] group-hover:border-[var(--borde-activo)]'
+                }`}
+                aria-hidden="true"
+              >
+                <Icono className="w-4 h-4" />
+              </span>
+              <span
+                className={`dato-tabular font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${
+                  activa
+                    ? 'border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)]'
+                    : 'border-[var(--borde-sutil)] text-[var(--texto-secundario)]'
+                }`}
+              >
+                {estadoEtiqueta}
+              </span>
+            </div>
+            <div className="space-y-0.5 min-w-0">
+              <p className="font-display text-xs font-semibold text-[var(--texto-principal)] truncate">
+                {titulo}
+              </p>
+              <p className="text-[11px] leading-snug text-[var(--texto-secundario)] line-clamp-2">
+                {descripcion}
+              </p>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {avisoBackup && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="panel-observatorio borde-fino rounded-xl px-3.5 py-2 flex items-center justify-between gap-2 text-xs text-[var(--texto-principal)] shrink-0"
+        >
+          <span>{avisoBackup}</span>
+          <button
+            type="button"
+            onClick={() => setAvisoBackup(null)}
+            className="text-[11px] font-mono text-[var(--acento-texto)] hover:underline cursor-pointer"
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
 
       {/* Panel de herramienta activa (solo se monta la vista seleccionada) */}
       <div

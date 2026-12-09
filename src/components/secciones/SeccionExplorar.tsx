@@ -158,6 +158,22 @@ export function SeccionExplorar() {
     });
   };
 
+  const obtenerClaseInsigniaHorizonte = (sobreHorizonte: boolean): string => {
+    if (tema === 'rojo') {
+      return sobreHorizonte
+        ? 'border-red-500/80 bg-red-950/60 text-red-400'
+        : 'border-red-900/70 bg-black text-red-600';
+    }
+    if (tema === 'claro') {
+      return sobreHorizonte
+        ? 'border-emerald-700/40 bg-emerald-50 text-emerald-800'
+        : 'border-slate-300 bg-slate-100 text-slate-600';
+    }
+    return sobreHorizonte
+      ? 'border-emerald-400/40 bg-emerald-500/12 text-emerald-300'
+      : 'border-slate-600/50 bg-slate-800/50 text-slate-400';
+  };
+
   if (cartaAbierta) {
     return (
       <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
@@ -259,9 +275,9 @@ export function SeccionExplorar() {
           )}
 
           {subpanelExplorar === 'catalogo' && (
-            <div className="panel-observatorio borde-fino rounded-2xl p-4 flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-              <div className="shrink-0 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="panel-observatorio borde-fino rounded-2xl p-4 sm:p-5 flex-1 min-h-0 flex flex-col gap-4 overflow-hidden">
+              <div className="shrink-0 space-y-3.5 pb-3.5 border-b border-[var(--borde-sutil)]">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
                   <div
                     role="group"
                     aria-label="Seleccionar catálogo astronómico"
@@ -290,9 +306,9 @@ export function SeccionExplorar() {
                           type="button"
                           aria-pressed={activa}
                           onClick={() => setPestanaCatalogo(id)}
-                          className={`min-h-11 sm:min-h-8 px-3 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${
+                          className={`dato-tabular min-h-11 sm:min-h-8 px-3 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors duration-200 motion-reduce:transition-none ${
                             activa
-                              ? 'border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)]'
+                              ? 'border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] font-semibold'
                               : 'border-[var(--borde-sutil)] text-[var(--texto-secundario)] hover:text-[var(--texto-principal)] hover:border-[var(--borde-activo)]'
                           }`}
                         >
@@ -326,50 +342,61 @@ export function SeccionExplorar() {
                 )}
               </div>
 
-              <ul className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5">
+              <ul className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1">
                 {pestanaCatalogo === 'messier' &&
                   messierMostrados.map((obj) => {
                     const observado = estaObservado(obj.id);
+                    const sobreHorizonte = obj.altitud >= 0;
                     const titulo = obj.nombreComun
                       ? `${obj.id} · ${obj.nombreComun}`
                       : `${obj.id} · ${obj.nombreNGC}`;
                     return (
                       <li
                         key={obj.id}
-                        className="superficie-elevada borde-fino rounded-xl p-3 flex flex-wrap items-center justify-between gap-2"
+                        className="superficie-elevada borde-fino rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3"
                       >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-sm text-[var(--texto-principal)] truncate">
+                        <div className="min-w-0 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-display font-semibold text-sm text-[var(--texto-principal)] truncate">
                               {titulo}
                             </span>
+                            <span className="dato-tabular font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/70 text-[var(--texto-principal)]">
+                              Mag {obj.magnitud.toFixed(1)}
+                            </span>
+                            <span
+                              className={`dato-tabular font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full border ${obtenerClaseInsigniaHorizonte(sobreHorizonte)}`}
+                            >
+                              {sobreHorizonte
+                                ? `Sobre horizonte · ${obj.altitud.toFixed(0)}°`
+                                : `Bajo horizonte · ${obj.altitud.toFixed(0)}°`}
+                            </span>
                             {observado && (
-                              <span className="inline-flex items-center gap-0.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--acento-suave)] text-[var(--acento-texto)]">
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)]">
                                 <Check className="w-3 h-3" aria-hidden="true" />
                                 Observado
                               </span>
                             )}
                           </div>
                           <p className="dato-tabular text-[11px] font-mono text-[var(--texto-secundario)]">
-                            {obj.tipo} · {obtenerNombreConstelacionIAU(obj.constelacionIAU)} · Mag{' '}
-                            {obj.magnitud.toFixed(1)} · Alt {obj.altitud.toFixed(0)}°
+                            {obj.tipo} · {obtenerNombreConstelacionIAU(obj.constelacionIAU)} · Alt{' '}
+                            {obj.altitud.toFixed(0)}°
                           </p>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-2 shrink-0">
                           <button
                             type="button"
                             onClick={() => seleccionarAstro(obj.id)}
                             aria-label={`Ver ficha técnica de ${titulo}`}
-                            className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 px-2.5 rounded-lg border border-[var(--borde-sutil)] hover:border-[var(--borde-activo)] text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+                            className="boton-hud inline-flex items-center gap-1.5 min-h-11 sm:min-h-8 px-3 rounded-lg text-xs font-medium text-[var(--texto-principal)] cursor-pointer transition-colors duration-200 motion-reduce:transition-none"
                           >
-                            <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                            <FileText className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
                             Ficha
                           </button>
                           <button
                             type="button"
                             onClick={() => irACieloConAstro(obj.id)}
                             aria-label={`Ver ${titulo} en el mapa celeste`}
-                            className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 px-2.5 rounded-lg border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+                            className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 px-3 rounded-lg border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] hover:brightness-110 text-xs font-semibold cursor-pointer transition-colors duration-200 motion-reduce:transition-none"
                           >
                             Ver en mapa
                             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -381,40 +408,52 @@ export function SeccionExplorar() {
 
                 {pestanaCatalogo === 'estrellas' &&
                   estrellasMostradas.map((est) => {
+                    const sobreHorizonte = est.altitud >= 0;
                     const titulo = est.nombre ? `${est.nombre} (${est.id})` : est.id;
                     return (
                       <li
                         key={est.id}
-                        className="superficie-elevada borde-fino rounded-xl p-3 flex flex-wrap items-center justify-between gap-2"
+                        className="superficie-elevada borde-fino rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3"
                       >
-                        <div className="min-w-0">
-                          <span className="font-semibold text-sm text-[var(--texto-principal)] flex items-center gap-1.5 truncate">
-                            <Star
-                              className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]"
-                              aria-hidden="true"
-                            />
-                            {titulo}
-                          </span>
+                        <div className="min-w-0 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-display font-semibold text-sm text-[var(--texto-principal)] flex items-center gap-1.5 truncate">
+                              <Star
+                                className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]"
+                                aria-hidden="true"
+                              />
+                              {titulo}
+                            </span>
+                            <span className="dato-tabular font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/70 text-[var(--texto-principal)]">
+                              Mag {est.magnitud.toFixed(2)}
+                            </span>
+                            <span
+                              className={`dato-tabular font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full border ${obtenerClaseInsigniaHorizonte(sobreHorizonte)}`}
+                            >
+                              {sobreHorizonte
+                                ? `Sobre horizonte · ${est.altitud.toFixed(0)}°`
+                                : `Bajo horizonte · ${est.altitud.toFixed(0)}°`}
+                            </span>
+                          </div>
                           <p className="dato-tabular text-[11px] font-mono text-[var(--texto-secundario)]">
-                            Mag {est.magnitud.toFixed(2)} · Alt {est.altitud.toFixed(0)}° · Az{' '}
-                            {est.acimut.toFixed(0)}°
+                            Alt {est.altitud.toFixed(0)}° · Az {est.acimut.toFixed(0)}°
                           </p>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-2 shrink-0">
                           <button
                             type="button"
                             onClick={() => seleccionarAstro(est.id)}
                             aria-label={`Ver ficha técnica de ${titulo}`}
-                            className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 px-2.5 rounded-lg border border-[var(--borde-sutil)] hover:border-[var(--borde-activo)] text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+                            className="boton-hud inline-flex items-center gap-1.5 min-h-11 sm:min-h-8 px-3 rounded-lg text-xs font-medium text-[var(--texto-principal)] cursor-pointer transition-colors duration-200 motion-reduce:transition-none"
                           >
-                            <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                            <FileText className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
                             Ficha
                           </button>
                           <button
                             type="button"
                             onClick={() => irACieloConAstro(est.id)}
                             aria-label={`Ver ${titulo} en el mapa celeste`}
-                            className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 px-2.5 rounded-lg border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
+                            className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 px-3 rounded-lg border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] hover:brightness-110 text-xs font-semibold cursor-pointer transition-colors duration-200 motion-reduce:transition-none"
                           >
                             Ver en mapa
                             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -425,42 +464,54 @@ export function SeccionExplorar() {
                   })}
 
                 {pestanaCatalogo === 'constelaciones' &&
-                  constelacionesMostradas.map((constelacion) => (
-                    <li
-                      key={constelacion.codigo}
-                      className="superficie-elevada borde-fino rounded-xl p-3 flex flex-wrap items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <span className="font-semibold text-sm text-[var(--texto-principal)] truncate block">
-                          {constelacion.nombreEs} ({constelacion.codigo})
-                        </span>
-                        <p className="dato-tabular text-[11px] font-mono text-[var(--texto-secundario)]">
-                          {constelacion.nombreLatin} · {constelacion.estacion} · Centro Alt{' '}
-                          {constelacion.centroAltitud.toFixed(0)}°
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => seleccionarAstro(constelacion.codigo)}
-                          aria-label={`Ver ficha técnica de ${constelacion.nombreEs}`}
-                          className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 px-2.5 rounded-lg border border-[var(--borde-sutil)] hover:border-[var(--borde-activo)] text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
-                        >
-                          <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                          Ficha
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => irACieloConAstro(constelacion.codigo)}
-                          aria-label={`Ver ${constelacion.nombreEs} en el mapa celeste`}
-                          className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 px-2.5 rounded-lg border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none"
-                        >
-                          Ver en mapa
-                          <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </li>
-                  ))}
+                  constelacionesMostradas.map((constelacion) => {
+                    const sobreHorizonte = constelacion.centroAltitud >= 0;
+                    return (
+                      <li
+                        key={constelacion.codigo}
+                        className="superficie-elevada borde-fino rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-display font-semibold text-sm text-[var(--texto-principal)] truncate">
+                              {constelacion.nombreEs} ({constelacion.codigo})
+                            </span>
+                            <span
+                              className={`dato-tabular font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full border ${obtenerClaseInsigniaHorizonte(sobreHorizonte)}`}
+                            >
+                              {sobreHorizonte
+                                ? `Sobre horizonte · ${constelacion.centroAltitud.toFixed(0)}°`
+                                : `Bajo horizonte · ${constelacion.centroAltitud.toFixed(0)}°`}
+                            </span>
+                          </div>
+                          <p className="dato-tabular text-[11px] font-mono text-[var(--texto-secundario)]">
+                            {constelacion.nombreLatin} · {constelacion.estacion} · Centro Alt{' '}
+                            {constelacion.centroAltitud.toFixed(0)}°
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => seleccionarAstro(constelacion.codigo)}
+                            aria-label={`Ver ficha técnica de ${constelacion.nombreEs}`}
+                            className="boton-hud inline-flex items-center gap-1.5 min-h-11 sm:min-h-8 px-3 rounded-lg text-xs font-medium text-[var(--texto-principal)] cursor-pointer transition-colors duration-200 motion-reduce:transition-none"
+                          >
+                            <FileText className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
+                            Ficha
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => irACieloConAstro(constelacion.codigo)}
+                            aria-label={`Ver ${constelacion.nombreEs} en el mapa celeste`}
+                            className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 px-3 rounded-lg border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] hover:brightness-110 text-xs font-semibold cursor-pointer transition-colors duration-200 motion-reduce:transition-none"
+                          >
+                            Ver en mapa
+                            <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
 
                 {restantesCatalogo > 0 && (
                   <li className="pt-1 flex justify-center">

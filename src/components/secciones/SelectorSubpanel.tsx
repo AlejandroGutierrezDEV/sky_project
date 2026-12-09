@@ -46,7 +46,7 @@ export function SelectorSubpanel<T extends string>({
     <div
       role="tablist"
       aria-label={etiquetaAria}
-      className="panel-observatorio borde-fino flex items-center gap-1 p-1 rounded-xl shrink-0"
+      className="control-segmentado-hud flex items-center gap-1 p-1 rounded-xl shrink-0 max-w-full overflow-x-auto ocultar-scrollbar"
     >
       {opciones.map(({ id, etiqueta, Icono, insignia }, indice) => {
         const seleccionado = activo === id;
@@ -64,26 +64,36 @@ export function SelectorSubpanel<T extends string>({
             tabIndex={seleccionado ? 0 : -1}
             onClick={() => onCambiar(id)}
             onKeyDown={(evento) => manejarTecla(evento, indice)}
-            className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 min-h-11 lg:min-h-8 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${
+            className={`relative shrink-0 sm:flex-1 sm:min-w-0 inline-flex items-center justify-center gap-2 min-h-11 lg:min-h-9 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer transition-colors duration-200 motion-reduce:transition-none ${
               seleccionado
-                ? 'bg-[var(--superficie-elevada)] text-[var(--texto-principal)] shadow-[inset_0_0_0_1px_var(--borde-activo)]'
-                : 'text-[var(--texto-secundario)] hover:text-[var(--texto-principal)] hover:bg-[var(--superficie-elevada)]/60'
+                ? 'segmento-hud-activo font-semibold'
+                : 'segmento-hud-inactivo text-[var(--texto-secundario)] hover:text-[var(--texto-principal)]'
             }`}
           >
             <Icono
-              className={`w-3.5 h-3.5 shrink-0 ${
-                seleccionado ? 'text-[var(--acento-texto)]' : ''
+              className={`w-3.5 h-3.5 shrink-0 transition-colors duration-200 motion-reduce:transition-none ${
+                seleccionado ? 'text-[var(--acento-texto)]' : 'opacity-75'
               }`}
               aria-hidden="true"
             />
-            <span className="truncate">{etiqueta}</span>
+            <span className="sm:truncate">{etiqueta}</span>
             {insignia !== undefined && insignia !== null && insignia !== '' && (
               <span
                 aria-hidden="true"
-                className="dato-tabular shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold leading-none bg-[var(--acento-suave)] text-[var(--acento-texto)]"
+                className={`dato-tabular shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-semibold leading-none border ${
+                  seleccionado
+                    ? 'border-[var(--borde-activo)] bg-[var(--superficie-panel)]/70 text-[var(--acento-texto)]'
+                    : 'border-[var(--borde-sutil)] bg-[var(--acento-suave)] text-[var(--acento-texto)]'
+                }`}
               >
                 {insignia}
               </span>
+            )}
+            {seleccionado && (
+              <span
+                aria-hidden="true"
+                className="indicador-hud inset-x-3 bottom-0.5"
+              />
             )}
           </button>
         );
