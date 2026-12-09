@@ -39,8 +39,12 @@ describe('CelestialPreview — visor de enfoque, respaldo offline y Filtro Rojo'
     expect(imagen.getAttribute('src')).toBe(VISUAL_SATURNO.imageUrl);
     expect(imagen.getAttribute('crossorigin')).toBeNull();
     expect(imagen.className).toContain('opacity-0');
+    // Mientras la foto local carga, no debe renderizarse el dibujo SVG (cero flash SVG)
+    expect(container.querySelector('clipPath[id^="planet-clip-"]')).toBeNull();
+    expect(container.querySelector('svg[role="img"]')).toBeNull();
     fireEvent.load(imagen);
     expect(imagen.className).toContain('opacity-100');
+    expect(container.querySelector('clipPath[id^="planet-clip-"]')).toBeNull();
     expect(screen.getByText('NASA / JPL / Space Science Institute')).toBeTruthy();
 
     const boton1x = screen.getByRole('button', { name: 'Aumento 1×' });

@@ -23,6 +23,7 @@ const DIAMETRO_MESSIER_FALLBACK_ARCMIN = 5;
 export const RADIO_MINIMO_OBJETO_SVG_PX = 2.5;
 
 const NOMBRES_CUERPOS_ES: Readonly<Record<string, string>> = {
+  Sun: 'Sol',
   Moon: 'Luna',
   Mercury: 'Mercurio',
   Venus: 'Venus',
@@ -306,17 +307,20 @@ function construirObjetivoCuerpo(
     DIAMETROS_SISTEMA_SOLAR_ARCMIN[claveCanon] ?? DIAMETROS_SISTEMA_SOLAR_ARCMIN.Moon;
   const nombre =
     cuerpoEncontrado?.nombre ?? NOMBRES_CUERPOS_ES[claveCanon] ?? nombreAlternativo ?? 'Luna';
+  const esSol = claveCanon === 'Sun';
   const esLuna = claveCanon === 'Moon';
-  const subtitulo = esLuna
-    ? `Satélite natural · ${diametroArcmin.toFixed(1)}'`
-    : `Sistema Solar · ${diametroArcmin < 1 ? `${(diametroArcmin * 60).toFixed(0)}"` : `${diametroArcmin.toFixed(1)}'`}`;
+  const subtitulo = esSol
+    ? `Estrella · ${diametroArcmin.toFixed(1)}' · Requiere filtro solar homologado`
+    : esLuna
+      ? `Satélite natural · ${diametroArcmin.toFixed(1)}'`
+      : `Sistema Solar · ${diametroArcmin < 1 ? `${(diametroArcmin * 60).toFixed(0)}"` : `${diametroArcmin.toFixed(1)}'`}`;
 
   return {
     id: claveCanon,
     nombre,
     subtitulo,
     diametroArcmin,
-    magnitud: cuerpoEncontrado ? cuerpoEncontrado.magnitud : null,
+    magnitud: cuerpoEncontrado ? cuerpoEncontrado.magnitud : esSol ? -26.7 : null,
     forma: mapearFormaCuerpo(claveCanon),
   };
 }

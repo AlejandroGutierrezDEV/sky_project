@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bookmark, BookmarkCheck, Compass } from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
 import { obtenerUrlFotografiaAstro } from '../data/celestialDetails';
@@ -85,26 +85,46 @@ interface MiniaturaPlanetaProps {
 
 function MiniaturaPlaneta({ id, nombre, color, tema }: Readonly<MiniaturaPlanetaProps>) {
   const urlFoto = obtenerUrlFotografiaAstro(id);
+  const [urlCargada, setUrlCargada] = useState<string | null>(null);
   const [urlConError, setUrlConError] = useState<string | null>(null);
+  const imagenRef = useRef<HTMLImageElement | null>(null);
+
+  const imagenCargada = Boolean(urlFoto) && urlCargada === urlFoto;
   const mostrarFoto = Boolean(urlFoto) && urlConError !== urlFoto;
+
+  useEffect(() => {
+    if (!urlFoto || imagenCargada || !mostrarFoto) return;
+    const img = imagenRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      const frameId = window.requestAnimationFrame(() => {
+        setUrlCargada(urlFoto);
+      });
+      return () => {
+        window.cancelAnimationFrame(frameId);
+      };
+    }
+    return undefined;
+  }, [urlFoto, imagenCargada, mostrarFoto]);
 
   return (
     <div className="w-14 h-14 rounded-full overflow-hidden bg-black border border-[var(--borde-sutil)] shrink-0 flex items-center justify-center">
       {mostrarFoto && urlFoto ? (
         <img
+          ref={imagenRef}
           src={urlFoto}
           alt={`Fotografía real de ${nombre}`}
           draggable={false}
           decoding="async"
+          onLoad={() => setUrlCargada(urlFoto)}
           onError={() => setUrlConError(urlFoto)}
           style={
             tema === 'rojo'
               ? { filter: `url(#${ID_FILTRO_ROJO_ASTRONOMICO})` }
               : undefined
           }
-          className={`w-full h-full object-contain bg-black select-none ${
-            id === 'Saturn' ? 'p-0.5' : ''
-          }`}
+          className={`w-full h-full object-contain bg-black select-none transition-opacity duration-150 motion-reduce:transition-none ${
+            imagenCargada ? 'opacity-100' : 'opacity-0'
+          } ${id === 'Saturn' ? 'p-0.5' : ''}`}
         />
       ) : (
         <span

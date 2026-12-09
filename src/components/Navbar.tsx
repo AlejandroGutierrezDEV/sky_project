@@ -45,18 +45,39 @@ const ICONOS_SECCION: Readonly<Record<SeccionActiva, LucideIcon>> = {
 const OPCIONES_TEMA: readonly {
   tema: TemaVisual;
   etiqueta: string;
+  etiquetaCorta: string;
   Icono: LucideIcon;
   descripcion: string;
 }[] = [
-  { tema: 'oscuro', etiqueta: 'Oscuro', Icono: Moon, descripcion: 'Tema oscuro' },
-  { tema: 'claro', etiqueta: 'Claro', Icono: Sun, descripcion: 'Tema claro' },
+  {
+    tema: 'oscuro',
+    etiqueta: 'Oscuro',
+    etiquetaCorta: 'Oscuro',
+    Icono: Moon,
+    descripcion: 'tema oscuro',
+  },
+  {
+    tema: 'claro',
+    etiqueta: 'Claro',
+    etiquetaCorta: 'Claro',
+    Icono: Sun,
+    descripcion: 'tema claro',
+  },
   {
     tema: 'rojo',
     etiqueta: 'Filtro Rojo',
+    etiquetaCorta: 'Rojo',
     Icono: Eye,
-    descripcion: 'Filtro rojo de visión nocturna',
+    descripcion: 'filtro rojo de visión nocturna',
   },
 ];
+
+const ORDEN_CICLO_TEMA: readonly TemaVisual[] = ['oscuro', 'claro', 'rojo'];
+
+function obtenerSiguienteTema(temaActual: TemaVisual): TemaVisual {
+  const indice = ORDEN_CICLO_TEMA.indexOf(temaActual);
+  return ORDEN_CICLO_TEMA[(indice + 1) % ORDEN_CICLO_TEMA.length];
+}
 
 /** Clases compartidas de botón de utilidad HUD (acabado definido en `.boton-hud` de `src/index.css`, solo tokens del tema). */
 const CLASE_BOTON_UTILIDAD =
@@ -66,12 +87,6 @@ const CLASE_SEGMENTO_ACTIVO = 'segmento-hud-activo';
 
 const CLASE_SEGMENTO_INACTIVO =
   'segmento-hud-inactivo text-[var(--texto-secundario)] hover:text-[var(--texto-principal)]';
-
-/** Formatea una coordenada con hemisferio (p. ej. `40.42°N`) para la cápsula de telemetría. */
-function formatearCoordenadaHud(valor: number, positivo: string, negativo: string): string {
-  if (!Number.isFinite(valor)) return '—';
-  return `${Math.abs(valor).toFixed(2)}°${valor >= 0 ? positivo : negativo}`;
-}
 
 function Insignia({ valor }: { valor: number }) {
   return (
@@ -148,6 +163,31 @@ export function Navbar({
   const irASeccion = (seccion: SeccionActiva) => {
     setMenuAbierto(false);
     if (seccion !== seccionActiva) setSeccionActiva(seccion);
+  };
+
+  const manejarClickMarca = () => {
+    setMenuAbierto(false);
+    if (seccionActiva !== 'cielo') {
+      setSeccionActiva('cielo');
+      return;
+    }
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      const reducido =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reducido ? 'auto' : 'smooth' });
+    }
+  };
+
+  const siguienteTema = obtenerSiguienteTema(tema);
+  const infoTemaActual =
+    OPCIONES_TEMA.find((opcion) => opcion.tema === tema) ?? OPCIONES_TEMA[0];
+  const infoTemaSiguiente =
+    OPCIONES_TEMA.find((opcion) => opcion.tema === siguienteTema) ?? OPCIONES_TEMA[1];
+  const IconoTemaActual = infoTemaActual.Icono;
+
+  const alternarCicloTema = () => {
+    cambiarTema(siguienteTema);
   };
 
   const manejarTeclaPestanas = (
@@ -304,14 +344,18 @@ export function Navbar({
         aria-label="Navegación principal"
         className="barra-mando sticky top-0 z-30 pt-[env(safe-area-inset-top)] border-b border-[var(--borde-sutil)] bg-[var(--superficie-lienzo)]/85 backdrop-blur-2xl text-[var(--texto-principal)] shadow-[0_6px_28px_-14px_var(--brillo-hud)] transition-colors duration-300 motion-reduce:transition-none"
       >
-        <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 h-14 flex items-center gap-2 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4">
-          {/* Bloque izquierdo: emblema orbital luminoso + telemetría de estación */}
-          <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3 lg:gap-3.5">
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 h-14 flex items-center justify-between gap-2 lg:gap-4">
+          {/* Elemento 1: Emblema y marca SkyProject */}
+          <div className="flex min-w-0 items-center gap-2 lg:gap-0">
             <button
               type="button"
-              onClick={() => irASeccion('cielo')}
-              className="group flex shrink-0 items-center justify-center sm:justify-start gap-2.5 sm:gap-3 min-w-11 lg:min-w-0 min-h-11 lg:min-h-8 cursor-pointer rounded-md"
-              aria-label="SkyProject, ir a Cielo en Vivo"
+              onClick={manejarClickMarca}
+              className="group flex shrink-0 items-center justify-center sm:justify-start gap-2.5 min-w-11 lg:min-w-0 min-h-11 lg:min-h-8 cursor-pointer rounded-md"
+              aria-label={
+                seccionActiva === 'cielo'
+                  ? 'SkyProject, volver al inicio de Cielo en Vivo'
+                  : 'SkyProject, ir a Cielo en Vivo'
+              }
             >
               {/* Emblema orbital con núcleo luminoso y pulso de estado en vivo */}
               <span
@@ -341,28 +385,23 @@ export function Navbar({
                 </svg>
                 <span className="hud-pulso-vivo absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[var(--superficie-lienzo)] bg-[var(--acento-principal)]" />
               </span>
-              <span className="hidden sm:inline-flex items-center gap-3 leading-none">
-                <span className="font-display text-[15px] font-semibold tracking-tight whitespace-nowrap">
-                  SkyProject
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="hidden xl:block h-5 w-px bg-[var(--borde-sutil)] shrink-0"
-                />
-                <span
-                  aria-hidden="true"
-                  className="hidden xl:inline font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--acento-texto)] opacity-80 whitespace-nowrap"
-                >
-                  Consola Orbital
-                </span>
+              <span className="hidden sm:inline font-display text-[15px] font-semibold tracking-tight leading-none whitespace-nowrap">
+                SkyProject
               </span>
             </button>
+          </div>
 
-            <span
-              aria-hidden="true"
-              className="hidden sm:block h-5 w-px bg-[var(--borde-sutil)] shrink-0"
-            />
+          {/* Elemento 2: Selector segmentado de las 4 secciones (escritorio) */}
+          <div
+            role="tablist"
+            aria-label="Secciones de SkyProject"
+            className="control-segmentado-hud hidden lg:flex items-center gap-0.5 p-0.5 rounded-lg shrink-0"
+          >
+            {renderizarPestanas('escritorio')}
+          </div>
 
+          {/* Elementos 3 y 4: Píldora compacta de estación + utilidades compactas */}
+          <div className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => {
@@ -373,36 +412,20 @@ export function Navbar({
               aria-controls="panel-ubicacion"
               aria-label={`Punto de observación: ${ubicacion.nombre}, Bortle ${bortleActual}. Editar ubicación y favoritos`}
               title="Configurar punto de observación, GPS y favoritos"
-              className="capsula-telemetria inline-flex min-w-0 max-w-[205px] 2xl:max-w-[350px] items-center gap-1.5 min-h-11 lg:min-h-8 lg:h-8 px-2.5 rounded-full border-[var(--borde-activo)] text-[11px] cursor-pointer motion-reduce:transition-none"
+              className="capsula-telemetria inline-flex min-w-0 max-w-[175px] sm:max-w-[220px] xl:max-w-[250px] items-center gap-1.5 min-h-11 lg:min-h-8 lg:h-8 px-2.5 rounded-full border-[var(--borde-activo)] text-[11px] cursor-pointer motion-reduce:transition-none"
             >
               <MapPin className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
               <span className="truncate font-medium text-[var(--texto-principal)]">
                 {ubicacion.nombre}
               </span>
-              <span
-                aria-hidden="true"
-                className="hidden 2xl:inline shrink-0 whitespace-nowrap text-[var(--texto-secundario)] dato-tabular"
-              >
-                {formatearCoordenadaHud(ubicacion.latitud, 'N', 'S')}{' '}
-                {formatearCoordenadaHud(ubicacion.longitud, 'E', 'O')}
+              <span aria-hidden="true" className="text-[var(--texto-secundario)] shrink-0">
+                ·
               </span>
-              <span className="shrink-0 whitespace-nowrap rounded-full border border-[var(--borde-luminoso)] px-1.5 py-0.5 text-[10px] font-semibold leading-none bg-[var(--acento-suave)] text-[var(--acento-texto)] dato-tabular">
+              <span className="shrink-0 whitespace-nowrap font-semibold text-[var(--acento-texto)] dato-tabular">
                 Bortle {bortleActual}
               </span>
             </button>
-          </div>
 
-          {/* Bloque central: control segmentado (escritorio) */}
-          <div
-            role="tablist"
-            aria-label="Secciones de SkyProject"
-            className="control-segmentado-hud hidden lg:flex items-center gap-0.5 p-0.5 rounded-lg"
-          >
-            {renderizarPestanas('escritorio')}
-          </div>
-
-          {/* Bloque derecho: utilidades globales */}
-          <div className="flex shrink-0 items-center justify-end gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -418,7 +441,19 @@ export function Navbar({
               <span className="hidden xl:inline">Brújula 3D</span>
             </button>
 
-            <div className="hidden lg:block">{selectorTema(false)}</div>
+            <button
+              type="button"
+              onClick={alternarCicloTema}
+              aria-label={`Tema visual: ${infoTemaActual.etiqueta}. Cambiar a ${infoTemaSiguiente.descripcion}`}
+              title={`Tema ${infoTemaActual.etiqueta} · Pulsar para cambiar a ${infoTemaSiguiente.etiqueta}`}
+              className={`${CLASE_BOTON_UTILIDAD} hidden lg:inline-flex min-h-8 h-8 px-2.5 text-[12px] font-medium`}
+            >
+              <IconoTemaActual
+                className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]"
+                aria-hidden="true"
+              />
+              <span>{infoTemaActual.etiquetaCorta}</span>
+            </button>
 
             <button
               type="button"

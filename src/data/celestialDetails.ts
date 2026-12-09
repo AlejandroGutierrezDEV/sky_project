@@ -1314,6 +1314,28 @@ export function obtenerUrlFotografiaAstro(id: string): string | undefined {
   return INDICE_FOTOGRAFIAS_LOCALES.get(sinPrefijo.toUpperCase());
 }
 
+let fotografiasPrecargadas = false;
+const cacheImagenesPrecargadas: HTMLImageElement[] = [];
+
+/**
+ * Precarga en memoria en segundo plano todas las fotografías astronómicas locales
+ * (`/astros/*.jpg`) del Sistema Solar y objetos destacados para mostrarlas en 0 ms.
+ * Idempotente y segura en entornos sin DOM (SSR / Node).
+ */
+export function precargarFotografiasPlanetarias(): void {
+  if (fotografiasPrecargadas) return;
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return;
+
+  fotografiasPrecargadas = true;
+  const rutasUnicas = new Set<string>(INDICE_FOTOGRAFIAS_LOCALES.values());
+  for (const ruta of rutasUnicas) {
+    const imagen = new Image();
+    imagen.decoding = 'async';
+    imagen.src = ruta;
+    cacheImagenesPrecargadas.push(imagen);
+  }
+}
+
 /* ── Caché perezosa bajo demanda e índices diferidos ──────────────── */
 
 const cacheFichasTecnicas = new Map<string, CelestialTechnicalSheet>();

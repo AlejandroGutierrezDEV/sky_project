@@ -1,17 +1,18 @@
 import { memo, useEffect, useId, useMemo, useState } from 'react';
-import { AlertTriangle, Eye, RotateCcw, Telescope } from 'lucide-react';
+import { AlertTriangle, Eye, RotateCcw, Search, Telescope, X } from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
 import { obtenerUrlFotografiaAstro } from '../data/celestialDetails';
 import {
   CONFIGURACION_TELESCOPIO_POR_DEFECTO,
   MULTIPLICADORES_BARLOW,
-  OBJETIVOS_REFERENCIA_RAPIDA,
   OCULARES_COMUNES,
   PRESETS_TELESCOPIOS,
   RANGOS_TELESCOPIO,
+  obtenerCatalogoObjetivosTelescopio,
 } from '../data/presetsTelescopio';
 import type {
   AstroSeleccionado,
+  CategoriaObjetivoTelescopio,
   ConfiguracionTelescopio,
   CuerpoCeleste,
   FormaAstroVisor,
@@ -250,6 +251,25 @@ function formatearCampoAngular(campoGrados: number, campoArcmin: number): string
   }
   return `${campoArcmin.toFixed(1)}' (${campoGrados.toFixed(2)}°)`;
 }
+
+function normalizarTextoBusqueda(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+const CATEGORIAS_OBJETIVOS_UI: readonly {
+  id: CategoriaObjetivoTelescopio;
+  etiqueta: string;
+}[] = [
+  { id: 'todos', etiqueta: 'Todos' },
+  { id: 'sistema_solar', etiqueta: 'Sistema Solar' },
+  { id: 'galaxias', etiqueta: 'Galaxias' },
+  { id: 'nebulosas', etiqueta: 'Nebulosas' },
+  { id: 'cumulos', etiqueta: 'Cúmulos' },
+];
 
 function formatearDiametroAngular(diametroArcmin: number): string {
   if (diametroArcmin < 1) {
@@ -553,6 +573,7 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
   const magnitudLimiteCielo =
     magnitudProp ?? obs.calidadCielo.magnitudLimiteVisible;
   const tituloId = useId();
+  const buscadorObjetivoId = useId();
   const presetSelectId = useId();
   const aperturaId = useId();
   const focalTuboId = useId();
@@ -570,7 +591,26 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
     configACamposTexto(config)
   );
   const [objetivoManualId, setObjetivoManualId] = useState<string>('Moon');
+  const [categoriaObjetivo, setCategoriaObjetivo] =
+    useState<CategoriaObjetivoTelescopio>('todos');
+  const [consultaObjetivo, setConsultaObjetivo] = useState<string>('');
   const [urlFotoConError, setUrlFotoConError] = useState<string | null>(null);
+
+  const catalogoObjetivos = useMemo(() => obtenerCatalogoObjetivosTelescopio(), []);
+
+  const objetivosFiltrados = useMemo(() => {
+    const consultaNorm = normalizarTextoBusqueda(consultaObjetivo);
+    return catalogoObjetivos.filter((item) => {
+      if (categoriaObjetivo !== 'todos' && item.categoria !== categoriaObjetivo) {
+        return false;
+      }
+      if (!consultaNorm) return true;
+      const textoIndexado = normalizarTextoBusqueda(
+        `${item.id} ${item.nombre} ${item.subtitulo}`
+      );
+      return textoIndexado.includes(consultaNorm);
+    });
+  }, [catalogoObjetivos, categoriaObjetivo, consultaObjetivo]);
 
   useEffect(() => {
     guardarConfiguracionTelescopio(config);
@@ -898,31 +938,126 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
 
         {/* Columna Controles y Parámetros Ópticos */}
         <div className="md:col-span-7 space-y-3.5">
-          {/* Selector rápido de objetivo cuando no hay astro compatible seleccionado */}
+          {/* Selector completo de objetivos SSOT (Sistema Solar + 110 Messier) cuando no hay astro sincronizado */}
           {!sincronizadoConMapa && (
-            <div className="space-y-1.5">
-              <span className="block text-[11px] font-medium uppercase tracking-wider opacity-70">
-                Objetivo de referencia rápida
-              </span>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Objetivos de referencia rápida">
-                {OBJETIVOS_REFERENCIA_RAPIDA.map((item) => {
-                  const activo = objetivo.id.toUpperCase() === item.id.toUpperCase();
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <label
+                  htmlFor={buscadorObjetivoId}
+                  className="block text-[11px] font-medium uppercase tracking-wider opacity-70"
+                >
+                  Catálogo de objetivos ({catalogoObjetivos.length})
+                </label>
+                <span className="font-mono text-[10px] opacity-70">
+                  {objetivosFiltrados.length} visibles
+                </span>
+              </div>
+
+              {/* Píldoras de filtro rápido por categoría */}
+              <div
+                className="flex flex-wrap gap-1.5"
+                role="group"
+                aria-label="Filtrar objetivos por categoría"
+              >
+                {CATEGORIAS_OBJETIVOS_UI.map((cat) => {
+                  const activa = categoriaObjetivo === cat.id;
+                  const etiqueta =
+                    cat.id === 'todos'
+                      ? `${cat.etiqueta} (${catalogoObjetivos.length})`
+                      : cat.etiqueta;
                   return (
                     <button
-                      key={item.id}
+                      key={cat.id}
                       type="button"
-                      aria-pressed={activo}
-                      onClick={() => setObjetivoManualId(item.id)}
+                      aria-pressed={activa}
+                      onClick={() => setCategoriaObjetivo(cat.id)}
                       className={`min-h-11 sm:min-h-8 px-2.5 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
                         tema,
-                        activo
+                        activa
                       )}`}
                     >
-                      {item.etiqueta}
+                      {etiqueta}
                     </button>
                   );
                 })}
               </div>
+
+              {/* Buscador rápido por código o nombre */}
+              <div className="relative">
+                <Search
+                  className="w-3.5 h-3.5 opacity-60 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  id={buscadorObjetivoId}
+                  type="search"
+                  value={consultaObjetivo}
+                  onChange={(e) => setConsultaObjetivo(e.target.value)}
+                  placeholder="Buscar objetivo (M31, Andrómeda, Saturno, Orión…)"
+                  aria-label="Buscar objetivo en el simulador de telescopio"
+                  className={`w-full min-h-11 sm:min-h-9 pl-8 pr-8 py-1 rounded-lg border border-current/25 bg-transparent text-xs ${claseEsquemaInput}`}
+                />
+                {consultaObjetivo.trim().length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setConsultaObjetivo('')}
+                    aria-label="Limpiar búsqueda de objetivo"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded opacity-70 hover:opacity-100 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              {/* Lista filtrada de objetivos */}
+              <div
+                className="max-h-44 overflow-y-auto rounded-xl border border-current/15 p-1.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5"
+                role="group"
+                aria-label="Objetivos de referencia del simulador"
+              >
+                {objetivosFiltrados.length === 0 ? (
+                  <p className="col-span-full text-xs opacity-70 text-center py-3">
+                    Sin resultados para «{consultaObjetivo.trim()}».
+                  </p>
+                ) : (
+                  objetivosFiltrados.map((item) => {
+                    const activo = objetivo.id.toUpperCase() === item.id.toUpperCase();
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={activo}
+                        onClick={() => setObjetivoManualId(item.id)}
+                        className={`min-h-11 sm:min-h-9 px-2.5 py-1.5 rounded-lg border text-left text-xs cursor-pointer transition-colors motion-reduce:transition-none flex items-center justify-between gap-2 ${obtenerClasePildora(
+                          tema,
+                          activo
+                        )}`}
+                      >
+                        <span className="truncate font-medium">{item.nombre}</span>{' '}
+                        <span className="font-mono text-[10px] opacity-75 shrink-0">
+                          {formatearDiametroAngular(item.diametroArcmin)}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+
+          {objetivo.id === 'Sun' && (
+            <div
+              role="alert"
+              className={`flex items-start gap-2 px-3 py-2 rounded-xl border text-xs ${obtenerClaseAlertaLimite(
+                tema
+              )}`}
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                <strong>Advertencia de seguridad solar:</strong> nunca apuntes un telescopio ni
+                prismáticos al Sol sin un filtro solar homologado ISO 12312-2 fijado en la
+                apertura frontal.
+              </span>
             </div>
           )}
 

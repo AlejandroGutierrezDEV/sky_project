@@ -92,7 +92,7 @@ interface ImagenConFallbackProps {
   imageUrl: string;
   altText: string;
   tema: TemaVisual;
-  fallback: ReactNode;
+  renderFallback: () => ReactNode;
   onCambioEstado?: (estado: 'loading' | 'loaded' | 'error') => void;
 }
 
@@ -100,7 +100,7 @@ function ImagenConFallback({
   imageUrl,
   altText,
   tema,
-  fallback,
+  renderFallback,
   onCambioEstado,
 }: Readonly<ImagenConFallbackProps>) {
   const [estado, setEstado] = useState<'loading' | 'loaded' | 'error'>('loading');
@@ -127,7 +127,7 @@ function ImagenConFallback({
   }, [estado, imageUrl, onCambioEstado]);
 
   if (estado === 'error') {
-    return <>{fallback}</>;
+    return <>{renderFallback()}</>;
   }
 
   const estiloFiltroRojo =
@@ -139,14 +139,6 @@ function ImagenConFallback({
       style={estiloFiltroRojo}
       className="relative w-full h-full flex items-center justify-center overflow-hidden bg-black"
     >
-      {estado === 'loading' && (
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 opacity-75 animate-pulse motion-reduce:animate-none"
-        >
-          {fallback}
-        </div>
-      )}
       <img
         ref={imagenRef}
         src={imageUrl}
@@ -156,7 +148,7 @@ function ImagenConFallback({
         onLoad={() => actualizarEstado('loaded')}
         onError={() => actualizarEstado('error')}
         style={estiloFiltroRojo}
-        className={`relative w-full h-full object-contain bg-black select-none transition-opacity duration-300 motion-reduce:transition-none ${
+        className={`relative w-full h-full object-contain bg-black select-none transition-opacity duration-150 motion-reduce:transition-none ${
           estado === 'loaded' ? 'opacity-100' : 'opacity-0'
         }`}
       />
@@ -758,7 +750,7 @@ function CelestialPreviewInterno({
         imageUrl={visual.imageUrl}
         altText={visual.altText}
         tema={tema}
-        fallback={renderFallbackVectorial()}
+        renderFallback={renderFallbackVectorial}
         onCambioEstado={(nuevoEstado) => setImagenConError(nuevoEstado === 'error')}
       />
     ) : (
