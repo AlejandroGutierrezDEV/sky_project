@@ -38,6 +38,9 @@ describe('CelestialPreview — visor de enfoque, respaldo offline y Filtro Rojo'
     expect(imagen.tagName).toBe('IMG');
     expect(imagen.getAttribute('src')).toBe(VISUAL_SATURNO.imageUrl);
     expect(imagen.getAttribute('crossorigin')).toBeNull();
+    expect(imagen.className).toContain('opacity-0');
+    fireEvent.load(imagen);
+    expect(imagen.className).toContain('opacity-100');
     expect(screen.getByText('NASA / JPL / Space Science Institute')).toBeTruthy();
 
     const boton1x = screen.getByRole('button', { name: 'Aumento 1×' });

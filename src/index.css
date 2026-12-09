@@ -499,8 +499,7 @@
   }
 
   /* Medidores y barras de progreso de telemetría segmentadas/luminosas */
-  .barra-telemetria[role='progressbar'],
-  .barra-telemetria-pista {
+  .barra-telemetria[role='progressbar'] {
     position: relative;
     overflow: hidden;
     border-radius: 9999px;
