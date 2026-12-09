@@ -415,13 +415,17 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
         </h1>
         <p className="mt-3 max-w-3xl text-sm md:text-base opacity-80 leading-relaxed">
           Manual práctico para exprimir todas las herramientas de SkyProject sin conexión:
-          navegación panorámica por secciones, <strong>Bóveda Inmersiva directa</strong> con{' '}
-          <strong>zoom focal</strong> <span className="font-mono">1.0×–5.0×</span> y telemetría
-          horaria IANA, <strong>fotografías astronómicas reales</strong> con visor de enfoque,
-          lectura de coordenadas horizontales, escala Bortle e impacto lunar, catálogos por
-          instrumento, Brújula 3D con modelo magnético WMM2025, planificador exportable, cuaderno
-          de campo, lluvias con interferencia lunar, contador de meteoros en vivo, copia de
-          seguridad <span className="font-mono">.json</span> y avisos meteorológicos a 48 h.
+          navegación panorámica con cabecera simplificada y resumen nocturno accionable,{' '}
+          <strong>Bóveda Inmersiva estilo Stellarium</strong> (
+          <span className="font-mono">100vw × 100dvh</span>) con puntos cardinales{' '}
+          <span className="font-mono">N / E / S / O</span>, rotación libre en planisferio{' '}
+          <span className="font-mono">2D</span>, <strong>zoom focal</strong>{' '}
+          <span className="font-mono">1.0×–5.0×</span> y tarjeta rápida de astro,{' '}
+          <strong>fotografías astronómicas reales</strong> precargadas al instante, simulador de
+          telescopio con catálogo completo (~119 objetivos), escala Bortle e impacto lunar, Brújula
+          3D (WMM2025), planificador exportable, cuaderno de campo, lluvias con interferencia lunar,
+          contador de meteoros en vivo, copia de seguridad <span className="font-mono">.json</span>{' '}
+          y avisos meteorológicos a 48 h.
         </p>
         <nav aria-label="Índice de la guía" className="mt-5 flex flex-wrap gap-2 text-xs">
           {[
@@ -474,14 +478,17 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-2.5">
               <Maximize2 className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Bóveda Inmersiva directa (~95vw × 94dvh, HiDPI hasta 3×):</strong> desde{' '}
-                <em>Cielo en Vivo</em>, pulsa con un <strong>clic o toque limpio sin arrastre</strong>{' '}
-                directamente sobre el lienzo compacto (o presiona{' '}
-                <span className="font-mono">Enter</span> / <span className="font-mono">Espacio</span>{' '}
-                con foco en el mapa) para abrir la bóveda expandida con barra rápida de tiempo,
-                capas, buscador y acceso directo a la Brújula 3D. Pulsa <strong>«Cerrar»</strong> o{' '}
-                <span className="font-mono">Esc</span> para volver (si tienes un modal abierto encima,{' '}
-                <span className="font-mono">Esc</span> cierra primero ese modal).
+                <strong>Bóveda Inmersiva estilo Stellarium (100vw × 100dvh, HiDPI hasta 3×):</strong>{' '}
+                desde <em>Cielo en Vivo</em>, pulsa sobre el cielo vacío del lienzo compacto sin
+                arrastre (o pulsa <em>«Vista inmersiva»</em> /{' '}
+                <span className="font-mono">Enter</span> / <span className="font-mono">Espacio</span>)
+                para expandir la bóveda a pantalla completa sin marcos. Sus controles flotantes se
+                auto-ocultan tras <span className="font-mono">3,5 s</span> de inactividad (salvo
+                con foco, <em>Time-Lapse</em> o astro seleccionado) e incluyen accesos rápidos
+                cardinales <span className="font-mono">N / E / S / O</span>, capas, buscador y
+                Brújula 3D. Pulsa <strong>«Salir»</strong> o <span className="font-mono">Esc</span>{' '}
+                para volver (si tienes un modal abierto encima, <span className="font-mono">Esc</span>{' '}
+                cierra primero ese modal).
               </span>
             </li>
             <li className="flex gap-2.5">
@@ -501,23 +508,26 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-2.5">
               <Crosshair className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Retícula cenital 90° (2D) y observador centrado (3D):</strong> en el{' '}
-                <em>Planisferio 2D</em> una retícula cenital minimalista (<span className="font-mono">+ 90°</span>)
-                marca el punto justo sobre tu cabeza sin tapar astros cercanos al cenit, mientras que
-                en la <em>Bóveda 3D</em> la silueta del observador queda centrada sobre el plano del
-                horizonte junto al anillo azimutal graduado cada <span className="font-mono">15°/45°</span>{' '}
-                (en <em>Filtro Rojo</em>, exclusivamente rojo sobre negro puro).
+                <strong>Tarjeta rápida de astro, retícula 90° (2D) y observador (3D):</strong> al
+                pulsar cualquier estrella, planeta, Luna, constelación u objeto Messier en el mapa
+                aparece una <strong>tarjeta flotante compacta</strong> con magnitud, altitud, acimut
+                y accesos a <em>Brújula 3D</em>, <em>Objetivo</em> y <em>«Ver ficha técnica»</em>{' '}
+                (sin interrumpir tu encuadre hasta que decidas abrirla). En el{' '}
+                <em>Planisferio 2D</em> la retícula <span className="font-mono">+ 90°</span> marca
+                el cenit, y en <em>3D</em> la silueta del observador queda centrada sobre el plano
+                del horizonte junto al anillo azimutal de <span className="font-mono">15°/45°</span>.
               </span>
             </li>
             <li className="flex gap-2.5">
               <Clock className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Reloj simulado IANA y velocidad de Time-Lapse:</strong> en la franja
-                inferior de la bóveda inmersiva puedes consultar en directo la{' '}
-                <strong>hora local simulada</strong> en la zona horaria IANA del observatorio, la
-                fase del crepúsculo y la altura del Sol, además de alternar la velocidad entre{' '}
-                <span className="font-mono">+15 min/s</span> y{' '}
-                <span className="font-mono">+1 h/s</span> sin salir de la vista ampliada.
+                <strong>Resumen nocturno accionable y reloj simulado IANA:</strong> bajo la bóveda
+                compacta verás en un vistazo la <strong>calidad de cielo (Bortle/NELM)</strong>,{' '}
+                <strong>nubosidad</strong>, <strong>iluminación lunar</strong> y tu{' '}
+                <strong>mejor ventana de noche astronómica</strong> en zona horaria IANA. En la
+                bóveda inmersiva dispones además del reloj local simulado, altura solar y velocidad
+                de <em>Time-Lapse</em> (<span className="font-mono">+15 min/s</span> y{' '}
+                <span className="font-mono">+1 h/s</span>).
               </span>
             </li>
           </ul>
@@ -560,11 +570,15 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           <ul className="list-disc pl-5 space-y-1.5 marker:opacity-50">
             <li>
               En el <strong>Planisferio 2D</strong>, el centro es el cenit y el borde marca el
-              horizonte; los puntos cardinales están dispuestos como al mirar el cielo boca arriba.
+              horizonte; ahora puedes <strong>arrastrar en círculo</strong> (o pulsar{' '}
+              <span className="font-mono">N / E / S / O</span> y las flechas izquierda/derecha) para
+              rotar el cielo y alinear abajo la dirección exacta hacia la que miras.
             </li>
             <li>
               En la <strong>Bóveda 3D</strong>, arrastra con el dedo o el ratón (o usa las flechas
-              del teclado) para girar la cúpula. Pulsa cualquier astro para aislarlo en <strong>Modo Foco</strong> y abrir su ficha técnica.
+              del teclado) para girar e inclinar la cúpula. Al pasar el cursor, un anillo estable en
+              el lienzo evita saltos nerviosos; pulsa cualquier astro para fijar su{' '}
+              <strong>tarjeta rápida</strong> y abrir después su ficha técnica completa.
             </li>
             <li>
               Por debajo de <span className="font-mono">Alt 10°</span> la luz atraviesa mucha masa
@@ -762,15 +776,26 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-2.5">
               <Sparkles className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Ficha técnica, fotografías reales offline y visor de enfoque:</strong> al
-                tocar cualquier planeta, la Luna, constelación, objeto Messier o estrella se activa
-                el <em>Modo Foco</em> con efemérides en vivo, consejos y color espectral{' '}
+                <strong>Ficha técnica, fotografías reales precargadas y visor de enfoque:</strong> al
+                abrir la ficha de cualquier planeta, la Luna, constelación, objeto Messier o estrella
+                dispones de efemérides en vivo, consejos y color espectral{' '}
                 <span className="font-mono">B−V</span>. Los planetas, la Luna y los Messier
-                destacados muestran <strong>fotografías astronómicas reales precacheadas sin conexión</strong>{' '}
-                en un visor con auto-enfoque óptico, aumento <span className="font-mono">1×–3×</span>,
-                doble clic rápido y arrastre acotado (con respaldo vectorial automático y sellado
-                monocromático estricto en <em>Filtro Rojo</em>), sincronizadas también con las
-                tarjetas planetarias y el simulador de telescopio.
+                destacados se precargan en memoria sin conexión para mostrarse al instante (sin
+                parpadeo previo) en un visor con auto-enfoque óptico, aumento{' '}
+                <span className="font-mono">1×–3×</span>, doble clic rápido y arrastre acotado (con
+                respaldo vectorial automático y sellado monocromático estricto en{' '}
+                <em>Filtro Rojo</em>).
+              </span>
+            </li>
+            <li className="flex gap-2.5">
+              <Telescope className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Simulador de Telescopio con catálogo completo (~119 objetivos):</strong> en{' '}
+                <strong>Herramientas → Telescopio</strong> puedes comparar el campo real (
+                <span className="font-mono">FOV</span>) de tu tubo, ocular y Barlow sobre el Sol (con
+                aviso de filtro solar homologado), la Luna, los 7 planetas y los{' '}
+                <span className="font-mono">110</span> objetos Messier usando filtros rápidos por
+                categoría y buscador por código o nombre.
               </span>
             </li>
           </ul>

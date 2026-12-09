@@ -63,6 +63,7 @@ import {
   dibujarMessier,
   dibujarReticulaSeleccion,
   dibujarTrayectoria,
+  distanciaPuntoASegmento,
   resolverAstroHoverConHisteresis,
   type CajaEtiqueta,
   type ConstelacionInteractiva,
@@ -75,6 +76,7 @@ import {
   ZOOM_MINIMO_BOVEDA,
   calcularZoomFocalBoveda,
   convertirPunteroACoordenadasLogicas,
+  normalizeDegrees,
   proyectarCoordenadasHorizontalesBase,
   type EstadoZoomBoveda,
 } from '../utils/skyProjection';
@@ -114,22 +116,6 @@ interface SkyMapProps extends ControlBovedaExpandidaProps {
 interface Camara3D {
   rotAz: number;
   tilt: number;
-}
-
-function distanciaPuntoASegmento(
-  px: number,
-  py: number,
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number
-): number {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const lenSq = dx * dx + dy * dy;
-  if (lenSq === 0) return Math.hypot(px - x1, py - y1);
-  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
-  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
 }
 
 interface CacheEscenaCanvas {
@@ -334,10 +320,6 @@ function obtenerConstelacionEstrellaMapa(idEstrella: string): string | null {
     return obtenerNombreConstelacionIAU(sufijo.toUpperCase());
   }
   return null;
-}
-
-function normalizarAcimut(grados: number): number {
-  return ((grados % 360) + 360) % 360;
 }
 
 function diferenciaAngularCorta(origen: number, destino: number): number {
@@ -876,7 +858,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         const progreso = Math.min(1, (tiempo - inicio) / DURACION_TRANSICION_CAMARA_MS);
         const suavizado = 1 - Math.pow(1 - progreso, 3);
         const siguiente: Camara3D = {
-          rotAz: normalizarAcimut(origen.rotAz + deltaAz * suavizado),
+          rotAz: normalizeDegrees(origen.rotAz + deltaAz * suavizado),
           tilt: origen.tilt + deltaTilt * suavizado,
         };
         camaraRef.current = siguiente;
@@ -908,7 +890,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         }));
       }
       animarCamaraHacia({
-        rotAz: normalizarAcimut(azimutDestino),
+        rotAz: normalizeDegrees(azimutDestino),
         tilt: camaraRef.current.tilt,
       });
     },
@@ -1185,7 +1167,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     if (!posicion) return;
 
     const destino: Camara3D = {
-      rotAz: normalizarAcimut(posicion.acimut),
+      rotAz: normalizeDegrees(posicion.acimut),
       tilt: calcularTiltParaAltitud(posicion.altitud),
     };
 
@@ -1224,7 +1206,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       const progreso = Math.min(1, (tiempo - inicio) / DURACION_TRANSICION_CAMARA_MS);
       const suavizado = 1 - Math.pow(1 - progreso, 3);
       const siguiente: Camara3D = {
-        rotAz: normalizarAcimut(origen.rotAz + deltaAz * suavizado),
+        rotAz: normalizeDegrees(origen.rotAz + deltaAz * suavizado),
         tilt: origen.tilt + deltaTilt * suavizado,
       };
       camaraRef.current = siguiente;
@@ -2137,7 +2119,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           if (modoArrastre === 'orbita3d') {
             setCamara((prev) => {
               const siguiente: Camara3D = {
-                rotAz: normalizarAcimut(prev.rotAz - dxAcum * 0.45),
+                rotAz: normalizeDegrees(prev.rotAz - dxAcum * 0.45),
                 tilt: Math.max(12, Math.min(85, prev.tilt + dyAcum * 0.35)),
               };
               camaraRef.current = siguiente;
@@ -2147,7 +2129,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             setCamara((prev) => {
               const siguiente: Camara3D = {
                 ...prev,
-                rotAz: normalizarAcimut(prev.rotAz + dRotAcum),
+                rotAz: normalizeDegrees(prev.rotAz + dRotAcum),
               };
               camaraRef.current = siguiente;
               return siguiente;
@@ -2212,7 +2194,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           if (modoArrastre === 'orbita3d') {
             setCamara((prev) => {
               const siguiente: Camara3D = {
-                rotAz: normalizarAcimut(prev.rotAz - dxPendiente * 0.45),
+                rotAz: normalizeDegrees(prev.rotAz - dxPendiente * 0.45),
                 tilt: Math.max(12, Math.min(85, prev.tilt + dyPendiente * 0.35)),
               };
               camaraRef.current = siguiente;
@@ -2222,7 +2204,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             setCamara((prev) => {
               const siguiente: Camara3D = {
                 ...prev,
-                rotAz: normalizarAcimut(prev.rotAz + dRotPendiente),
+                rotAz: normalizeDegrees(prev.rotAz + dRotPendiente),
               };
               camaraRef.current = siguiente;
               return siguiente;
@@ -2335,12 +2317,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       e.preventDefault();
       cancelarAnimacionCamara();
       cancelarRafArrastre();
-      setCamara((prev) => ({ ...prev, rotAz: normalizarAcimut(prev.rotAz - 10) }));
+      setCamara((prev) => ({ ...prev, rotAz: normalizeDegrees(prev.rotAz - 10) }));
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
       cancelarAnimacionCamara();
       cancelarRafArrastre();
-      setCamara((prev) => ({ ...prev, rotAz: normalizarAcimut(prev.rotAz + 10) }));
+      setCamara((prev) => ({ ...prev, rotAz: normalizeDegrees(prev.rotAz + 10) }));
     } else if (modoMapa === '3D' && e.key === 'ArrowUp') {
       e.preventDefault();
       cancelarAnimacionCamara();

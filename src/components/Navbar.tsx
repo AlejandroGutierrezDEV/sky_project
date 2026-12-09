@@ -305,13 +305,11 @@ export function Navbar({
       );
     });
 
-  const selectorTema = (amplio: boolean) => (
+  const selectorTemaMovil = (
     <div
       role="group"
       aria-label="Tema visual"
-      className={`control-segmentado-hud flex items-center gap-0.5 p-0.5 rounded-lg ${
-        amplio ? 'w-full' : ''
-      }`}
+      className="control-segmentado-hud flex w-full items-center gap-0.5 p-0.5 rounded-lg"
     >
       {OPCIONES_TEMA.map(({ tema: opcion, etiqueta, Icono, descripcion }) => {
         const activo = tema === opcion;
@@ -323,15 +321,15 @@ export function Navbar({
             aria-label={`Cambiar a ${descripcion.toLowerCase()}`}
             aria-pressed={activo}
             title={descripcion}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-md text-xs font-medium cursor-pointer transition-[color,background-color,box-shadow] duration-150 motion-reduce:transition-none ${
-              amplio ? 'flex-1 min-h-11 px-2' : 'w-11 h-11 lg:w-7 lg:h-7'
-            } ${activo ? CLASE_SEGMENTO_ACTIVO : CLASE_SEGMENTO_INACTIVO}`}
+            className={`inline-flex flex-1 min-h-11 px-2 items-center justify-center gap-1.5 rounded-md text-xs font-medium cursor-pointer transition-[color,background-color,box-shadow] duration-150 motion-reduce:transition-none ${
+              activo ? CLASE_SEGMENTO_ACTIVO : CLASE_SEGMENTO_INACTIVO
+            }`}
           >
             <Icono
               className={`w-3.5 h-3.5 shrink-0 ${activo ? 'text-[var(--acento-texto)]' : ''}`}
               aria-hidden="true"
             />
-            {amplio && <span>{etiqueta}</span>}
+            <span>{etiqueta}</span>
           </button>
         );
       })}
@@ -483,7 +481,7 @@ export function Navbar({
               <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--texto-secundario)]">
                 Tema visual
               </p>
-              {selectorTema(true)}
+              {selectorTemaMovil}
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button

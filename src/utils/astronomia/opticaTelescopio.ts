@@ -5,6 +5,7 @@ import {
   CONFIGURACION_TELESCOPIO_POR_DEFECTO,
   DIAMETROS_SISTEMA_SOLAR_ARCMIN,
   RANGOS_TELESCOPIO,
+  extraerEjeMayorArcmin,
 } from '../../data/presetsTelescopio';
 import type {
   AstroSeleccionado,
@@ -243,20 +244,7 @@ export function calcularMetricasOpticas(config: ConfiguracionTelescopio): Metric
  * del catálogo Messier (ej. "178×63" -> 178, "1.4×1.0" -> 1.4, "110" -> 110).
  */
 export function parsearDiametroMessierArcmin(tamanoArcmin: string): number {
-  const coincidencias = tamanoArcmin.match(/\d+(?:[.,]\d+)?/g);
-  if (!coincidencias || coincidencias.length === 0) {
-    return DIAMETRO_MESSIER_FALLBACK_ARCMIN;
-  }
-
-  let mayor = 0;
-  for (const parte of coincidencias) {
-    const valor = Number(parte.replace(',', '.'));
-    if (Number.isFinite(valor) && valor > mayor) {
-      mayor = valor;
-    }
-  }
-
-  return mayor > 0 ? mayor : DIAMETRO_MESSIER_FALLBACK_ARCMIN;
+  return extraerEjeMayorArcmin(tamanoArcmin, DIAMETRO_MESSIER_FALLBACK_ARCMIN);
 }
 
 function mapearFormaMessier(tipo: TipoObjetoMessier): FormaAstroVisor {

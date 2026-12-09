@@ -460,14 +460,6 @@
     font-feature-settings: 'tnum' 1, 'zero' 1;
   }
 
-  .texto-principal {
-    color: var(--texto-principal);
-  }
-
-  .texto-secundario {
-    color: var(--texto-secundario);
-  }
-
   /* Marco de instrumentación de la Bóveda Celeste.
      Sin backdrop-filter a propósito: el modal inmersivo (position: fixed) vive dentro de este
      contenedor y un filtro en el ancestro rompería su posicionamiento. */

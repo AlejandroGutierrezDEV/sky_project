@@ -134,23 +134,6 @@ export const DIAMETROS_SISTEMA_SOLAR_ARCMIN: Readonly<Record<string, number>> = 
   Neptune: 0.04,
 };
 
-export interface ObjetivoReferenciaRapida {
-  id: string;
-  etiqueta: string;
-  categoria: 'cuerpo' | 'messier';
-}
-
-export const OBJETIVOS_REFERENCIA_RAPIDA: readonly ObjetivoReferenciaRapida[] = [
-  { id: 'Moon', etiqueta: 'Luna', categoria: 'cuerpo' },
-  { id: 'Jupiter', etiqueta: 'Júpiter', categoria: 'cuerpo' },
-  { id: 'Saturn', etiqueta: 'Saturno', categoria: 'cuerpo' },
-  { id: 'M42', etiqueta: 'M42', categoria: 'messier' },
-  { id: 'M31', etiqueta: 'M31', categoria: 'messier' },
-  { id: 'M45', etiqueta: 'M45', categoria: 'messier' },
-  { id: 'M13', etiqueta: 'M13', categoria: 'messier' },
-  { id: 'M57', etiqueta: 'M57', categoria: 'messier' },
-];
-
 const OBJETIVOS_SISTEMA_SOLAR_BASE: readonly {
   id: string;
   nombre: string;
@@ -239,10 +222,15 @@ function normalizarCategoriaMessier(
   return 'cumulos';
 }
 
-function extraerDiametroAngularMessier(tamanoArcmin: string, tipo: TipoObjetoMessier): number {
+/**
+ * Extrae el eje mayor en minutos de arco a partir de la cadena `tamanoArcmin`
+ * del catálogo Messier (ej. `"178×63"` -> `178`, `"1.4×1.0"` -> `1.4`),
+ * devolviendo `respaldoArcmin` si la cadena no contiene medidas válidas.
+ */
+export function extraerEjeMayorArcmin(tamanoArcmin: string, respaldoArcmin: number): number {
   const coincidencias = tamanoArcmin.match(/\d+(?:[.,]\d+)?/g);
   if (!coincidencias || coincidencias.length === 0) {
-    return DIAMETRO_RESPALDO_POR_TIPO[tipo];
+    return respaldoArcmin;
   }
   let mayor = 0;
   for (const parte of coincidencias) {
@@ -251,7 +239,11 @@ function extraerDiametroAngularMessier(tamanoArcmin: string, tipo: TipoObjetoMes
       mayor = valor;
     }
   }
-  return mayor > 0 ? mayor : DIAMETRO_RESPALDO_POR_TIPO[tipo];
+  return mayor > 0 ? mayor : respaldoArcmin;
+}
+
+function extraerDiametroAngularMessier(tamanoArcmin: string, tipo: TipoObjetoMessier): number {
+  return extraerEjeMayorArcmin(tamanoArcmin, DIAMETRO_RESPALDO_POR_TIPO[tipo]);
 }
 
 let cacheCatalogoObjetivos: readonly ObjetivoReferenciaTelescopio[] | null = null;
