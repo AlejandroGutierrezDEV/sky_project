@@ -187,11 +187,11 @@ export function WeatherPanel({
           </div>
 
           {/* Medidores HUD principales: nubosidad total, viento, humedad y temperatura */}
-          <div className="grid grid-cols-2 gap-2 font-mono text-xs pt-0.5">
-            <div className="p-2.5 rounded-xl border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/55 space-y-1.5 transition-colors hover:border-[var(--borde-activo)]">
-              <div className="flex items-center justify-between gap-1">
-                <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] text-[var(--texto-secundario)]">
-                  <Cloud className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
+          <div className="grid grid-cols-2 gap-2.5 font-mono text-xs pt-0.5">
+            <div className="superficie-elevada borde-fino p-3 rounded-xl space-y-2 transition-colors duration-200 motion-reduce:transition-none">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="etiqueta-telemetria inline-flex items-center gap-1.5 text-[10px] text-[var(--texto-secundario)]">
+                  <Cloud className="w-3.5 h-3.5 text-[var(--acento-texto)] shrink-0" aria-hidden="true" />
                   Nubes
                 </span>
                 <span className="dato-tabular font-bold text-sm text-[var(--texto-principal)]">
@@ -217,10 +217,10 @@ export function WeatherPanel({
               </div>
             </div>
 
-            <div className="p-2.5 rounded-xl border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/55 space-y-1.5 transition-colors hover:border-[var(--borde-activo)]">
-              <div className="flex items-center justify-between gap-1">
-                <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] text-[var(--texto-secundario)]">
-                  <Droplets className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
+            <div className="superficie-elevada borde-fino p-3 rounded-xl space-y-2 transition-colors duration-200 motion-reduce:transition-none">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="etiqueta-telemetria inline-flex items-center gap-1.5 text-[10px] text-[var(--texto-secundario)]">
+                  <Droplets className="w-3.5 h-3.5 text-[var(--acento-texto)] shrink-0" aria-hidden="true" />
                   Humedad
                 </span>
                 <span className="dato-tabular font-bold text-sm text-[var(--texto-principal)]">
@@ -246,14 +246,14 @@ export function WeatherPanel({
               </div>
             </div>
 
-            <div className="p-2.5 rounded-xl border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/55 space-y-1.5 transition-colors hover:border-[var(--borde-activo)]">
-              <div className="flex items-center justify-between gap-1">
-                <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] text-[var(--texto-secundario)]">
-                  <Wind className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
+            <div className="superficie-elevada borde-fino p-3 rounded-xl space-y-2 transition-colors duration-200 motion-reduce:transition-none">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="etiqueta-telemetria inline-flex items-center gap-1.5 text-[10px] text-[var(--texto-secundario)]">
+                  <Wind className="w-3.5 h-3.5 text-[var(--acento-texto)] shrink-0" aria-hidden="true" />
                   Viento
                 </span>
                 <span className="dato-tabular font-bold text-sm text-[var(--texto-principal)]">
-                  {meteo.vientoKmh} <span className="text-[10px] font-normal opacity-75">km/h</span>
+                  {meteo.vientoKmh} <span className="text-[10px] font-normal text-[var(--texto-secundario)]">km/h</span>
                 </span>
               </div>
               <div
@@ -275,12 +275,12 @@ export function WeatherPanel({
               </div>
             </div>
 
-            <div className="p-2.5 rounded-xl border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/55 flex flex-col justify-between transition-colors hover:border-[var(--borde-activo)]">
-              <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] text-[var(--texto-secundario)]">
-                <Thermometer className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
+            <div className="superficie-elevada borde-fino p-3 rounded-xl flex flex-col justify-between transition-colors duration-200 motion-reduce:transition-none">
+              <span className="etiqueta-telemetria inline-flex items-center gap-1.5 text-[10px] text-[var(--texto-secundario)]">
+                <Thermometer className="w-3.5 h-3.5 text-[var(--acento-texto)] shrink-0" aria-hidden="true" />
                 Temp.
               </span>
-              <div className="flex items-baseline justify-between gap-1 mt-1">
+              <div className="flex items-baseline justify-between gap-1 mt-1.5">
                 <span className="dato-tabular font-bold text-base leading-none text-[var(--texto-principal)]">
                   {meteo.temperatura}°C
                 </span>
@@ -290,13 +290,13 @@ export function WeatherPanel({
           </div>
 
           {/* Capas nubosas por altitud con barras segmentadas de telemetría */}
-          <div className="space-y-2 text-xs font-mono pt-1">
+          <div className="space-y-2.5 text-xs font-mono pt-2.5 border-t border-[var(--borde-sutil)]">
             {[
               { etiqueta: 'Nubes bajas (< 3 km)', valor: meteo.nubesBajas },
               { etiqueta: 'Nubes medias (3-8 km)', valor: meteo.nubesMedias },
               { etiqueta: 'Nubes altas (> 8 km)', valor: meteo.nubesAltas },
             ].map((capa) => (
-              <div key={capa.etiqueta} className="space-y-1">
+              <div key={capa.etiqueta} className="space-y-1.5">
                 <div className="flex justify-between items-baseline text-[11px]">
                   <span className="text-[var(--texto-secundario)]">{capa.etiqueta}</span>
                   <span className="dato-tabular font-semibold text-[var(--texto-principal)]">
@@ -325,23 +325,23 @@ export function WeatherPanel({
           </div>
 
           {meteo.proximasHoras.length > 0 && (
-            <div className="pt-2 border-t border-current/15 space-y-2">
-              <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
-                <span className="uppercase tracking-wider font-semibold opacity-75">
+            <div className="pt-3 border-t border-[var(--borde-sutil)] space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                <span className="etiqueta-telemetria font-semibold text-[var(--texto-secundario)]">
                   Ventana de las próximas 12 h
                 </span>
-                <span className="opacity-60">Claridad · clic para saltar</span>
+                <span className="text-[var(--texto-secundario)] opacity-80">Claridad · clic para saltar</span>
               </div>
 
               <div className="overflow-x-auto pb-1 -mx-1 px-1">
-                <div className="grid grid-cols-12 gap-1 min-w-[432px] sm:min-w-0">
+                <div className="grid grid-cols-12 gap-1.5 min-w-[456px] sm:min-w-0">
                   {meteo.proximasHoras.map((franja, indice) => {
                     const claridad = Math.min(100, Math.max(0, 100 - franja.nubesTotal));
                     const colorBarraFranja = obtenerColorBarraFranja(tema, franja.veredicto);
                     const esHoraActual = indice === 0;
                     const claseFranjaActiva = esHoraActual
-                      ? 'border-current/40 bg-current/10'
-                      : 'border-current/15 bg-current/5 hover:border-current/35 hover:bg-current/10';
+                      ? 'border-[var(--borde-activo)] bg-[var(--acento-suave)]'
+                      : 'border-[var(--borde-sutil)] bg-[var(--superficie-elevada)]/65 hover:border-[var(--borde-activo)] hover:bg-[var(--superficie-elevada)]';
 
                     return (
                       <button
@@ -355,20 +355,20 @@ export function WeatherPanel({
                         }}
                         title={`${franja.horaLocal} · Claridad ${claridad}% (Nubes ${franja.nubesTotal}%) · Viento ${franja.vientoKmh} km/h · ${franja.veredicto} · ${franja.esNoche ? 'Noche' : 'Día'}`}
                         aria-label={`Ver cielo a las ${franja.horaLocal}, claridad ${claridad}%, ${franja.veredicto}, ${franja.esNoche ? 'noche' : 'día'}`}
-                        className={`flex flex-col items-center gap-1 py-1.5 px-0.5 rounded-lg border cursor-pointer transition-colors motion-reduce:transition-none ${claseFranjaActiva}`}
+                        className={`flex flex-col items-center gap-1.5 py-2 px-0.5 rounded-xl border cursor-pointer transition-colors duration-200 motion-reduce:transition-none ${claseFranjaActiva}`}
                       >
-                        <div className="w-2.5 h-11 rounded-full bg-current/10 flex items-end overflow-hidden">
+                        <div className="w-2.5 h-11 rounded-full bg-[var(--barra-pista)] flex items-end overflow-hidden border border-[var(--borde-sutil)]">
                           <div
-                            className={`w-full rounded-full transition-all motion-reduce:transition-none ${colorBarraFranja}`}
+                            className={`w-full rounded-full transition-all duration-200 motion-reduce:transition-none ${colorBarraFranja}`}
                             style={{ height: `${claridad}%` }}
                           />
                         </div>
                         {franja.esNoche ? (
-                          <Moon className="w-2.5 h-2.5 opacity-75" aria-hidden="true" />
+                          <Moon className="w-2.5 h-2.5 text-[var(--acento-texto)]" aria-hidden="true" />
                         ) : (
-                          <Sun className="w-2.5 h-2.5 opacity-45" aria-hidden="true" />
+                          <Sun className="w-2.5 h-2.5 text-[var(--texto-secundario)] opacity-70" aria-hidden="true" />
                         )}
-                        <span className="text-[9px] font-mono leading-none opacity-80">
+                        <span className="dato-tabular text-[9px] font-mono leading-none text-[var(--texto-principal)]">
                           {franja.horaLocal}
                         </span>
                       </button>

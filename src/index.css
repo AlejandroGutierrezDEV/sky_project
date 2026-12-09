@@ -55,8 +55,8 @@
     --acento-texto: #7dd3fc;
     --brillo-hud: rgb(56 189 248 / 0.45);
     --hud-color: #38bdf8;
-    --reflejo-borde: inset 0 1px 0 rgb(125 211 252 / 0.16);
-    --sombra-panel: 0 0 24px -6px rgb(56 189 248 / 0.22), 0 18px 42px -20px rgb(2 6 18 / 0.96);
+    --reflejo-borde: inset 0 1px 0 0 rgba(148, 163, 184, 0.12);
+    --sombra-panel: 0 1px 2px rgb(2 6 18 / 0.45), 0 14px 32px -20px rgb(2 6 18 / 0.88);
     --rejilla-lienzo: rgb(56 189 248 / 0.055);
     --rejilla-mascara: radial-gradient(ellipse 85% 75% at 50% 45%, transparent 36%, #000 100%);
     --halo-boveda: rgb(56 189 248 / 0.26);
@@ -78,18 +78,18 @@
     --superficie-lienzo: #eef3f9;
     --superficie-panel: #ffffff;
     --superficie-elevada: #f3f7fd;
-    --superficie-vidrio: rgb(255 255 255 / 0.86);
+    --superficie-vidrio: rgb(255 255 255 / 0.92);
     --gradiente-panel: linear-gradient(
       158deg,
-      rgb(255 255 255 / 0.95) 0%,
-      rgb(240 247 255 / 0.88) 100%
+      rgb(255 255 255 / 0.98) 0%,
+      rgb(244 248 253 / 0.94) 100%
     );
     --gradiente-elevado: linear-gradient(
       165deg,
-      rgb(248 251 255 / 0.96) 0%,
-      rgb(235 243 253 / 0.92) 100%
+      rgb(252 254 255 / 0.98) 0%,
+      rgb(240 246 253 / 0.95) 100%
     );
-    --borde-sutil: rgb(2 132 199 / 0.24);
+    --borde-sutil: rgb(2 132 199 / 0.22);
     --borde-activo: rgb(2 132 199 / 0.56);
     --borde-luminoso: rgb(2 132 199 / 0.68);
     --texto-principal: #0b1220;
@@ -98,10 +98,10 @@
     --acento-secundario: #1d4ed8;
     --acento-suave: rgb(2 132 199 / 0.1);
     --acento-texto: #0369a1;
-    --brillo-hud: rgb(2 132 199 / 0.24);
+    --brillo-hud: rgb(2 132 199 / 0.18);
     --hud-color: #0284c7;
-    --reflejo-borde: inset 0 1px 0 rgb(255 255 255 / 0.95);
-    --sombra-panel: 0 1px 0 rgb(2 132 199 / 0.08), 0 14px 28px -18px rgb(15 23 42 / 0.3);
+    --reflejo-borde: inset 0 1px 0 0 rgb(255 255 255 / 0.9);
+    --sombra-panel: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 20px -14px rgb(15 23 42 / 0.16);
     --rejilla-lienzo: rgb(2 132 199 / 0.065);
     --rejilla-mascara: linear-gradient(#000, #000);
     --halo-boveda: rgb(2 132 199 / 0.18);
@@ -121,32 +121,28 @@
     color-scheme: dark;
     --fondo-app: #000000;
     --superficie-lienzo: #000000;
-    --superficie-panel: #050000;
-    --superficie-elevada: #110101;
-    --superficie-vidrio: rgb(6 0 0 / 0.88);
-    --gradiente-panel: linear-gradient(
-      158deg,
-      rgb(22 2 2 / 0.88) 0%,
-      rgb(0 0 0 / 0.95) 100%
-    );
+    --superficie-panel: #000000;
+    --superficie-elevada: #0a0101;
+    --superficie-vidrio: #000000;
+    --gradiente-panel: none;
     --gradiente-elevado: linear-gradient(
       165deg,
-      rgb(30 3 3 / 0.82) 0%,
-      rgb(8 0 0 / 0.94) 100%
+      rgb(24 3 3 / 0.65) 0%,
+      #000000 100%
     );
-    --borde-sutil: rgb(153 27 27 / 0.52);
-    --borde-activo: rgb(239 68 68 / 0.72);
-    --borde-luminoso: rgb(239 68 68 / 0.88);
+    --borde-sutil: rgb(153 27 27 / 0.58);
+    --borde-activo: rgb(220 38 38 / 0.78);
+    --borde-luminoso: rgb(239 68 68 / 0.9);
     --texto-principal: #ef4444;
     --texto-secundario: #dc2626;
     --acento-principal: #ef4444;
     --acento-secundario: #991b1b;
     --acento-suave: rgb(153 27 27 / 0.24);
     --acento-texto: #ef4444;
-    --brillo-hud: rgb(220 38 38 / 0.42);
+    --brillo-hud: rgb(220 38 38 / 0.36);
     --hud-color: #ef4444;
-    --reflejo-borde: inset 0 1px 0 rgb(220 38 38 / 0.24);
-    --sombra-panel: 0 0 0 1px rgb(69 10 10 / 0.75), 0 0 22px -10px rgb(220 38 38 / 0.48);
+    --reflejo-borde: inset 0 1px 0 0 rgb(220 38 38 / 0.22);
+    --sombra-panel: 0 0 0 1px rgb(69 10 10 / 0.7);
     --rejilla-lienzo: rgb(220 38 38 / 0.06);
     --rejilla-mascara: radial-gradient(ellipse 85% 75% at 50% 45%, transparent 38%, #000 100%);
     --halo-boveda: rgb(220 38 38 / 0.28);
@@ -165,13 +161,36 @@
   [data-tema] :focus-visible {
     outline: 2px solid var(--acento-principal);
     outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--acento-suave);
   }
 
-  /* Barras de desplazamiento finas con los colores del tema (sin grises en Filtro Rojo) */
+  /* Barras de desplazamiento discretas coherentes con cada tema (sin grises en Filtro Rojo) */
   [data-tema],
   [data-tema] * {
     scrollbar-width: thin;
-    scrollbar-color: var(--borde-activo) transparent;
+    scrollbar-color: var(--borde-sutil) transparent;
+  }
+
+  [data-tema]::-webkit-scrollbar,
+  [data-tema] *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  [data-tema]::-webkit-scrollbar-track,
+  [data-tema] *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  [data-tema]::-webkit-scrollbar-thumb,
+  [data-tema] *::-webkit-scrollbar-thumb {
+    background-color: var(--borde-sutil);
+    border-radius: 9999px;
+  }
+
+  [data-tema]::-webkit-scrollbar-thumb:hover,
+  [data-tema] *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--borde-activo);
   }
 
   /* Lienzo base: micro-rejilla de coordenadas sutil, más densa hacia los bordes */
@@ -236,10 +255,10 @@
   }
 
   .hud-esquinas::before {
-    --hud-l: 12px;
+    --hud-l: 11px;
     --hud-g: 2px;
-    opacity: 0.88;
-    filter: drop-shadow(0 0 4px var(--brillo-hud));
+    opacity: 0.72;
+    filter: drop-shadow(0 0 3px var(--brillo-hud));
     background:
       linear-gradient(var(--hud-color), var(--hud-color)) top left / var(--hud-l) var(--hud-g) no-repeat,
       linear-gradient(var(--hud-color), var(--hud-color)) top left / var(--hud-g) var(--hud-l) no-repeat,
@@ -252,54 +271,55 @@
   }
 
   .hud-esquinas::after {
-    opacity: 0.42;
+    opacity: 0.32;
     background:
-      linear-gradient(var(--hud-color), var(--hud-color)) top center / 28px 1px no-repeat,
-      linear-gradient(var(--hud-color), var(--hud-color)) bottom center / 28px 1px no-repeat,
-      linear-gradient(var(--hud-color), var(--hud-color)) left center / 1px 28px no-repeat,
-      linear-gradient(var(--hud-color), var(--hud-color)) right center / 1px 28px no-repeat;
+      linear-gradient(var(--hud-color), var(--hud-color)) top center / 24px 1px no-repeat,
+      linear-gradient(var(--hud-color), var(--hud-color)) bottom center / 24px 1px no-repeat,
+      linear-gradient(var(--hud-color), var(--hud-color)) left center / 1px 24px no-repeat,
+      linear-gradient(var(--hud-color), var(--hud-color)) right center / 1px 24px no-repeat;
   }
 
   /* Estados de precisión: las escuadras se expanden y se intensifican */
   .hud-esquinas:hover::before,
   .hud-esquinas:focus-within::before {
     inset: 4px;
-    opacity: 1;
-    filter: drop-shadow(0 0 6px var(--brillo-hud));
+    opacity: 0.96;
+    filter: drop-shadow(0 0 5px var(--brillo-hud));
   }
 
   .hud-esquinas:hover::after,
   .hud-esquinas:focus-within::after {
     inset: 4px;
-    opacity: 0.85;
+    opacity: 0.72;
   }
 
-  /* Oscuro: acento cian orbital con resplandor frío y reflejo interior */
+  /* Oscuro: acento cian orbital con reflejo interior sutil y profundidad limpia */
   .hud-oscuro {
     --hud-color: #38bdf8;
-    --brillo-hud: rgb(56 189 248 / 0.45);
+    --brillo-hud: rgb(56 189 248 / 0.38);
     box-shadow:
-      0 0 24px -6px rgb(56 189 248 / 0.22),
-      inset 0 1px 0 rgb(125 211 252 / 0.16),
-      0 24px 48px -20px rgb(2 8 23 / 0.92);
+      inset 0 1px 0 0 rgba(148, 163, 184, 0.12),
+      0 1px 2px rgb(2 6 18 / 0.45),
+      0 18px 38px -20px rgb(2 8 23 / 0.9);
   }
 
-  /* Claro: carta técnica / blueprint con escuadras cian aeroespacial de alto contraste */
+  /* Claro: carta técnica / blueprint de contraste nítido sin sombras pesadas */
   .hud-claro {
     --hud-color: #0284c7;
-    --brillo-hud: rgb(2 132 199 / 0.24);
+    --brillo-hud: rgb(2 132 199 / 0.18);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.95),
-      0 14px 30px -18px rgb(15 23 42 / 0.34);
+      inset 0 1px 0 0 rgb(255 255 255 / 0.9),
+      0 1px 2px rgb(15 23 42 / 0.06),
+      0 8px 20px -14px rgb(15 23 42 / 0.16);
   }
 
-  /* Rojo: escuadras carmesí sobre negro puro, resplandor controlado (solo espectro rojo) */
+  /* Rojo: escuadras carmesí sobre negro puro, cero destellos fuera del canal rojo */
   .hud-rojo {
     --hud-color: #ef4444;
-    --brillo-hud: rgb(220 38 38 / 0.42);
+    --brillo-hud: rgb(220 38 38 / 0.36);
     box-shadow:
-      inset 0 1px 0 rgb(220 38 38 / 0.24),
-      0 0 22px -10px rgb(220 38 38 / 0.48);
+      inset 0 1px 0 0 rgb(220 38 38 / 0.22),
+      0 0 0 1px rgb(69 10 10 / 0.7);
   }
 
   /* Rejilla técnica tenue para fondos de instrumentos */
@@ -384,6 +404,7 @@
 
   .rango-hud:focus-visible {
     outline: none;
+    box-shadow: none;
   }
 
   .rango-hud:focus-visible::-webkit-slider-thumb {
@@ -410,11 +431,16 @@
   .panel-observatorio {
     background-color: var(--superficie-vidrio);
     background-image: var(--gradiente-panel);
-    -webkit-backdrop-filter: blur(16px) saturate(1.2);
-    backdrop-filter: blur(16px) saturate(1.2);
+    -webkit-backdrop-filter: blur(16px) saturate(1.15);
+    backdrop-filter: blur(16px) saturate(1.15);
     border-color: var(--borde-sutil);
     box-shadow: var(--sombra-panel), var(--reflejo-borde);
-    transition: border-color 180ms ease, background-color 180ms ease, box-shadow 220ms ease;
+    transition: border-color 200ms ease, background-color 200ms ease, box-shadow 200ms ease;
+  }
+
+  [data-tema='rojo'] .panel-observatorio {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .panel-observatorio:hover {

@@ -113,33 +113,55 @@ function SeccionGuia({
       aria-labelledby={id}
       className={`p-5 md:p-6 rounded-2xl border scroll-mt-24 ${claseTarjeta} ${className}`}
     >
-      <div className="flex items-center gap-3 mb-4">
+      <div className="flex items-center gap-3.5 mb-4 pb-3.5 border-b border-[var(--borde-sutil)]">
         <span
-          className={`grid place-items-center w-10 h-10 rounded-xl border border-current/25 ${claseAcento}`}
+          className={`grid place-items-center w-10 h-10 rounded-xl border border-[var(--borde-activo)] bg-[var(--acento-suave)] shrink-0 ${claseAcento}`}
           aria-hidden="true"
         >
           <Icono className="w-5 h-5" />
         </span>
-        <div>
-          <p className="text-[10px] uppercase tracking-[0.25em] font-mono opacity-60">
+        <div className="min-w-0">
+          <p className="etiqueta-telemetria text-[10px] text-[var(--texto-secundario)]">
             Módulo {numero}
           </p>
-          <h2 id={id} className="text-lg md:text-xl font-semibold tracking-tight">
+          <h2 id={id} className="font-display text-lg md:text-xl font-semibold tracking-tight text-[var(--texto-principal)]">
             {titulo}
           </h2>
         </div>
       </div>
-      <div className="space-y-4 text-sm leading-relaxed">{children}</div>
+      <div className="space-y-4 text-sm leading-relaxed text-[var(--texto-principal)]">{children}</div>
     </section>
   );
 }
 
 function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (
-    <div className="px-3 py-2 rounded-xl border border-current/15 bg-current/5">
-      <dt className="text-[10px] uppercase tracking-[0.18em] opacity-60">{etiqueta}</dt>
-      <dd className="font-mono text-sm mt-0.5">{valor}</dd>
+    <div className="superficie-elevada borde-fino px-3 py-2.5 rounded-xl">
+      <dt className="etiqueta-telemetria text-[10px] text-[var(--texto-secundario)]">{etiqueta}</dt>
+      <dd className="dato-tabular font-mono text-sm font-semibold text-[var(--texto-principal)] mt-0.5">{valor}</dd>
     </div>
+  );
+}
+
+function LlamadaConsejo({
+  titulo,
+  Icono,
+  claseAcento,
+  children,
+}: {
+  titulo: string;
+  Icono: typeof Compass;
+  claseAcento: string;
+  children: ReactNode;
+}) {
+  return (
+    <aside className="superficie-elevada rounded-xl border border-[var(--borde-sutil)] border-l-2 border-l-[var(--acento-principal)] p-3.5 text-xs space-y-1">
+      <p className="font-display font-semibold text-[var(--texto-principal)] flex items-center gap-1.5">
+        <Icono className={`w-3.5 h-3.5 shrink-0 ${claseAcento}`} aria-hidden="true" />
+        {titulo}
+      </p>
+      <p className="text-[var(--texto-secundario)] leading-relaxed">{children}</p>
+    </aside>
   );
 }
 
@@ -322,7 +344,7 @@ function EscalaMagnitudes({ paleta }: { paleta: PaletaGuia }) {
           return (
             <li
               key={nombre}
-              className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg border border-current/10"
+              className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg border border-[var(--borde-sutil)] bg-[var(--superficie-elevada)]/60"
             >
               <span className="flex items-center gap-2 min-w-0">
                 <span className="grid place-items-center w-4 h-4 shrink-0" aria-hidden="true">
@@ -333,7 +355,7 @@ function EscalaMagnitudes({ paleta }: { paleta: PaletaGuia }) {
                 </span>
                 <span className="truncate">{nombre}</span>
               </span>
-              <span className="font-mono text-xs">{mag > 0 ? `+${mag.toFixed(2)}` : mag.toFixed(2)}</span>
+              <span className="dato-tabular font-mono text-xs font-semibold">{mag > 0 ? `+${mag.toFixed(2)}` : mag.toFixed(2)}</span>
             </li>
           );
         })}
@@ -443,7 +465,7 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <a
               key={href}
               href={href}
-              className="inline-flex items-center min-h-11 px-3 rounded-full border border-current/25 hover:bg-current/10 transition-colors motion-reduce:transition-none"
+              className="boton-hud inline-flex items-center min-h-11 sm:min-h-9 px-3.5 rounded-full text-[var(--texto-principal)] transition-colors duration-200 motion-reduce:transition-none"
             >
               {texto}
             </a>
@@ -638,30 +660,28 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
               <span>Bortle 9 · Urbano</span>
             </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {TRAMOS_BORTLE.map((tramo) => (
-              <div key={tramo.rango} className="p-3 rounded-xl border border-current/15 bg-current/5">
-                <p className="font-display font-semibold text-xs flex items-center justify-between gap-2">
+              <div key={tramo.rango} className="superficie-elevada borde-fino p-3 rounded-xl">
+                <p className="font-display font-semibold text-xs flex items-center justify-between gap-2 text-[var(--texto-principal)]">
                   <span>{tramo.rango}</span>
-                  <span className="font-mono text-[11px] opacity-75">{tramo.nelm}</span>
+                  <span className="dato-tabular font-mono text-[11px] text-[var(--acento-texto)]">{tramo.nelm}</span>
                 </p>
-                <p className="text-[11px] font-medium opacity-90 mt-0.5">{tramo.entorno}</p>
-                <p className="text-xs opacity-75 mt-1">{tramo.detalle}</p>
+                <p className="text-[11px] font-medium text-[var(--texto-principal)] opacity-90 mt-0.5">{tramo.entorno}</p>
+                <p className="text-xs text-[var(--texto-secundario)] mt-1">{tramo.detalle}</p>
               </div>
             ))}
           </div>
-          <div className="p-3 rounded-xl border border-current/15 bg-current/5 text-xs space-y-1">
-            <p className="font-semibold flex items-center gap-1.5">
-              <Moon className={`w-3.5 h-3.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
-              Impacto de la fase y altitud lunar en cielo profundo
-            </p>
-            <p className="opacity-85">
-              Una Luna brillante por encima del horizonte actúa como contaminación lumínica natural
-              y puede restar hasta <span className="font-mono">1,5–2,5 mag</span> de contraste sobre
-              galaxias y nebulosas difusas. Cuando la Luna está bajo el horizonte o en fase nueva
-              (&lt; 25 %), SkyProject devuelve la oscuridad completa de tu clase Bortle.
-            </p>
-          </div>
+          <LlamadaConsejo
+            titulo="Impacto de la fase y altitud lunar en cielo profundo"
+            Icono={Moon}
+            claseAcento={paleta.claseAcento}
+          >
+            Una Luna brillante por encima del horizonte actúa como contaminación lumínica natural
+            y puede restar hasta <span className="dato-tabular font-mono">1,5–2,5 mag</span> de contraste sobre
+            galaxias y nebulosas difusas. Cuando la Luna está bajo el horizonte o en fase nueva
+            (&lt; 25 %), SkyProject devuelve la oscuridad completa de tu clase Bortle.
+          </LlamadaConsejo>
         </SeccionGuia>
 
         {/* 5 · Condiciones del cielo y avisos 48h */}
@@ -691,11 +711,11 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
                 texto: 'Cirros finos: dejan ver planetas y la Luna, pero apagan galaxias y nebulosas.',
               },
             ].map(({ titulo, alt, texto }) => (
-              <div key={titulo} className="p-3 rounded-xl border border-current/15 bg-current/5">
-                <p className="font-display font-semibold text-sm flex items-center justify-between gap-2">
-                  {titulo} <span className="font-mono text-[11px] opacity-70">{alt}</span>
+              <div key={titulo} className="superficie-elevada borde-fino p-3 rounded-xl">
+                <p className="font-display font-semibold text-sm flex items-center justify-between gap-2 text-[var(--texto-principal)]">
+                  {titulo} <span className="dato-tabular font-mono text-[11px] text-[var(--acento-texto)]">{alt}</span>
                 </p>
-                <p className="text-xs opacity-80 mt-1">{texto}</p>
+                <p className="text-xs text-[var(--texto-secundario)] mt-1">{texto}</p>
               </div>
             ))}
           </div>
@@ -906,10 +926,14 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
               </span>
             </li>
           </ul>
-          <p className="text-xs opacity-75 border-t border-current/15 pt-3">
-            Consejo de campo: aleja el móvil de monturas metálicas o baterías y traza un «8» en el
-            aire para calibrar el magnetómetro si las lecturas de la Brújula 3D oscilan.
-          </p>
+          <LlamadaConsejo
+            titulo="Consejo de campo · Calibración del magnetómetro"
+            Icono={Compass}
+            claseAcento={paleta.claseAcento}
+          >
+            Aleja el móvil de monturas metálicas o baterías y traza un «8» en el aire para calibrar
+            el magnetómetro si las lecturas de la Brújula 3D oscilan.
+          </LlamadaConsejo>
         </SeccionGuia>
 
         {/* 9 · Cuaderno de Campo Astronómico */}
