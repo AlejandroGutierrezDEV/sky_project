@@ -96,7 +96,8 @@ const PRIORIDAD_CATEGORIA_HOVER: Readonly<Record<CategoriaAstro, number>> = {
   constelacion: 1,
 };
 
-function distanciaPuntoASegmentoRenderer(
+/** Calcula la distancia euclídea mínima entre un punto `(px, py)` y el segmento `[(x1, y1), (x2, y2)]`. */
+export function distanciaPuntoASegmento(
   px: number,
   py: number,
   x1: number,
@@ -134,7 +135,7 @@ function distanciaAConstelacionBase(
 ): number {
   let distMin = Math.hypot(constelacion.xCentro - xBase, constelacion.yCentro - yBase);
   for (const seg of constelacion.segmentos2D) {
-    const dSeg = distanciaPuntoASegmentoRenderer(xBase, yBase, seg.x1, seg.y1, seg.x2, seg.y2);
+    const dSeg = distanciaPuntoASegmento(xBase, yBase, seg.x1, seg.y1, seg.x2, seg.y2);
     if (dSeg < distMin) {
       distMin = dSeg;
     }
