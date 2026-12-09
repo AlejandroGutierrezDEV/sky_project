@@ -557,6 +557,25 @@ export interface MetricasOpticas {
   excedeLimiteOptico: boolean; // aumentos > aumentoMaximoUtil
 }
 
+export type CategoriaObjetivoTelescopio =
+  | 'todos'
+  | 'sistema_solar'
+  | 'galaxias'
+  | 'nebulosas'
+  | 'cumulos';
+
+export interface ObjetivoReferenciaTelescopio {
+  id: string;
+  nombre: string;
+  subtitulo: string;
+  categoria: Exclude<CategoriaObjetivoTelescopio, 'todos'>;
+  /** Diámetro angular aparente en minutos de arco (arcmin) */
+  diametroArcmin: number;
+  magnitud?: number;
+  /** Identificador SSOT en celestialDetails.ts para fotografía local /astros/*.jpg */
+  astroId?: string;
+}
+
 export interface ObjetivoVisorOptico {
   id: string;
   nombre: string;

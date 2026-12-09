@@ -160,4 +160,33 @@ describe('Integración offline de fotografías astronómicas (/astros/*.jpg)', (
     );
     expect(container.querySelector('image[data-foto-ocular]')).toBeNull();
   });
+
+  it('SimuladorTelescopio permite filtrar por categoría, buscar M31 y muestra alerta solar al elegir Sol', () => {
+    render(
+      <ObservatoryProvider fechaInicial={new Date('2026-12-01T21:00:00Z')}>
+        <SimuladorTelescopio
+          tema="oscuro"
+          cuerpos={CUERPOS_PRUEBA}
+          astroSeleccionado={null}
+        />
+      </ObservatoryProvider>
+    );
+
+    expect(screen.getByRole('button', { name: 'Todos (119)' })).toBeTruthy();
+
+    // Buscar M31 / Andrómeda en el buscador rápido
+    const buscador = screen.getByRole('searchbox', {
+      name: 'Buscar objetivo en el simulador de telescopio',
+    });
+    fireEvent.change(buscador, { target: { value: 'Andromeda' } });
+    const botonM31 = screen.getByRole('button', { name: /M31 · Galaxia de Andrómeda/i });
+    fireEvent.click(botonM31);
+    expect(botonM31.getAttribute('aria-pressed')).toBe('true');
+
+    // Filtrar por Sistema Solar y seleccionar el Sol muestra advertencia de seguridad solar
+    fireEvent.change(buscador, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sistema Solar' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Sol\b/i }));
+    expect(screen.getByRole('alert').textContent).toMatch(/filtro solar homologado/i);
+  });
 });

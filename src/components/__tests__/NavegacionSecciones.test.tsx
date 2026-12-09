@@ -228,4 +228,36 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
     fireEvent.click(within(tabsHerramientas).getByRole('tab', { name: /Cuaderno/i }));
     expect(screen.getByRole('heading', { name: /Cuaderno de Campo Astronómico/i })).toBeTruthy();
   });
+
+  it('simplifica el Navbar sin "Consola Orbital", alterna tema cíclicamente (oscuro → claro → rojo) y gestiona el clic en SkyProject', () => {
+    const scrollToSpy = vi.mocked(window.scrollTo);
+    scrollToSpy.mockClear();
+
+    render(
+      <ObservatoryProvider fechaInicial={new Date('2026-12-01T21:00:00Z')}>
+        <App />
+      </ObservatoryProvider>
+    );
+
+    const navPrincipal = screen.getByRole('navigation', { name: 'Navegación principal' });
+    expect(within(navPrincipal).queryByText(/Consola Orbital/i)).toBeNull();
+
+    // Pulsar la marca SkyProject estando ya en "cielo" hace scroll suave al inicio
+    const botonMarca = within(navPrincipal).getByRole('button', { name: /SkyProject/i });
+    fireEvent.click(botonMarca);
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+
+    // Botón cíclico único de tema: oscuro → claro → rojo → oscuro
+    const botonTema = within(navPrincipal).getByRole('button', { name: /Tema visual:/i });
+    expect(botonTema.getAttribute('aria-label')).toContain('Tema visual: Oscuro');
+
+    fireEvent.click(botonTema);
+    expect(botonTema.getAttribute('aria-label')).toContain('Tema visual: Claro');
+
+    fireEvent.click(botonTema);
+    expect(botonTema.getAttribute('aria-label')).toContain('Tema visual: Filtro Rojo');
+
+    fireEvent.click(botonTema);
+    expect(botonTema.getAttribute('aria-label')).toContain('Tema visual: Oscuro');
+  });
 });

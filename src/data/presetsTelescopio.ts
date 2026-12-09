@@ -1,7 +1,14 @@
+import { obtenerUrlFotografiaAstro } from './celestialDetails';
+import { CATALOGO_MESSIER } from './messier110';
 import type {
+  CategoriaObjetivoTelescopio,
   ConfiguracionTelescopio,
   MultiplicadorBarlow,
+  ObjetivoReferenciaTelescopio,
+  TipoObjetoMessier,
 } from '../types/astronomy';
+
+export type { CategoriaObjetivoTelescopio, ObjetivoReferenciaTelescopio };
 
 export const CLAVE_CONFIGURACION_TELESCOPIO = 'skyproject_telescopio_v1';
 
@@ -116,6 +123,7 @@ export const OCULARES_COMUNES: readonly OcularComun[] = [
 
 /** Diámetros angulares aparentes medios en minutos de arco (arcmin). */
 export const DIAMETROS_SISTEMA_SOLAR_ARCMIN: Readonly<Record<string, number>> = {
+  Sun: 32.0,
   Moon: 31.0,
   Venus: 0.42,
   Mars: 0.25,
@@ -142,3 +150,151 @@ export const OBJETIVOS_REFERENCIA_RAPIDA: readonly ObjetivoReferenciaRapida[] = 
   { id: 'M13', etiqueta: 'M13', categoria: 'messier' },
   { id: 'M57', etiqueta: 'M57', categoria: 'messier' },
 ];
+
+const OBJETIVOS_SISTEMA_SOLAR_BASE: readonly {
+  id: string;
+  nombre: string;
+  subtitulo: string;
+  magnitud: number;
+}[] = [
+  {
+    id: 'Sun',
+    nombre: 'Sol',
+    subtitulo: 'Estrella · Requiere filtro solar homologado',
+    magnitud: -26.7,
+  },
+  {
+    id: 'Moon',
+    nombre: 'Luna',
+    subtitulo: 'Satélite natural de la Tierra',
+    magnitud: -12.7,
+  },
+  {
+    id: 'Mercury',
+    nombre: 'Mercurio',
+    subtitulo: 'Planeta rocoso interior',
+    magnitud: -0.4,
+  },
+  {
+    id: 'Venus',
+    nombre: 'Venus',
+    subtitulo: 'Planeta rocoso · Fases visibles',
+    magnitud: -4.2,
+  },
+  {
+    id: 'Mars',
+    nombre: 'Marte',
+    subtitulo: 'Planeta rojo · Casquetes polares',
+    magnitud: -1.5,
+  },
+  {
+    id: 'Jupiter',
+    nombre: 'Júpiter',
+    subtitulo: 'Gigante gaseoso y lunas galileanas',
+    magnitud: -2.7,
+  },
+  {
+    id: 'Saturn',
+    nombre: 'Saturno',
+    subtitulo: 'Gigante gaseoso con sistema de anillos',
+    magnitud: 0.5,
+  },
+  {
+    id: 'Uranus',
+    nombre: 'Urano',
+    subtitulo: 'Gigante helado · Disco turquesa',
+    magnitud: 5.7,
+  },
+  {
+    id: 'Neptune',
+    nombre: 'Neptuno',
+    subtitulo: 'Gigante helado · Disco azul',
+    magnitud: 7.8,
+  },
+];
+
+const ETIQUETA_TIPO_MESSIER: Readonly<Record<TipoObjetoMessier, string>> = {
+  Galaxia: 'Galaxia',
+  Nebulosa: 'Nebulosa',
+  CumuloGlobular: 'Cúmulo globular',
+  CumuloAbierto: 'Cúmulo abierto',
+  RemanenteSupernova: 'Remanente de supernova',
+  Asterismo: 'Asterismo',
+};
+
+const DIAMETRO_RESPALDO_POR_TIPO: Readonly<Record<TipoObjetoMessier, number>> = {
+  Galaxia: 8,
+  Nebulosa: 10,
+  CumuloGlobular: 12,
+  CumuloAbierto: 20,
+  RemanenteSupernova: 6,
+  Asterismo: 10,
+};
+
+function normalizarCategoriaMessier(
+  tipo: TipoObjetoMessier
+): Exclude<CategoriaObjetivoTelescopio, 'todos' | 'sistema_solar'> {
+  if (tipo === 'Galaxia') return 'galaxias';
+  if (tipo === 'Nebulosa' || tipo === 'RemanenteSupernova') return 'nebulosas';
+  return 'cumulos';
+}
+
+function extraerDiametroAngularMessier(tamanoArcmin: string, tipo: TipoObjetoMessier): number {
+  const coincidencias = tamanoArcmin.match(/\d+(?:[.,]\d+)?/g);
+  if (!coincidencias || coincidencias.length === 0) {
+    return DIAMETRO_RESPALDO_POR_TIPO[tipo];
+  }
+  let mayor = 0;
+  for (const parte of coincidencias) {
+    const valor = Number(parte.replace(',', '.'));
+    if (Number.isFinite(valor) && valor > mayor) {
+      mayor = valor;
+    }
+  }
+  return mayor > 0 ? mayor : DIAMETRO_RESPALDO_POR_TIPO[tipo];
+}
+
+let cacheCatalogoObjetivos: readonly ObjetivoReferenciaTelescopio[] | null = null;
+
+/**
+ * Generador SSOT y memoizado del catálogo completo de objetivos del Simulador de Telescopio:
+ * Sistema Solar (Sol, Luna y 7 planetas) + los 110 objetos del catálogo Messier (`messier110.ts`).
+ */
+export function obtenerCatalogoObjetivosTelescopio(): readonly ObjetivoReferenciaTelescopio[] {
+  if (cacheCatalogoObjetivos) {
+    return cacheCatalogoObjetivos;
+  }
+
+  const sistemaSolar: ObjetivoReferenciaTelescopio[] = OBJETIVOS_SISTEMA_SOLAR_BASE.map((item) => {
+    const tieneFoto = Boolean(obtenerUrlFotografiaAstro(item.id));
+    return {
+      id: item.id,
+      nombre: item.nombre,
+      subtitulo: item.subtitulo,
+      categoria: 'sistema_solar',
+      diametroArcmin: DIAMETROS_SISTEMA_SOLAR_ARCMIN[item.id] ?? 1,
+      magnitud: item.magnitud,
+      astroId: tieneFoto ? item.id : undefined,
+    };
+  });
+
+  const messier: ObjetivoReferenciaTelescopio[] = CATALOGO_MESSIER.map((obj) => {
+    const tieneFoto = Boolean(obtenerUrlFotografiaAstro(obj.id));
+    const diametroArcmin = extraerDiametroAngularMessier(obj.tamanoArcmin, obj.tipo);
+    const nombre = obj.nombreComun
+      ? `${obj.id} · ${obj.nombreComun}`
+      : `${obj.id} · ${obj.nombreNGC}`;
+    return {
+      id: obj.id,
+      nombre,
+      subtitulo: `${ETIQUETA_TIPO_MESSIER[obj.tipo]} · ${obj.nombreNGC} · ${obj.tamanoArcmin}'`,
+      categoria: normalizarCategoriaMessier(obj.tipo),
+      diametroArcmin,
+      magnitud: obj.magnitud,
+      astroId: tieneFoto ? obj.id : undefined,
+    };
+  });
+
+  cacheCatalogoObjetivos = [...sistemaSolar, ...messier];
+  return cacheCatalogoObjetivos;
+}
