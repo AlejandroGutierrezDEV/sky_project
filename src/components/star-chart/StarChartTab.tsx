@@ -120,13 +120,13 @@ function getOptionClass(tema: TemaVisual): string {
 }
 
 function getAlertClass(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'border-red-600 bg-red-950/50 text-red-300';
+  if (tema === 'rojo') return 'border-red-600 bg-red-950/50 text-red-400';
   if (tema === 'claro') return 'border-amber-400 bg-amber-50 text-amber-950';
   return 'border-amber-400/40 bg-amber-500/10 text-amber-200';
 }
 
 function getErrorClass(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'border-red-600 bg-red-950/60 text-red-300';
+  if (tema === 'rojo') return 'border-red-600 bg-red-950/60 text-red-400';
   if (tema === 'claro') return 'border-rose-400 bg-rose-50 text-rose-900';
   return 'border-rose-500/45 bg-rose-500/10 text-rose-200';
 }
@@ -355,7 +355,7 @@ export function StarChartTab({
               <button
                 type="button"
                 onClick={handleResetAll}
-                className={`inline-flex items-center gap-1.5 px-4 min-h-10 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${getAccentButtonClass(
+                className={`inline-flex items-center gap-1.5 px-4 min-h-11 sm:min-h-10 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${getAccentButtonClass(
                   tema,
                   true
                 )}`}
@@ -401,7 +401,7 @@ export function StarChartTab({
                   <button
                     type="button"
                     onClick={() => setMaxMagnitude(4.5)}
-                    className="px-3 min-h-9 rounded-lg border border-current/40 hover:bg-current/10 font-semibold cursor-pointer transition-colors motion-reduce:transition-none"
+                    className="px-3 min-h-11 sm:min-h-9 rounded-lg border border-current/40 hover:bg-current/10 font-semibold cursor-pointer transition-colors motion-reduce:transition-none"
                   >
                     Restaurar mag. 4.5
                   </button>
@@ -711,7 +711,7 @@ export function StarChartTab({
                     type="button"
                     aria-pressed={isActive}
                     onClick={() => handleSelectPreset(preset)}
-                    className={`px-2.5 min-h-8 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors motion-reduce:transition-none ${getAccentButtonClass(
+                    className={`px-2.5 min-h-11 sm:min-h-8 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors motion-reduce:transition-none ${getAccentButtonClass(
                       tema,
                       isActive
                     )}`}
@@ -762,7 +762,7 @@ export function StarChartTab({
                 </div>
                 <button
                   type="submit"
-                  className={`w-full min-h-9 rounded-lg border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${getAccentButtonClass(
+                  className={`w-full min-h-11 sm:min-h-9 rounded-lg border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${getAccentButtonClass(
                     tema,
                     true
                   )}`}

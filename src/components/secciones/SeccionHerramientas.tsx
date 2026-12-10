@@ -255,7 +255,7 @@ export function SeccionHerramientas({
           <button
             type="button"
             onClick={() => setAvisoBackup(null)}
-            className="text-[11px] font-mono text-[var(--acento-texto)] hover:underline cursor-pointer"
+            className="min-h-11 sm:min-h-7 px-2 text-[11px] font-mono text-[var(--acento-texto)] hover:underline cursor-pointer"
           >
             Cerrar
           </button>
