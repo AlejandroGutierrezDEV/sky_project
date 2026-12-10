@@ -1214,7 +1214,7 @@ export function dibujarViaLacteaSutil(
           ? Math.max(0.75, Math.min(1.25, punto.escala ?? 1))
           : 1;
       const radio = radioBase * escalaPerspectiva;
-      const alfaCentro = 0.022 * factorHorizonte * escalaTema;
+      const alfaCentro = OPACIDAD_MAXIMA_VIA_LACTEA * factorHorizonte * escalaTema;
       const alfaMedio = 0.009 * factorHorizonte * escalaTema;
 
       const grad = ctx.createRadialGradient(punto.x, punto.y, 0, punto.x, punto.y, radio);
@@ -1390,6 +1390,10 @@ export function dibujarEstrellas(
       const factorBrillo = Math.min(1, Math.max(0.35, (1.6 - data.magnitud) / 3.0));
       const radioHalo = tamano * (2.9 + factorBrillo * 1.45);
       const halo = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, radioHalo);
+      const rgbEstrella =
+        tema === 'rojo'
+          ? ''
+          : hexARgbTriplet(colorEstrella, tema === 'claro' ? '15, 23, 42' : '248, 250, 252');
       if (tema === 'rojo') {
         const alfaCentro = (0.3 + factorBrillo * 0.14).toFixed(3);
         const alfaMedio = (0.12 + factorBrillo * 0.07).toFixed(3);
@@ -1399,21 +1403,19 @@ export function dibujarEstrellas(
         halo.addColorStop(0.7, `rgba(153, 27, 27, ${alfaBorde})`);
         halo.addColorStop(1, 'rgba(153, 27, 27, 0)');
       } else if (tema === 'claro') {
-        const rgb = hexARgbTriplet(colorEstrella, '15, 23, 42');
         const alfaCentro = (0.2 + factorBrillo * 0.12).toFixed(3);
         const alfaMedio = (0.08 + factorBrillo * 0.05).toFixed(3);
-        halo.addColorStop(0, `rgba(${rgb}, ${alfaCentro})`);
-        halo.addColorStop(0.42, `rgba(${rgb}, ${alfaMedio})`);
-        halo.addColorStop(1, `rgba(${rgb}, 0)`);
+        halo.addColorStop(0, `rgba(${rgbEstrella}, ${alfaCentro})`);
+        halo.addColorStop(0.42, `rgba(${rgbEstrella}, ${alfaMedio})`);
+        halo.addColorStop(1, `rgba(${rgbEstrella}, 0)`);
       } else {
-        const rgb = hexARgbTriplet(colorEstrella, '248, 250, 252');
         const alfaCentro = (0.42 + factorBrillo * 0.22).toFixed(3);
         const alfaMedio = (0.18 + factorBrillo * 0.11).toFixed(3);
         const alfaBorde = (0.05 + factorBrillo * 0.04).toFixed(3);
-        halo.addColorStop(0, `rgba(${rgb}, ${alfaCentro})`);
-        halo.addColorStop(0.34, `rgba(${rgb}, ${alfaMedio})`);
-        halo.addColorStop(0.68, `rgba(${rgb}, ${alfaBorde})`);
-        halo.addColorStop(1, `rgba(${rgb}, 0)`);
+        halo.addColorStop(0, `rgba(${rgbEstrella}, ${alfaCentro})`);
+        halo.addColorStop(0.34, `rgba(${rgbEstrella}, ${alfaMedio})`);
+        halo.addColorStop(0.68, `rgba(${rgbEstrella}, ${alfaBorde})`);
+        halo.addColorStop(1, `rgba(${rgbEstrella}, 0)`);
       }
       ctx.beginPath();
       ctx.arc(pos.x, pos.y, radioHalo, 0, Math.PI * 2);
@@ -1434,8 +1436,8 @@ export function dibujarEstrellas(
           tema === 'rojo'
             ? 'rgba(239, 68, 68, 0.24)'
             : tema === 'claro'
-              ? `rgba(${hexARgbTriplet(colorEstrella, '15, 23, 42')}, 0.18)`
-              : `rgba(${hexARgbTriplet(colorEstrella, '248, 250, 252')}, 0.26)`;
+              ? `rgba(${rgbEstrella}, 0.18)`
+              : `rgba(${rgbEstrella}, 0.26)`;
         ctx.stroke();
       }
     }
