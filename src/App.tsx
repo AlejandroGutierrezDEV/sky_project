@@ -156,10 +156,11 @@ export function App() {
           )}
 
           <main
+            key={seccionActiva}
             id={ID_PANEL_SECCION}
             role="tabpanel"
             aria-labelledby={`${PREFIJO_ID_PESTANA}${seccionActiva}`}
-            className="flex-1 min-h-0 flex flex-col"
+            className="vista-observatorio-activa flex-1 min-h-0 flex flex-col"
           >
             {seccionActiva === 'cielo' && <SeccionCielo />}
 

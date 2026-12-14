@@ -57,60 +57,86 @@ const ETIQUETA_CATEGORIA: Readonly<Record<CelestialCategory, string>> = {
   deep_sky: 'Cielo profundo',
 };
 
-function obtenerClasesPanel(tema: TemaVisual): string {
+function obtenerClasesTelonFondo(tema: TemaVisual): string {
   if (tema === 'rojo') {
-    return 'bg-black/96 border-red-700 text-red-500 shadow-[0_-12px_40px_rgba(0,0,0,0.95)]';
+    return 'bg-[#000000]/95';
   }
   if (tema === 'claro') {
-    return 'bg-slate-50/98 border-slate-300 text-slate-900 shadow-[0_-12px_40px_rgba(15,23,42,0.18)] backdrop-blur-md';
+    return 'bg-slate-900/25 backdrop-blur-md';
   }
-  return 'bg-slate-950/95 border-cyan-400/25 text-slate-100 shadow-[0_-16px_48px_rgba(0,0,0,0.72)] backdrop-blur-md';
+  return 'bg-slate-950/60 backdrop-blur-md';
+}
+
+function obtenerClasesPanel(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'bg-[#000000]/95 border-red-600 text-[#ef4444] shadow-[0_-12px_40px_rgba(0,0,0,0.98)]';
+  }
+  if (tema === 'claro') {
+    return 'bg-slate-50/96 border-slate-300 text-slate-900 shadow-[0_-16px_44px_rgba(15,23,42,0.2)] backdrop-blur-md';
+  }
+  return 'bg-slate-950/94 border-cyan-400/30 text-slate-100 shadow-[0_-20px_54px_rgba(0,0,0,0.78)] backdrop-blur-md';
+}
+
+function obtenerClasesCabecera(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'bg-[#000000] border-red-800/80';
+  if (tema === 'claro') return 'bg-white/80 border-slate-200/90';
+  return 'bg-slate-900/60 border-cyan-400/15';
+}
+
+function obtenerClasesTextoSecundario(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'text-[#dc2626]';
+  if (tema === 'claro') return 'text-slate-600';
+  return 'text-slate-400';
 }
 
 function obtenerClasesBadgeCategoria(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'border-red-600/80 bg-red-950/60 text-red-400';
+  if (tema === 'rojo') return 'border-red-600 bg-red-950/60 text-[#ef4444]';
   if (tema === 'claro') return 'border-sky-300 bg-sky-50 text-sky-900';
   return 'border-cyan-400/35 bg-cyan-500/15 text-cyan-200';
 }
 
 function obtenerClasesBadgeHorizonte(tema: TemaVisual, visible: boolean): string {
   if (!visible) {
-    if (tema === 'rojo') return 'border-red-800/80 bg-red-950/30 text-red-500/80';
+    if (tema === 'rojo') return 'border-red-800 bg-[#000000] text-[#dc2626]';
     if (tema === 'claro') return 'border-slate-300 bg-slate-200/80 text-slate-700';
     return 'border-slate-700 bg-slate-900/80 text-slate-300';
   }
-  if (tema === 'rojo') return 'border-red-500 bg-red-950/70 text-red-400';
+  if (tema === 'rojo') return 'border-red-500 bg-red-950/75 text-[#ef4444]';
   if (tema === 'claro') return 'border-emerald-400 bg-emerald-50 text-emerald-900';
   return 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300';
 }
 
 function obtenerClasesTarjetaMetrica(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'border-red-900/80 bg-red-950/20';
-  if (tema === 'claro') return 'border-slate-200 bg-white';
-  return 'border-slate-800 bg-slate-900/65';
+  if (tema === 'rojo') {
+    return 'border-red-800/80 bg-[#000000] shadow-[inset_0_1px_0_rgba(220,38,38,0.18)]';
+  }
+  if (tema === 'claro') {
+    return 'border-slate-200/95 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)]';
+  }
+  return 'border-slate-800/95 bg-slate-900/75 shadow-[inset_0_1px_0_rgba(148,163,184,0.09)]';
 }
 
 function obtenerClasesBotonPrimario(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'border-red-600 bg-red-950/70 text-red-400 hover:bg-red-950';
+  if (tema === 'rojo') return 'border-red-600 bg-red-950/80 text-[#ef4444] hover:bg-red-950';
   if (tema === 'claro') return 'border-sky-700 bg-sky-700 text-white hover:bg-sky-800';
   return 'border-sky-500/60 bg-sky-600 text-white hover:bg-sky-500';
 }
 
 function obtenerClasesBotonSecundario(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'border-red-800/80 text-red-400 hover:bg-red-950/60';
+  if (tema === 'rojo') return 'border-red-800 text-[#ef4444] hover:bg-red-950/60';
   if (tema === 'claro') return 'border-slate-300 text-slate-800 hover:bg-slate-200/70';
   return 'border-slate-700 text-slate-200 hover:bg-slate-800/80';
 }
 
 function obtenerClasesBotonObjetivo(tema: TemaVisual, activo: boolean): string {
   if (!activo) return obtenerClasesBotonSecundario(tema);
-  if (tema === 'rojo') return 'border-red-500 bg-red-950/80 text-red-300';
+  if (tema === 'rojo') return 'border-red-500 bg-red-950/90 text-[#ef4444]';
   if (tema === 'claro') return 'border-sky-600 bg-sky-600 text-white hover:bg-sky-700';
   return 'border-cyan-400/70 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30';
 }
 
 function obtenerClasesAlerta(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'border-red-600 bg-red-950/40 text-red-400';
+  if (tema === 'rojo') return 'border-red-600 bg-red-950/40 text-[#ef4444]';
   if (tema === 'claro') return 'border-rose-300 bg-rose-50 text-rose-900';
   return 'border-rose-500/40 bg-rose-500/10 text-rose-200';
 }
@@ -142,28 +168,44 @@ function renderEstadoEfemerides(
           {ephemeris.isAboveHorizon ? 'Visible ahora' : 'Bajo el horizonte'}
         </span>
         {typeof ephemeris.magnitude === 'number' && Number.isFinite(ephemeris.magnitude) && (
-          <span className="px-2.5 py-1 rounded-full border border-current/20 font-mono text-[11px] opacity-90">
+          <span
+            className={`dato-tabular px-2.5 py-1 rounded-full border font-mono text-[11px] font-medium ${obtenerClasesTarjetaMetrica(
+              tema
+            )}`}
+          >
             Mag {ephemeris.magnitude.toFixed(1)}
           </span>
         )}
       </div>
 
       <div
-        className={`grid grid-cols-2 gap-2 p-2.5 rounded-xl border text-center font-mono text-xs ${obtenerClasesTarjetaMetrica(
+        className={`grid grid-cols-2 divide-x divide-current/10 p-2.5 rounded-xl border text-center font-mono text-xs ${obtenerClasesTarjetaMetrica(
           tema
         )}`}
       >
-        <div>
-          <span className="block text-[10px] uppercase tracking-wider font-sans opacity-70">
+        <div className="px-2">
+          <span
+            className={`etiqueta-telemetria block text-[10px] ${obtenerClasesTextoSecundario(
+              tema
+            )}`}
+          >
             Altitud actual
           </span>
-          <span className="font-semibold">{formatearGrados(ephemeris.altitudeDeg)}</span>
+          <span className="dato-tabular mt-0.5 block text-sm font-semibold">
+            {formatearGrados(ephemeris.altitudeDeg)}
+          </span>
         </div>
-        <div>
-          <span className="block text-[10px] uppercase tracking-wider font-sans opacity-70">
+        <div className="px-2">
+          <span
+            className={`etiqueta-telemetria block text-[10px] ${obtenerClasesTextoSecundario(
+              tema
+            )}`}
+          >
             Azimut actual
           </span>
-          <span className="font-semibold">{formatearGrados(ephemeris.azimuthDeg)}</span>
+          <span className="dato-tabular mt-0.5 block text-sm font-semibold">
+            {formatearGrados(ephemeris.azimuthDeg)}
+          </span>
         </div>
       </div>
     </div>
@@ -235,24 +277,42 @@ export function CelestialDetailSheet({
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[60] px-2 sm:px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pointer-events-none">
+    <div
+      data-modal-superior="true"
+      onPointerDown={(evento) => {
+        if (evento.target === evento.currentTarget) {
+          onMinimize();
+        }
+      }}
+      className={`fixed inset-0 z-[60] flex items-end justify-center px-2 sm:px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] transition-colors duration-200 motion-reduce:transition-none ${obtenerClasesTelonFondo(
+        tema
+      )}`}
+    >
       <aside
         role="dialog"
         aria-modal="false"
         aria-labelledby={tituloId}
-        className={`pointer-events-auto max-w-5xl mx-auto rounded-2xl border overflow-hidden flex flex-col max-h-[82dvh] transition-all duration-200 motion-reduce:transition-none ${obtenerClasesPanel(
+        className={`w-full max-w-5xl mx-auto rounded-2xl border overflow-hidden flex flex-col max-h-[82dvh] transition-all duration-200 motion-reduce:transition-none ${obtenerClasesPanel(
           tema
         )}`}
       >
         {/* Cabecera fija con foco inicial accesible y controles de acción */}
-        <header className="px-4 py-3 border-b border-current/15 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <header
+          className={`px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2.5 shrink-0 ${obtenerClasesCabecera(
+            tema
+          )}`}
+        >
           <div
             ref={encabezadoFocoRef}
             tabIndex={-1}
             className="flex items-center gap-2 min-w-0 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-current"
           >
-            <Compass className="w-4 h-4 shrink-0 opacity-80" aria-hidden="true" />
-            <span className="text-xs font-semibold uppercase tracking-wider opacity-75 truncate">
+            <Compass className="w-4 h-4 shrink-0 opacity-85" aria-hidden="true" />
+            <span
+              className={`etiqueta-telemetria text-[11px] font-semibold truncate ${obtenerClasesTextoSecundario(
+                tema
+              )}`}
+            >
               Ficha técnica · Modo Foco
             </span>
             {observadoEnCuaderno && (
@@ -470,36 +530,62 @@ export function CelestialDetailSheet({
                 {ephemeris && (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     <div className={`p-3 rounded-xl border ${obtenerClasesTarjetaMetrica(tema)}`}>
-                      <span className="block text-[11px] opacity-70">Estado</span>
-                      <span className="text-sm font-semibold">
+                      <span
+                        className={`etiqueta-telemetria block text-[10px] ${obtenerClasesTextoSecundario(
+                          tema
+                        )}`}
+                      >
+                        Estado
+                      </span>
+                      <span className="mt-1 block text-sm font-semibold">
                         {ephemeris.isAboveHorizon ? 'Sobre horizonte' : 'Bajo horizonte'}
                       </span>
                     </div>
                     <div className={`p-3 rounded-xl border ${obtenerClasesTarjetaMetrica(tema)}`}>
-                      <span className="block text-[11px] opacity-70">Altitud</span>
-                      <span className="text-sm font-mono font-semibold">
+                      <span
+                        className={`etiqueta-telemetria block text-[10px] ${obtenerClasesTextoSecundario(
+                          tema
+                        )}`}
+                      >
+                        Altitud
+                      </span>
+                      <span className="dato-tabular mt-1 block text-sm font-mono font-semibold">
                         {formatearGrados(ephemeris.altitudeDeg)}
                       </span>
                     </div>
                     <div className={`p-3 rounded-xl border ${obtenerClasesTarjetaMetrica(tema)}`}>
-                      <span className="block text-[11px] opacity-70">Azimut</span>
-                      <span className="text-sm font-mono font-semibold">
+                      <span
+                        className={`etiqueta-telemetria block text-[10px] ${obtenerClasesTextoSecundario(
+                          tema
+                        )}`}
+                      >
+                        Azimut
+                      </span>
+                      <span className="dato-tabular mt-1 block text-sm font-mono font-semibold">
                         {formatearGrados(ephemeris.azimuthDeg)}
                       </span>
                     </div>
                     {tieneIndiceBV && typeof ephemeris.indiceColorBV === 'number' && (
                       <div className={`p-3 rounded-xl border col-span-2 sm:col-span-3 ${obtenerClasesTarjetaMetrica(tema)}`}>
-                        <span className="block text-[11px] opacity-70">
+                        <span
+                          className={`etiqueta-telemetria block text-[10px] ${obtenerClasesTextoSecundario(
+                            tema
+                          )}`}
+                        >
                           Color espectral (índice B−V)
                         </span>
-                        <span className="text-sm font-semibold flex flex-wrap items-center gap-2 mt-0.5">
+                        <span className="text-sm font-semibold flex flex-wrap items-center gap-2 mt-1">
                           <span
                             aria-hidden="true"
                             className="w-3 h-3 rounded-full border border-current/30 shrink-0"
                             style={{ backgroundColor: infoEspectral.colorPrimario }}
                           />
                           <span>{infoEspectral.clase}</span>
-                          <span className="font-mono text-xs opacity-75">
+                          <span
+                            className={`dato-tabular font-mono text-xs ${obtenerClasesTextoSecundario(
+                              tema
+                            )}`}
+                          >
                             B−V {ephemeris.indiceColorBV >= 0 ? `+${ephemeris.indiceColorBV.toFixed(2)}` : ephemeris.indiceColorBV.toFixed(2)} · {infoEspectral.temperatura}
                           </span>
                         </span>
@@ -538,31 +624,47 @@ export function CelestialDetailSheet({
 
               {/* Columna Derecha: Descripción, métricas técnicas y consejos */}
               <div className="md:col-span-7 space-y-5">
-                <div>
+                <div className="border-b border-current/10 pb-3">
                   <h2 id={tituloId} className="text-2xl font-bold tracking-tight">
                     {sheet.name}
                   </h2>
-                  <p className="text-sm opacity-75 mt-0.5">{sheet.subtitle}</p>
+                  <p className={`text-sm mt-0.5 ${obtenerClasesTextoSecundario(tema)}`}>
+                    {sheet.subtitle}
+                  </p>
                 </div>
 
                 <p className="text-sm leading-relaxed opacity-90">{sheet.description}</p>
 
                 {sheet.metrics.length > 0 && (
-                  <section aria-label="Datos astronómicos principales" className="space-y-2">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider opacity-70">
+                  <section aria-label="Datos astronómicos principales" className="space-y-2.5">
+                    <h3
+                      className={`etiqueta-telemetria text-[11px] font-semibold ${obtenerClasesTextoSecundario(
+                        tema
+                      )}`}
+                    >
                       Datos astronómicos
                     </h3>
                     <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                       {sheet.metrics.map((metric) => (
                         <div
                           key={metric.label}
-                          className={`p-2.5 rounded-xl border ${obtenerClasesTarjetaMetrica(tema)}`}
+                          className={`px-3 py-2.5 rounded-xl border ${obtenerClasesTarjetaMetrica(tema)}`}
                         >
-                          <dt className="text-[11px] opacity-70 truncate">{metric.label}</dt>
-                          <dd className="text-sm font-semibold font-mono mt-0.5 break-words">
+                          <dt
+                            className={`etiqueta-telemetria text-[10px] truncate ${obtenerClasesTextoSecundario(
+                              tema
+                            )}`}
+                          >
+                            {metric.label}
+                          </dt>
+                          <dd className="dato-tabular text-sm font-semibold font-mono mt-1 break-words">
                             {metric.value}
                             {metric.unit ? (
-                              <span className="text-[11px] font-sans font-normal opacity-75 ml-1">
+                              <span
+                                className={`text-[11px] font-sans font-normal ml-1 ${obtenerClasesTextoSecundario(
+                                  tema
+                                )}`}
+                              >
                                 {metric.unit}
                               </span>
                             ) : null}
@@ -574,18 +676,26 @@ export function CelestialDetailSheet({
                 )}
 
                 {sheet.observationTips.length > 0 && (
-                  <section aria-label="Consejos de observación" className="space-y-2">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider opacity-70">
+                  <section aria-label="Consejos de observación" className="space-y-2.5">
+                    <h3
+                      className={`etiqueta-telemetria text-[11px] font-semibold ${obtenerClasesTextoSecundario(
+                        tema
+                      )}`}
+                    >
                       Consejos de observación
                     </h3>
-                    <ul className="space-y-1.5 text-xs sm:text-sm leading-relaxed opacity-90">
+                    <ul
+                      className={`space-y-2 p-3 rounded-xl border text-xs sm:text-sm leading-relaxed ${obtenerClasesTarjetaMetrica(
+                        tema
+                      )}`}
+                    >
                       {sheet.observationTips.map((tip, idx) => (
-                        <li key={idx} className="flex items-start gap-2">
+                        <li key={idx} className="flex items-start gap-2.5">
                           <span
                             aria-hidden="true"
-                            className="mt-1.5 w-1.5 h-1.5 rounded-full bg-current opacity-60 shrink-0"
+                            className="mt-1.5 w-1.5 h-1.5 rounded-full bg-current opacity-65 shrink-0"
                           />
-                          <span>{tip}</span>
+                          <span className="opacity-95">{tip}</span>
                         </li>
                       ))}
                     </ul>

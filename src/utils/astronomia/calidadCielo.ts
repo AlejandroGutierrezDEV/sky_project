@@ -164,3 +164,114 @@ export function calcularCalidadCielo(
     motivoPrincipal,
   };
 }
+
+export interface ParametrosIndiceNocturno {
+  escalaBortle: number;
+  nubosidadPorcentaje: number | null;
+  iluminacionLunarPorcentaje: number;
+  tieneVentanaAstronomica: boolean;
+}
+
+export interface ResultadoIndiceNocturno {
+  puntuacion: number;
+  etiqueta: 'Excepcional' | 'Muy favorable' | 'Moderada' | 'Comprometida';
+  resumenBreve: string;
+}
+
+const PESO_BORTLE = 0.4;
+const PESO_NUBOSIDAD = 0.35;
+const PESO_LUNA = 0.15;
+const PESO_VENTANA = 0.1;
+const PUNTUACION_NUBOSIDAD_NEUTRA = 70;
+const PUNTUACION_VENTANA_ASTRONOMICA = 100;
+const PUNTUACION_CREPUSCULO_CONTINUO = 45;
+
+/**
+ * Calcula un índice compuesto de observación nocturna (0–100) ponderando
+ * oscuridad Bortle (40%), despeje de nubes (35%), brillo lunar (15%)
+ * y disponibilidad de noche astronómica (10%).
+ */
+export function calcularIndiceObservacionNocturna(
+  parametros: ParametrosIndiceNocturno
+): ResultadoIndiceNocturno {
+  const bortleSanitizado = Number.isFinite(parametros.escalaBortle)
+    ? acotar(parametros.escalaBortle, 1, 9)
+    : BORTLE_POR_DEFECTO;
+  const puntosBortle = 100 - ((bortleSanitizado - 1) * 90) / 8;
+
+  const nubosidadSanitizada =
+    typeof parametros.nubosidadPorcentaje === 'number' &&
+    Number.isFinite(parametros.nubosidadPorcentaje)
+      ? acotar(parametros.nubosidadPorcentaje, 0, 100)
+      : null;
+  const puntosNubes =
+    nubosidadSanitizada !== null
+      ? 100 - nubosidadSanitizada
+      : PUNTUACION_NUBOSIDAD_NEUTRA;
+
+  const iluminacionLunar = Number.isFinite(parametros.iluminacionLunarPorcentaje)
+    ? acotar(parametros.iluminacionLunarPorcentaje, 0, 100)
+    : 0;
+  const puntosLuna = 100 - iluminacionLunar * 0.75;
+
+  const puntosVentana = parametros.tieneVentanaAstronomica
+    ? PUNTUACION_VENTANA_ASTRONOMICA
+    : PUNTUACION_CREPUSCULO_CONTINUO;
+
+  const puntuacionBruta =
+    puntosBortle * PESO_BORTLE +
+    puntosNubes * PESO_NUBOSIDAD +
+    puntosLuna * PESO_LUNA +
+    puntosVentana * PESO_VENTANA;
+
+  const puntuacion = Math.round(acotar(puntuacionBruta, 0, 100));
+
+  if (puntuacion >= 85) {
+    return {
+      puntuacion,
+      etiqueta: 'Excepcional',
+      resumenBreve:
+        nubosidadSanitizada === null
+          ? 'Cielo muy oscuro; confirma la nubosidad local antes de observar'
+          : 'Noche óptima para cielo profundo y fotografía astronómica',
+    };
+  }
+
+  if (puntuacion >= 75) {
+    return {
+      puntuacion,
+      etiqueta: 'Muy favorable',
+      resumenBreve:
+        nubosidadSanitizada === null
+          ? 'Buenas condiciones estimadas sin previsión de nubes disponible'
+          : 'Buenas condiciones para cúmulos, nebulosas y planetas',
+    };
+  }
+
+  if (puntuacion >= 45) {
+    let resumenBreve = 'Condiciones aceptables para objetos brillantes y planetas';
+    if (!parametros.tieneVentanaAstronomica) {
+      resumenBreve = 'Crepúsculo prolongado limita el contraste de cielo profundo';
+    } else if (nubosidadSanitizada !== null && nubosidadSanitizada > 45) {
+      resumenBreve = 'Nubosidad variable; aprovecha claros para Luna y planetas';
+    } else if (iluminacionLunar > 60) {
+      resumenBreve = 'Brillo lunar apreciable; ideal para Luna, planetas y dobles';
+    }
+    return {
+      puntuacion,
+      etiqueta: 'Moderada',
+      resumenBreve,
+    };
+  }
+
+  const resumenBreve =
+    nubosidadSanitizada !== null && nubosidadSanitizada > 65
+      ? 'Nubosidad densa dificulta la observación visual esta noche'
+      : 'Contraste limitado; prioriza Luna y planetas brillantes';
+
+  return {
+    puntuacion,
+    etiqueta: 'Comprometida',
+    resumenBreve,
+  };
+}

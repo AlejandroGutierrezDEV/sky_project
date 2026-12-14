@@ -39,7 +39,7 @@ function obtenerClaseTarjetaSeleccionada(tema: TemaVisual): string {
 function obtenerClaseBotonObjetivoPlaneta(tema: TemaVisual, activo: boolean): string {
   if (!activo) return 'boton-hud text-[var(--texto-principal)]';
   if (tema === 'rojo') {
-    return 'border-red-500 bg-red-950/85 text-red-400 shadow-[0_0_12px_-4px_rgb(239_68_68/0.55)]';
+    return 'border-red-500 bg-red-950/85 text-[#ef4444] shadow-[0_0_12px_-4px_rgb(239_68_68/0.55)]';
   }
   if (tema === 'claro') return 'border-sky-700 bg-sky-700 text-slate-50 hover:bg-sky-800';
   return 'border-sky-400/75 bg-sky-500/20 text-sky-200 hover:bg-sky-500/30 shadow-[0_0_12px_-4px_rgb(56_189_248/0.55)]';
@@ -50,7 +50,16 @@ function calcularPorcentajeElevacion(altitud: number): number {
   return Math.min(100, Math.max(0, Math.round((altitud / 90) * 100)));
 }
 
-function obtenerClaseRellenoElevacion(altitud: number): string {
+function describirBandaElevacion(altitud: number): string {
+  if (!Number.isFinite(altitud) || altitud <= 0) return 'Bajo horizonte';
+  if (altitud >= 45) return 'Alto';
+  if (altitud >= 20) return 'Favorable';
+  if (altitud > 5) return 'Bajo';
+  return 'Rozando horizonte';
+}
+
+function obtenerClaseRellenoElevacion(altitud: number, tema: TemaVisual): string {
+  if (tema === 'rojo') return '';
   if (altitud >= 30) return 'barra-telemetria-relleno-optimo';
   if (altitud > 10) return '';
   if (altitud > 0) return 'barra-telemetria-relleno-alerta';
@@ -264,7 +273,8 @@ export function PanelSistemaSolar({
         const estaEnPlanificador =
           objetivoPlaneta !== null && idsEnSesion.has(objetivoPlaneta.id);
         const porcentajeElevacion = calcularPorcentajeElevacion(obj.altitud);
-        const claseRellenoElevacion = obtenerClaseRellenoElevacion(obj.altitud);
+        const claseRellenoElevacion = obtenerClaseRellenoElevacion(obj.altitud, tema);
+        const bandaElevacion = describirBandaElevacion(obj.altitud);
         const altitudAcotada = Math.max(0, Math.min(90, Math.round(obj.altitud)));
 
         return (
@@ -343,11 +353,13 @@ export function PanelSistemaSolar({
                   </div>
 
                   {/* Barra visual HUD de elevación sobre el horizonte (0° a 90°) */}
-                  <div className="mt-2 space-y-1">
-                    <div className="flex items-center justify-between font-mono text-[10px] text-[var(--texto-secundario)]">
+                  <div className="mt-2 space-y-1" data-elevacion-planeta={obj.id}>
+                    <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[var(--texto-secundario)]">
                       <span className="etiqueta-telemetria text-[9px]">Elevación 0°–90°</span>
-                      <span className="dato-tabular text-[var(--texto-principal)]">
-                        {obj.altitud > 0 ? `${obj.altitud}°` : 'Bajo horizonte'}
+                      <span className="dato-tabular text-[var(--texto-principal)] truncate">
+                        {obj.altitud > 0
+                          ? `${obj.altitud}° · ${bandaElevacion}`
+                          : bandaElevacion}
                       </span>
                     </div>
                     <div
@@ -356,11 +368,21 @@ export function PanelSistemaSolar({
                       aria-valuemin={0}
                       aria-valuemax={90}
                       aria-valuenow={altitudAcotada}
-                      className="barra-telemetria w-full h-1.5"
+                      className={`barra-telemetria w-full h-1.5 ${
+                        tema === 'rojo' ? 'bg-[#450a0a]/75 border-[#991b1b]' : ''
+                      }`}
                     >
                       <div
                         className={`barra-telemetria-relleno ${claseRellenoElevacion}`}
-                        style={{ width: `${porcentajeElevacion}%` }}
+                        style={{
+                          width: `${porcentajeElevacion}%`,
+                          ...(tema === 'rojo'
+                            ? {
+                                backgroundImage:
+                                  'linear-gradient(90deg, #991b1b 0%, #dc2626 55%, #ef4444 100%)',
+                              }
+                            : {}),
+                        }}
                       />
                     </div>
                   </div>
