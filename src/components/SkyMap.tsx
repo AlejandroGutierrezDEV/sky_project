@@ -252,6 +252,14 @@ function esElementoEditable(target: EventTarget | null): boolean {
   );
 }
 
+function prefiereMovimientoReducido(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
 function calcularDimensionesLienzo(
   tamanoVisual: TamanoVisualLienzo,
   bovedaExpandida: boolean
@@ -1079,10 +1087,6 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     (destino: Camara3D) => {
       cancelarAnimacionCamara();
 
-      const prefiereMovimientoReducido =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
       const origen = camaraRef.current;
       const deltaAz = diferenciaAngularCorta(origen.rotAz, destino.rotAz);
       const deltaTilt = destino.tilt - origen.tilt;
@@ -1093,7 +1097,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         return;
       }
 
-      if (prefiereMovimientoReducido) {
+      if (prefiereMovimientoReducido()) {
         camaraRef.current = destino;
         setCamara(destino);
         return;
@@ -1582,7 +1586,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   }, [bovedaExpandida]);
 
   useEffect(() => {
-    if (!astroSeleccionado) return;
+    if (!astroSeleccionado || orientacionCielo.activo) return;
 
     const {
       cuerpos: listaCuerpos,
@@ -1611,16 +1615,18 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             tilt: camaraRef.current.tilt,
           };
 
-    const prefiereMovimientoReducido =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
     if (animacionCamaraRef.current !== 0) {
       window.cancelAnimationFrame(animacionCamaraRef.current);
       animacionCamaraRef.current = 0;
     }
 
-    if (prefiereMovimientoReducido) {
+    const origen = camaraRef.current;
+    const deltaAz = diferenciaAngularCorta(origen.rotAz, destino.rotAz);
+    const deltaTilt = destino.tilt - origen.tilt;
+
+    if (Math.abs(deltaAz) < 0.2 && Math.abs(deltaTilt) < 0.2) return;
+
+    if (prefiereMovimientoReducido()) {
       animacionCamaraRef.current = window.requestAnimationFrame(() => {
         animacionCamaraRef.current = 0;
         camaraRef.current = destino;
@@ -1633,12 +1639,6 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         }
       };
     }
-
-    const origen = camaraRef.current;
-    const deltaAz = diferenciaAngularCorta(origen.rotAz, destino.rotAz);
-    const deltaTilt = destino.tilt - origen.tilt;
-
-    if (Math.abs(deltaAz) < 0.2 && Math.abs(deltaTilt) < 0.2) return;
 
     let inicio = 0;
     const paso = (tiempo: number) => {
@@ -1667,7 +1667,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         animacionCamaraRef.current = 0;
       }
     };
-  }, [astroSeleccionado, modoMapa, contadorFoco, soloPorEncimaHorizonte]);
+  }, [astroSeleccionado, orientacionCielo.activo, modoMapa, contadorFoco, soloPorEncimaHorizonte]);
 
   const componerCanvasVisible = useCallback((fasePulso: number) => {
     fasePulsoActualRef.current = fasePulso;
@@ -2190,11 +2190,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       parametrosProyeccion,
     };
 
-    const prefiereMovimientoReducido =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const faseInicial =
-      astroSeleccionado && !prefiereMovimientoReducido
+      astroSeleccionado && !prefiereMovimientoReducido()
         ? (Math.sin(performance.now() / 320) + 1) / 2
         : 0.5;
     componerCanvasVisible(faseInicial);
@@ -2234,11 +2231,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
   // Effect 2: Bucle independiente de animación de la retícula pulsante (sin reiniciar al mover cámara)
   useEffect(() => {
-    const prefiereMovimientoReducido =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (!hayAstroSeleccionado || prefiereMovimientoReducido) {
+    if (!hayAstroSeleccionado || prefiereMovimientoReducido()) {
       return;
     }
 
@@ -2586,12 +2579,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       obs.establecerFecha(new Date(pase.inicioMs));
       volarCamaraHacia(pase.azimutCulminacionDeg, pase.altitudMaximaDeg);
 
-      const prefiereMovimientoReducido =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-      if (prefiereMovimientoReducido) {
+      if (prefiereMovimientoReducido()) {
         return;
       }
 
@@ -3652,7 +3640,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                 ? `+${pase.magnitudEstimada.toFixed(1)}`
                 : pase.magnitudEstimada.toFixed(1);
             return (
-              <li key={pase.idPase}>
+              <li key={pase.idPase} role="presentation">
                 <button
                   type="button"
                   role="option"

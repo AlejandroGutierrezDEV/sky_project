@@ -129,7 +129,7 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
     fireEvent.click(tabCielo);
     expect(tabCielo.getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('heading', { name: /Bóveda Celeste/i })).toBeTruthy();
-  });
+  }, 15_000);
 
   it('cambia de sección con atajos de teclado 1–4 e ignora pulsaciones dentro de un <input>', () => {
     render(

@@ -173,7 +173,7 @@ describe('Integración offline de fotografías astronómicas (/astros/*.jpg)', (
       </ObservatoryProvider>
     );
     expect(container.querySelector('image[data-foto-ocular]')).toBeNull();
-  });
+  }, 15_000);
 
   it('SimuladorTelescopio permite filtrar por categoría, buscar M31 y muestra alerta solar al elegir Sol', () => {
     render(

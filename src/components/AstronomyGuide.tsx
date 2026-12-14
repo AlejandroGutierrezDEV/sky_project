@@ -18,7 +18,10 @@ import {
   Map as IconoMapa,
   Maximize2,
   Moon,
+  Route,
+  Satellite,
   ShieldAlert,
+  Smartphone,
   Sparkles,
   Sunset,
   Telescope,
@@ -442,7 +445,11 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           <span className="font-mono">100vw × 100dvh</span>) con puntos cardinales{' '}
           <span className="font-mono">N / E / S / O</span>, rotación libre en planisferio{' '}
           <span className="font-mono">2D</span>, <strong>zoom focal</strong>{' '}
-          <span className="font-mono">1.0×–5.0×</span> y tarjeta rápida de astro,{' '}
+          <span className="font-mono">1.0×–5.0×</span>,{' '}
+          <strong>Tour nocturno de constelaciones</strong>, rutas de{' '}
+          <strong>salto de estrellas (<em>star-hopping</em>)</strong> hacia objetos Messier, modo{' '}
+          <strong>Apuntar al cielo (AR 1:1)</strong> y{' '}
+          <strong>pasos visibles de la EEI (ISS) y satélites brillantes</strong>, además de{' '}
           <strong>fotografías astronómicas reales</strong> precargadas al instante, simulador de
           telescopio con catálogo completo (~119 objetivos), escala Bortle e impacto lunar, Brújula
           3D (WMM2025), planificador exportable, cuaderno de campo, lluvias con interferencia lunar,
@@ -461,6 +468,7 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             { href: '#guia-campo', texto: 'Brújula 3D y campo' },
             { href: '#guia-cuaderno', texto: 'Cuaderno de campo' },
             { href: '#guia-meteoros', texto: 'Contador de meteoros' },
+            { href: '#guia-tour-satelites', texto: 'Tour, Star-Hopping, AR e ISS' },
           ].map(({ href, texto }) => (
             <a
               key={href}
@@ -1054,6 +1062,99 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
               </span>
             </li>
           </ul>
+        </SeccionGuia>
+
+        {/* 11 · Tour nocturno, Star-Hopping, Modo AR y Pasos de Satélites / ISS */}
+        <SeccionGuia
+          id="guia-tour-satelites"
+          numero="11"
+          titulo="Tour nocturno, Star-Hopping, Apuntar al cielo y Satélites / ISS"
+          Icono={Satellite}
+          claseTarjeta={claseTarjeta}
+          claseAcento={paleta.claseAcento}
+          className="xl:col-span-2"
+        >
+          <p>
+            La bóveda celeste (tanto en vista compacta como en{' '}
+            <strong>Bóveda Inmersiva</strong>) incorpora cuatro ayudas guiadas de campo que
+            funcionan <strong>100 % offline</strong> y respetan estrictamente el modo{' '}
+            <em>Filtro Rojo</em>:
+          </p>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <Dato etiqueta="Tour nocturno" valor="6–8 constelaciones (O → E)" />
+            <Dato etiqueta="Salto de estrellas" valor="110 Messier · mag ≤ 3,2" />
+            <Dato etiqueta="Apuntar al cielo" valor="Sensores AR 1:1 + WMM2025" />
+            <Dato etiqueta="Satélites / ISS" valor="EEI, Tiangong, Hubble, NOAA-19" />
+          </dl>
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+            <li className="flex gap-3">
+              <Route className={`w-5 h-5 shrink-0 mt-0.5 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Constelaciones interactivas y Tour nocturno:</strong> toca cualquier
+                constelación visible (o su etiqueta) en el lienzo para resaltarla con un vuelo suave
+                de cámara y abrir su tarjeta con historia IAU y píldoras directas a sus objetos
+                Messier visibles. Pulsa <strong>«Tour nocturno»</strong> en la barra de la bóveda
+                para recorrer paso a paso las 6–8 constelaciones más prominentes de la noche
+                (altitud ≥ <span className="font-mono">16°</span>) ordenadas de{' '}
+                <strong>Oeste a Este</strong>, observando primero las que antes se ocultarán. Usa{' '}
+                <em>Anterior</em>, <em>Siguiente</em> o <span className="font-mono">Esc</span> para
+                salir del recorrido.
+              </span>
+            </li>
+            <li className="flex gap-3">
+              <Sparkles className={`w-5 h-5 shrink-0 mt-0.5 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Salto de estrellas (<em>star-hopping</em>) para localizar Messier:</strong>{' '}
+                al seleccionar un objeto Messier desde el mapa, las píldoras de una constelación o
+                el buscador, SkyProject traza sobre la bóveda una ruta discontinua con flechas y
+                separaciones en grados desde una <strong>estrella guía brillante</strong> (
+                <span className="font-mono">mag ≤ 3,2</span>) encadenando hasta dos estrellas puente
+                cuando supera <span className="font-mono">8°</span>. En la tarjeta flotante verás el
+                recorrido completo (por ejemplo,{' '}
+                <span className="font-mono">Alpheratz → Mirach → M31</span>) y el botón{' '}
+                <em>«Guía de salto»</em> para mostrarla u ocultarla en cualquier momento.
+              </span>
+            </li>
+            <li className="flex gap-3">
+              <Smartphone className={`w-5 h-5 shrink-0 mt-0.5 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Modo «Apuntar al cielo» (sensores AR 1:1):</strong> en móviles y tabletas
+                con giroscopio y brújula, pulsa <strong>«Apuntar al cielo»</strong> para acoplar la
+                bóveda 3D a la orientación real del dispositivo con corrección de declinación
+                magnética <span className="font-mono">WMM2025</span>, suavizado circular sin saltos
+                en <span className="font-mono">0°/360°</span> y pantalla encendida automática.
+                Arrastrar manualmente el mapa o cambiar a vista <span className="font-mono">2D</span>{' '}
+                desactiva el seguimiento al instante; en ordenadores sin sensores se muestra un
+                aviso discreto sin bloquear el mapa.
+              </span>
+            </li>
+            <li className="flex gap-3">
+              <Satellite className={`w-5 h-5 shrink-0 mt-0.5 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Pasos visibles de la EEI (ISS) y satélites brillantes:</strong> pulsa{' '}
+                <strong>«Satélites / ISS»</strong> para consultar los pasos crepusculares o
+                nocturnos iluminados por el Sol (con culminación ≥{' '}
+                <span className="font-mono">15°</span>) de la{' '}
+                <strong>Estación Espacial Internacional (EEI)</strong>, <strong>Tiangong</strong>,{' '}
+                <strong>Hubble</strong> y <strong>NOAA-19</strong> en la zona horaria IANA de tu
+                observatorio. Al elegir un pase verás su arco orbital sobre la bóveda con marcas cada
+                minuto (<em>Entrada</em>, <em>Culminación</em> y <em>Salida</em>), podrás pulsar{' '}
+                <em>«Simular pase»</em> para verlo cruzar el cielo o enviarlo directamente a{' '}
+                <em>«Apuntar Brújula 3D»</em>.
+              </span>
+            </li>
+          </ul>
+          <LlamadaConsejo
+            titulo="Consejo de observación · Combina Tour, Star-Hopping y Satélites"
+            Icono={Route}
+            claseAcento={paleta.claseAcento}
+          >
+            Empieza la noche con el <strong>Tour nocturno</strong> para situar las constelaciones
+            principales, salta desde sus píldoras Messier siguiendo la línea de{' '}
+            <strong>star-hopping</strong> con tus prismáticos o buscador óptico, y revisa{' '}
+            <strong>Satélites / ISS</strong> al anochecer para cazar el paso brillante de la EEI
+            antes de que entre en el cono de sombra terrestre.
+          </LlamadaConsejo>
         </SeccionGuia>
       </div>
 
