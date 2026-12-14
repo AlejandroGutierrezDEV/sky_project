@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import type {
   ConstelacionCalculada,
+  ConstelacionInteractivaMapa,
   CuerpoCeleste,
   EstrellaCalculada,
   MessierCalculado,
   ParametrosProyeccionBoveda,
   PuntoTrayectoria,
+  RutaStarHopping,
 } from '../../types/astronomy';
 import { obtenerPaletaCeleste } from '../../theme/celestialPalettes';
 import {
@@ -16,8 +18,10 @@ import {
   adaptarPuntoProyectado,
   calcularEscalaFuenteZoom,
   calcularNodosViaLacteaHorizontales,
+  convertirRutaStarHoppingAHorizontal,
   dibujarBaseMapa2D,
   dibujarBaseMapa3D,
+  dibujarConstelacionResaltada,
   dibujarConstelaciones,
   dibujarCuerpos,
   dibujarEstrellas,
@@ -26,6 +30,7 @@ import {
   dibujarMarcadorObservador,
   dibujarMessier,
   dibujarReticulaSeleccion,
+  dibujarRutaStarHopping,
   dibujarTrayectoria,
   dibujarViaLacteaSutil,
   obtenerColorEstrellaBV,
@@ -783,6 +788,153 @@ describe('skyCanvasRenderer', () => {
     expect(regRojo.ctx.createRadialGradient).toHaveBeenCalledTimes(4);
     for (const color of regRojo.coloresUsados) {
       expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
+  });
+
+  it('registra constelaciones interactivas con altitud > 6° y resalta constelación activa sin fugas en Filtro Rojo', () => {
+    const proyectar = (alt: number, az: number): PuntoProyectado =>
+      adaptarPuntoProyectado(proyectarCoordenadasHorizontalesBase(alt, az, PARAMETROS_2D));
+
+    const constelacionAlta: ConstelacionCalculada = {
+      codigo: 'ORI',
+      nombreEs: 'Orión',
+      nombreLatin: 'Orion',
+      estacion: 'Invierno',
+      centroAltitud: 38,
+      centroAcimut: 185,
+      visible: true,
+      segmentos: [
+        {
+          desde: { altitud: 44, acimut: 180 },
+          hasta: { altitud: 32, acimut: 190 },
+        },
+      ],
+    };
+    const constelacionBaja: ConstelacionCalculada = {
+      codigo: 'LEP',
+      nombreEs: 'Liebre',
+      nombreLatin: 'Lepus',
+      estacion: 'Invierno',
+      centroAltitud: 4.5,
+      centroAcimut: 185,
+      visible: true,
+      segmentos: [
+        {
+          desde: { altitud: 6, acimut: 182 },
+          hasta: { altitud: 3, acimut: 188 },
+        },
+      ],
+    };
+
+    const mapaOut: ConstelacionInteractivaMapa[] = [];
+    const messierMap = new Map([
+      ['ORI', [{ id: 'M42', nombre: 'Nebulosa de Orión', magnitud: 4.0 }]],
+    ]);
+    const regLista = crearMockContexto2D();
+    dibujarConstelaciones(
+      regLista.ctx,
+      [constelacionAlta, constelacionBaja],
+      proyectar,
+      obtenerPaletaCeleste('oscuro'),
+      'oscuro',
+      [],
+      true,
+      false,
+      1,
+      mapaOut,
+      messierMap
+    );
+
+    expect(mapaOut).toHaveLength(1);
+    expect(mapaOut[0].codigoIAU).toBe('ORI');
+    expect(mapaOut[0].objetosMessierVisibles).toEqual([
+      { id: 'M42', nombre: 'Nebulosa de Orión', magnitud: 4.0 },
+    ]);
+
+    const regRojo = crearMockContexto2D();
+    const etiqueta = dibujarConstelacionResaltada(
+      regRojo.ctx,
+      constelacionAlta,
+      proyectar,
+      obtenerPaletaCeleste('rojo'),
+      'rojo',
+      true,
+      1.2
+    );
+
+    expect(etiqueta?.texto).toBe('Orión (ORI)');
+    expect(regRojo.llamadasSave).toBe(regRojo.llamadasRestore);
+    expect(regRojo.arcosDibujados).toBeGreaterThanOrEqual(4);
+    expect(regRojo.coloresUsados.length).toBeGreaterThan(0);
+    for (const color of regRojo.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
+  });
+
+  it('traza rutas de star-hopping con línea discontinua [6, 5], flechas, etiquetas de grados y sellado estricto en Filtro Rojo', () => {
+    const ruta: RutaStarHopping = {
+      objetivoId: 'M31',
+      objetivoNombre: 'M31 · Galaxia de Andrómeda',
+      estrellaGuiaNombre: 'Alpheratz',
+      separacionTotalDeg: 14.2,
+      pasos: [
+        {
+          idOrigen: 'Alp And',
+          nombreOrigen: 'Alpheratz',
+          raOrigenHoras: 0.14,
+          decOrigenDeg: 29.09,
+          magnitudOrigen: 2.07,
+          idDestino: 'Bet And',
+          nombreDestino: 'Mirach',
+          raDestinoHoras: 1.162,
+          decDestinoDeg: 35.62,
+          separacionAngularDeg: 6.5,
+        },
+        {
+          idOrigen: 'Bet And',
+          nombreOrigen: 'Mirach',
+          raOrigenHoras: 1.162,
+          decOrigenDeg: 35.62,
+          magnitudOrigen: 2.07,
+          idDestino: 'M31',
+          nombreDestino: 'M31',
+          raDestinoHoras: 0.712,
+          decDestinoDeg: 41.27,
+          separacionAngularDeg: 7.7,
+        },
+      ],
+    };
+
+    const pasosHorizontales = convertirRutaStarHoppingAHorizontal(
+      ruta,
+      40.4168,
+      -3.7038,
+      new Date('2026-10-15T21:00:00Z')
+    );
+    expect(pasosHorizontales).toHaveLength(2);
+
+    for (const parametros of [PARAMETROS_2D, PARAMETROS_3D]) {
+      const regRojo = crearMockContexto2D();
+      const etiquetas = dibujarRutaStarHopping(
+        regRojo.ctx,
+        ruta,
+        pasosHorizontales,
+        parametros,
+        'rojo',
+        true,
+        1
+      );
+
+      expect(regRojo.llamadasSave).toBe(regRojo.llamadasRestore);
+      expect(regRojo.ctx.setLineDash).toHaveBeenCalledWith([6, 5]);
+      expect(regRojo.arcosDibujados).toBeGreaterThanOrEqual(2);
+      expect(regRojo.textosDibujados).toContain('6.5°');
+      expect(regRojo.textosDibujados).toContain('7.7°');
+      expect(etiquetas[0]?.texto).toContain('Alpheratz');
+      expect(regRojo.coloresUsados.length).toBeGreaterThan(0);
+      for (const color of regRojo.coloresUsados) {
+        expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+      }
     }
   });
 });

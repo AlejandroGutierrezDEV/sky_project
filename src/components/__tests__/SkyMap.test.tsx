@@ -40,7 +40,11 @@ vi.mock('@capacitor-community/keep-awake', () => ({
 import { ObservatoryProvider, useObservatorio } from '../../context/ObservatoryContext';
 import { BarraControlTiempoCapas } from '../BarraControlTiempoCapas';
 import { SkyMap } from '../SkyMap';
-import type { CuerpoCeleste } from '../../types/astronomy';
+import type {
+  ConstelacionCalculada,
+  CuerpoCeleste,
+  MessierCalculado,
+} from '../../types/astronomy';
 
 function crearMockContextoCanvasSkyMap(): CanvasRenderingContext2D {
   const gradiente = { addColorStop: vi.fn() };
@@ -580,5 +584,150 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
 
     fireEvent.pointerMove(dialogo, { clientX: 200, clientY: 200 });
     expect(dialogo.getAttribute('data-controles-ocultos')).toBe('false');
+  });
+
+  it('selecciona constelación al pulsar su etiqueta, muestra píldoras Messier clicables y activa guía de star-hopping', () => {
+    const ctxMock = crearMockContextoCanvasSkyMap();
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      writable: true,
+      value: vi.fn(() => ctxMock),
+    });
+
+    const orionEnCenit: ConstelacionCalculada = {
+      codigo: 'ORI',
+      nombreEs: 'Orión',
+      nombreLatin: 'Orion',
+      estacion: 'Invierno',
+      centroAltitud: 90,
+      centroAcimut: 180,
+      visible: true,
+      segmentos: [
+        {
+          desde: { altitud: 84, acimut: 170 },
+          hasta: { altitud: 84, acimut: 190 },
+        },
+      ],
+    };
+
+    const m42Visible: MessierCalculado = {
+      id: 'M42',
+      nombreNGC: 'NGC 1976',
+      nombreComun: 'Nebulosa de Orión',
+      tipo: 'Nebulosa',
+      magnitud: 4.0,
+      raHoras: 5.588,
+      decGrados: -5.39,
+      constelacionIAU: 'ORI',
+      instrumentoMinimo: 'Ojo desnudo',
+      tamanoArcmin: '85×60',
+      altitud: 45,
+      acimut: 182,
+      visible: true,
+    };
+
+    render(
+      <ObservatoryProvider fechaInicial={new Date('2026-12-01T21:00:00Z')}>
+        <EstadoObservatorioTest />
+        <SkyMap
+          bovedaExpandida
+          cuerpos={[]}
+          estrellas={[]}
+          messier={[m42Visible]}
+          messierCompletos={[m42Visible]}
+          constelaciones={[orionEnCenit]}
+          constelacionesCompletas={[orionEnCenit]}
+        />
+      </ObservatoryProvider>
+    );
+
+    const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 640,
+      height: 480,
+      right: 640,
+      bottom: 480,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    // Pulsa sobre la etiqueta/centroide de Orión en el cenit (320, 240)
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 325, clientY: 242 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 325, clientY: 242 });
+
+    const tarjetaConst = screen.getByRole('region', {
+      name: /Tarjeta de constelación seleccionada/i,
+    });
+    expect(tarjetaConst.textContent).toContain('Orión');
+    expect(tarjetaConst.textContent).toContain('ORI');
+
+    // Pulsar la píldora M42 selecciona el objeto Messier y muestra la cadena de star-hopping + toggle
+    const pildoraM42 = screen.getByRole('button', {
+      name: /Seleccionar M42/i,
+    });
+    fireEvent.click(pildoraM42);
+
+    const tarjetaAstro = screen.getByRole('region', {
+      name: /Tarjeta de astro seleccionado/i,
+    });
+    expect(tarjetaAstro.textContent).toContain('M42');
+    expect(tarjetaAstro.textContent).toContain('Ruta estelar:');
+
+    const botonGuia = screen.getByRole('button', { name: /Ocultar guía de salto estelar/i });
+    expect(botonGuia.getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(botonGuia);
+    expect(
+      screen.getByRole('button', { name: /Mostrar guía de salto estelar/i }).getAttribute(
+        'aria-pressed'
+      )
+    ).toBe('false');
+  });
+
+  it('ejecuta el Tour nocturno de constelaciones en Bóveda Inmersiva sin auto-ocultar controles y cierra con Escape antes de salir de la bóveda', () => {
+    vi.useFakeTimers();
+
+    renderizarSkyMap();
+
+    // Abrir vista inmersiva
+    const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 100, clientY: 100 });
+
+    const dialogo = screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i });
+
+    // Iniciar Tour nocturno
+    const botonTour = screen.getByRole('button', {
+      name: /Iniciar tour nocturno de constelaciones/i,
+    });
+    fireEvent.click(botonTour);
+
+    const barraTour = screen.getByRole('region', {
+      name: /Controles del tour nocturno de constelaciones/i,
+    });
+    expect(barraTour.textContent).toMatch(/Paso 1 de [6-8]/);
+
+    // Avanzar al paso 2
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente constelación del tour/i }));
+    expect(barraTour.textContent).toMatch(/Paso 2 de [6-8]/);
+
+    // El temporizador de 3.5 s NO oculta los controles mientras el tour está activo
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(dialogo.getAttribute('data-controles-ocultos')).toBe('false');
+
+    // Escape cierra el tour pero mantiene abierta la Bóveda Expandida
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(
+      screen.queryByRole('region', { name: /Controles del tour nocturno de constelaciones/i })
+    ).toBeNull();
+    expect(screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeTruthy();
+
+    // Un segundo Escape cierra entonces la Bóveda Expandida
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
   });
 });

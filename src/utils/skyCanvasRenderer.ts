@@ -3,13 +3,16 @@ import type {
   CategoriaAstro,
   CelestialThemePalette,
   ConstelacionCalculada,
+  ConstelacionInteractivaMapa,
   CuerpoCeleste,
   EstrellaCalculada,
   InstrumentoObservacion,
   MessierCalculado,
   ParametrosProyeccionBoveda,
+  PasoStarHopping,
   PuntoProyectadoBoveda,
   PuntoTrayectoria,
+  RutaStarHopping,
   TemaVisual,
   TipoObjetoMessier,
 } from '../types/astronomy';
@@ -1241,7 +1244,12 @@ export function dibujarConstelaciones(
   interactivasConstelacion: ConstelacionInteractiva[],
   soloPorEncimaHorizonte: boolean,
   destacada = false,
-  nivelZoom = 1
+  nivelZoom = 1,
+  constelacionesMapaOut?: ConstelacionInteractivaMapa[],
+  messierPorConstelacion?: ReadonlyMap<
+    string,
+    ReadonlyArray<{ id: string; nombre: string; magnitud: number }>
+  >
 ): EtiquetaPendiente[] {
   const etiquetas: EtiquetaPendiente[] = [];
   const factorTrazo = 1 / Math.sqrt(nivelZoom);
@@ -1251,7 +1259,7 @@ export function dibujarConstelaciones(
   ctx.save();
   ctx.strokeStyle = destacada
     ? tema === 'rojo'
-      ? '#ff3b3b'
+      ? '#ef4444'
       : paleta.highlightAccent
     : paleta.constellationLine;
   ctx.lineWidth =
@@ -1313,6 +1321,19 @@ export function dibujarConstelaciones(
         segmentos2D,
       });
 
+      if (constelacionesMapaOut && constelacion.centroAltitud > 6) {
+        constelacionesMapaOut.push({
+          id: constelacion.codigo,
+          nombre: constelacion.nombreEs,
+          codigoIAU: constelacion.codigo,
+          xEtiqueta: posCentro.x,
+          yEtiqueta: posCentro.y,
+          azimutCentroDeg: constelacion.centroAcimut,
+          altitudCentroDeg: constelacion.centroAltitud,
+          objetosMessierVisibles: messierPorConstelacion?.get(constelacion.codigo) ?? [],
+        });
+      }
+
       if (destacada || (!soloPorEncimaHorizonte || constelacion.centroAltitud >= 5)) {
         etiquetas.push({
           texto: constelacion.nombreEs,
@@ -1320,7 +1341,7 @@ export function dibujarConstelaciones(
           y: posCentro.y,
           color: destacada
             ? tema === 'rojo'
-              ? '#ff5555'
+              ? '#ef4444'
               : paleta.highlightAccent
             : tema === 'claro'
               ? '#1e3a8a'
@@ -1338,6 +1359,451 @@ export function dibujarConstelaciones(
   }
 
   ctx.restore();
+  return etiquetas;
+}
+
+/**
+ * Resalta una constelación seleccionada sobre el lienzo con halo suave en sus aristas IAU,
+ * trazo de mayor intensidad y nodos destacados en sus vértices estelares,
+ * respetando el recorte al horizonte (`alt = 0°`) y el sellado rojo en `tema === 'rojo'`.
+ */
+export function dibujarConstelacionResaltada(
+  ctx: CanvasRenderingContext2D,
+  constelacion: ConstelacionCalculada,
+  proyectarFn: (alt: number, az: number) => PuntoProyectado,
+  paleta: CelestialThemePalette,
+  tema: TemaVisual,
+  soloPorEncimaHorizonte: boolean,
+  nivelZoom = 1
+): EtiquetaPendiente | null {
+  if (constelacion.segmentos.length === 0) return null;
+
+  const factorTrazo = 1 / Math.sqrt(Math.max(1, nivelZoom));
+  const escalaFuente = calcularEscalaFuenteZoom(nivelZoom);
+  const tamanoFuente = (12.5 * escalaFuente).toFixed(2);
+
+  const colores =
+    tema === 'rojo'
+      ? {
+          haloLinea: 'rgba(220, 38, 38, 0.34)',
+          linea: '#ef4444',
+          sombra: 'rgba(220, 38, 38, 0.72)',
+          haloNodo: 'rgba(220, 38, 38, 0.32)',
+          nodo: '#ef4444',
+          bordeNodo: '#991b1b',
+          etiqueta: '#ef4444',
+        }
+      : tema === 'claro'
+        ? {
+            haloLinea: 'rgba(2, 132, 199, 0.24)',
+            linea: '#0369a1',
+            sombra: 'rgba(2, 132, 199, 0.34)',
+            haloNodo: 'rgba(2, 132, 199, 0.24)',
+            nodo: '#0c4a6e',
+            bordeNodo: '#0284c7',
+            etiqueta: '#0c4a6e',
+          }
+        : {
+            haloLinea: 'rgba(56, 189, 248, 0.32)',
+            linea: '#7dd3fc',
+            sombra: 'rgba(56, 189, 248, 0.65)',
+            haloNodo: 'rgba(56, 189, 248, 0.32)',
+            nodo: '#e0f2fe',
+            bordeNodo: paleta.highlightAccent,
+            etiqueta: '#7dd3fc',
+          };
+
+  const segmentosProyectados: Array<{
+    p1: PuntoProyectado;
+    p2: PuntoProyectado;
+    bajoHorizonte: boolean;
+  }> = [];
+  const verticesUnicos = new Map<string, { x: number; y: number; bajoHorizonte: boolean }>();
+
+  const registrarVertice = (punto: PuntoHorizontal, proyectado: PuntoProyectado) => {
+    if (soloPorEncimaHorizonte && punto.altitud < 0) return;
+    const clave = `${Math.round(proyectado.x * 2)}:${Math.round(proyectado.y * 2)}`;
+    if (!verticesUnicos.has(clave)) {
+      verticesUnicos.set(clave, {
+        x: proyectado.x,
+        y: proyectado.y,
+        bajoHorizonte: punto.altitud < 0,
+      });
+    }
+  };
+
+  let sumaX = 0;
+  let sumaY = 0;
+  let conteoPuntos = 0;
+
+  for (const segmento of constelacion.segmentos) {
+    let desde = segmento.desde;
+    let hasta = segmento.hasta;
+    let bajoHorizonte = false;
+
+    if (soloPorEncimaHorizonte) {
+      const recortado = recortarSegmentoAlHorizonte(desde, hasta);
+      if (!recortado) continue;
+      desde = recortado.desde;
+      hasta = recortado.hasta;
+    } else {
+      bajoHorizonte = desde.altitud < 0 || hasta.altitud < 0;
+    }
+
+    const p1 = proyectarFn(desde.altitud, desde.acimut);
+    const p2 = proyectarFn(hasta.altitud, hasta.acimut);
+
+    segmentosProyectados.push({ p1, p2, bajoHorizonte });
+    sumaX += p1.x + p2.x;
+    sumaY += p1.y + p2.y;
+    conteoPuntos += 2;
+
+    if (!soloPorEncimaHorizonte || segmento.desde.altitud >= 0) {
+      registrarVertice(desde, p1);
+    }
+    if (!soloPorEncimaHorizonte || segmento.hasta.altitud >= 0) {
+      registrarVertice(hasta, p2);
+    }
+  }
+
+  if (segmentosProyectados.length === 0) return null;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Pasada 1: halo suave envolvente de las aristas IAU
+  ctx.strokeStyle = colores.haloLinea;
+  ctx.lineWidth = 5.4 * factorTrazo;
+  for (const seg of segmentosProyectados) {
+    ctx.globalAlpha = seg.bajoHorizonte ? 0.35 : 0.9;
+    ctx.beginPath();
+    ctx.moveTo(seg.p1.x, seg.p1.y);
+    ctx.lineTo(seg.p2.x, seg.p2.y);
+    ctx.stroke();
+  }
+
+  // Pasada 2: trazos principales resaltados
+  ctx.strokeStyle = colores.linea;
+  ctx.lineWidth = (tema === 'claro' ? 2.4 : 2.15) * factorTrazo;
+  ctx.shadowColor = colores.sombra;
+  ctx.shadowBlur = tema === 'claro' ? 4 : 9;
+  for (const seg of segmentosProyectados) {
+    ctx.globalAlpha = seg.bajoHorizonte ? 0.52 : 1;
+    ctx.beginPath();
+    ctx.moveTo(seg.p1.x, seg.p1.y);
+    ctx.lineTo(seg.p2.x, seg.p2.y);
+    ctx.stroke();
+  }
+
+  // Pasada 3: nodos destacados en vértices estelares
+  ctx.shadowBlur = 0;
+  for (const vertice of verticesUnicos.values()) {
+    ctx.globalAlpha = vertice.bajoHorizonte ? 0.45 : 0.95;
+
+    ctx.beginPath();
+    ctx.arc(vertice.x, vertice.y, 5.2 * factorTrazo, 0, Math.PI * 2);
+    ctx.fillStyle = colores.haloNodo;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(vertice.x, vertice.y, 2.5 * factorTrazo, 0, Math.PI * 2);
+    ctx.fillStyle = colores.nodo;
+    ctx.fill();
+    ctx.lineWidth = 1 * factorTrazo;
+    ctx.strokeStyle = colores.bordeNodo;
+    ctx.stroke();
+  }
+
+  ctx.restore();
+
+  const posCentro =
+    !soloPorEncimaHorizonte || constelacion.centroAltitud >= 0
+      ? proyectarFn(constelacion.centroAltitud, constelacion.centroAcimut)
+      : { x: sumaX / conteoPuntos, y: sumaY / conteoPuntos };
+
+  return {
+    texto: `${constelacion.nombreEs} (${constelacion.codigo})`,
+    x: posCentro.x,
+    y: posCentro.y,
+    color: colores.etiqueta,
+    fuente: `bold ${tamanoFuente}px system-ui, sans-serif`,
+    alineacion: 'center',
+    altura: 13 * escalaFuente,
+    sombraContraste: true,
+  };
+}
+
+/** Segmento de ruta de star-hopping ya transformado a coordenadas horizontales para el instante activo. */
+export interface PasoStarHoppingHorizontal {
+  readonly paso: PasoStarHopping;
+  readonly desde: PuntoHorizontal;
+  readonly hasta: PuntoHorizontal;
+}
+
+/**
+ * Transforma los pasos ecuatoriales J2000 de una `RutaStarHopping` a coordenadas horizontales
+ * delegando la conversión y precesión a `equatorialToHorizontal` (`astronomy-engine`).
+ */
+export function convertirRutaStarHoppingAHorizontal(
+  ruta: RutaStarHopping,
+  latitud: number,
+  longitud: number,
+  fecha: Date
+): PasoStarHoppingHorizontal[] {
+  if (
+    ruta.pasos.length === 0 ||
+    !Number.isFinite(latitud) ||
+    !Number.isFinite(longitud) ||
+    !(fecha instanceof Date) ||
+    Number.isNaN(fecha.getTime())
+  ) {
+    return [];
+  }
+
+  const observador = { latitude: latitud, longitude: longitud, date: fecha };
+  return ruta.pasos.map((paso) => {
+    const origen = equatorialToHorizontal(paso.raOrigenHoras, paso.decOrigenDeg, observador);
+    const destino = equatorialToHorizontal(paso.raDestinoHoras, paso.decDestinoDeg, observador);
+    return {
+      paso,
+      desde: { altitud: origen.altitudeDeg, acimut: origen.azimuthDeg },
+      hasta: { altitud: destino.altitudeDeg, acimut: destino.azimuthDeg },
+    };
+  });
+}
+
+/**
+ * Renderiza la ruta guiada de *star-hopping* sobre `<canvas>` proyectando sus pasos con
+ * `proyectarCoordenadasHorizontales`:
+ * - Aro guía alrededor de la estrella brillante de partida (`estrellaGuiaNombre`).
+ * - Segmentos discontinuos (`setLineDash([6, 5])`) con punta de flecha direccional hacia el objetivo.
+ * - Etiqueta tabular con la separación angular de cada salto (ej. `4.8°`) cuando `nivelZoom >= 1.1`
+ *   o la ruta tiene pocos pasos.
+ * En `tema === 'rojo'` emplea exclusivamente espectro rojo sobre negro puro.
+ */
+export function dibujarRutaStarHopping(
+  ctx: CanvasRenderingContext2D,
+  ruta: RutaStarHopping,
+  pasosHorizontales: readonly PasoStarHoppingHorizontal[],
+  parametros: ParametrosProyeccionBoveda,
+  tema: TemaVisual,
+  soloPorEncimaHorizonte: boolean,
+  nivelZoom = 1
+): EtiquetaPendiente[] {
+  if (pasosHorizontales.length === 0 || !(parametros.radioHorizonte > 0)) return [];
+
+  const factorTrazo = 1 / Math.sqrt(Math.max(1, nivelZoom));
+  const escalaFuente = calcularEscalaFuenteZoom(nivelZoom);
+  const mostrarGrados = nivelZoom >= 1.1 || pasosHorizontales.length <= 3;
+
+  const parametrosEnLienzo: ParametrosProyeccionBoveda = {
+    ...parametros,
+    nivelZoom: 1,
+    desplazamientoX: 0,
+    desplazamientoY: 0,
+    incluirBajoHorizonte: !soloPorEncimaHorizonte,
+  };
+
+  const colores =
+    tema === 'rojo'
+      ? {
+          haloGuia: 'rgba(220, 38, 38, 0.26)',
+          aroGuia: '#ef4444',
+          linea: 'rgba(239, 68, 68, 0.92)',
+          flecha: '#ef4444',
+          puente: '#dc2626',
+          etiquetaFondo: 'rgba(0, 0, 0, 0.9)',
+          etiquetaBorde: 'rgba(153, 27, 27, 0.92)',
+          etiquetaTexto: '#ef4444',
+        }
+      : tema === 'claro'
+        ? {
+            haloGuia: 'rgba(217, 119, 6, 0.2)',
+            aroGuia: '#b45309',
+            linea: 'rgba(180, 83, 9, 0.9)',
+            flecha: '#92400e',
+            puente: '#b45309',
+            etiquetaFondo: 'rgba(255, 251, 235, 0.94)',
+            etiquetaBorde: 'rgba(180, 83, 9, 0.48)',
+            etiquetaTexto: '#78350f',
+          }
+        : {
+            haloGuia: 'rgba(251, 191, 36, 0.24)',
+            aroGuia: '#fbbf24',
+            linea: 'rgba(251, 191, 36, 0.88)',
+            flecha: '#fde68a',
+            puente: '#fbbf24',
+            etiquetaFondo: 'rgba(2, 6, 23, 0.88)',
+            etiquetaBorde: 'rgba(251, 191, 36, 0.48)',
+            etiquetaTexto: '#fde68a',
+          };
+
+  const etiquetas: EtiquetaPendiente[] = [];
+  const dashBase = [6 * factorTrazo, 5 * factorTrazo];
+
+  ctx.save();
+
+  // Aro guía alrededor de la estrella brillante de partida
+  const primerPaso = pasosHorizontales[0];
+  if (primerPaso && (!soloPorEncimaHorizonte || primerPaso.desde.altitud >= 0)) {
+    const posGuia = proyectarCoordenadasHorizontales(
+      primerPaso.desde.altitud,
+      primerPaso.desde.acimut,
+      parametrosEnLienzo
+    );
+    if (posGuia.visible && Number.isFinite(posGuia.x) && Number.isFinite(posGuia.y)) {
+      const radioGuia = 10.5 * factorTrazo;
+      ctx.globalAlpha = primerPaso.desde.altitud < 0 ? 0.45 : 1;
+
+      ctx.beginPath();
+      ctx.arc(posGuia.x, posGuia.y, radioGuia + 3.2 * factorTrazo, 0, Math.PI * 2);
+      ctx.fillStyle = colores.haloGuia;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(posGuia.x, posGuia.y, radioGuia, 0, Math.PI * 2);
+      ctx.lineWidth = 1.65 * factorTrazo;
+      ctx.strokeStyle = colores.aroGuia;
+      ctx.stroke();
+
+      etiquetas.push({
+        texto: `${ruta.estrellaGuiaNombre} (guía)`,
+        x: posGuia.x + radioGuia + 4 * escalaFuente,
+        y: posGuia.y - 3 * escalaFuente,
+        color: colores.etiquetaTexto,
+        fuente: `600 ${(10.5 * escalaFuente).toFixed(2)}px system-ui, sans-serif`,
+        alineacion: 'left',
+        altura: 11 * escalaFuente,
+        sombraContraste: true,
+      });
+    }
+  }
+
+  // Segmentos discontinuos, flechas direccionales, nodos puente y etiquetas de grados
+  for (let i = 0; i < pasosHorizontales.length; i++) {
+    const item = pasosHorizontales[i];
+    let desde = item.desde;
+    let hasta = item.hasta;
+    let esBajoHorizonte = false;
+
+    if (soloPorEncimaHorizonte) {
+      const recortado = recortarSegmentoAlHorizonte(desde, hasta);
+      if (!recortado) continue;
+      desde = recortado.desde;
+      hasta = recortado.hasta;
+    } else {
+      esBajoHorizonte = desde.altitud < 0 || hasta.altitud < 0;
+    }
+
+    const p1 = proyectarCoordenadasHorizontales(desde.altitud, desde.acimut, parametrosEnLienzo);
+    const p2 = proyectarCoordenadasHorizontales(hasta.altitud, hasta.acimut, parametrosEnLienzo);
+    if (
+      !p1.visible ||
+      !p2.visible ||
+      !Number.isFinite(p1.x) ||
+      !Number.isFinite(p1.y) ||
+      !Number.isFinite(p2.x) ||
+      !Number.isFinite(p2.y)
+    ) {
+      continue;
+    }
+
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const longitudPx = Math.hypot(dx, dy);
+    if (longitudPx < 2) continue;
+
+    ctx.globalAlpha = esBajoHorizonte ? 0.45 : 0.96;
+
+    // Segmento discontinuo [6, 5]
+    ctx.beginPath();
+    ctx.setLineDash(dashBase);
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.lineWidth = 1.65 * factorTrazo;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = colores.linea;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Punta de flecha direccional sutil hacia el destino
+    if (longitudPx >= 10 * factorTrazo) {
+      const angulo = Math.atan2(dy, dx);
+      const retroceso = Math.min(longitudPx * 0.25, 9 * factorTrazo);
+      const puntaX = p2.x - Math.cos(angulo) * retroceso;
+      const puntaY = p2.y - Math.sin(angulo) * retroceso;
+      const largoAla = 6.5 * factorTrazo;
+      const apertura = 0.46;
+
+      ctx.beginPath();
+      ctx.moveTo(
+        puntaX - Math.cos(angulo - apertura) * largoAla,
+        puntaY - Math.sin(angulo - apertura) * largoAla
+      );
+      ctx.lineTo(puntaX, puntaY);
+      ctx.lineTo(
+        puntaX - Math.cos(angulo + apertura) * largoAla,
+        puntaY - Math.sin(angulo + apertura) * largoAla
+      );
+      ctx.lineWidth = 1.6 * factorTrazo;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = colores.flecha;
+      ctx.stroke();
+    }
+
+    // Marcador discreto en estrellas puente intermedias
+    const esUltimoPaso = i === pasosHorizontales.length - 1;
+    if (!esUltimoPaso && (!soloPorEncimaHorizonte || item.hasta.altitud >= 0)) {
+      ctx.beginPath();
+      ctx.arc(p2.x, p2.y, 4.6 * factorTrazo, 0, Math.PI * 2);
+      ctx.lineWidth = 1.3 * factorTrazo;
+      ctx.strokeStyle = colores.puente;
+      ctx.stroke();
+    }
+
+    // Etiqueta tabular compacta con la separación angular de cada salto (ej. "4.8°")
+    if (mostrarGrados && longitudPx >= 12 * factorTrazo) {
+      const textoGrados = `${item.paso.separacionAngularDeg.toFixed(1)}°`;
+      const medioX = (p1.x + p2.x) / 2;
+      const medioY = (p1.y + p2.y) / 2;
+      const perpX = (-dy / longitudPx) * (10 * escalaFuente);
+      const perpY = (dx / longitudPx) * (10 * escalaFuente);
+      const ex = medioX + perpX;
+      const ey = medioY + perpY;
+
+      const tamanoPx = 9.5 * escalaFuente;
+      ctx.font = `600 ${tamanoPx.toFixed(2)}px ui-monospace, SFMono-Regular, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const anchoTexto = ctx.measureText(textoGrados).width;
+      const padX = 4 * escalaFuente;
+      const altoCaja = 13 * escalaFuente;
+      const anchoCaja = anchoTexto + padX * 2;
+
+      const cajaX = ex - anchoCaja / 2;
+      const cajaY = ey - altoCaja / 2;
+      ctx.fillStyle = colores.etiquetaFondo;
+      ctx.fillRect(cajaX, cajaY, anchoCaja, altoCaja);
+      ctx.beginPath();
+      ctx.moveTo(cajaX, cajaY);
+      ctx.lineTo(cajaX + anchoCaja, cajaY);
+      ctx.lineTo(cajaX + anchoCaja, cajaY + altoCaja);
+      ctx.lineTo(cajaX, cajaY + altoCaja);
+      ctx.closePath();
+      ctx.lineWidth = 0.9 * factorTrazo;
+      ctx.strokeStyle = colores.etiquetaBorde;
+      ctx.stroke();
+
+      ctx.fillStyle = colores.etiquetaTexto;
+      ctx.fillText(textoGrados, ex, ey);
+    }
+  }
+
+  ctx.setLineDash([]);
+  ctx.restore();
+
   return etiquetas;
 }
 
