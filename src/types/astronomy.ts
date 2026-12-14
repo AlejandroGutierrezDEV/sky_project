@@ -292,6 +292,7 @@ export type FaseCrepusculo =
 
 export interface EstadoCieloSolar {
   altitudSol: number;
+  azimutSol?: number;
   fase: FaseCrepusculo;
 }
 

@@ -97,6 +97,7 @@ import {
   resolverAstroHoverConHisteresis,
   type CajaEtiqueta,
   type ConstelacionInteractiva,
+  type EstadoCrepusculoBoveda,
   type EtiquetaPendiente,
   type ObjetoHover,
   type PuntoProyectado,
@@ -770,6 +771,14 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     obs.cuadernoAbierto ||
     obs.contadorMeteorosAbierto ||
     obs.planificadorAbierto;
+
+  const estadoCrepusculo = useMemo<EstadoCrepusculoBoveda | undefined>(() => {
+    if (!obs.estadoSolar) return undefined;
+    return {
+      altitudSolDeg: obs.estadoSolar.altitudSol,
+      azimutSolDeg: obs.estadoSolar.azimutSol ?? 270,
+    };
+  }, [obs.estadoSolar]);
 
   const messierPorConstelacion = useMemo(() => {
     const mapa = new Map<string, Array<{ id: string; nombre: string; magnitud: number }>>();
@@ -1838,7 +1847,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         paleta,
         tema,
         incluirBajoHorizonte,
-        nivelZoom
+        nivelZoom,
+        estadoCrepusculo
       );
       ctxBase.save();
       ctxBase.beginPath();
@@ -1852,7 +1862,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         parametrosProyeccion,
         paleta,
         tema,
-        nivelZoom
+        nivelZoom,
+        estadoCrepusculo
       );
       ctxBase.save();
     }
@@ -2224,6 +2235,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     messierPorConstelacion,
     focusedBodyId,
     nodosViaLactea,
+    estadoCrepusculo,
     paseSateliteRenderizado,
     puntoSateliteActual,
     componerCanvasVisible,

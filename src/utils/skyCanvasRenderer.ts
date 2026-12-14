@@ -31,6 +31,219 @@ import {
   type PuntoHorizontal,
 } from './skyProjection';
 
+/** Estado solar instantáneo para modular el gradiente crepuscular de la bóveda celeste. */
+export interface EstadoCrepusculoBoveda {
+  altitudSolDeg: number;
+  azimutSolDeg: number;
+}
+
+type TriplaRgb = readonly [number, number, number];
+
+interface ParadaCrepusculoOscuro {
+  readonly altitudDeg: number;
+  readonly cenit: TriplaRgb;
+  readonly medio: TriplaRgb;
+  readonly bajo: TriplaRgb;
+  readonly horizonte: TriplaRgb;
+  readonly borde: TriplaRgb;
+  readonly intensidadCalida: number;
+}
+
+/**
+ * Paradas cromáticas calibradas para `tema === 'oscuro'` desde noche astronómica cerrada (<= -18°)
+ * hasta cielo diurno (> 0°), preservando siempre alto contraste para estrellas y constelaciones.
+ */
+const PARADAS_CREPUSCULO_OSCURO: readonly ParadaCrepusculoOscuro[] = [
+  {
+    altitudDeg: -18,
+    cenit: [3, 7, 20],
+    medio: [6, 17, 40],
+    bajo: [12, 31, 66],
+    horizonte: [18, 46, 88],
+    borde: [25, 63, 112],
+    intensidadCalida: 0,
+  },
+  {
+    altitudDeg: -12,
+    cenit: [4, 11, 28],
+    medio: [10, 24, 54],
+    bajo: [17, 41, 82],
+    horizonte: [25, 58, 106],
+    borde: [36, 75, 126],
+    intensidadCalida: 0.06,
+  },
+  {
+    altitudDeg: -6,
+    cenit: [7, 19, 46],
+    medio: [16, 38, 78],
+    bajo: [26, 56, 104],
+    horizonte: [36, 72, 122],
+    borde: [54, 88, 134],
+    intensidadCalida: 0.17,
+  },
+  {
+    altitudDeg: 0,
+    cenit: [12, 32, 68],
+    medio: [24, 56, 106],
+    bajo: [38, 76, 128],
+    horizonte: [54, 92, 140],
+    borde: [76, 108, 148],
+    intensidadCalida: 0.25,
+  },
+  {
+    altitudDeg: 18,
+    cenit: [18, 48, 94],
+    medio: [34, 76, 132],
+    bajo: [52, 98, 152],
+    horizonte: [68, 116, 168],
+    borde: [90, 134, 180],
+    intensidadCalida: 0.12,
+  },
+];
+
+function interpolarRgbCadena(a: TriplaRgb, b: TriplaRgb, t: number): string {
+  const r = Math.round(a[0] + (b[0] - a[0]) * t);
+  const g = Math.round(a[1] + (b[1] - a[1]) * t);
+  const bl = Math.round(a[2] + (b[2] - a[2]) * t);
+  return `rgb(${r}, ${g}, ${bl})`;
+}
+
+interface PaletaCrepusculoCalculada {
+  readonly cenit: string;
+  readonly medio: string;
+  readonly bajo: string;
+  readonly horizonte: string;
+  readonly borde: string;
+  readonly intensidadCalida: number;
+}
+
+/**
+ * Interpola de forma continua el cielo oscuro según la altitud solar (`EstadoCrepusculoBoveda`):
+ * noche cerrada (<= -18°), crepúsculo astronómico (-18°..-12°), náutico (-12°..-6°),
+ * civil (-6°..0°) y día (> 0°).
+ */
+function calcularPaletaCrepusculoOscuro(
+  estadoCrepusculo?: EstadoCrepusculoBoveda
+): PaletaCrepusculoCalculada {
+  const alt =
+    estadoCrepusculo && Number.isFinite(estadoCrepusculo.altitudSolDeg)
+      ? estadoCrepusculo.altitudSolDeg
+      : -24;
+
+  const primera = PARADAS_CREPUSCULO_OSCURO[0];
+  if (alt <= primera.altitudDeg) {
+    return {
+      cenit: `rgb(${primera.cenit[0]}, ${primera.cenit[1]}, ${primera.cenit[2]})`,
+      medio: `rgb(${primera.medio[0]}, ${primera.medio[1]}, ${primera.medio[2]})`,
+      bajo: `rgb(${primera.bajo[0]}, ${primera.bajo[1]}, ${primera.bajo[2]})`,
+      horizonte: `rgb(${primera.horizonte[0]}, ${primera.horizonte[1]}, ${primera.horizonte[2]})`,
+      borde: `rgb(${primera.borde[0]}, ${primera.borde[1]}, ${primera.borde[2]})`,
+      intensidadCalida: 0,
+    };
+  }
+
+  const ultima = PARADAS_CREPUSCULO_OSCURO[PARADAS_CREPUSCULO_OSCURO.length - 1];
+  if (alt >= ultima.altitudDeg) {
+    return {
+      cenit: `rgb(${ultima.cenit[0]}, ${ultima.cenit[1]}, ${ultima.cenit[2]})`,
+      medio: `rgb(${ultima.medio[0]}, ${ultima.medio[1]}, ${ultima.medio[2]})`,
+      bajo: `rgb(${ultima.bajo[0]}, ${ultima.bajo[1]}, ${ultima.bajo[2]})`,
+      horizonte: `rgb(${ultima.horizonte[0]}, ${ultima.horizonte[1]}, ${ultima.horizonte[2]})`,
+      borde: `rgb(${ultima.borde[0]}, ${ultima.borde[1]}, ${ultima.borde[2]})`,
+      intensidadCalida: ultima.intensidadCalida,
+    };
+  }
+
+  for (let i = 0; i < PARADAS_CREPUSCULO_OSCURO.length - 1; i++) {
+    const p0 = PARADAS_CREPUSCULO_OSCURO[i];
+    const p1 = PARADAS_CREPUSCULO_OSCURO[i + 1];
+    if (alt >= p0.altitudDeg && alt <= p1.altitudDeg) {
+      const t = (alt - p0.altitudDeg) / (p1.altitudDeg - p0.altitudDeg);
+      return {
+        cenit: interpolarRgbCadena(p0.cenit, p1.cenit, t),
+        medio: interpolarRgbCadena(p0.medio, p1.medio, t),
+        bajo: interpolarRgbCadena(p0.bajo, p1.bajo, t),
+        horizonte: interpolarRgbCadena(p0.horizonte, p1.horizonte, t),
+        borde: interpolarRgbCadena(p0.borde, p1.borde, t),
+        intensidadCalida: p0.intensidadCalida + (p1.intensidadCalida - p0.intensidadCalida) * t,
+      };
+    }
+  }
+
+  return {
+    cenit: `rgb(${primera.cenit[0]}, ${primera.cenit[1]}, ${primera.cenit[2]})`,
+    medio: `rgb(${primera.medio[0]}, ${primera.medio[1]}, ${primera.medio[2]})`,
+    bajo: `rgb(${primera.bajo[0]}, ${primera.bajo[1]}, ${primera.bajo[2]})`,
+    horizonte: `rgb(${primera.horizonte[0]}, ${primera.horizonte[1]}, ${primera.horizonte[2]})`,
+    borde: `rgb(${primera.borde[0]}, ${primera.borde[1]}, ${primera.borde[2]})`,
+    intensidadCalida: 0,
+  };
+}
+
+/**
+ * Dibuja un resplandor crepuscular cálido y tenue orientado hacia el acimut solar sobre el horizonte.
+ * Se omite siempre fuera de `tema === 'oscuro'` (garantizando sellado absoluto en Filtro Rojo).
+ */
+function dibujarResplandorCrepuscularSolar(
+  ctx: CanvasRenderingContext2D,
+  parametros: ParametrosProyeccionBoveda,
+  tema: TemaVisual,
+  estadoCrepusculo: EstadoCrepusculoBoveda | undefined,
+  intensidadCalida: number,
+  radioResplandor: number,
+  recortarDisco2D: boolean
+): void {
+  if (
+    tema !== 'oscuro' ||
+    !estadoCrepusculo ||
+    !Number.isFinite(estadoCrepusculo.azimutSolDeg) ||
+    intensidadCalida <= 0.01 ||
+    !(radioResplandor > 0)
+  ) {
+    return;
+  }
+
+  const posSolHorizonte = proyectarCoordenadasHorizontalesBase(
+    0,
+    estadoCrepusculo.azimutSolDeg,
+    parametros
+  );
+  if (!Number.isFinite(posSolHorizonte.x) || !Number.isFinite(posSolHorizonte.y)) return;
+
+  ctx.save();
+  if (recortarDisco2D) {
+    const radioClip = parametros.incluirBajoHorizonte
+      ? parametros.radioHorizonte * 0.5
+      : parametros.radioHorizonte;
+    ctx.beginPath();
+    ctx.arc(parametros.centroX, parametros.centroY, radioClip, 0, Math.PI * 2);
+    ctx.clip();
+  }
+
+  const alfaNucleo = Math.min(0.28, intensidadCalida).toFixed(3);
+  const alfaMedio = Math.min(0.14, intensidadCalida * 0.5).toFixed(3);
+  const alfaExterior = Math.min(0.06, intensidadCalida * 0.22).toFixed(3);
+
+  const gradSol = ctx.createRadialGradient(
+    posSolHorizonte.x,
+    posSolHorizonte.y,
+    0,
+    posSolHorizonte.x,
+    posSolHorizonte.y,
+    radioResplandor
+  );
+  gradSol.addColorStop(0, `rgba(251, 146, 60, ${alfaNucleo})`);
+  gradSol.addColorStop(0.36, `rgba(217, 119, 6, ${alfaMedio})`);
+  gradSol.addColorStop(0.68, `rgba(56, 189, 248, ${alfaExterior})`);
+  gradSol.addColorStop(1, 'rgba(15, 23, 42, 0)');
+
+  ctx.beginPath();
+  ctx.arc(posSolHorizonte.x, posSolHorizonte.y, radioResplandor, 0, Math.PI * 2);
+  ctx.fillStyle = gradSol;
+  ctx.fill();
+  ctx.restore();
+}
+
 /** Nodo ecuatorial J2000 sobre el plano galáctico (b = 0°) para trazar la banda de la Vía Láctea. */
 export interface NodoGalacticoJ2000 {
   readonly raHoras: number;
@@ -400,11 +613,12 @@ export function obtenerColorEstrellaBV(
     if (bv < 1.3) return '#92400e';
     return '#991b1b';
   }
+  // Espectro estelar natural en modo oscuro (O/B azulado -> A/F blanco-azulado -> G dorado suave -> K/M anaranjado-rojizo)
   if (bv < 0.0) return '#93c5fd';
-  if (bv < 0.4) return '#e0f2fe';
-  if (bv < 0.8) return '#fef9c3';
-  if (bv < 1.3) return '#fed7aa';
-  return '#fca5a5';
+  if (bv < 0.35) return '#e0f2fe';
+  if (bv < 0.9) return '#fde68a';
+  if (bv < 1.4) return '#fdba74';
+  return '#fb923c';
 }
 
 export function intentarReservarEtiqueta(
@@ -757,7 +971,8 @@ export function dibujarBaseMapa2D(
   paleta: CelestialThemePalette,
   tema: TemaVisual,
   incluirBajoHorizonte = false,
-  nivelZoom = 1
+  nivelZoom = 1,
+  estadoCrepusculo?: EstadoCrepusculoBoveda
 ): void {
   const { centroX: cx, centroY: cy, radioHorizonte: radio } = parametros;
   const factorTrazo = 1 / Math.sqrt(nivelZoom);
@@ -767,6 +982,9 @@ export function dibujarBaseMapa2D(
   ctx.fillStyle = paleta.background;
   ctx.fillRect(0, 0, ancho, alto);
   dibujarHaloAtmosferico(ctx, cx, cy, radio, tema);
+
+  const paletaCrepusculo =
+    tema === 'oscuro' ? calcularPaletaCrepusculoOscuro(estadoCrepusculo) : null;
 
   const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, radio);
   if (tema === 'claro') {
@@ -794,24 +1012,36 @@ export function dibujarBaseMapa2D(
       grad.addColorStop(0.86, '#1a0202');
       grad.addColorStop(1, '#2f0505');
     }
-  } else if (incluirBajoHorizonte) {
-    grad.addColorStop(0, '#030714');
-    grad.addColorStop(0.36, '#07132c');
-    grad.addColorStop(0.49, '#122f58');
+  } else if (incluirBajoHorizonte && paletaCrepusculo) {
+    grad.addColorStop(0, paletaCrepusculo.cenit);
+    grad.addColorStop(0.36, paletaCrepusculo.medio);
+    grad.addColorStop(0.49, paletaCrepusculo.horizonte);
     grad.addColorStop(0.52, '#070e1f');
     grad.addColorStop(1, '#04070f');
-  } else {
-    grad.addColorStop(0, '#030714');
-    grad.addColorStop(0.48, '#061128');
-    grad.addColorStop(0.82, '#0c1f42');
-    grad.addColorStop(0.94, '#122e58');
-    grad.addColorStop(1, '#193f70');
+  } else if (paletaCrepusculo) {
+    grad.addColorStop(0, paletaCrepusculo.cenit);
+    grad.addColorStop(0.48, paletaCrepusculo.medio);
+    grad.addColorStop(0.82, paletaCrepusculo.bajo);
+    grad.addColorStop(0.94, paletaCrepusculo.horizonte);
+    grad.addColorStop(1, paletaCrepusculo.borde);
   }
 
   ctx.beginPath();
   ctx.arc(cx, cy, radio, 0, Math.PI * 2);
   ctx.fillStyle = grad;
   ctx.fill();
+
+  if (paletaCrepusculo && estadoCrepusculo) {
+    dibujarResplandorCrepuscularSolar(
+      ctx,
+      parametros,
+      tema,
+      estadoCrepusculo,
+      paletaCrepusculo.intensidadCalida,
+      radio * 0.72,
+      true
+    );
+  }
 
   // Aro principal del horizonte con resplandor atmosférico controlado (elemento singular)
   ctx.save();
@@ -840,8 +1070,14 @@ export function dibujarBaseMapa2D(
     ctx.restore();
   }
 
-  ctx.strokeStyle = paleta.gridPrimary;
-  ctx.lineWidth = (tema === 'claro' ? 1.1 : 1) * factorTrazo;
+  // Círculos concéntricos ultra-tenues de elevación (30° y 60° + negativos bajo horizonte)
+  ctx.strokeStyle =
+    tema === 'rojo'
+      ? 'rgba(220, 38, 38, 0.24)'
+      : tema === 'claro'
+        ? 'rgba(2, 132, 199, 0.24)'
+        : 'rgba(125, 211, 252, 0.18)';
+  ctx.lineWidth = (tema === 'claro' ? 0.95 : 0.85) * factorTrazo;
   ctx.setLineDash([4 * factorTrazo, 4 * factorTrazo]);
 
   const anillos = incluirBajoHorizonte ? [60, 30, -30, -60] : [30, 60];
@@ -864,6 +1100,29 @@ export function dibujarBaseMapa2D(
   ctx.lineTo(cx + radio * cosMer, cy - radio * sinMer);
   ctx.stroke();
   ctx.setLineDash([]);
+
+  // Etiquetas tabulares discretas de elevación (30°, 60°) sincronizadas con zoom y encuadre
+  ctx.save();
+  const tamanoEtiquetaAlt = (9.2 * escalaFuente).toFixed(2);
+  ctx.font = `500 ${tamanoEtiquetaAlt}px ui-monospace, SFMono-Regular, monospace`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'bottom';
+  const colorEtiquetaAlt =
+    tema === 'rojo'
+      ? 'rgba(239, 68, 68, 0.56)'
+      : tema === 'claro'
+        ? 'rgba(12, 74, 110, 0.58)'
+        : 'rgba(148, 163, 184, 0.58)';
+  for (const alt of [30, 60] as const) {
+    const posEtiqueta = proyectarCoordenadasHorizontalesBase(alt, azimutCamaraSeguro, parametros);
+    ctx.fillStyle = colorEtiquetaAlt;
+    ctx.fillText(
+      `${alt}°`,
+      posEtiqueta.x + 4 * escalaFuente,
+      posEtiqueta.y - 2.5 * escalaFuente
+    );
+  }
+  ctx.restore();
 
   ctx.font = `bold ${tamanoCardinal}px ui-monospace, SFMono-Regular, monospace`;
   ctx.textAlign = 'center';
@@ -900,7 +1159,8 @@ export function dibujarBaseMapa3D(
   parametros: ParametrosProyeccionBoveda,
   paleta: CelestialThemePalette,
   tema: TemaVisual,
-  nivelZoom = 1
+  nivelZoom = 1,
+  estadoCrepusculo?: EstadoCrepusculoBoveda
 ): void {
   const { centroX: cx, centroY: cy, azimutCamaraDeg } = parametros;
   const factorTrazo = 1 / Math.sqrt(nivelZoom);
@@ -910,6 +1170,9 @@ export function dibujarBaseMapa3D(
 
   ctx.fillStyle = paleta.background;
   ctx.fillRect(0, 0, ancho, alto);
+
+  const paletaCrepusculo =
+    tema === 'oscuro' ? calcularPaletaCrepusculoOscuro(estadoCrepusculo) : null;
 
   // Gradiente radial desde el cenit profundo hacia un resplandor atmosférico tenue en el horizonte
   const cenit = proyectarCoordenadasHorizontalesBase(90, azimutCamaraDeg, parametros);
@@ -924,15 +1187,27 @@ export function dibujarBaseMapa3D(
     gradCupula.addColorStop(0.54, '#0a0000');
     gradCupula.addColorStop(0.82, '#240303');
     gradCupula.addColorStop(1, '#000000');
-  } else {
-    gradCupula.addColorStop(0, '#030714');
-    gradCupula.addColorStop(0.46, '#07122a');
-    gradCupula.addColorStop(0.76, '#0f274e');
-    gradCupula.addColorStop(0.88, '#163766');
+  } else if (paletaCrepusculo) {
+    gradCupula.addColorStop(0, paletaCrepusculo.cenit);
+    gradCupula.addColorStop(0.46, paletaCrepusculo.medio);
+    gradCupula.addColorStop(0.76, paletaCrepusculo.horizonte);
+    gradCupula.addColorStop(0.88, paletaCrepusculo.borde);
     gradCupula.addColorStop(1, paleta.background);
   }
   ctx.fillStyle = gradCupula;
   ctx.fillRect(0, 0, ancho, alto);
+
+  if (paletaCrepusculo && estadoCrepusculo) {
+    dibujarResplandorCrepuscularSolar(
+      ctx,
+      parametros,
+      tema,
+      estadoCrepusculo,
+      paletaCrepusculo.intensidadCalida,
+      radioAtmosfera * 0.62,
+      false
+    );
+  }
 
   // Plano del horizonte (alt = 0°) con doble anillo graduado y resplandor controlado
   ctx.beginPath();
@@ -1891,22 +2166,63 @@ export function dibujarEstrellas(
       ctx.fillStyle = halo;
       ctx.fill();
 
-      // Espigas ópticas muy tenues en estrellas de primera magnitud (< 0.85)
-      if (data.magnitud < 0.85) {
-        const largoEspiga = tamano * (2.05 + factorBrillo * 1.1);
+      // 4 puntas de difracción finas con degradado transparente en los extremos para estrellas más brillantes (mag < 0.8)
+      if (data.magnitud < 0.8) {
+        const escalaZoomEspiga = 1 + Math.min(0.45, Math.max(0, nivelZoom - 1) * 0.12);
+        const largoEspiga = tamano * (2.5 + factorBrillo * 1.35) * escalaZoomEspiga;
+        const rgbDifraccion = tema === 'rojo' ? '239, 68, 68' : rgbEstrella;
+        const alfaPico =
+          tema === 'rojo'
+            ? (0.42 + factorBrillo * 0.14).toFixed(3)
+            : tema === 'claro'
+              ? (0.28 + factorBrillo * 0.12).toFixed(3)
+              : (0.48 + factorBrillo * 0.18).toFixed(3);
+        const colorCentroEspiga = `rgba(${rgbDifraccion}, ${alfaPico})`;
+        const colorExtremoEspiga = `rgba(${rgbDifraccion}, 0)`;
+
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 0.75 * factorRadioEstrella;
+
+        const soportaGradienteLineal = typeof ctx.createLinearGradient === 'function';
+
+        // Eje horizontal (puntas izquierda y derecha)
         ctx.beginPath();
         ctx.moveTo(pos.x - largoEspiga, pos.y);
         ctx.lineTo(pos.x + largoEspiga, pos.y);
+        if (soportaGradienteLineal) {
+          const gradH = ctx.createLinearGradient(
+            pos.x - largoEspiga,
+            pos.y,
+            pos.x + largoEspiga,
+            pos.y
+          );
+          gradH.addColorStop(0, colorExtremoEspiga);
+          gradH.addColorStop(0.5, colorCentroEspiga);
+          gradH.addColorStop(1, colorExtremoEspiga);
+          ctx.strokeStyle = gradH;
+        } else {
+          ctx.strokeStyle = colorCentroEspiga;
+        }
+        ctx.stroke();
+
+        // Eje vertical (puntas superior e inferior)
+        ctx.beginPath();
         ctx.moveTo(pos.x, pos.y - largoEspiga);
         ctx.lineTo(pos.x, pos.y + largoEspiga);
-        ctx.lineCap = 'round';
-        ctx.lineWidth = 0.65 * factorRadioEstrella;
-        ctx.strokeStyle =
-          tema === 'rojo'
-            ? 'rgba(239, 68, 68, 0.24)'
-            : tema === 'claro'
-              ? `rgba(${rgbEstrella}, 0.18)`
-              : `rgba(${rgbEstrella}, 0.26)`;
+        if (soportaGradienteLineal) {
+          const gradV = ctx.createLinearGradient(
+            pos.x,
+            pos.y - largoEspiga,
+            pos.x,
+            pos.y + largoEspiga
+          );
+          gradV.addColorStop(0, colorExtremoEspiga);
+          gradV.addColorStop(0.5, colorCentroEspiga);
+          gradV.addColorStop(1, colorExtremoEspiga);
+          ctx.strokeStyle = gradV;
+        } else {
+          ctx.strokeStyle = colorCentroEspiga;
+        }
         ctx.stroke();
       }
     }
@@ -2118,8 +2434,54 @@ export function dibujarCuerpos(
     }
 
     // Halo radial suave y atmosférico alrededor de planetas visibles y la Luna
-    const esPlanetaDestacado =
-      cuerpo.tipo === 'luna' || IDS_PLANETAS_HALO_INTENSO.has(cuerpo.id);
+    const esLuna = cuerpo.tipo === 'luna' || cuerpo.id === 'Moon';
+    const esPlanetaDestacado = esLuna || IDS_PLANETAS_HALO_INTENSO.has(cuerpo.id);
+    const fraccionIluminadaLuna = esLuna
+      ? Math.max(
+          0.12,
+          Math.min(
+            1,
+            typeof cuerpo.iluminacion === 'number' && Number.isFinite(cuerpo.iluminacion)
+              ? cuerpo.iluminacion / 100
+              : 0.5
+          )
+        )
+      : 0;
+
+    // Resplandor atmosférico extendido para la Luna sobre el horizonte, proporcional a su fracción iluminada
+    if (esLuna && cuerpo.altitud > 0) {
+      const radioAtmosferaLuna = rCuerpo * (3.6 + fraccionIluminadaLuna * 4.2) + 4 * factorTrazo;
+      const haloAtmLuna = ctx.createRadialGradient(
+        pos.x,
+        pos.y,
+        rCuerpo * 0.9,
+        pos.x,
+        pos.y,
+        radioAtmosferaLuna
+      );
+      if (tema === 'rojo') {
+        const a0 = (0.08 + fraccionIluminadaLuna * 0.18).toFixed(3);
+        const a1 = (0.03 + fraccionIluminadaLuna * 0.08).toFixed(3);
+        haloAtmLuna.addColorStop(0, `rgba(220, 38, 38, ${a0})`);
+        haloAtmLuna.addColorStop(0.5, `rgba(153, 27, 27, ${a1})`);
+        haloAtmLuna.addColorStop(1, 'rgba(153, 27, 27, 0)');
+      } else if (tema === 'claro') {
+        const a0 = (0.06 + fraccionIluminadaLuna * 0.14).toFixed(3);
+        haloAtmLuna.addColorStop(0, `rgba(71, 85, 105, ${a0})`);
+        haloAtmLuna.addColorStop(1, 'rgba(71, 85, 105, 0)');
+      } else {
+        const a0 = (0.1 + fraccionIluminadaLuna * 0.24).toFixed(3);
+        const a1 = (0.04 + fraccionIluminadaLuna * 0.11).toFixed(3);
+        haloAtmLuna.addColorStop(0, `rgba(226, 232, 240, ${a0})`);
+        haloAtmLuna.addColorStop(0.45, `rgba(148, 163, 184, ${a1})`);
+        haloAtmLuna.addColorStop(1, 'rgba(148, 163, 184, 0)');
+      }
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, radioAtmosferaLuna, 0, Math.PI * 2);
+      ctx.fillStyle = haloAtmLuna;
+      ctx.fill();
+    }
+
     const radioHaloCuerpo =
       (esPlanetaDestacado ? rCuerpo * 3.05 : rCuerpo * 2.3) + 2.5 * factorTrazo;
     const haloCuerpo = ctx.createRadialGradient(

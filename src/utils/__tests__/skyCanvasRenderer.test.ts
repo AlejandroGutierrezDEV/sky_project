@@ -137,6 +137,11 @@ function crearMockContexto2D(): RegistroContextoCanvas {
         coloresUsados.push(color);
       }),
     })),
+    createLinearGradient: vi.fn(() => ({
+      addColorStop: vi.fn((_offset: number, color: string) => {
+        coloresUsados.push(color);
+      }),
+    })),
   };
 
   return {
@@ -259,7 +264,18 @@ describe('skyCanvasRenderer', () => {
       false,
       1
     );
-    expect(reg2D.textosDibujados).toEqual(['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO']);
+    expect(reg2D.textosDibujados).toEqual([
+      '30°',
+      '60°',
+      'N',
+      'NE',
+      'E',
+      'SE',
+      'S',
+      'SO',
+      'O',
+      'NO',
+    ]);
 
     const reg2DRojo = crearMockContexto2D();
     dibujarBaseMapa2D(
@@ -272,7 +288,18 @@ describe('skyCanvasRenderer', () => {
       false,
       1
     );
-    expect(reg2DRojo.textosDibujados).toEqual(['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO']);
+    expect(reg2DRojo.textosDibujados).toEqual([
+      '30°',
+      '60°',
+      'N',
+      'NE',
+      'E',
+      'SE',
+      'S',
+      'SO',
+      'O',
+      'NO',
+    ]);
     expect(reg2DRojo.llamadasSave).toBe(reg2DRojo.llamadasRestore);
     for (const color of reg2DRojo.coloresUsados) {
       expect(esColorValidoEnFiltroRojo(color)).toBe(true);
@@ -935,6 +962,175 @@ describe('skyCanvasRenderer', () => {
       for (const color of regRojo.coloresUsados) {
         expect(esColorValidoEnFiltroRojo(color)).toBe(true);
       }
+    }
+  });
+
+  it('modula el cielo crepuscular dinámico en oscuro y blinda estrictamente Filtro Rojo en 2D/3D', () => {
+    const regNoche = crearMockContexto2D();
+    dibujarBaseMapa2D(
+      regNoche.ctx,
+      640,
+      640,
+      PARAMETROS_2D,
+      obtenerPaletaCeleste('oscuro'),
+      'oscuro',
+      false,
+      1,
+      { altitudSolDeg: -24, azimutSolDeg: 270 }
+    );
+
+    const regCrepusculo = crearMockContexto2D();
+    dibujarBaseMapa2D(
+      regCrepusculo.ctx,
+      640,
+      640,
+      PARAMETROS_2D,
+      obtenerPaletaCeleste('oscuro'),
+      'oscuro',
+      false,
+      1,
+      { altitudSolDeg: -4, azimutSolDeg: 285 }
+    );
+
+    // En crepúsculo civil añade el resplandor direccional solar cálido respecto a la noche cerrada
+    expect(regCrepusculo.ctx.createRadialGradient).toHaveBeenCalledTimes(3);
+    expect(regNoche.ctx.createRadialGradient).toHaveBeenCalledTimes(2);
+    expect(regCrepusculo.coloresUsados).not.toEqual(regNoche.coloresUsados);
+
+    // En tema rojo se ignoran los tonos azules/dorados incluso con Sol diurno
+    const regRojoDia2D = crearMockContexto2D();
+    dibujarBaseMapa2D(
+      regRojoDia2D.ctx,
+      640,
+      640,
+      PARAMETROS_2D,
+      obtenerPaletaCeleste('rojo'),
+      'rojo',
+      false,
+      1,
+      { altitudSolDeg: 14, azimutSolDeg: 180 }
+    );
+    expect(regRojoDia2D.llamadasSave).toBe(regRojoDia2D.llamadasRestore);
+    for (const color of regRojoDia2D.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
+
+    const regRojoCrep3D = crearMockContexto2D();
+    dibujarBaseMapa3D(
+      regRojoCrep3D.ctx,
+      640,
+      640,
+      PARAMETROS_3D,
+      obtenerPaletaCeleste('rojo'),
+      'rojo',
+      1,
+      { altitudSolDeg: -3, azimutSolDeg: 275 }
+    );
+    expect(regRojoCrep3D.llamadasSave).toBe(regRojoCrep3D.llamadasRestore);
+    for (const color of regRojoCrep3D.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
+  });
+
+  it('dibuja 4 puntas de difracción con degradado en estrellas mag < 0.8 y halo atmosférico lunar', () => {
+    const proyectar = (alt: number, az: number): PuntoProyectado =>
+      adaptarPuntoProyectado(proyectarCoordenadasHorizontalesBase(alt, az, PARAMETROS_2D));
+
+    const estrellas: EstrellaCalculada[] = [
+      {
+        id: 'Bet Ori',
+        nombre: 'Rigel',
+        magnitud: 0.13,
+        raHoras: 5.24,
+        decGrados: -8.2,
+        indiceColorBV: -0.03,
+        altitud: 35,
+        acimut: 180,
+        visible: true,
+      },
+      {
+        id: 'Alp Ori',
+        nombre: 'Betelgeuse',
+        magnitud: 0.42,
+        raHoras: 5.92,
+        decGrados: 7.41,
+        indiceColorBV: 1.85,
+        altitud: 45,
+        acimut: 175,
+        visible: true,
+      },
+    ];
+
+    const luna: CuerpoCeleste[] = [
+      {
+        id: 'Moon',
+        nombre: 'Luna',
+        tipo: 'luna',
+        altitud: 48,
+        acimut: 150,
+        direccion: 'SE',
+        magnitud: -12.2,
+        iluminacion: 92,
+        faseLunar: 'Gibosa Creciente',
+        visible: true,
+        color: '#f8fafc',
+      },
+    ];
+
+    const regOscuro = crearMockContexto2D();
+    dibujarEstrellas(
+      regOscuro.ctx,
+      estrellas,
+      proyectar,
+      obtenerPaletaCeleste('oscuro'),
+      'oscuro',
+      [],
+      true,
+      undefined,
+      1.5
+    );
+    // 2 ejes ortogonales con createLinearGradient por cada estrella mag < 0.8 (2 * 2 = 4)
+    expect(regOscuro.ctx.createLinearGradient).toHaveBeenCalledTimes(4);
+
+    dibujarCuerpos(
+      regOscuro.ctx,
+      luna,
+      'oscuro',
+      obtenerPaletaCeleste('oscuro'),
+      proyectar,
+      [],
+      true,
+      1
+    );
+    // 2 halos estelares + 2 halos lunares (atmosférico extendido + halo interior)
+    expect(regOscuro.ctx.createRadialGradient).toHaveBeenCalledTimes(4);
+
+    // En tema rojo, tanto las puntas de difracción como el halo lunar respetan estrictamente el espectro rojo
+    const regRojo = crearMockContexto2D();
+    dibujarEstrellas(
+      regRojo.ctx,
+      estrellas,
+      proyectar,
+      obtenerPaletaCeleste('rojo'),
+      'rojo',
+      [],
+      true,
+      undefined,
+      1
+    );
+    dibujarCuerpos(
+      regRojo.ctx,
+      luna,
+      'rojo',
+      obtenerPaletaCeleste('rojo'),
+      proyectar,
+      [],
+      true,
+      1
+    );
+    expect(regRojo.ctx.createLinearGradient).toHaveBeenCalledTimes(4);
+    for (const color of regRojo.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
     }
   });
 });

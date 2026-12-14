@@ -1,5 +1,14 @@
 import { memo, useEffect, useId, useMemo, useState } from 'react';
-import { AlertTriangle, Eye, RotateCcw, Search, Telescope, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Crosshair,
+  Eye,
+  RotateCcw,
+  Search,
+  Telescope,
+  Waves,
+  X,
+} from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
 import { obtenerUrlFotografiaAstro } from '../data/celestialDetails';
 import {
@@ -28,6 +37,11 @@ import {
   suscribirConfiguracionTelescopio,
 } from '../utils/astronomia/opticaTelescopio';
 import { ID_FILTRO_ROJO_ASTRONOMICO, MATRIZ_FILTRO_ROJO } from './CelestialPreview';
+
+export interface ConfiguracionOpticaOcular {
+  mostrarReticula: boolean;
+  simularTurbulencia: boolean;
+}
 
 export interface SimuladorTelescopioProps {
   tema?: TemaVisual;
@@ -77,6 +91,39 @@ interface PaletaVisorSvg {
 
 const CENTRO_SVG = 120;
 const RADIO_CAMPO_SVG = 102;
+const LONGITUD_BARRA_ESCALA_SVG = RADIO_CAMPO_SVG * 0.5;
+
+/** Marcas graduadas precalculadas del anillo perimetral del ocular cada 15° (destacadas cada 45°/90°). */
+const MARCAS_ANILLO_OCULAR: readonly {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  destacada: boolean;
+}[] = Array.from({ length: 24 }, (_, indice) => {
+  const anguloDeg = indice * 15;
+  const rad = (anguloDeg * Math.PI) / 180;
+  const esPrincipal = anguloDeg % 90 === 0;
+  const esMedia = anguloDeg % 45 === 0;
+  const largo = esPrincipal ? 6 : esMedia ? 4.2 : 2.4;
+  const rInterior = RADIO_CAMPO_SVG - largo;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return {
+    x1: Number((CENTRO_SVG + RADIO_CAMPO_SVG * cos).toFixed(2)),
+    y1: Number((CENTRO_SVG + RADIO_CAMPO_SVG * sin).toFixed(2)),
+    x2: Number((CENTRO_SVG + rInterior * cos).toFixed(2)),
+    y2: Number((CENTRO_SVG + rInterior * sin).toFixed(2)),
+    destacada: esPrincipal || esMedia,
+  };
+});
+
+function formatearEscalaArcmin(valorArcmin: number): string {
+  if (!Number.isFinite(valorArcmin) || valorArcmin <= 0) return '0';
+  if (valorArcmin >= 100) return valorArcmin.toFixed(0);
+  if (valorArcmin >= 10) return valorArcmin.toFixed(1);
+  return valorArcmin.toFixed(2);
+}
 
 /** Estrellas de fondo deterministas dentro del campo ocular (coordenadas normalizadas [-1, 1]). */
 const ESTRELLAS_FONDO_VISOR: readonly { x: number; y: number; r: number; o: number }[] = [
@@ -583,10 +630,15 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
   const gradGalaxiaId = useId();
   const gradNebulosaId = useId();
   const gradGlobularId = useId();
+  const gradVineteoId = useId();
 
   const [config, setConfig] = useState<ConfiguracionTelescopio>(() =>
     leerConfiguracionTelescopioGuardada()
   );
+  const [opticaOcular, setOpticaOcular] = useState<ConfiguracionOpticaOcular>({
+    mostrarReticula: true,
+    simularTurbulencia: false,
+  });
   const [camposTexto, setCamposTexto] = useState<CamposTextoOptica>(() =>
     configACamposTexto(config)
   );
@@ -781,6 +833,13 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                   <stop offset="45%" stopColor={paletaVisor.cumuloEstrella} stopOpacity="0.45" />
                   <stop offset="100%" stopColor={paletaVisor.cumuloEstrella} stopOpacity="0" />
                 </radialGradient>
+                {/* Viñeteado óptico periférico progresivo en el 12 % exterior del diafragma de campo */}
+                <radialGradient id={gradVineteoId} cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="#000000" stopOpacity="0" />
+                  <stop offset="88%" stopColor="#000000" stopOpacity="0" />
+                  <stop offset="94%" stopColor="#000000" stopOpacity="0.42" />
+                  <stop offset="100%" stopColor="#000000" stopOpacity="0.88" />
+                </radialGradient>
                 {tema === 'rojo' && (
                   <filter id={ID_FILTRO_ROJO_ASTRONOMICO} colorInterpolationFilters="sRGB">
                     <feColorMatrix type="matrix" values={MATRIZ_FILTRO_ROJO} />
@@ -798,73 +857,176 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
 
               {/* Contenido recortado al diafragma de campo circular */}
               <g clipPath={`url(#${clipOcularId})`}>
-                {/* Estrellas tenues de fondo */}
-                {ESTRELLAS_FONDO_VISOR.map((est, idx) => (
-                  <circle
-                    key={idx}
-                    cx={CENTRO_SVG + est.x * RADIO_CAMPO_SVG}
-                    cy={CENTRO_SVG + est.y * RADIO_CAMPO_SVG}
-                    r={est.r}
-                    fill={paletaVisor.estrellaFondo}
-                    opacity={est.o}
-                  />
-                ))}
+                {/* Campo estelar y astro con simulación opcional de seeing atmosférico */}
+                <g
+                  className={opticaOcular.simularTurbulencia ? 'ocular-seeing-activo' : undefined}
+                  style={{ transformOrigin: `${CENTRO_SVG}px ${CENTRO_SVG}px` }}
+                  data-seeing-ocular={opticaOcular.simularTurbulencia ? 'activo' : 'inactivo'}
+                >
+                  {/* Estrellas tenues de fondo */}
+                  {ESTRELLAS_FONDO_VISOR.map((est, idx) => (
+                    <circle
+                      key={idx}
+                      cx={CENTRO_SVG + est.x * RADIO_CAMPO_SVG}
+                      cy={CENTRO_SVG + est.y * RADIO_CAMPO_SVG}
+                      r={est.r}
+                      fill={paletaVisor.estrellaFondo}
+                      opacity={est.o}
+                    />
+                  ))}
 
-                {/* Objeto astronómico escalado a su tamaño angular real */}
-                {mostrarFotoObjetivo && urlFotoObjetivo ? (
-                  <image
-                    href={urlFotoObjetivo}
-                    x={CENTRO_SVG - escalaVisor.radioPx}
-                    y={CENTRO_SVG - escalaVisor.radioPx}
-                    width={diametroFotoOcularPx}
-                    height={diametroFotoOcularPx}
-                    preserveAspectRatio="xMidYMid meet"
-                    filter={tema === 'rojo' ? `url(#${ID_FILTRO_ROJO_ASTRONOMICO})` : undefined}
-                    style={tema === 'rojo' ? undefined : { mixBlendMode: 'lighten' }}
-                    data-foto-ocular={urlFotoObjetivo}
-                    onError={() => setUrlFotoConError(urlFotoObjetivo)}
-                  />
-                ) : (
-                  renderizarAstroVectorial(
-                    objetivo.forma,
-                    escalaVisor.radioPx,
-                    paletaVisor,
-                    gradGalaxiaId,
-                    gradNebulosaId,
-                    gradGlobularId,
-                    objetivo.id
-                  )
+                  {/* Objeto astronómico escalado a su tamaño angular real */}
+                  {mostrarFotoObjetivo && urlFotoObjetivo ? (
+                    <image
+                      href={urlFotoObjetivo}
+                      x={CENTRO_SVG - escalaVisor.radioPx}
+                      y={CENTRO_SVG - escalaVisor.radioPx}
+                      width={diametroFotoOcularPx}
+                      height={diametroFotoOcularPx}
+                      preserveAspectRatio="xMidYMid meet"
+                      filter={tema === 'rojo' ? `url(#${ID_FILTRO_ROJO_ASTRONOMICO})` : undefined}
+                      style={tema === 'rojo' ? undefined : { mixBlendMode: 'lighten' }}
+                      data-foto-ocular={urlFotoObjetivo}
+                      onError={() => setUrlFotoConError(urlFotoObjetivo)}
+                    />
+                  ) : (
+                    renderizarAstroVectorial(
+                      objetivo.forma,
+                      escalaVisor.radioPx,
+                      paletaVisor,
+                      gradGalaxiaId,
+                      gradNebulosaId,
+                      gradGlobularId,
+                      objetivo.id
+                    )
+                  )}
+                </g>
+
+                {/* Retícula fina de colimación y centrado (activable) */}
+                {opticaOcular.mostrarReticula && (
+                  <g data-reticula-ocular="activa" pointerEvents="none">
+                    <circle
+                      cx={CENTRO_SVG}
+                      cy={CENTRO_SVG}
+                      r={RADIO_CAMPO_SVG * 0.5}
+                      fill="none"
+                      stroke={paletaVisor.reticula}
+                      strokeWidth="0.6"
+                      strokeDasharray="3 4"
+                      opacity="0.34"
+                    />
+                    <circle
+                      cx={CENTRO_SVG}
+                      cy={CENTRO_SVG}
+                      r="11"
+                      fill="none"
+                      stroke={paletaVisor.reticula}
+                      strokeWidth="0.55"
+                      opacity="0.45"
+                    />
+                    {/* Cruz de centrado con abertura central de 5 px para no ocultar astros puntuales */}
+                    <line
+                      x1={CENTRO_SVG - RADIO_CAMPO_SVG}
+                      y1={CENTRO_SVG}
+                      x2={CENTRO_SVG - 5}
+                      y2={CENTRO_SVG}
+                      stroke={paletaVisor.reticula}
+                      strokeWidth="0.55"
+                      opacity="0.38"
+                    />
+                    <line
+                      x1={CENTRO_SVG + 5}
+                      y1={CENTRO_SVG}
+                      x2={CENTRO_SVG + RADIO_CAMPO_SVG}
+                      y2={CENTRO_SVG}
+                      stroke={paletaVisor.reticula}
+                      strokeWidth="0.55"
+                      opacity="0.38"
+                    />
+                    <line
+                      x1={CENTRO_SVG}
+                      y1={CENTRO_SVG - RADIO_CAMPO_SVG}
+                      x2={CENTRO_SVG}
+                      y2={CENTRO_SVG - 5}
+                      stroke={paletaVisor.reticula}
+                      strokeWidth="0.55"
+                      opacity="0.38"
+                    />
+                    <line
+                      x1={CENTRO_SVG}
+                      y1={CENTRO_SVG + 5}
+                      x2={CENTRO_SVG}
+                      y2={CENTRO_SVG + RADIO_CAMPO_SVG}
+                      stroke={paletaVisor.reticula}
+                      strokeWidth="0.55"
+                      opacity="0.38"
+                    />
+                  </g>
                 )}
 
-                {/* Anillos de retícula (50% del campo) y ejes */}
+                {/* Viñeteado óptico periférico en el 12 % exterior del campo */}
                 <circle
                   cx={CENTRO_SVG}
                   cy={CENTRO_SVG}
-                  r={RADIO_CAMPO_SVG * 0.5}
-                  fill="none"
-                  stroke={paletaVisor.reticula}
-                  strokeWidth="0.6"
-                  strokeDasharray="3 4"
-                  opacity="0.3"
+                  r={RADIO_CAMPO_SVG}
+                  fill={`url(#${gradVineteoId})`}
+                  data-vineteo-ocular="activo"
+                  pointerEvents="none"
                 />
-                <line
-                  x1={CENTRO_SVG - RADIO_CAMPO_SVG}
-                  y1={CENTRO_SVG}
-                  x2={CENTRO_SVG + RADIO_CAMPO_SVG}
-                  y2={CENTRO_SVG}
-                  stroke={paletaVisor.reticula}
-                  strokeWidth="0.5"
-                  opacity="0.22"
-                />
-                <line
-                  x1={CENTRO_SVG}
-                  y1={CENTRO_SVG - RADIO_CAMPO_SVG}
-                  x2={CENTRO_SVG}
-                  y2={CENTRO_SVG + RADIO_CAMPO_SVG}
-                  stroke={paletaVisor.reticula}
-                  strokeWidth="0.5"
-                  opacity="0.22"
-                />
+
+                {/* Barra calibrada de escala angular real (25 % del diámetro del campo) en arcmin */}
+                <g data-escala-ocular="arcmin" pointerEvents="none" opacity="0.82">
+                  <line
+                    x1={CENTRO_SVG - LONGITUD_BARRA_ESCALA_SVG / 2}
+                    y1={CENTRO_SVG + RADIO_CAMPO_SVG - 17}
+                    x2={CENTRO_SVG + LONGITUD_BARRA_ESCALA_SVG / 2}
+                    y2={CENTRO_SVG + RADIO_CAMPO_SVG - 17}
+                    stroke={paletaVisor.textoEscala}
+                    strokeWidth="0.85"
+                  />
+                  <line
+                    x1={CENTRO_SVG - LONGITUD_BARRA_ESCALA_SVG / 2}
+                    y1={CENTRO_SVG + RADIO_CAMPO_SVG - 20}
+                    x2={CENTRO_SVG - LONGITUD_BARRA_ESCALA_SVG / 2}
+                    y2={CENTRO_SVG + RADIO_CAMPO_SVG - 14}
+                    stroke={paletaVisor.textoEscala}
+                    strokeWidth="0.85"
+                  />
+                  <line
+                    x1={CENTRO_SVG + LONGITUD_BARRA_ESCALA_SVG / 2}
+                    y1={CENTRO_SVG + RADIO_CAMPO_SVG - 20}
+                    x2={CENTRO_SVG + LONGITUD_BARRA_ESCALA_SVG / 2}
+                    y2={CENTRO_SVG + RADIO_CAMPO_SVG - 14}
+                    stroke={paletaVisor.textoEscala}
+                    strokeWidth="0.85"
+                  />
+                  <text
+                    x={CENTRO_SVG}
+                    y={CENTRO_SVG + RADIO_CAMPO_SVG - 21}
+                    textAnchor="middle"
+                    fill={paletaVisor.textoEscala}
+                    fontSize="7.5"
+                    fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                  >
+                    {formatearEscalaArcmin(metricas.campoRealArcmin * 0.25)} arcmin
+                  </text>
+                </g>
+
+                {/* Anillo interior graduado de escala angular perimetral */}
+                <g data-anillo-graduado="ocular" pointerEvents="none">
+                  {MARCAS_ANILLO_OCULAR.map((marca, idx) => (
+                    <line
+                      key={idx}
+                      x1={marca.x1}
+                      y1={marca.y1}
+                      x2={marca.x2}
+                      y2={marca.y2}
+                      stroke={paletaVisor.reticula}
+                      strokeWidth={marca.destacada ? '0.9' : '0.55'}
+                      opacity={marca.destacada ? '0.68' : '0.38'}
+                    />
+                  ))}
+                </g>
               </g>
 
               {/* Aro exterior del ocular */}
@@ -899,6 +1061,48 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                 Ø astro {formatearDiametroAngular(objetivo.diametroArcmin)}
               </text>
             </svg>
+          </div>
+
+          {/* Controles ópticos del ocular: Retícula de centrado y simulación de seeing */}
+          <div
+            className="w-full flex flex-wrap items-center justify-center gap-1.5"
+            role="group"
+            aria-label="Controles ópticos del ocular"
+          >
+            <button
+              type="button"
+              aria-pressed={opticaOcular.mostrarReticula}
+              onClick={() =>
+                setOpticaOcular((prev) => ({
+                  ...prev,
+                  mostrarReticula: !prev.mostrarReticula,
+                }))
+              }
+              className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                tema,
+                opticaOcular.mostrarReticula
+              )}`}
+            >
+              <Crosshair className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Retícula de centrado</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={opticaOcular.simularTurbulencia}
+              onClick={() =>
+                setOpticaOcular((prev) => ({
+                  ...prev,
+                  simularTurbulencia: !prev.simularTurbulencia,
+                }))
+              }
+              className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                tema,
+                opticaOcular.simularTurbulencia
+              )}`}
+            >
+              <Waves className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Simular seeing</span>
+            </button>
           </div>
 
           <div className="w-full text-center space-y-1">

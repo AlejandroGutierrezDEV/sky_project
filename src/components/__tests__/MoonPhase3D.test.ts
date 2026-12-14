@@ -7,6 +7,7 @@ import {
   calcularInstanteHoraLocalObservatorio,
   calcularRotacionHemisferioLunar,
   construirRutaIluminadaLunar,
+  construirRutaSombraLunar,
   formatearFechaInputEnZona,
   formatearHoraEnZona,
   parsearFechaInputEnZona,
@@ -28,6 +29,12 @@ describe('Fase lunar esférica y orientación hemisférica (MoonPhase3D)', () =>
     // Para 25% creciente (θ = 60°), cos(60°) = 0.5 => rx = 0.5 * 40 = 20
     const ruta25 = construirRutaIluminadaLunar(60, 50, 50, 40);
     expect(ruta25).toContain('A 20 40 0 0 0 50 10');
+
+    // Geometría del terminador en sombra para la superposición fotográfica suave
+    expect(construirRutaSombraLunar(180, 50, 50, 40)).toBeNull();
+    expect(construirRutaSombraLunar(0, 50, 50, 40)).toBe('completa');
+    expect(construirRutaSombraLunar(60, 50, 50, 40)).toContain('A 20 40 0 0 0 50 10 Z');
+    expect(construirRutaSombraLunar(240, 50, 50, 40)).toContain('L 100 0');
   });
 
   it('invierte la orientación del disco lunar 180° en el Hemisferio Sur (latitud < 0)', () => {
