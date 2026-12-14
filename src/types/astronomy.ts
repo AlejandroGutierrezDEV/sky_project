@@ -675,6 +675,47 @@ export interface ConstelacionInteractivaMapa {
   objetosMessierVisibles: ReadonlyArray<{ id: string; nombre: string; magnitud: number }>;
 }
 
+export interface SateliteCatalogoSSOT {
+  id: string;
+  nombre: string;
+  codigoNorad: string;
+  categoria: 'estacion_espacial' | 'telescopio' | 'satelite_brillante';
+  altitudMediaKm: number;
+  inclinacionDeg: number;
+  periodoMinutos: number;
+  magnitudBase: number;
+  /** Época de referencia J2000 / nodo ascendente base para propagación orbital offline */
+  raanReferenciaDeg: number;
+  anomaliaMediaReferenciaDeg: number;
+  epocaReferenciaMs: number;
+}
+
+export interface PuntoTrayectoriaSatelite {
+  timestampMs: number;
+  azimutDeg: number;
+  altitudDeg: number;
+  iluminadoPorSol: boolean;
+}
+
+export interface PasoVisibleSatelite {
+  idPase: string;
+  sateliteId: string;
+  nombreSatelite: string;
+  categoria: SateliteCatalogoSSOT['categoria'];
+  inicioMs: number;
+  culminacionMs: number;
+  finMs: number;
+  horaInicioTexto: string;
+  horaCulminacionTexto: string;
+  horaFinTexto: string;
+  azimutInicioDeg: number;
+  altitudMaximaDeg: number;
+  azimutCulminacionDeg: number;
+  azimutFinDeg: number;
+  magnitudEstimada: number;
+  puntosArco: ReadonlyArray<PuntoTrayectoriaSatelite>;
+}
+
 export type {
   EstadoObservatorio,
   ItemResultadoBuscadorAstros,

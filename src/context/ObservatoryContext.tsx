@@ -154,6 +154,9 @@ export function ObservatoryProvider({
     idDestino: string;
   } | null>(null);
   const [brujulaAbierta, setBrujulaAbierta] = useState(false);
+  const [objetivoBrujulaExterno, setObjetivoBrujulaExterno] = useState<ObjetivoBrujula | null>(
+    null
+  );
   const [planificadorAbierto, setPlanificadorAbierto] = useState(false);
   const [cuadernoAbierto, setCuadernoAbierto] = useState(false);
   const [contadorMeteorosAbierto, setContadorMeteorosAbierto] = useState(false);
@@ -677,6 +680,9 @@ export function ObservatoryProvider({
   );
 
   const objetivoBrujula = useMemo<ObjetivoBrujula | null>(() => {
+    if (objetivoBrujulaExterno) {
+      return objetivoBrujulaExterno;
+    }
     if (!astroSeleccionado) return null;
     if (astroSeleccionado.categoria === 'cuerpo') {
       const cuerpo = cuerpos.find((c) => c.id === astroSeleccionado.id);
@@ -735,7 +741,14 @@ export function ObservatoryProvider({
       altitud: objMessier.altitud,
       color: '#34d399',
     };
-  }, [astroSeleccionado, cuerpos, constelacionesCompletas, estrellasCompletas, messierCompletos]);
+  }, [
+    objetivoBrujulaExterno,
+    astroSeleccionado,
+    cuerpos,
+    constelacionesCompletas,
+    estrellasCompletas,
+    messierCompletos,
+  ]);
 
   const setSeccionActiva = useCallback((seccion: SeccionActiva | SeccionHeredada) => {
     // Migra identificadores heredados de v1.3.0 ('observatorio' → 'cielo', 'carta' → 'explorar')
@@ -762,13 +775,26 @@ export function ObservatoryProvider({
     });
   }, [solicitudDesplazamiento]);
 
-  const abrirBrujula = useCallback(() => setBrujulaAbierta(true), []);
-  const cerrarBrujula = useCallback(() => setBrujulaAbierta(false), []);
+  const abrirBrujula = useCallback(() => {
+    setObjetivoBrujulaExterno(null);
+    setBrujulaAbierta(true);
+  }, []);
+  const cerrarBrujula = useCallback(() => {
+    setBrujulaAbierta(false);
+    setObjetivoBrujulaExterno(null);
+  }, []);
 
   const apuntarEnBrujulaDesdeFicha = useCallback(() => {
+    setObjetivoBrujulaExterno(null);
     toggleSheet(false);
     setBrujulaAbierta(true);
   }, [toggleSheet]);
+
+  const apuntarObjetivoEnBrujula = useCallback((objetivo: ObjetivoBrujula) => {
+    if (!Number.isFinite(objetivo.acimut) || !Number.isFinite(objetivo.altitud)) return;
+    setObjetivoBrujulaExterno(objetivo);
+    setBrujulaAbierta(true);
+  }, []);
 
   const abrirPlanificador = useCallback(() => setPlanificadorAbierto(true), []);
   const cerrarPlanificador = useCallback(() => setPlanificadorAbierto(false), []);
@@ -912,6 +938,7 @@ export function ObservatoryProvider({
       abrirBrujula,
       cerrarBrujula,
       apuntarEnBrujulaDesdeFicha,
+      apuntarObjetivoEnBrujula,
       planificadorAbierto,
       abrirPlanificador,
       cerrarPlanificador,
@@ -1030,6 +1057,7 @@ export function ObservatoryProvider({
       abrirBrujula,
       cerrarBrujula,
       apuntarEnBrujulaDesdeFicha,
+      apuntarObjetivoEnBrujula,
       planificadorAbierto,
       abrirPlanificador,
       cerrarPlanificador,

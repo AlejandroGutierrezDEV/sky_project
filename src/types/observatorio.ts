@@ -107,6 +107,7 @@ export interface ValorContextoObservatorio extends EstadoObservatorio {
   abrirBrujula: () => void;
   cerrarBrujula: () => void;
   apuntarEnBrujulaDesdeFicha: () => void;
+  apuntarObjetivoEnBrujula: (objetivo: ObjetivoBrujula) => void;
   planificadorAbierto: boolean;
   abrirPlanificador: () => void;
   cerrarPlanificador: () => void;

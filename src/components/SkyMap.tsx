@@ -25,6 +25,8 @@ import {
   Play,
   RotateCcw,
   Route,
+  Satellite,
+  Smartphone,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -41,6 +43,7 @@ import type {
   MessierCalculado,
   ModoMapa,
   ParametrosProyeccionBoveda,
+  PasoVisibleSatelite,
   PuntoTrayectoria,
   TemaVisual,
 } from '../types/astronomy';
@@ -51,12 +54,17 @@ import {
   obtenerFichaTecnica,
 } from '../data/celestialDetails';
 import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
+import { useOrientacionCielo } from '../hooks/useOrientacionCielo';
 import type { EntradaObjetivoSesion } from '../hooks/usePlanificadorSesion';
 import {
   obtenerHoraLocalEnZona,
   useTourConstelaciones,
 } from '../hooks/useTourConstelaciones';
 import { obtenerPaletaCeleste } from '../theme/celestialPalettes';
+import {
+  calcularProximosPasosSatelites,
+  interpolarPosicionSateliteEnPase,
+} from '../utils/astronomia/pasosSatelites';
 import {
   calcularRutaStarHopping,
   formatearCadenaStarHopping,
@@ -80,6 +88,7 @@ import {
   dibujarIndicadorHover,
   dibujarMarcadorObservador,
   dibujarMessier,
+  dibujarPaseSatelite,
   dibujarReticulaSeleccion,
   dibujarRutaStarHopping,
   dibujarTrayectoria,
@@ -520,9 +529,72 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const [controlInmersivoEnfocado, setControlInmersivoEnfocado] = useState(false);
   const [idSeleccionadoDesdeMapa, setIdSeleccionadoDesdeMapa] = useState<string | null>(null);
   const [mostrarGuiaStarHopping, setMostrarGuiaStarHopping] = useState(true);
+  const [selectorSatelitesAbierto, setSelectorSatelitesAbierto] = useState(false);
+  const [idPaseSateliteSeleccionado, setIdPaseSateliteSeleccionado] = useState<string | null>(null);
+  const [simulandoPaseId, setSimulandoPaseId] = useState<string | null>(null);
+  const timerSimulacionPaseRef = useRef<number>(0);
   const [horaAnclaTour] = useState<number>(() =>
     obtenerHoraLocalEnZona(obs.fechaSeleccionada, obs.coordinates.timezone)
   );
+
+  // Separación de frecuencia: memoizar los próximos pasos de satélites únicamente por día civil y ubicación
+  const pasosSatelitesDia = useMemo<PasoVisibleSatelite[]>(
+    () =>
+      calcularProximosPasosSatelites({
+        latitud: obs.ubicacion.latitud,
+        longitud: obs.ubicacion.longitud,
+        altitudMetros: obs.ubicacion.altitud,
+        claveDiaCivil: obs.claveDiaCivil,
+        timezone: obs.coordinates.timezone,
+      }),
+    [
+      obs.ubicacion.latitud,
+      obs.ubicacion.longitud,
+      obs.ubicacion.altitud,
+      obs.claveDiaCivil,
+      obs.coordinates.timezone,
+    ]
+  );
+
+  const paseSateliteSeleccionado = useMemo(
+    () => pasosSatelitesDia.find((p) => p.idPase === idPaseSateliteSeleccionado) ?? null,
+    [pasosSatelitesDia, idPaseSateliteSeleccionado]
+  );
+
+  const timestampActualMs = obs.fechaSeleccionada.getTime();
+  const paseSateliteEnCurso = useMemo(
+    () =>
+      pasosSatelitesDia.find(
+        (p) => timestampActualMs >= p.inicioMs && timestampActualMs <= p.finMs
+      ) ?? null,
+    [pasosSatelitesDia, timestampActualMs]
+  );
+
+  const paseSateliteRenderizado = paseSateliteSeleccionado ?? paseSateliteEnCurso;
+  const puntoSateliteActual = useMemo(
+    () =>
+      paseSateliteRenderizado
+        ? interpolarPosicionSateliteEnPase(paseSateliteRenderizado, timestampActualMs)
+        : null,
+    [paseSateliteRenderizado, timestampActualMs]
+  );
+
+  const manejarActualizacionOrientacionAR = useCallback(
+    (azimutDeg: number, altitudCamaraDeg: number) => {
+      setCamara({
+        rotAz: normalizeDegrees(azimutDeg),
+        tilt: Math.max(12, Math.min(85, altitudCamaraDeg)),
+      });
+    },
+    []
+  );
+
+  const orientacionCielo = useOrientacionCielo({
+    latitud: obs.ubicacion.latitud,
+    longitud: obs.ubicacion.longitud,
+    fechaReferencia: obs.fechaMediodiaCivil,
+    alActualizarOrientacion: manejarActualizacionOrientacionAR,
+  });
 
   const tourConstelaciones = useTourConstelaciones({
     claveDiaCivil: obs.claveDiaCivil,
@@ -681,6 +753,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     obs.timeLapseActivo ||
     hayAstroSeleccionado ||
     tourConstelaciones.activo ||
+    selectorSatelitesAbierto ||
+    paseSateliteSeleccionado !== null ||
+    Boolean(orientacionCielo.mensajeAviso) ||
     controlInmersivoEnfocado ||
     isSheetOpen ||
     obs.brujulaAbierta ||
@@ -1050,6 +1125,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
   const orientarACardinal = useCallback(
     (azimutDestino: number) => {
+      if (orientacionCielo.activo) {
+        orientacionCielo.desactivar();
+      }
       cancelarRafArrastre();
       if (
         estadoZoomRef.current.desplazamientoX !== 0 ||
@@ -1066,11 +1144,14 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         tilt: camaraRef.current.tilt,
       });
     },
-    [cancelarRafArrastre, animarCamaraHacia]
+    [orientacionCielo, cancelarRafArrastre, animarCamaraHacia]
   );
 
   const volarCamaraHacia = useCallback(
     (azimutDestinoDeg: number, altitudDestinoDeg: number) => {
+      if (orientacionCielo.activo) {
+        orientacionCielo.desactivar();
+      }
       cancelarRafArrastre();
       if (
         estadoZoomRef.current.desplazamientoX !== 0 ||
@@ -1094,14 +1175,58 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             };
       animarCamaraHacia(destino);
     },
-    [cancelarRafArrastre, modoMapa, animarCamaraHacia]
+    [orientacionCielo, cancelarRafArrastre, modoMapa, animarCamaraHacia]
   );
 
   const centrarVista = useCallback(() => {
+    if (orientacionCielo.activo) {
+      orientacionCielo.desactivar();
+    }
     cancelarRafArrastre();
     restablecerZoom();
     animarCamaraHacia(CAMARA_INICIAL);
-  }, [cancelarRafArrastre, restablecerZoom, animarCamaraHacia]);
+  }, [orientacionCielo, cancelarRafArrastre, restablecerZoom, animarCamaraHacia]);
+
+  const manejarCambiarModoMapa = useCallback(
+    (nuevoModo: ModoMapa) => {
+      if (nuevoModo === '2D' && orientacionCielo.activo) {
+        orientacionCielo.desactivar();
+      }
+      onCambiarModoMapa(nuevoModo);
+    },
+    [orientacionCielo, onCambiarModoMapa]
+  );
+
+  const manejarAlternarApuntarCielo = useCallback(async () => {
+    if (orientacionCielo.activo) {
+      orientacionCielo.desactivar(true);
+      return;
+    }
+    cancelarAnimacionCamara();
+    cancelarRafArrastre();
+    const iniciado = await orientacionCielo.activar();
+    if (iniciado) {
+      restablecerZoom();
+      if (modoMapa !== '3D') {
+        onCambiarModoMapa('3D');
+      }
+    }
+  }, [
+    orientacionCielo,
+    cancelarAnimacionCamara,
+    cancelarRafArrastre,
+    restablecerZoom,
+    modoMapa,
+    onCambiarModoMapa,
+  ]);
+
+  const detenerSimulacionPase = useCallback(() => {
+    if (timerSimulacionPaseRef.current !== 0) {
+      window.clearInterval(timerSimulacionPaseRef.current);
+      timerSimulacionPaseRef.current = 0;
+    }
+    setSimulandoPaseId(null);
+  }, []);
 
   const reiniciarTemporizadorAutoOcultar = useCallback(() => {
     if (timerAutoOcultarRef.current !== 0) {
@@ -1172,6 +1297,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       if (timerAutoOcultarRef.current !== 0) {
         window.clearTimeout(timerAutoOcultarRef.current);
         timerAutoOcultarRef.current = 0;
+      }
+      if (timerSimulacionPaseRef.current !== 0) {
+        window.clearInterval(timerSimulacionPaseRef.current);
+        timerSimulacionPaseRef.current = 0;
       }
     };
   }, [cancelarRafArrastre, cancelarAnimacionCamara]);
@@ -1262,6 +1391,15 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         }
         evento.preventDefault();
         evento.stopPropagation();
+        if (selectorSatelitesAbierto) {
+          setSelectorSatelitesAbierto(false);
+          return;
+        }
+        if (paseSateliteSeleccionado) {
+          detenerSimulacionPase();
+          setIdPaseSateliteSeleccionado(null);
+          return;
+        }
         if (tourConstelaciones.activo) {
           tourConstelaciones.cerrarTour();
           setIdSeleccionadoDesdeMapa(null);
@@ -1313,6 +1451,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     obs.cuadernoAbierto,
     obs.contadorMeteorosAbierto,
     obs.planificadorAbierto,
+    selectorSatelitesAbierto,
+    paseSateliteSeleccionado,
+    detenerSimulacionPase,
     tourConstelaciones,
     hayAstroSeleccionado,
     onClearFocus,
@@ -1323,9 +1464,17 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     reiniciarTemporizadorAutoOcultar,
   ]);
 
-  // Cierre accesible por Escape del tour o tarjeta flotante en vista compacta (respetando modales z-[60])
+  // Cierre accesible por Escape del tour, selector/tarjeta de satélites o tarjeta flotante en vista compacta (respetando modales z-[60])
   useEffect(() => {
-    if (bovedaExpandida || (!tourConstelaciones.activo && !hayAstroSeleccionado)) return;
+    if (
+      bovedaExpandida ||
+      (!tourConstelaciones.activo &&
+        !hayAstroSeleccionado &&
+        !selectorSatelitesAbierto &&
+        !paseSateliteSeleccionado)
+    ) {
+      return;
+    }
     if (typeof document === 'undefined') return;
 
     const manejarEscapeCompacto = (evento: globalThis.KeyboardEvent) => {
@@ -1345,6 +1494,15 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       }
       evento.preventDefault();
       evento.stopPropagation();
+      if (selectorSatelitesAbierto) {
+        setSelectorSatelitesAbierto(false);
+        return;
+      }
+      if (paseSateliteSeleccionado) {
+        detenerSimulacionPase();
+        setIdPaseSateliteSeleccionado(null);
+        return;
+      }
       if (tourConstelaciones.activo) {
         tourConstelaciones.cerrarTour();
       }
@@ -1364,6 +1522,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     bovedaExpandida,
     tourConstelaciones,
     hayAstroSeleccionado,
+    selectorSatelitesAbierto,
+    paseSateliteSeleccionado,
+    detenerSimulacionPase,
     obs.brujulaAbierta,
     isSheetOpen,
     obs.cuadernoAbierto,
@@ -1986,9 +2147,21 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       }
     }
 
+    const etiquetasSatelite: EtiquetaPendiente[] = paseSateliteRenderizado
+      ? dibujarPaseSatelite(
+          ctxBase,
+          paseSateliteRenderizado,
+          puntoSateliteActual,
+          parametrosProyeccion,
+          tema,
+          nivelZoom
+        )
+      : [];
+
     dibujarEtiquetasPrioritarias(
       ctxBase,
       [
+        etiquetasSatelite,
         etiquetasSeleccionado,
         etiquetasCuerpos,
         etiquetasMessier,
@@ -2054,6 +2227,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     messierPorConstelacion,
     focusedBodyId,
     nodosViaLactea,
+    paseSateliteRenderizado,
+    puntoSateliteActual,
     componerCanvasVisible,
   ]);
 
@@ -2382,6 +2557,80 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     [onSeleccionarAstroProp, seleccionarAstroObs, volarCamaraHacia]
   );
 
+  const seleccionarPaseSatelite = useCallback(
+    (pase: PasoVisibleSatelite) => {
+      detenerSimulacionPase();
+      setSelectorSatelitesAbierto(false);
+      setIdPaseSateliteSeleccionado(pase.idPase);
+      if (hayAstroSeleccionado) {
+        deseleccionarAstro();
+      }
+      volarCamaraHacia(pase.azimutCulminacionDeg, pase.altitudMaximaDeg);
+    },
+    [detenerSimulacionPase, hayAstroSeleccionado, deseleccionarAstro, volarCamaraHacia]
+  );
+
+  const cerrarPaseSatelite = useCallback(() => {
+    detenerSimulacionPase();
+    setIdPaseSateliteSeleccionado(null);
+  }, [detenerSimulacionPase]);
+
+  const simularPaseSatelite = useCallback(
+    (pase: PasoVisibleSatelite) => {
+      if (simulandoPaseId === pase.idPase) {
+        detenerSimulacionPase();
+        return;
+      }
+
+      detenerSimulacionPase();
+      obs.establecerFecha(new Date(pase.inicioMs));
+      volarCamaraHacia(pase.azimutCulminacionDeg, pase.altitudMaximaDeg);
+
+      const prefiereMovimientoReducido =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (prefiereMovimientoReducido) {
+        return;
+      }
+
+      setSimulandoPaseId(pase.idPase);
+      let cursorMs = pase.inicioMs;
+      const duracionMs = Math.max(60_000, pase.finMs - pase.inicioMs);
+      const pasoSimulacionMs = Math.max(4000, Math.round(duracionMs / 45));
+
+      timerSimulacionPaseRef.current = window.setInterval(() => {
+        cursorMs += pasoSimulacionMs;
+        if (cursorMs >= pase.finMs) {
+          obs.establecerFecha(new Date(pase.finMs));
+          detenerSimulacionPase();
+          return;
+        }
+        obs.establecerFecha(new Date(cursorMs));
+      }, 200);
+    },
+    [simulandoPaseId, detenerSimulacionPase, obs, volarCamaraHacia]
+  );
+
+  const apuntarSateliteEnBrujula = useCallback(
+    (pase: PasoVisibleSatelite) => {
+      const puntoVivo = interpolarPosicionSateliteEnPase(pase, obs.fechaSeleccionada.getTime());
+      const usarVivo = Boolean(puntoVivo && puntoVivo.altitudDeg > 0);
+      const acimut = usarVivo && puntoVivo ? puntoVivo.azimutDeg : pase.azimutCulminacionDeg;
+      const altitud = usarVivo && puntoVivo ? puntoVivo.altitudDeg : pase.altitudMaximaDeg;
+
+      obs.apuntarObjetivoEnBrujula({
+        id: `satelite-${pase.sateliteId}`,
+        nombre: usarVivo ? pase.nombreSatelite : `${pase.nombreSatelite} (Máx)`,
+        acimut,
+        altitud,
+        color: tema === 'rojo' ? '#ef4444' : '#38bdf8',
+      });
+    },
+    [obs, tema]
+  );
+
   const calcularDeltaRotacion2D = (
     xAnterior: number,
     yAnterior: number,
@@ -2555,6 +2804,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           : 0;
       if (Math.hypot(e.clientX - arrastre.inicioX, e.clientY - arrastre.inicioY) >= UMBRAL_ARRASTRE_PX) {
         arrastre.movido = true;
+        if (orientacionCielo.activo) {
+          orientacionCielo.desactivar();
+        }
       }
       arrastre.ultimoX = e.clientX;
       arrastre.ultimoY = e.clientY;
@@ -2793,21 +3045,25 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
+      if (orientacionCielo.activo) orientacionCielo.desactivar();
       cancelarAnimacionCamara();
       cancelarRafArrastre();
       setCamara((prev) => ({ ...prev, rotAz: normalizeDegrees(prev.rotAz - 10) }));
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
+      if (orientacionCielo.activo) orientacionCielo.desactivar();
       cancelarAnimacionCamara();
       cancelarRafArrastre();
       setCamara((prev) => ({ ...prev, rotAz: normalizeDegrees(prev.rotAz + 10) }));
     } else if (modoMapa === '3D' && e.key === 'ArrowUp') {
       e.preventDefault();
+      if (orientacionCielo.activo) orientacionCielo.desactivar();
       cancelarAnimacionCamara();
       cancelarRafArrastre();
       setCamara((prev) => ({ ...prev, tilt: Math.min(85, prev.tilt + 5) }));
     } else if (modoMapa === '3D' && e.key === 'ArrowDown') {
       e.preventDefault();
+      if (orientacionCielo.activo) orientacionCielo.desactivar();
       cancelarAnimacionCamara();
       cancelarRafArrastre();
       setCamara((prev) => ({ ...prev, tilt: Math.max(12, prev.tilt - 5) }));
@@ -3220,7 +3476,216 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       </div>
     ) : null;
 
-  const tarjetaFlotanteActiva = tarjetaFlotanteConstelacion ?? tarjetaFlotanteAstro;
+  const tarjetaFlotanteSatelite =
+    paseSateliteSeleccionado && !isSheetOpen ? (
+      <div
+        role="region"
+        aria-label="Tarjeta de pase visible de satélite"
+        className={`pointer-events-auto w-full max-w-2xl mx-auto px-4 py-3 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-3 transition-[opacity,transform,border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseTarjetaAstro(
+          tema
+        )}`}
+      >
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+            <Satellite className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="font-display font-bold text-sm sm:text-[15px] tracking-tight truncate">
+              {paseSateliteSeleccionado.nombreSatelite}
+            </span>
+            <span
+              className={`dato-tabular px-2 py-0.5 rounded-md border font-mono text-[10px] font-semibold ${obtenerClaseMetricaTarjeta(
+                tema
+              )}`}
+            >
+              Mag{' '}
+              {paseSateliteSeleccionado.magnitudEstimada >= 0
+                ? `+${paseSateliteSeleccionado.magnitudEstimada.toFixed(1)}`
+                : paseSateliteSeleccionado.magnitudEstimada.toFixed(1)}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold dato-tabular tracking-tight">
+            <span
+              className={`dato-tabular px-2 py-0.5 rounded-md border ${obtenerClaseMetricaTarjeta(
+                tema
+              )}`}
+            >
+              Inicio {paseSateliteSeleccionado.horaInicioTexto} · Az{' '}
+              {Math.round(paseSateliteSeleccionado.azimutInicioDeg)}°
+            </span>
+            <span
+              className={`dato-tabular px-2 py-0.5 rounded-md border ${obtenerClaseMetricaTarjeta(
+                tema
+              )}`}
+            >
+              Culminación {paseSateliteSeleccionado.horaCulminacionTexto} · Alt máx{' '}
+              {Math.round(paseSateliteSeleccionado.altitudMaximaDeg)}°
+            </span>
+            <span
+              className={`dato-tabular px-2 py-0.5 rounded-md border ${obtenerClaseMetricaTarjeta(
+                tema
+              )}`}
+            >
+              Fin {paseSateliteSeleccionado.horaFinTexto}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => simularPaseSatelite(paseSateliteSeleccionado)}
+            aria-pressed={simulandoPaseId === paseSateliteSeleccionado.idPase}
+            aria-label={
+              simulandoPaseId === paseSateliteSeleccionado.idPase
+                ? `Detener simulación del pase de ${paseSateliteSeleccionado.nombreSatelite}`
+                : `Simular pase de ${paseSateliteSeleccionado.nombreSatelite} en la bóveda`
+            }
+            className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border font-semibold cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonPrimarioTarjeta(
+              tema
+            )}`}
+          >
+            {simulandoPaseId === paseSateliteSeleccionado.idPase ? (
+              <Pause className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span>
+              {simulandoPaseId === paseSateliteSeleccionado.idPase
+                ? 'Detener simulación'
+                : 'Simular pase'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => apuntarSateliteEnBrujula(paseSateliteSeleccionado)}
+            aria-label={`Apuntar ${paseSateliteSeleccionado.nombreSatelite} en Brújula 3D`}
+            className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+              tema
+            )}`}
+          >
+            <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Apuntar Brújula 3D</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={cerrarPaseSatelite}
+            aria-label="Cerrar tarjeta de pase de satélite"
+            className={`min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 inline-flex items-center justify-center rounded-lg border cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+              tema
+            )}`}
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    ) : null;
+
+  const avisoOrientacionAR = orientacionCielo.mensajeAviso ? (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`pointer-events-auto w-fit max-w-full mx-auto px-3 py-1.5 rounded-xl border text-xs flex items-center gap-2 transition-colors motion-reduce:transition-none ${
+        tema === 'rojo'
+          ? 'bg-black/95 border-red-600 text-red-500'
+          : bovedaExpandida
+            ? obtenerClaseBarraFlotanteInmersiva(tema)
+            : CLASES_TOOLTIP[tema]
+      }`}
+    >
+      <Smartphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      <span>{orientacionCielo.mensajeAviso}</span>
+      <button
+        type="button"
+        onClick={orientacionCielo.limpiarAviso}
+        aria-label="Cerrar aviso de sensores de orientación"
+        className="min-h-11 min-w-11 sm:min-h-7 sm:min-w-7 inline-flex items-center justify-center rounded-lg border border-current/25 hover:bg-current/10 cursor-pointer transition-colors motion-reduce:transition-none"
+      >
+        <X className="w-3 h-3" aria-hidden="true" />
+      </button>
+    </div>
+  ) : null;
+
+  const panelSelectorSatelites = selectorSatelitesAbierto ? (
+    <div
+      role="region"
+      aria-label="Selector de próximos pasos visibles de satélites y EEI"
+      className={`pointer-events-auto w-full max-w-md mx-auto p-3 rounded-2xl border text-xs space-y-2 transition-colors motion-reduce:transition-none ${obtenerClaseTarjetaAstro(
+        tema
+      )}`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Satellite className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span className="font-display font-bold text-xs sm:text-sm truncate">
+            Pasos visibles · {obs.claveDiaCivil}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSelectorSatelitesAbierto(false)}
+          aria-label="Cerrar selector de satélites"
+          className={`min-h-11 min-w-11 sm:min-h-7 sm:min-w-7 inline-flex items-center justify-center rounded-lg border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+            tema
+          )}`}
+        >
+          <X className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      </div>
+
+      {pasosSatelitesDia.length === 0 ? (
+        <p className="text-[11px] opacity-80 leading-relaxed">
+          No hay pasos brillantes visibles (≥ 15° con el satélite iluminado tras el crepúsculo) en
+          las próximas 24 h desde esta ubicación.
+        </p>
+      ) : (
+        <ul
+          role="listbox"
+          aria-label="Lista de pasos visibles de satélites"
+          className="max-h-56 overflow-y-auto space-y-1.5 pr-0.5"
+        >
+          {pasosSatelitesDia.map((pase) => {
+            const seleccionado = paseSateliteSeleccionado?.idPase === pase.idPase;
+            const magTexto =
+              pase.magnitudEstimada >= 0
+                ? `+${pase.magnitudEstimada.toFixed(1)}`
+                : pase.magnitudEstimada.toFixed(1);
+            return (
+              <li key={pase.idPase}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={seleccionado}
+                  onClick={() => seleccionarPaseSatelite(pase)}
+                  className={`w-full min-h-11 sm:min-h-10 px-2.5 py-1.5 rounded-xl border text-left flex flex-wrap items-center justify-between gap-2 cursor-pointer transition-colors motion-reduce:transition-none ${
+                    seleccionado
+                      ? obtenerClaseBotonPrimarioTarjeta(tema)
+                      : obtenerClaseBotonSecundarioTarjeta(tema)
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="font-semibold text-xs truncate">{pase.nombreSatelite}</div>
+                    <div className="dato-tabular font-mono text-[10px] opacity-85">
+                      {pase.horaInicioTexto}–{pase.horaFinTexto} · Máx {pase.horaCulminacionTexto}
+                    </div>
+                  </div>
+                  <div className="dato-tabular font-mono text-[11px] font-semibold flex items-center gap-1.5 shrink-0">
+                    <span>Alt {Math.round(pase.altitudMaximaDeg)}°</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Mag {magTexto}</span>
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  ) : null;
+
+  const tarjetaFlotanteActiva =
+    tarjetaFlotanteSatelite ?? tarjetaFlotanteConstelacion ?? tarjetaFlotanteAstro;
 
   const grupoCardinales = (
     <div
@@ -3344,7 +3809,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                   type="button"
                   aria-pressed={modoMapa === '2D'}
                   aria-label="Vista 2D Planisferio"
-                  onClick={() => onCambiarModoMapa('2D')}
+                  onClick={() => manejarCambiarModoMapa('2D')}
                   className={`min-h-11 sm:min-h-8 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-[color,background-color,box-shadow,border-color] motion-reduce:transition-none ${claseBotonVista(
                     modoMapa === '2D'
                   )}`}
@@ -3356,7 +3821,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                   type="button"
                   aria-pressed={modoMapa === '3D'}
                   aria-label="Vista 3D Bóveda"
-                  onClick={() => onCambiarModoMapa('3D')}
+                  onClick={() => manejarCambiarModoMapa('3D')}
                   className={`min-h-11 sm:min-h-8 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-[color,background-color,box-shadow,border-color] motion-reduce:transition-none ${claseBotonVista(
                     modoMapa === '3D'
                   )}`}
@@ -3378,6 +3843,51 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               >
                 <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Centrar</span>
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={orientacionCielo.activo}
+                aria-label={
+                  orientacionCielo.activo
+                    ? 'Salir de Apuntar al cielo con sensores'
+                    : 'Apuntar al cielo con sensores de orientación'
+                }
+                onClick={() => {
+                  void manejarAlternarApuntarCielo();
+                }}
+                className={`shrink-0 min-h-11 sm:min-h-8 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${
+                  orientacionCielo.activo
+                    ? claseBotonVista(true)
+                    : obtenerClaseBotonSecundarioTarjeta(tema)
+                }`}
+              >
+                <Smartphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{orientacionCielo.activo ? 'Salir de Apuntar' : 'Apuntar al cielo'}</span>
+              </button>
+
+              <button
+                type="button"
+                aria-expanded={selectorSatelitesAbierto}
+                aria-label="Mostrar próximos pasos visibles de satélites y EEI"
+                onClick={() => setSelectorSatelitesAbierto((prev) => !prev)}
+                className={`shrink-0 min-h-11 sm:min-h-8 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${
+                  selectorSatelitesAbierto || paseSateliteSeleccionado
+                    ? claseBotonVista(true)
+                    : obtenerClaseBotonSecundarioTarjeta(tema)
+                }`}
+              >
+                <Satellite className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Satélites / ISS</span>
+                {pasosSatelitesDia.length > 0 && (
+                  <span
+                    className={`dato-tabular px-1.5 py-0.25 rounded-md border font-mono text-[10px] font-bold ${obtenerClaseMetricaTarjeta(
+                      tema
+                    )}`}
+                  >
+                    {pasosSatelitesDia.length}
+                  </span>
+                )}
               </button>
 
               <button
@@ -3470,6 +3980,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
           {/* Barra de control del Tour nocturno si está activo */}
           {barraTourNocturno && <div className="mt-2">{barraTourNocturno}</div>}
+
+          {/* Aviso accesible de sensores AR no disponibles */}
+          {avisoOrientacionAR && <div className="mt-2">{avisoOrientacionAR}</div>}
+
+          {/* Selector compacto de próximos pasos visibles de satélites */}
+          {panelSelectorSatelites && <div className="mt-2">{panelSelectorSatelites}</div>}
 
           {/* Chip compacto del Modo Foco si se activó desde buscador externo */}
           {focusedBodyId !== null && (
@@ -3710,7 +4226,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               type="button"
               aria-pressed={modoMapa === '2D'}
               aria-label="Vista 2D Planisferio"
-              onClick={() => onCambiarModoMapa('2D')}
+              onClick={() => manejarCambiarModoMapa('2D')}
               className={`min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-[color,background-color,box-shadow,border-color] motion-reduce:transition-none ${claseBotonVista(
                 modoMapa === '2D'
               )}`}
@@ -3722,7 +4238,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               type="button"
               aria-pressed={modoMapa === '3D'}
               aria-label="Vista 3D Bóveda"
-              onClick={() => onCambiarModoMapa('3D')}
+              onClick={() => manejarCambiarModoMapa('3D')}
               className={`min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-[color,background-color,box-shadow,border-color] motion-reduce:transition-none ${claseBotonVista(
                 modoMapa === '3D'
               )}`}
@@ -3740,6 +4256,51 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           >
             <RotateCcw className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
             <span>Centrar</span>
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={orientacionCielo.activo}
+            aria-label={
+              orientacionCielo.activo
+                ? 'Salir de Apuntar al cielo con sensores'
+                : 'Apuntar al cielo con sensores de orientación'
+            }
+            onClick={() => {
+              void manejarAlternarApuntarCielo();
+            }}
+            className={`shrink-0 min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] motion-reduce:transition-none ${
+              orientacionCielo.activo
+                ? claseBotonVista(true)
+                : 'boton-hud text-[var(--texto-principal)]'
+            }`}
+          >
+            <Smartphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{orientacionCielo.activo ? 'Salir de Apuntar' : 'Apuntar al cielo'}</span>
+          </button>
+
+          <button
+            type="button"
+            aria-expanded={selectorSatelitesAbierto}
+            aria-label="Mostrar próximos pasos visibles de satélites y EEI"
+            onClick={() => setSelectorSatelitesAbierto((prev) => !prev)}
+            className={`shrink-0 min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] motion-reduce:transition-none ${
+              selectorSatelitesAbierto || paseSateliteSeleccionado
+                ? claseBotonVista(true)
+                : 'boton-hud text-[var(--texto-principal)]'
+            }`}
+          >
+            <Satellite className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Satélites / ISS</span>
+            {pasosSatelitesDia.length > 0 && (
+              <span
+                className={`dato-tabular px-1.5 py-0.25 rounded-md border font-mono text-[10px] font-bold ${obtenerClaseMetricaTarjeta(
+                  tema
+                )}`}
+              >
+                {pasosSatelitesDia.length}
+              </span>
+            )}
           </button>
 
           <button
@@ -3833,6 +4394,28 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           {barraTourNocturno && (
             <div className="absolute top-2.5 inset-x-2.5 z-10 pointer-events-none">
               {barraTourNocturno}
+            </div>
+          )}
+
+          {/* Aviso accesible de sensores AR no disponibles en modo compacto */}
+          {avisoOrientacionAR && (
+            <div
+              className={`absolute inset-x-2.5 z-20 pointer-events-none ${
+                barraTourNocturno ? 'top-14' : 'top-2.5'
+              }`}
+            >
+              {avisoOrientacionAR}
+            </div>
+          )}
+
+          {/* Selector compacto de próximos pasos visibles de satélites */}
+          {panelSelectorSatelites && (
+            <div
+              className={`absolute inset-x-2.5 z-20 pointer-events-none ${
+                avisoOrientacionAR || barraTourNocturno ? 'top-14' : 'top-2.5'
+              }`}
+            >
+              {panelSelectorSatelites}
             </div>
           )}
 
