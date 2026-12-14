@@ -10,13 +10,16 @@ import type {
   MessierCalculado,
   ParametrosProyeccionBoveda,
   PasoStarHopping,
+  PasoVisibleSatelite,
   PuntoProyectadoBoveda,
   PuntoTrayectoria,
+  PuntoTrayectoriaSatelite,
   RutaStarHopping,
   TemaVisual,
   TipoObjetoMessier,
 } from '../types/astronomy';
 import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
+import { obtenerEtiquetaCortaSatelite } from '../data/satelitesBrillantes';
 import {
   DISTANCIA_CAMARA_BOVEDA_3D,
   FACTOR_RADIO_BOVEDA_3D,
@@ -2513,4 +2516,347 @@ export function dibujarIndicadorHover(
   ctx.stroke();
 
   ctx.restore();
+}
+
+const INTERVALO_MARCA_MINUTO_SATELITE_MS = 60_000;
+
+/**
+ * Dibuja un icono vectorial de satélite (cuerpo central y paneles solares orientados
+ * respecto a la tangente del arco orbital) estrictamente sellado en los 3 temas.
+ */
+function dibujarIconoSateliteVectorial(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  anguloTangenteRad: number,
+  escala: number,
+  enVivo: boolean,
+  colores: {
+    sateliteHalo: string;
+    sateliteCuerpo: string;
+    satelitePanel: string;
+    sateliteBorde: string;
+  }
+): void {
+  const radioHalo = (enVivo ? 15 : 11) * escala;
+  const cosA = Math.cos(anguloTangenteRad);
+  const sinA = Math.sin(anguloTangenteRad);
+
+  const transformar = (lx: number, ly: number): { px: number; py: number } => ({
+    px: x + lx * cosA - ly * sinA,
+    py: y + lx * sinA + ly * cosA,
+  });
+
+  const trazarRectRotado = (x0: number, y0: number, w: number, h: number) => {
+    const p1 = transformar(x0, y0);
+    const p2 = transformar(x0 + w, y0);
+    const p3 = transformar(x0 + w, y0 + h);
+    const p4 = transformar(x0, y0 + h);
+    ctx.beginPath();
+    ctx.moveTo(p1.px, p1.py);
+    ctx.lineTo(p2.px, p2.py);
+    ctx.lineTo(p3.px, p3.py);
+    ctx.lineTo(p4.px, p4.py);
+    ctx.closePath();
+  };
+
+  ctx.save();
+
+  // Halo radial suave de adquisición orbital
+  const halo = ctx.createRadialGradient(x, y, 1.5 * escala, x, y, radioHalo);
+  halo.addColorStop(0, colores.sateliteHalo);
+  halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.beginPath();
+  ctx.arc(x, y, radioHalo, 0, Math.PI * 2);
+  ctx.fillStyle = halo;
+  ctx.fill();
+
+  // Brazos y paneles solares laterales
+  const anchoPanel = 5.4 * escala;
+  const altoPanel = 3.2 * escala;
+  const separacionPanel = 2.8 * escala;
+  const braIzq = transformar(-(separacionPanel + anchoPanel), 0);
+  const braDer = transformar(separacionPanel + anchoPanel, 0);
+
+  ctx.strokeStyle = colores.sateliteCuerpo;
+  ctx.lineWidth = 1.15 * escala;
+  ctx.beginPath();
+  ctx.moveTo(braIzq.px, braIzq.py);
+  ctx.lineTo(braDer.px, braDer.py);
+  ctx.stroke();
+
+  ctx.fillStyle = colores.satelitePanel;
+  ctx.strokeStyle = colores.sateliteBorde;
+  ctx.lineWidth = 0.85 * escala;
+
+  // Panel izquierdo
+  trazarRectRotado(-(separacionPanel + anchoPanel), -altoPanel / 2, anchoPanel, altoPanel);
+  ctx.fill();
+  ctx.stroke();
+
+  // Panel derecho
+  trazarRectRotado(separacionPanel, -altoPanel / 2, anchoPanel, altoPanel);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cuerpo central del satélite (módulo/chasis)
+  const ladoBus = 4.2 * escala;
+  ctx.fillStyle = colores.sateliteCuerpo;
+  trazarRectRotado(-ladoBus / 2, -ladoBus / 2, ladoBus, ladoBus);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Renderiza el arco de un pase visible de satélite sobre el horizonte (`puntosArco` proyectados
+ * con `proyectarCoordenadasHorizontales`), marcadores discretos de `Entrada`, `Culminación` y
+ * `Salida`, puntos de paso cada minuto e icono vectorial con etiqueta tabular (`EEI · Mag -3.2`).
+ * En `tema === 'rojo'` emplea exclusivamente espectro rojo sobre negro puro (`#000000`).
+ */
+export function dibujarPaseSatelite(
+  ctx: CanvasRenderingContext2D,
+  pase: PasoVisibleSatelite,
+  puntoActual: PuntoTrayectoriaSatelite | null,
+  parametros: ParametrosProyeccionBoveda,
+  tema: TemaVisual,
+  nivelZoom = 1
+): EtiquetaPendiente[] {
+  const puntos = pase.puntosArco;
+  if (puntos.length === 0 || !(parametros.radioHorizonte > 0)) return [];
+
+  const factorTrazo = 1 / Math.sqrt(Math.max(1, nivelZoom));
+  const escalaFuente = calcularEscalaFuenteZoom(nivelZoom);
+  const parametrosEnLienzo: ParametrosProyeccionBoveda = {
+    ...parametros,
+    nivelZoom: 1,
+    desplazamientoX: 0,
+    desplazamientoY: 0,
+    incluirBajoHorizonte: false,
+  };
+
+  const colores =
+    tema === 'rojo'
+      ? {
+          arcoHalo: 'rgba(153, 27, 27, 0.36)',
+          arco: '#ef4444',
+          marcaMinuto: '#dc2626',
+          marcaHito: '#ef4444',
+          marcaHitoFondo: '#000000',
+          sateliteHalo: 'rgba(220, 38, 38, 0.38)',
+          sateliteCuerpo: '#ef4444',
+          satelitePanel: '#dc2626',
+          sateliteBorde: '#450a0a',
+          etiqueta: '#ef4444',
+          etiquetaSecundaria: '#dc2626',
+        }
+      : tema === 'claro'
+        ? {
+            arcoHalo: 'rgba(2, 132, 199, 0.22)',
+            arco: '#0369a1',
+            marcaMinuto: '#0284c7',
+            marcaHito: '#0c4a6e',
+            marcaHitoFondo: '#f8fafc',
+            sateliteHalo: 'rgba(2, 132, 199, 0.28)',
+            sateliteCuerpo: '#0369a1',
+            satelitePanel: '#0284c7',
+            sateliteBorde: '#ffffff',
+            etiqueta: '#0c4a6e',
+            etiquetaSecundaria: '#0369a1',
+          }
+        : {
+            arcoHalo: 'rgba(56, 189, 248, 0.3)',
+            arco: '#38bdf8',
+            marcaMinuto: '#7dd3fc',
+            marcaHito: '#e0f2fe',
+            marcaHitoFondo: '#020617',
+            sateliteHalo: 'rgba(56, 189, 248, 0.44)',
+            sateliteCuerpo: '#f8fafc',
+            satelitePanel: '#38bdf8',
+            sateliteBorde: '#020617',
+            etiqueta: '#e0f2fe',
+            etiquetaSecundaria: '#7dd3fc',
+          };
+
+  const etiquetas: EtiquetaPendiente[] = [];
+  const total = puntos.length;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Pasada 1: halo orbital suave
+  ctx.beginPath();
+  let enTrazo = false;
+  for (let i = 0; i < total; i++) {
+    const pt = puntos[i];
+    if (pt.altitudDeg < 0) {
+      enTrazo = false;
+      continue;
+    }
+    const pos = proyectarCoordenadasHorizontales(pt.altitudDeg, pt.azimutDeg, parametrosEnLienzo);
+    if (!pos.visible) {
+      enTrazo = false;
+      continue;
+    }
+    if (!enTrazo) {
+      ctx.moveTo(pos.x, pos.y);
+      enTrazo = true;
+    } else {
+      ctx.lineTo(pos.x, pos.y);
+    }
+  }
+  ctx.strokeStyle = colores.arcoHalo;
+  ctx.lineWidth = 5.2 * factorTrazo;
+  ctx.stroke();
+
+  // Pasada 2: línea de trayectoria orbital definida
+  ctx.strokeStyle = colores.arco;
+  ctx.lineWidth = 1.9 * factorTrazo;
+  ctx.setLineDash([6 * factorTrazo, 3.5 * factorTrazo]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Puntos de paso cada minuto sobre el arco
+  let siguienteMinutoMs = pase.inicioMs + INTERVALO_MARCA_MINUTO_SATELITE_MS;
+  ctx.fillStyle = colores.marcaMinuto;
+  for (let i = 1; i < total - 1; i++) {
+    const pt = puntos[i];
+    if (pt.timestampMs < siguienteMinutoMs) continue;
+    while (siguienteMinutoMs <= pt.timestampMs) {
+      siguienteMinutoMs += INTERVALO_MARCA_MINUTO_SATELITE_MS;
+    }
+    if (pt.altitudDeg < 0) continue;
+    const pos = proyectarCoordenadasHorizontales(pt.altitudDeg, pt.azimutDeg, parametrosEnLienzo);
+    if (!pos.visible) continue;
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, 2.35 * factorTrazo, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Marcadores discretos de Entrada, Culminación y Salida
+  const puntoInicio = puntos[0];
+  const puntoFin = puntos[total - 1];
+  const posInicio = proyectarCoordenadasHorizontales(
+    Math.max(0, puntoInicio.altitudDeg),
+    puntoInicio.azimutDeg,
+    parametrosEnLienzo
+  );
+  const posCulminacion = proyectarCoordenadasHorizontales(
+    pase.altitudMaximaDeg,
+    pase.azimutCulminacionDeg,
+    parametrosEnLienzo
+  );
+  const posFin = proyectarCoordenadasHorizontales(
+    Math.max(0, puntoFin.altitudDeg),
+    puntoFin.azimutDeg,
+    parametrosEnLienzo
+  );
+
+  const dibujarHito = (x: number, y: number, esRombo: boolean) => {
+    const r = (esRombo ? 4.4 : 3.4) * factorTrazo;
+    ctx.beginPath();
+    if (esRombo) {
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x + r, y);
+      ctx.lineTo(x, y + r);
+      ctx.lineTo(x - r, y);
+      ctx.closePath();
+    } else {
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+    }
+    ctx.fillStyle = colores.marcaHitoFondo;
+    ctx.fill();
+    ctx.lineWidth = 1.45 * factorTrazo;
+    ctx.strokeStyle = colores.marcaHito;
+    ctx.stroke();
+  };
+
+  const fuenteHito = `600 ${(9.5 * escalaFuente).toFixed(2)}px ui-monospace, SFMono-Regular, monospace`;
+  if (posInicio.visible) {
+    dibujarHito(posInicio.x, posInicio.y, false);
+    etiquetas.push({
+      texto: `Entrada ${pase.horaInicioTexto}`,
+      x: posInicio.x + 6 * escalaFuente,
+      y: posInicio.y - 4 * escalaFuente,
+      color: colores.etiquetaSecundaria,
+      fuente: fuenteHito,
+      alineacion: 'left',
+      altura: 10 * escalaFuente,
+      sombraContraste: true,
+    });
+  }
+  if (posCulminacion.visible) {
+    dibujarHito(posCulminacion.x, posCulminacion.y, true);
+    etiquetas.push({
+      texto: `Culminación ${Math.round(pase.altitudMaximaDeg)}°`,
+      x: posCulminacion.x,
+      y: posCulminacion.y - 9 * escalaFuente,
+      color: colores.etiquetaSecundaria,
+      fuente: fuenteHito,
+      alineacion: 'center',
+      altura: 10 * escalaFuente,
+      sombraContraste: true,
+    });
+  }
+  if (posFin.visible && total > 1) {
+    dibujarHito(posFin.x, posFin.y, false);
+    etiquetas.push({
+      texto: `Salida ${pase.horaFinTexto}`,
+      x: posFin.x + 6 * escalaFuente,
+      y: posFin.y + 11 * escalaFuente,
+      color: colores.etiquetaSecundaria,
+      fuente: fuenteHito,
+      alineacion: 'left',
+      altura: 10 * escalaFuente,
+      sombraContraste: true,
+    });
+  }
+
+  // Icono vectorial del satélite en su posición instantánea (o en culminación al previsualizar)
+  const enVivo = Boolean(puntoActual && puntoActual.altitudDeg >= 0);
+  const altIcono = enVivo && puntoActual ? puntoActual.altitudDeg : pase.altitudMaximaDeg;
+  const azIcono = enVivo && puntoActual ? puntoActual.azimutDeg : pase.azimutCulminacionDeg;
+  const posIcono = proyectarCoordenadasHorizontales(altIcono, azIcono, parametrosEnLienzo);
+
+  if (posIcono.visible) {
+    let anguloTangenteRad = -0.35;
+    if (posInicio.visible && posFin.visible) {
+      const dxArco = posFin.x - posInicio.x;
+      const dyArco = posFin.y - posInicio.y;
+      if (Math.hypot(dxArco, dyArco) > 2) {
+        anguloTangenteRad = Math.atan2(dyArco, dxArco);
+      }
+    }
+
+    dibujarIconoSateliteVectorial(
+      ctx,
+      posIcono.x,
+      posIcono.y,
+      anguloTangenteRad,
+      factorTrazo,
+      enVivo,
+      colores
+    );
+
+    const etiquetaCorta = obtenerEtiquetaCortaSatelite(pase.sateliteId, pase.nombreSatelite);
+    const magTexto =
+      pase.magnitudEstimada >= 0
+        ? `+${pase.magnitudEstimada.toFixed(1)}`
+        : pase.magnitudEstimada.toFixed(1);
+    etiquetas.unshift({
+      texto: `${etiquetaCorta} · Mag ${magTexto}`,
+      x: posIcono.x + 12 * escalaFuente,
+      y: posIcono.y + 4 * escalaFuente,
+      color: colores.etiqueta,
+      fuente: `700 ${(11.5 * escalaFuente).toFixed(2)}px ui-monospace, SFMono-Regular, monospace`,
+      alineacion: 'left',
+      altura: 12 * escalaFuente,
+      sombraContraste: true,
+    });
+  }
+
+  ctx.restore();
+  return etiquetas;
 }
