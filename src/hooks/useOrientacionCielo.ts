@@ -138,6 +138,7 @@ export function useOrientacionCielo({
   const lecturaRecibidaRef = useRef<boolean>(false);
   const lecturaAbsolutaRef = useRef<boolean>(false);
   const rafActualizacionRef = useRef<number>(0);
+  const montadoRef = useRef<boolean>(true);
 
   const cancelarRafPendiente = useCallback(() => {
     if (rafActualizacionRef.current !== 0 && typeof window !== 'undefined') {
@@ -189,6 +190,7 @@ export function useOrientacionCielo({
       setEstado('solicitando');
       try {
         const respuesta = await constructorOrientacion.requestPermission();
+        if (!montadoRef.current) return false;
         if (respuesta !== 'granted') {
           setActivo(false);
           setEstado('no_disponible');
@@ -196,6 +198,7 @@ export function useOrientacionCielo({
           return false;
         }
       } catch {
+        if (!montadoRef.current) return false;
         setActivo(false);
         setEstado('no_disponible');
         setMensajeAviso(MENSAJE_SENSORES_NO_DISPONIBLES);
@@ -203,6 +206,7 @@ export function useOrientacionCielo({
       }
     }
 
+    if (!montadoRef.current) return false;
     suavizadoRef.current = null;
     lecturaRecibidaRef.current = false;
     lecturaAbsolutaRef.current = false;
@@ -331,7 +335,9 @@ export function useOrientacionCielo({
   }, [activo, factorSuavizado, tiempoEsperaLecturaMs, cancelarRafPendiente, desactivarPantallaActiva]);
 
   useEffect(() => {
+    montadoRef.current = true;
     return () => {
+      montadoRef.current = false;
       cancelarRafPendiente();
       void desactivarPantallaActiva();
     };

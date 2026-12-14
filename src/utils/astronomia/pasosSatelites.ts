@@ -28,10 +28,31 @@ export const ALTITUD_SOL_MAX_OBSERVADOR_DEG = -6;
 /** Altitud máxima mínima exigida en culminación para considerar un pase observable destacado. */
 export const ALTITUD_MINIMA_PASE_SATELITE_DEG = 15;
 
-const PASO_EXPLORACION_GRUESA_MS = 30_000;
+const PASO_EXPLORACION_GRUESA_MS = 60_000;
+const PASO_EXPLORACION_DIURNA_MS = 300_000;
+const UMBRAL_SALTO_DIURNO_SOL_DEG = -3;
+const INTERVALO_RECALCULO_SOL_GEOCENTRICO_MS = 600_000;
+/** Seno de -3.7°: margen geométrico conservador (> oblatura WGS84 + refracción) para prefiltrar horizonte. */
+const SENO_MARGEN_HORIZONTE_PREFILTRO = -0.065;
 const PASO_MUESTREO_FINO_MS = 10_000;
-const MARGEN_REFINAMIENTO_MS = 60_000;
+const MARGEN_REFINAMIENTO_MS = 90_000;
 const VENTANA_HORAS_DEFECTO = 24;
+const LIMITE_CACHE_PASOS_SATELITES = 24;
+
+const cachePasosSatelites = new Map<string, readonly PasoVisibleSatelite[]>();
+
+function guardarEnCachePasosSatelites(
+  clave: string,
+  pasos: readonly PasoVisibleSatelite[]
+): void {
+  if (cachePasosSatelites.size >= LIMITE_CACHE_PASOS_SATELITES) {
+    const primeraClave = cachePasosSatelites.keys().next().value;
+    if (typeof primeraClave === 'string') {
+      cachePasosSatelites.delete(primeraClave);
+    }
+  }
+  cachePasosSatelites.set(clave, pasos);
+}
 
 export interface Vector3DKm {
   readonly x: number;
@@ -129,21 +150,24 @@ export function estaSateliteIluminadoPorSol(
   return distanciaAlEjeSombra > radioTierraKm;
 }
 
-interface ContextoSolarYObservador {
+interface VectorSolarGeocen {
+  raHoras: number;
+  decGrados: number;
+  vectorUnitarioSolEqd: Vector3DKm;
+}
+
+interface ContextoSolarBase {
   fecha: Date;
   tiempoAstro: Astronomy.AstroTime;
   altitudSolDeg: number;
   vectorUnitarioSolEqd: Vector3DKm;
+}
+
+interface ContextoSolarYObservador extends ContextoSolarBase {
   posicionObservadorEqdKm: Vector3DKm;
 }
 
-function calcularContextoSolarYObservador(
-  timestampMs: number,
-  observador: Astronomy.Observer
-): ContextoSolarYObservador {
-  const fecha = new Date(timestampMs);
-  const tiempoAstro = Astronomy.MakeTime(fecha);
-
+function calcularVectorSolarGeocen(tiempoAstro: Astronomy.AstroTime): VectorSolarGeocen {
   // Posición solar geocéntrica mediante Astronomy.SunPosition rotada al ecuador de la fecha (EQD)
   const posicionSolEcliptica = Astronomy.SunPosition(tiempoAstro);
   const rotacionEqjEqd = Astronomy.Rotation_EQJ_EQD(tiempoAstro);
@@ -157,29 +181,59 @@ function calcularContextoSolarYObservador(
   };
 
   const ecuatorialSol = Astronomy.EquatorFromVector(vectorSolEqd);
+  return {
+    raHoras: ecuatorialSol.ra,
+    decGrados: ecuatorialSol.dec,
+    vectorUnitarioSolEqd,
+  };
+}
+
+function calcularContextoSolarBase(
+  timestampMs: number,
+  observador: Astronomy.Observer,
+  solGeocenCache?: VectorSolarGeocen
+): ContextoSolarBase {
+  const fecha = new Date(timestampMs);
+  const tiempoAstro = Astronomy.MakeTime(fecha);
+  const solGeocen = solGeocenCache ?? calcularVectorSolarGeocen(tiempoAstro);
+
   const horizontalSol = Astronomy.Horizon(
     tiempoAstro,
     observador,
-    ecuatorialSol.ra,
-    ecuatorialSol.dec,
+    solGeocen.raHoras,
+    solGeocen.decGrados,
     'normal'
   );
-
-  // Vector geocéntrico del observador en EQD convertido de UA a km
-  const vecObsAu = Astronomy.ObserverVector(tiempoAstro, observador, true);
-  const posicionObservadorEqdKm: Vector3DKm = {
-    x: vecObsAu.x * Astronomy.KM_PER_AU,
-    y: vecObsAu.y * Astronomy.KM_PER_AU,
-    z: vecObsAu.z * Astronomy.KM_PER_AU,
-  };
 
   return {
     fecha,
     tiempoAstro,
     altitudSolDeg: horizontalSol.altitude,
-    vectorUnitarioSolEqd,
-    posicionObservadorEqdKm,
+    vectorUnitarioSolEqd: solGeocen.vectorUnitarioSolEqd,
   };
+}
+
+function completarContextoObservador(
+  solar: ContextoSolarBase,
+  observador: Astronomy.Observer
+): ContextoSolarYObservador {
+  // Vector geocéntrico del observador en EQD convertido de UA a km
+  const vecObsAu = Astronomy.ObserverVector(solar.tiempoAstro, observador, true);
+  return {
+    ...solar,
+    posicionObservadorEqdKm: {
+      x: vecObsAu.x * Astronomy.KM_PER_AU,
+      y: vecObsAu.y * Astronomy.KM_PER_AU,
+      z: vecObsAu.z * Astronomy.KM_PER_AU,
+    },
+  };
+}
+
+function calcularContextoSolarYObservador(
+  timestampMs: number,
+  observador: Astronomy.Observer
+): ContextoSolarYObservador {
+  return completarContextoObservador(calcularContextoSolarBase(timestampMs, observador), observador);
 }
 
 function evaluarSateliteConContexto(
@@ -353,6 +407,21 @@ export function calcularProximosPasosSatelites(
 
   if (catalogo.length === 0) return [];
 
+  const usaCatalogoSSOT =
+    opciones.catalogo === undefined || opciones.catalogo === CATALOGO_SATELITES_BRILLANTES;
+  const claveCache = usaCatalogoSSOT
+    ? `${opciones.claveDiaCivil}|${latitud.toFixed(2)}|${longitud.toFixed(2)}|${Math.round(
+        altitudSegura
+      )}|${timezoneSegura}|${altitudMinimaDeg.toFixed(1)}|${ventanaHoras.toFixed(1)}`
+    : null;
+
+  if (claveCache !== null) {
+    const enCache = cachePasosSatelites.get(claveCache);
+    if (enCache) {
+      return [...enCache];
+    }
+  }
+
   const fechaInicioVentana = obtenerFechaReferenciaDiaCivil(
     opciones.claveDiaCivil,
     timezoneSegura,
@@ -364,27 +433,65 @@ export function calcularProximosPasosSatelites(
 
   const observador = new Astronomy.Observer(latitud, longitud, altitudSegura);
 
-  // Pasada 1 (gruesa cada 30 s): detectar ventanas candidatas nocturnas/crepusculares por satélite
+  // Pasada 1 (gruesa cada 30 s en crepúsculo/noche y 5 min en pleno día): detectar ventanas candidatas
   const ventanasCandidatas = new Map<string, Array<{ inicioMs: number; finMs: number }>>();
   const ventanaAbierta = new Map<string, { inicioMs: number; finMs: number }>();
+  let solGeocenActual: VectorSolarGeocen | null = null;
+  let tsSolGeocenActual = Number.NEGATIVE_INFINITY;
 
-  for (let ts = inicioVentanaMs; ts <= finVentanaMs; ts += PASO_EXPLORACION_GRUESA_MS) {
-    const contexto = calcularContextoSolarYObservador(ts, observador);
+  for (let ts = inicioVentanaMs; ts <= finVentanaMs; ) {
+    if (
+      solGeocenActual === null ||
+      ts - tsSolGeocenActual >= INTERVALO_RECALCULO_SOL_GEOCENTRICO_MS
+    ) {
+      solGeocenActual = calcularVectorSolarGeocen(Astronomy.MakeTime(new Date(ts)));
+      tsSolGeocenActual = ts;
+    }
+
+    const solar = calcularContextoSolarBase(ts, observador, solGeocenActual);
 
     // Si es de día, cerrar cualquier ventana candidata abierta y avanzar sin propagar satélites
-    if (contexto.altitudSolDeg >= ALTITUD_SOL_MAX_OBSERVADOR_DEG + 0.5) {
+    if (solar.altitudSolDeg >= ALTITUD_SOL_MAX_OBSERVADOR_DEG + 0.5) {
       for (const [satId, abierta] of ventanaAbierta.entries()) {
         const lista = ventanasCandidatas.get(satId) ?? [];
         lista.push(abierta);
         ventanasCandidatas.set(satId, lista);
       }
       ventanaAbierta.clear();
+      // El Sol varía como máximo ~0.25°/min: con altitud > -3° avanzar 5 min garantiza no saltar el crepúsculo (-5.5°)
+      ts +=
+        solar.altitudSolDeg > UMBRAL_SALTO_DIURNO_SOL_DEG
+          ? PASO_EXPLORACION_DIURNA_MS
+          : PASO_EXPLORACION_GRUESA_MS;
       continue;
     }
 
+    const contexto = completarContextoObservador(solar, observador);
+    const obsPos = contexto.posicionObservadorEqdKm;
+    const normaObs = Math.hypot(obsPos.x, obsPos.y, obsPos.z) || 1;
+    const obsUx = obsPos.x / normaObs;
+    const obsUy = obsPos.y / normaObs;
+    const obsUz = obsPos.z / normaObs;
+
     for (const satelite of catalogo) {
-      const estado = evaluarSateliteConContexto(satelite, ts, observador, contexto);
-      const candidata = estado.altitudDeg >= -2 && estado.iluminadoPorSol;
+      const posSatKm = calcularPosicionSateliteGeocenKm(satelite, ts);
+      let candidata = false;
+
+      // Prefiltro geométrico O(1): descartar satélites en sombra o en el hemisferio opuesto sin invocar Horizon
+      if (estaSateliteIluminadoPorSol(posSatKm, contexto.vectorUnitarioSolEqd, RADIO_TIERRA_KM)) {
+        const dx = posSatKm.x - obsPos.x;
+        const dy = posSatKm.y - obsPos.y;
+        const dz = posSatKm.z - obsPos.z;
+        const distanciaKm = Math.hypot(dx, dy, dz);
+        if (
+          distanciaKm > 0 &&
+          dx * obsUx + dy * obsUy + dz * obsUz >= SENO_MARGEN_HORIZONTE_PREFILTRO * distanciaKm
+        ) {
+          const estado = evaluarSateliteConContexto(satelite, ts, observador, contexto);
+          candidata = estado.altitudDeg >= -2 && estado.iluminadoPorSol;
+        }
+      }
+
       const abierta = ventanaAbierta.get(satelite.id);
 
       if (candidata) {
@@ -400,6 +507,8 @@ export function calcularProximosPasosSatelites(
         ventanaAbierta.delete(satelite.id);
       }
     }
+
+    ts += PASO_EXPLORACION_GRUESA_MS;
   }
 
   for (const [satId, abierta] of ventanaAbierta.entries()) {
@@ -418,10 +527,14 @@ export function calcularProximosPasosSatelites(
     for (const ventana of ventanas) {
       const inicioRefinado = Math.max(inicioVentanaMs, ventana.inicioMs - MARGEN_REFINAMIENTO_MS);
       const finRefinado = Math.min(finVentanaMs, ventana.finMs + MARGEN_REFINAMIENTO_MS);
+      const solGeocenVentana = calcularVectorSolarGeocen(
+        Astronomy.MakeTime(new Date(Math.round((inicioRefinado + finRefinado) / 2)))
+      );
       let tramoActual: EstadoSateliteInstante[] = [];
 
       for (let ts = inicioRefinado; ts <= finRefinado; ts += PASO_MUESTREO_FINO_MS) {
-        const contexto = calcularContextoSolarYObservador(ts, observador);
+        const solar = calcularContextoSolarBase(ts, observador, solGeocenVentana);
+        const contexto = completarContextoObservador(solar, observador);
         const estado = evaluarSateliteConContexto(satelite, ts, observador, contexto);
 
         if (estado.visible) {
@@ -451,6 +564,9 @@ export function calcularProximosPasosSatelites(
   }
 
   pasos.sort((a, b) => a.inicioMs - b.inicioMs || b.altitudMaximaDeg - a.altitudMaximaDeg);
+  if (claveCache !== null) {
+    guardarEnCachePasosSatelites(claveCache, pasos);
+  }
   return pasos;
 }
 

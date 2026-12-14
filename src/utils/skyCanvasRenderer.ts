@@ -2289,7 +2289,7 @@ export function dibujarTrayectoria(
     tema === 'rojo' ? '#ff3b3b' : tema === 'claro' ? paleta.highlightAccent : '#7dd3fc';
   const colorTexto =
     tema === 'rojo'
-      ? 'rgba(252, 165, 165, 0.88)'
+      ? 'rgba(239, 68, 68, 0.92)'
       : tema === 'claro'
         ? paleta.labelText
         : 'rgba(186, 230, 253, 0.9)';
