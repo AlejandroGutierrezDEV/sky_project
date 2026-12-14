@@ -3,6 +3,7 @@ import { CalendarClock, Cloud, CloudSun, Eye, Moon, Orbit } from 'lucide-react';
 import { useObservatorio } from '../../context/ObservatoryContext';
 import { precargarFotografiasPlanetarias } from '../../data/celestialDetails';
 import type { CalidadCieloCalculada, SubpanelCielo, TemaVisual } from '../../types/astronomy';
+import { calcularIndiceObservacionNocturna } from '../../utils/astronomia/calidadCielo';
 import {
   calcularEfemeridesSolaresDia,
   formatearHoraEnZona,
@@ -16,6 +17,92 @@ import { WeatherPanel } from '../WeatherPanel';
 import { SelectorSubpanel, type OpcionSubpanel } from './SelectorSubpanel';
 
 const MS_POR_DIA = 86_400_000;
+const TAMANO_ANILLO_PX = 48;
+const RADIO_ANILLO_SVG = 19;
+const CIRCUNFERENCIA_ANILLO_SVG = 2 * Math.PI * RADIO_ANILLO_SVG;
+
+interface ColoresAnilloNocturno {
+  colorArco: string;
+  colorPista: string;
+  colorFondoInterior: string;
+  claseEtiqueta: string;
+  claseValor: string;
+  claseResumen: string;
+}
+
+function obtenerColoresAnilloNocturno(
+  tema: TemaVisual,
+  puntuacion: number
+): ColoresAnilloNocturno {
+  if (tema === 'rojo') {
+    return {
+      colorArco: puntuacion >= 45 ? '#ef4444' : '#dc2626',
+      colorPista: '#991b1b',
+      colorFondoInterior: '#000000',
+      claseEtiqueta: 'text-[#ef4444]',
+      claseValor: 'text-[#ef4444]',
+      claseResumen: 'text-[#dc2626]',
+    };
+  }
+  if (tema === 'claro') {
+    if (puntuacion >= 75) {
+      return {
+        colorArco: '#059669',
+        colorPista: 'rgba(15, 23, 42, 0.14)',
+        colorFondoInterior: 'transparent',
+        claseEtiqueta: 'text-emerald-800',
+        claseValor: 'text-emerald-950',
+        claseResumen: 'text-slate-600',
+      };
+    }
+    if (puntuacion >= 45) {
+      return {
+        colorArco: '#d97706',
+        colorPista: 'rgba(15, 23, 42, 0.14)',
+        colorFondoInterior: 'transparent',
+        claseEtiqueta: 'text-amber-800',
+        claseValor: 'text-amber-950',
+        claseResumen: 'text-slate-600',
+      };
+    }
+    return {
+      colorArco: '#e11d48',
+      colorPista: 'rgba(15, 23, 42, 0.14)',
+      colorFondoInterior: 'transparent',
+      claseEtiqueta: 'text-rose-800',
+      claseValor: 'text-rose-950',
+      claseResumen: 'text-slate-600',
+    };
+  }
+  if (puntuacion >= 75) {
+    return {
+      colorArco: '#2dd4bf',
+      colorPista: 'rgba(148, 163, 184, 0.22)',
+      colorFondoInterior: 'transparent',
+      claseEtiqueta: 'text-teal-300',
+      claseValor: 'text-slate-100',
+      claseResumen: 'text-slate-400',
+    };
+  }
+  if (puntuacion >= 45) {
+    return {
+      colorArco: '#fbbf24',
+      colorPista: 'rgba(148, 163, 184, 0.22)',
+      colorFondoInterior: 'transparent',
+      claseEtiqueta: 'text-amber-300',
+      claseValor: 'text-slate-100',
+      claseResumen: 'text-slate-400',
+    };
+  }
+  return {
+    colorArco: '#fb7185',
+    colorPista: 'rgba(148, 163, 184, 0.22)',
+    colorFondoInterior: 'transparent',
+    claseEtiqueta: 'text-rose-300',
+    claseValor: 'text-slate-100',
+    claseResumen: 'text-slate-400',
+  };
+}
 
 function obtenerClaseVeredicto(
   tema: TemaVisual,
@@ -23,12 +110,12 @@ function obtenerClaseVeredicto(
 ): string {
   if (tema === 'rojo') {
     if (veredicto === 'Excelente') {
-      return 'border-red-500 bg-red-950/75 text-red-400';
+      return 'border-red-500 bg-red-950/75 text-red-500';
     }
     if (veredicto === 'Bueno') {
-      return 'border-red-600 bg-red-950/55 text-red-400';
+      return 'border-red-600 bg-red-950/55 text-red-500';
     }
-    return 'border-red-800 bg-black text-red-500';
+    return 'border-red-800 bg-black text-red-600';
   }
   if (tema === 'claro') {
     if (veredicto === 'Excelente') return 'border-emerald-700/50 bg-emerald-50 text-emerald-800';
@@ -73,6 +160,7 @@ export function SeccionCielo() {
     irACieloConAstro,
     subpanelCielo,
     setSubpanelCielo,
+    lunarData,
     datosLunares,
     calidadCielo,
     meteo,
@@ -119,7 +207,11 @@ export function SeccionCielo() {
   // Ventana de oscuridad astronómica memoizada por día civil (zona IANA), nunca por el reloj por segundo
   const ventanaObservacion = useMemo(() => {
     if (!claveDiaCivil) {
-      return { valor: '—', detalle: 'Sin efemérides' };
+      return {
+        valor: '—',
+        detalle: 'Sin efemérides',
+        tieneVentanaAstronomica: false,
+      };
     }
     const hoy = calcularEfemeridesSolaresDia(
       fechaMediodiaCivil,
@@ -127,10 +219,18 @@ export function SeccionCielo() {
       ubicacion.altitud
     );
     if (!hoy) {
-      return { valor: '—', detalle: 'Sin efemérides' };
+      return {
+        valor: '—',
+        detalle: 'Sin efemérides',
+        tieneVentanaAstronomica: false,
+      };
     }
     if (hoy.esNochePolar) {
-      return { valor: 'Noche polar', detalle: 'Oscuridad 24 h' };
+      return {
+        valor: 'Noche polar',
+        detalle: 'Oscuridad 24 h',
+        tieneVentanaAstronomica: true,
+      };
     }
 
     const fechaDiaSiguiente = new Date(fechaMediodiaCivil.getTime() + MS_POR_DIA);
@@ -147,6 +247,7 @@ export function SeccionCielo() {
       return {
         valor: 'Crepúsculo continuo',
         detalle: 'Sin noche astronómica',
+        tieneVentanaAstronomica: false,
       };
     }
 
@@ -155,10 +256,12 @@ export function SeccionCielo() {
     return {
       valor: `${horaInicio} – ${horaFin}`,
       detalle: 'Noche astronómica',
+      tieneVentanaAstronomica: true,
     };
   }, [claveDiaCivil, fechaMediodiaCivil, coordinates, ubicacion.altitud]);
 
   const porcentajeLuna = Math.round(datosLunares.iluminacion * 100);
+  const iluminacionLunarDiaria = lunarData ? Math.round(lunarData.illumination) : 0;
 
   const resumenNubosidad = useMemo(() => {
     if (meteo) {
@@ -173,13 +276,35 @@ export function SeccionCielo() {
       return {
         valor: `${porcentaje}%`,
         detalle: describirEstadoNubosidad(porcentaje),
+        porcentajeNumerico: porcentaje,
       };
     }
     if (cargandoMeteo) {
-      return { valor: '…', detalle: 'Actualizando' };
+      return { valor: '…', detalle: 'Actualizando', porcentajeNumerico: null };
     }
-    return { valor: '—', detalle: 'Sin conexión' };
+    return { valor: '—', detalle: 'Sin conexión', porcentajeNumerico: null };
   }, [meteo, cargandoMeteo]);
+
+  // Índice compuesto (0–100) memoizado por día civil (vía ventanaObservacion y lunarData) + Bortle + nubes, sin depender del reloj en Time-Lapse
+  const indiceNocturno = useMemo(
+    () =>
+      calcularIndiceObservacionNocturna({
+        escalaBortle: bortleActual,
+        nubosidadPorcentaje: resumenNubosidad.porcentajeNumerico,
+        iluminacionLunarPorcentaje: iluminacionLunarDiaria,
+        tieneVentanaAstronomica: ventanaObservacion.tieneVentanaAstronomica,
+      }),
+    [
+      bortleActual,
+      resumenNubosidad.porcentajeNumerico,
+      iluminacionLunarDiaria,
+      ventanaObservacion.tieneVentanaAstronomica,
+    ]
+  );
+
+  const coloresAnillo = obtenerColoresAnilloNocturno(tema, indiceNocturno.puntuacion);
+  const desplazamientoAnillo =
+    CIRCUNFERENCIA_ANILLO_SVG * (1 - indiceNocturno.puntuacion / 100);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:h-full lg:min-h-0 lg:overflow-y-auto pb-4">
@@ -200,7 +325,77 @@ export function SeccionCielo() {
           aria-label="Resumen accionable de la noche"
           className="panel-observatorio borde-fino rounded-2xl px-3 py-2.5 shrink-0"
         >
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 divide-y-0 sm:divide-x sm:divide-[var(--borde-sutil)]">
+          <div className="flex flex-col xl:flex-row xl:items-center gap-3">
+            {/* Anillo radial SVG de Índice de Observación Nocturna (0–100) */}
+            <div
+              role="meter"
+              aria-label={`Índice de observación nocturna: ${indiceNocturno.puntuacion} de 100, ${indiceNocturno.etiqueta}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={indiceNocturno.puntuacion}
+              aria-valuetext={`${indiceNocturno.puntuacion} de 100 · ${indiceNocturno.etiqueta}`}
+              title={indiceNocturno.resumenBreve}
+              data-indice-nocturno={indiceNocturno.puntuacion}
+              className="flex items-center gap-2.5 shrink-0 pb-2.5 border-b border-[var(--borde-sutil)] xl:pb-0 xl:border-b-0 xl:pr-3 xl:border-r"
+            >
+              <div
+                className="relative w-12 h-12 shrink-0 flex items-center justify-center rounded-full"
+                style={{ backgroundColor: coloresAnillo.colorFondoInterior }}
+              >
+                <svg
+                  width={TAMANO_ANILLO_PX}
+                  height={TAMANO_ANILLO_PX}
+                  viewBox="0 0 48 48"
+                  aria-hidden="true"
+                  data-anillo-indice-nocturno="svg"
+                  className="w-12 h-12 -rotate-90"
+                >
+                  <circle
+                    cx="24"
+                    cy="24"
+                    r={RADIO_ANILLO_SVG}
+                    fill="none"
+                    stroke={coloresAnillo.colorPista}
+                    strokeOpacity={tema === 'rojo' ? 0.5 : 1}
+                    strokeWidth="3.5"
+                  />
+                  <circle
+                    cx="24"
+                    cy="24"
+                    r={RADIO_ANILLO_SVG}
+                    fill="none"
+                    stroke={coloresAnillo.colorArco}
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                    strokeDasharray={CIRCUNFERENCIA_ANILLO_SVG}
+                    strokeDashoffset={desplazamientoAnillo}
+                    data-arco-indice-nocturno="activo"
+                    className="transition-[stroke-dashoffset] duration-300 motion-reduce:transition-none"
+                  />
+                </svg>
+                <span
+                  className={`dato-tabular absolute font-mono text-xs font-bold leading-none ${coloresAnillo.claseValor}`}
+                >
+                  {indiceNocturno.puntuacion}
+                </span>
+              </div>
+
+              <div className="min-w-0 flex flex-col justify-center">
+                <span className="etiqueta-telemetria text-[10px] leading-tight text-[var(--texto-secundario)] truncate">
+                  Índice de noche ·{' '}
+                  <span className={`font-semibold ${coloresAnillo.claseEtiqueta}`}>
+                    {indiceNocturno.etiqueta}
+                  </span>
+                </span>
+                <span
+                  className={`mt-0.5 text-[11px] leading-snug truncate max-w-[230px] xl:max-w-[155px] ${coloresAnillo.claseResumen}`}
+                >
+                  {indiceNocturno.resumenBreve}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-4 gap-3 divide-y-0 sm:divide-x sm:divide-[var(--borde-sutil)]">
             <div className="min-w-0 flex flex-col justify-center">
               <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] text-[var(--texto-secundario)]">
                 <Eye className="w-3 h-3 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
@@ -261,6 +456,7 @@ export function SeccionCielo() {
               >
                 {ventanaObservacion.valor}
               </span>
+            </div>
             </div>
           </div>
         </section>
