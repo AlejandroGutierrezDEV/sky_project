@@ -117,10 +117,29 @@ interface PaletaCrepusculoCalculada {
   readonly intensidadCalida: number;
 }
 
+const PALETA_CREPUSCULO_NOCHE_OSCURA: PaletaCrepusculoCalculada = {
+  cenit: 'rgb(3, 7, 20)',
+  medio: 'rgb(6, 17, 40)',
+  bajo: 'rgb(12, 31, 66)',
+  horizonte: 'rgb(18, 46, 88)',
+  borde: 'rgb(25, 63, 112)',
+  intensidadCalida: 0,
+};
+
+const PALETA_CREPUSCULO_DIA_OSCURO: PaletaCrepusculoCalculada = {
+  cenit: 'rgb(18, 48, 94)',
+  medio: 'rgb(34, 76, 132)',
+  bajo: 'rgb(52, 98, 152)',
+  horizonte: 'rgb(68, 116, 168)',
+  borde: 'rgb(90, 134, 180)',
+  intensidadCalida: 0.12,
+};
+
 /**
  * Interpola de forma continua el cielo oscuro según la altitud solar (`EstadoCrepusculoBoveda`):
  * noche cerrada (<= -18°), crepúsculo astronómico (-18°..-12°), náutico (-12°..-6°),
  * civil (-6°..0°) y día (> 0°).
+ * En noche cerrada y día pleno devuelve constantes precalculadas sin asignar objetos por fotograma.
  */
 function calcularPaletaCrepusculoOscuro(
   estadoCrepusculo?: EstadoCrepusculoBoveda
@@ -132,26 +151,12 @@ function calcularPaletaCrepusculoOscuro(
 
   const primera = PARADAS_CREPUSCULO_OSCURO[0];
   if (alt <= primera.altitudDeg) {
-    return {
-      cenit: `rgb(${primera.cenit[0]}, ${primera.cenit[1]}, ${primera.cenit[2]})`,
-      medio: `rgb(${primera.medio[0]}, ${primera.medio[1]}, ${primera.medio[2]})`,
-      bajo: `rgb(${primera.bajo[0]}, ${primera.bajo[1]}, ${primera.bajo[2]})`,
-      horizonte: `rgb(${primera.horizonte[0]}, ${primera.horizonte[1]}, ${primera.horizonte[2]})`,
-      borde: `rgb(${primera.borde[0]}, ${primera.borde[1]}, ${primera.borde[2]})`,
-      intensidadCalida: 0,
-    };
+    return PALETA_CREPUSCULO_NOCHE_OSCURA;
   }
 
   const ultima = PARADAS_CREPUSCULO_OSCURO[PARADAS_CREPUSCULO_OSCURO.length - 1];
   if (alt >= ultima.altitudDeg) {
-    return {
-      cenit: `rgb(${ultima.cenit[0]}, ${ultima.cenit[1]}, ${ultima.cenit[2]})`,
-      medio: `rgb(${ultima.medio[0]}, ${ultima.medio[1]}, ${ultima.medio[2]})`,
-      bajo: `rgb(${ultima.bajo[0]}, ${ultima.bajo[1]}, ${ultima.bajo[2]})`,
-      horizonte: `rgb(${ultima.horizonte[0]}, ${ultima.horizonte[1]}, ${ultima.horizonte[2]})`,
-      borde: `rgb(${ultima.borde[0]}, ${ultima.borde[1]}, ${ultima.borde[2]})`,
-      intensidadCalida: ultima.intensidadCalida,
-    };
+    return PALETA_CREPUSCULO_DIA_OSCURO;
   }
 
   for (let i = 0; i < PARADAS_CREPUSCULO_OSCURO.length - 1; i++) {
@@ -170,14 +175,7 @@ function calcularPaletaCrepusculoOscuro(
     }
   }
 
-  return {
-    cenit: `rgb(${primera.cenit[0]}, ${primera.cenit[1]}, ${primera.cenit[2]})`,
-    medio: `rgb(${primera.medio[0]}, ${primera.medio[1]}, ${primera.medio[2]})`,
-    bajo: `rgb(${primera.bajo[0]}, ${primera.bajo[1]}, ${primera.bajo[2]})`,
-    horizonte: `rgb(${primera.horizonte[0]}, ${primera.horizonte[1]}, ${primera.horizonte[2]})`,
-    borde: `rgb(${primera.borde[0]}, ${primera.borde[1]}, ${primera.borde[2]})`,
-    intensidadCalida: 0,
-  };
+  return PALETA_CREPUSCULO_NOCHE_OSCURA;
 }
 
 /**
@@ -293,15 +291,25 @@ const FACTOR_LIMBO_ESFERA_3D =
   Math.sqrt(DISTANCIA_CAMARA_BOVEDA_3D * DISTANCIA_CAMARA_BOVEDA_3D - 1);
 
 const IDS_PLANETAS_HALO_INTENSO = new Set(['Venus', 'Jupiter', 'Mars', 'Saturn']);
+const ANILLOS_ALTITUD_2D_SOBRE_HORIZONTE = [30, 60] as const;
+const ANILLOS_ALTITUD_2D_CON_BAJO_HORIZONTE = [60, 30, -30, -60] as const;
+const CACHE_HEX_RGB = new Map<string, string>();
+const MAX_CACHE_HEX_RGB = 64;
 
-/** Convierte un color hexadecimal `#rrggbb` en tripleta `r, g, b` para gradientes `rgba(...)`. */
+/** Convierte un color hexadecimal `#rrggbb` en tripleta `r, g, b` para gradientes `rgba(...)`, con caché acotada. */
 function hexARgbTriplet(hex: string, fallbackRgb = '248, 250, 252'): string {
   const limpio = hex.trim();
+  const enCache = CACHE_HEX_RGB.get(limpio);
+  if (enCache !== undefined) return enCache;
   if (!/^#[0-9a-fA-F]{6}$/.test(limpio)) return fallbackRgb;
   const r = Number.parseInt(limpio.slice(1, 3), 16);
   const g = Number.parseInt(limpio.slice(3, 5), 16);
   const b = Number.parseInt(limpio.slice(5, 7), 16);
-  return `${r}, ${g}, ${b}`;
+  const resultado = `${r}, ${g}, ${b}`;
+  if (CACHE_HEX_RGB.size < MAX_CACHE_HEX_RGB) {
+    CACHE_HEX_RGB.set(limpio, resultado);
+  }
+  return resultado;
 }
 
 /**
@@ -1080,7 +1088,9 @@ export function dibujarBaseMapa2D(
   ctx.lineWidth = (tema === 'claro' ? 0.95 : 0.85) * factorTrazo;
   ctx.setLineDash([4 * factorTrazo, 4 * factorTrazo]);
 
-  const anillos = incluirBajoHorizonte ? [60, 30, -30, -60] : [30, 60];
+  const anillos = incluirBajoHorizonte
+    ? ANILLOS_ALTITUD_2D_CON_BAJO_HORIZONTE
+    : ANILLOS_ALTITUD_2D_SOBRE_HORIZONTE;
   const divisorAnillos = incluirBajoHorizonte ? 180 : 90;
   for (const alt of anillos) {
     const rAnillo = radio * ((90 - alt) / divisorAnillos);
@@ -1113,7 +1123,7 @@ export function dibujarBaseMapa2D(
       : tema === 'claro'
         ? 'rgba(12, 74, 110, 0.58)'
         : 'rgba(148, 163, 184, 0.58)';
-  for (const alt of [30, 60] as const) {
+  for (const alt of ANILLOS_ALTITUD_2D_SOBRE_HORIZONTE) {
     const posEtiqueta = proyectarCoordenadasHorizontalesBase(alt, azimutCamaraSeguro, parametros);
     ctx.fillStyle = colorEtiquetaAlt;
     ctx.fillText(

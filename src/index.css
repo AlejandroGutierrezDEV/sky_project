@@ -808,6 +808,11 @@
     display: none !important;
   }
 
+  .vista-observatorio-activa {
+    animation: none !important;
+    transform: none !important;
+  }
+
   .hoja-impresion-sesion {
     display: block !important;
     overflow: visible !important;

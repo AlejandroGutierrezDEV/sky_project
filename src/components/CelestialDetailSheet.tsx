@@ -499,7 +499,7 @@ export function CelestialDetailSheet({
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
               <div className="md:col-span-5 space-y-3">
                 <CelestialPreview
-                  key={`error-${tituloVisible}`}
+                  key={`empty-${tituloVisible}`}
                   visual={visualFallback}
                   category="star"
                   tema={tema}

@@ -440,7 +440,8 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
         </h1>
         <p className="mt-3 max-w-3xl text-sm md:text-base opacity-80 leading-relaxed">
           Manual práctico para exprimir todas las herramientas de SkyProject sin conexión:
-          navegación panorámica con cabecera simplificada y resumen nocturno accionable,{' '}
+          navegación panorámica con cabecera simplificada,{' '}
+          <strong>Índice de observación nocturna (0–100)</strong> y resumen nocturno accionable,{' '}
           <strong>Bóveda Inmersiva estilo Stellarium</strong> (
           <span className="font-mono">100vw × 100dvh</span>) con puntos cardinales{' '}
           <span className="font-mono">N / E / S / O</span>, rotación libre en planisferio{' '}
@@ -451,10 +452,11 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           <strong>Apuntar al cielo (AR 1:1)</strong> y{' '}
           <strong>pasos visibles de la EEI (ISS) y satélites brillantes</strong>, además de{' '}
           <strong>fotografías astronómicas reales</strong> precargadas al instante, simulador de
-          telescopio con catálogo completo (~119 objetivos), escala Bortle e impacto lunar, Brújula
-          3D (WMM2025), planificador exportable, cuaderno de campo, lluvias con interferencia lunar,
-          contador de meteoros en vivo, copia de seguridad <span className="font-mono">.json</span>{' '}
-          y avisos meteorológicos a 48 h.
+          telescopio con catálogo completo (~119 objetivos) y controles ópticos de ocular (retícula
+          de centrado y <em>seeing</em>), escala Bortle e impacto lunar, Brújula 3D (WMM2025),
+          planificador exportable, cuaderno de campo, lluvias con interferencia lunar, contador de
+          meteoros en vivo, copia de seguridad <span className="font-mono">.json</span> y avisos
+          meteorológicos a 48 h.
         </p>
         <nav aria-label="Índice de la guía" className="mt-5 flex flex-wrap gap-2 text-xs">
           {[
@@ -551,10 +553,14 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-2.5">
               <Clock className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Resumen nocturno accionable y reloj simulado IANA:</strong> bajo la bóveda
-                compacta verás en un vistazo la <strong>calidad de cielo (Bortle/NELM)</strong>,{' '}
-                <strong>nubosidad</strong>, <strong>iluminación lunar</strong> y tu{' '}
-                <strong>mejor ventana de noche astronómica</strong> en zona horaria IANA. En la
+                <strong>Índice de observación nocturna (0–100) y resumen accionable IANA:</strong>{' '}
+                bajo la bóveda compacta, un anillo radial evalúa tu noche de{' '}
+                <span className="font-mono">0</span> a <span className="font-mono">100</span>{' '}
+                (<em>Excepcional</em>, <em>Muy favorable</em>, <em>Moderada</em> o{' '}
+                <em>Comprometida</em>) ponderando oscuridad <strong>Bortle (40 %)</strong>,{' '}
+                <strong>despeje de nubes (35 %)</strong>, <strong>brillo lunar (15 %)</strong> y{' '}
+                <strong>ventana de noche astronómica (10 %)</strong> en zona horaria IANA, junto a
+                la magnitud límite (NELM), nubosidad, fase lunar y mejor ventana nocturna. En la
                 bóveda inmersiva dispones además del reloj local simulado, altura solar y velocidad
                 de <em>Time-Lapse</em> (<span className="font-mono">+15 min/s</span> y{' '}
                 <span className="font-mono">+1 h/s</span>).
@@ -818,12 +824,17 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-2.5">
               <Telescope className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Simulador de Telescopio con catálogo completo (~119 objetivos):</strong> en{' '}
-                <strong>Herramientas → Telescopio</strong> puedes comparar el campo real (
+                <strong>Simulador de Telescopio y controles ópticos del ocular (~119 objetivos):</strong>{' '}
+                en <strong>Herramientas → Telescopio</strong> puedes comparar el campo real (
                 <span className="font-mono">FOV</span>) de tu tubo, ocular y Barlow sobre el Sol (con
                 aviso de filtro solar homologado), la Luna, los 7 planetas y los{' '}
                 <span className="font-mono">110</span> objetos Messier usando filtros rápidos por
-                categoría y buscador por código o nombre.
+                categoría y buscador por código o nombre. El visor incorpora viñeteado periférico,
+                escala angular calibrada en <span className="font-mono">arcmin</span> y dos
+                controles ópticos dedicados: <strong>Retícula de centrado</strong> (cruz de
+                colimación con abertura central para alinear astros puntuales o tenues) y{' '}
+                <strong>Simular seeing</strong> (ondulación atmosférica sutil para anticipar el
+                efecto de la turbulencia, desactivada automáticamente si tienes movimiento reducido).
               </span>
             </li>
           </ul>
