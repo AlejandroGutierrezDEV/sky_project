@@ -458,6 +458,40 @@ export function construirRutaIluminadaLunar(
 }
 
 /**
+ * Construye el polígono SVG de la región no iluminada (en sombra) del disco lunar,
+ * extendiendo los bordes exteriores hasta los límites `[0, tamanoVista]` para que un
+ * desenfoque gaussiano (`feGaussianBlur`) suavice exclusivamente la curva elíptica del terminador
+ * sin introducir halos en el limbo oscuro.
+ * Devuelve `null` en Luna Llena (sin sombra) y `'completa'` en Luna Nueva (disco totalmente en sombra).
+ */
+export function construirRutaSombraLunar(
+  anguloGrados: number,
+  cx: number,
+  cy: number,
+  r: number,
+  tamanoVista = 100
+): string | 'completa' | null {
+  const normalizado = ((anguloGrados % 360) + 360) % 360;
+  if (Math.abs(normalizado - 180) < 2) return null;
+  if (normalizado < 2 || normalizado > 358) return 'completa';
+
+  const rad = (normalizado * Math.PI) / 180;
+  const rx = Number(Math.max(0.5, Math.abs(Math.cos(rad)) * r).toFixed(2));
+  const yNorte = cy - r;
+  const ySur = cy + r;
+
+  if (normalizado < 180) {
+    // Fase creciente (Hemisferio Norte: sombra en la mitad izquierda)
+    const sweepTerminador = normalizado < 90 ? 0 : 1;
+    return `M ${cx} ${yNorte} L ${cx} 0 L 0 0 L 0 ${tamanoVista} L ${cx} ${tamanoVista} L ${cx} ${ySur} A ${rx} ${r} 0 0 ${sweepTerminador} ${cx} ${yNorte} Z`;
+  }
+
+  // Fase menguante (Hemisferio Norte: sombra en la mitad derecha)
+  const sweepTerminador = normalizado < 270 ? 0 : 1;
+  return `M ${cx} ${yNorte} L ${cx} 0 L ${tamanoVista} 0 L ${tamanoVista} ${tamanoVista} L ${cx} ${tamanoVista} L ${cx} ${ySur} A ${rx} ${r} 0 0 ${sweepTerminador} ${cx} ${yNorte} Z`;
+}
+
+/**
  * Clasifica el ángulo de fase lunar [0, 360) en una de las 8 fases lunares en español.
  */
 export function obtenerNombreFaseLunarDesdeAngulo(anguloGrados: number): MoonPhaseName {

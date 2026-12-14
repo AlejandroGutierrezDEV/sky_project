@@ -32,6 +32,7 @@ vi.mock('@capacitor-community/keep-awake', () => ({
 }));
 
 import { ObservatoryProvider } from '../../context/ObservatoryContext';
+import { MoonPhase3D } from '../MoonPhase3D';
 import { PanelSistemaSolar } from '../PanelSistemaSolar';
 import { SimuladorTelescopio } from '../SimuladorTelescopio';
 import type { CuerpoCeleste } from '../../types/astronomy';
@@ -202,5 +203,79 @@ describe('Integración offline de fotografías astronómicas (/astros/*.jpg)', (
     fireEvent.click(screen.getByRole('button', { name: 'Sistema Solar' }));
     fireEvent.click(screen.getByRole('button', { name: /^Sol\b/i }));
     expect(screen.getByRole('alert').textContent).toMatch(/filtro solar homologado/i);
+  });
+
+  it('MoonPhase3D renderiza la fotografía real con terminador SVG suave, filtro rojo y degradación limpia ante onError', () => {
+    const { container, rerender } = render(
+      <MoonPhase3D
+        iluminacion={50}
+        faseLunar="Cuarto Creciente"
+        latitud={40.42}
+        tema="oscuro"
+      />
+    );
+
+    const imgLuna = container.querySelector('image[data-foto-luna="/astros/moon.jpg"]');
+    expect(imgLuna).toBeTruthy();
+    expect(container.querySelector('feGaussianBlur')).toBeTruthy();
+    expect(container.querySelector('[data-terminador-lunar="sombra"]')).toBeTruthy();
+    expect(container.querySelector('[data-respaldo-vectorial="luna"]')).toBeNull();
+
+    // En tema rojo sella la fotografía con url(#filtro-rojo-astronomico)
+    rerender(
+      <MoonPhase3D
+        iluminacion={50}
+        faseLunar="Cuarto Creciente"
+        latitud={40.42}
+        tema="rojo"
+      />
+    );
+    expect(container.querySelector('filter#filtro-rojo-astronomico')).toBeTruthy();
+    const imgLunaRoja = container.querySelector('image[data-foto-luna="/astros/moon.jpg"]');
+    expect(imgLunaRoja?.getAttribute('filter')).toBe('url(#filtro-rojo-astronomico)');
+
+    // Al fallar la carga de la imagen degrada limpiamente al respaldo vectorial
+    expect(imgLunaRoja).toBeTruthy();
+    fireEvent.error(imgLunaRoja!);
+    expect(container.querySelector('image[data-foto-luna="/astros/moon.jpg"]')).toBeNull();
+    expect(container.querySelector('[data-respaldo-vectorial="luna"]')).toBeTruthy();
+  });
+
+  it('SimuladorTelescopio renderiza viñeteado, escala arcmin y alterna Retícula de centrado y Simular seeing con accesibilidad', () => {
+    const { container } = render(
+      <ObservatoryProvider fechaInicial={new Date('2026-12-01T21:00:00Z')}>
+        <SimuladorTelescopio
+          tema="oscuro"
+          cuerpos={CUERPOS_PRUEBA}
+          astroSeleccionado={null}
+        />
+      </ObservatoryProvider>
+    );
+
+    // Viñeteado óptico periférico, anillo graduado y barra de escala en arcmin presentes en el ocular
+    expect(container.querySelector('[data-vineteo-ocular="activo"]')).toBeTruthy();
+    expect(container.querySelector('[data-anillo-graduado="ocular"]')).toBeTruthy();
+    const escalaArcmin = container.querySelector('[data-escala-ocular="arcmin"]');
+    expect(escalaArcmin?.textContent).toMatch(/arcmin/i);
+
+    // Controles ópticos accesibles con aria-pressed
+    const btnReticula = screen.getByRole('button', { name: 'Retícula de centrado' });
+    const btnSeeing = screen.getByRole('button', { name: 'Simular seeing' });
+
+    expect(btnReticula.getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelector('[data-reticula-ocular="activa"]')).toBeTruthy();
+
+    fireEvent.click(btnReticula);
+    expect(btnReticula.getAttribute('aria-pressed')).toBe('false');
+    expect(container.querySelector('[data-reticula-ocular="activa"]')).toBeNull();
+
+    expect(btnSeeing.getAttribute('aria-pressed')).toBe('false');
+    expect(container.querySelector('[data-seeing-ocular="inactivo"]')).toBeTruthy();
+
+    fireEvent.click(btnSeeing);
+    expect(btnSeeing.getAttribute('aria-pressed')).toBe('true');
+    const capaSeeingActiva = container.querySelector('[data-seeing-ocular="activo"]');
+    expect(capaSeeingActiva).toBeTruthy();
+    expect(capaSeeingActiva?.getAttribute('class')).toContain('ocular-seeing-activo');
   });
 });

@@ -346,6 +346,12 @@
     animation: hud-pulso-vivo 2.2s ease-out infinite;
   }
 
+  /* Micro-ondulación atmosférica sutil (seeing) en el visor ocular del simulador de telescopio */
+  .ocular-seeing-activo {
+    animation: ocular-turbulencia-seeing 2.4s ease-in-out infinite;
+    will-change: transform, opacity;
+  }
+
   /* Deslizadores HUD: usan currentColor para respetar los 3 temas */
   .rango-hud {
     appearance: none;
@@ -706,6 +712,26 @@
   }
 }
 
+@keyframes ocular-turbulencia-seeing {
+  0%,
+  100% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 1;
+  }
+  25% {
+    transform: translate(0.45px, -0.35px) scale(1.007, 0.994);
+    opacity: 0.96;
+  }
+  50% {
+    transform: translate(-0.4px, 0.4px) scale(0.994, 1.008);
+    opacity: 0.985;
+  }
+  75% {
+    transform: translate(0.3px, 0.25px) scale(1.005, 0.996);
+    opacity: 0.955;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tarjeta-3d,
   .tarjeta-3d:hover {
@@ -715,8 +741,10 @@
 
   .brujula-icono-animada,
   .alineacion-pulso,
-  .hud-pulso-vivo {
+  .hud-pulso-vivo,
+  .ocular-seeing-activo {
     animation: none;
+    transform: none;
   }
 
   .hud-esquinas::before,

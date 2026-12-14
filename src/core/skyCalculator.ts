@@ -110,9 +110,11 @@ export function calcularEstadoSolar(fecha: Date, ubicacion: Ubicacion): EstadoCi
   const ecuatorial = Astronomy.Equator(Astronomy.Body.Sun, fecha, observador, true, true);
   const horizontal = Astronomy.Horizon(fecha, observador, ecuatorial.ra, ecuatorial.dec, 'normal');
   const altitudSol = Number(horizontal.altitude.toFixed(1));
+  const azimutSol = Number(horizontal.azimuth.toFixed(1));
 
   return {
     altitudSol,
+    azimutSol,
     fase: clasificarFaseSolar(horizontal.altitude),
   };
 }
