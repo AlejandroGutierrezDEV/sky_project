@@ -643,6 +643,38 @@ export interface ResultadoRestauracionBackup {
   telescopioRestaurado: boolean;
 }
 
+export interface PasoStarHopping {
+  idOrigen: string;
+  nombreOrigen: string;
+  raOrigenHoras: number;
+  decOrigenDeg: number;
+  magnitudOrigen: number;
+  idDestino: string;
+  nombreDestino: string;
+  raDestinoHoras: number;
+  decDestinoDeg: number;
+  separacionAngularDeg: number;
+}
+
+export interface RutaStarHopping {
+  objetivoId: string;
+  objetivoNombre: string;
+  estrellaGuiaNombre: string;
+  pasos: ReadonlyArray<PasoStarHopping>;
+  separacionTotalDeg: number;
+}
+
+export interface ConstelacionInteractivaMapa {
+  id: string;
+  nombre: string;
+  codigoIAU: string;
+  xEtiqueta: number;
+  yEtiqueta: number;
+  azimutCentroDeg: number;
+  altitudCentroDeg: number;
+  objetosMessierVisibles: ReadonlyArray<{ id: string; nombre: string; magnitud: number }>;
+}
+
 export type {
   EstadoObservatorio,
   ItemResultadoBuscadorAstros,
