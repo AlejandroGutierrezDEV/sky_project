@@ -1,0 +1,598 @@
+import * as Astronomy from 'astronomy-engine';
+import type {
+  EstrellaCatalogo,
+  ParametrosProyeccionBoveda,
+  PuntoProyectadoBoveda,
+} from '../types/astronomy';
+import type {
+  HorizontalCoordinates,
+  ProjectedPoint,
+  ProjectedStar,
+  SpectralClass,
+  StarCatalogEntry,
+  StarChartObserver,
+} from '../types/starChart';
+
+export type { ParametrosProyeccionBoveda, PuntoProyectadoBoveda };
+
+/** Límites oficiales de zoom interactivo de la bóveda celeste. */
+export const ZOOM_MINIMO_BOVEDA = 1.0;
+export const ZOOM_MAXIMO_BOVEDA = 5.0;
+
+const DEG_TO_RAD = Math.PI / 180;
+const MS_PER_DAY = 86_400_000;
+const UNIX_EPOCH_JD = 2_440_587.5;
+
+/** Constantes geométricas unificadas para la proyección 3D de la bóveda celeste. */
+export const DISTANCIA_CAMARA_BOVEDA_3D = 2.9;
+export const FACTOR_RADIO_BOVEDA_3D = 0.86;
+export const FACTOR_DESPLAZAMIENTO_BASE_3D = 0.25;
+
+/** Altitud mínima segura para evitar la singularidad en el nadir (-90°) en proyección estereográfica. */
+export const ALTITUD_MINIMA_ESTEREOGRAFICA = -85;
+
+const SPECTRAL_COLORS: Readonly<Record<SpectralClass, string>> = {
+  O: '#9bb8ff',
+  B: '#b6ccff',
+  A: '#e8efff',
+  F: '#fbf8ee',
+  G: '#fff0c2',
+  K: '#ffd29d',
+  M: '#ffad75',
+};
+
+const SPECTRAL_LABELS: Readonly<Record<SpectralClass, string>> = {
+  O: 'O · Azul intensa',
+  B: 'B · Azul-blanca',
+  A: 'A · Blanca azulada',
+  F: 'F · Blanca cálida',
+  G: 'G · Amarilla',
+  K: 'K · Naranja suave',
+  M: 'M · Naranja-rojiza',
+};
+
+/** Acota un valor numérico dentro del rango inclusivo [min, max]. */
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+/** Normaliza un ángulo en grados al intervalo [0, 360). */
+export function normalizeDegrees(deg: number): number {
+  const normalized = ((deg % 360) + 360) % 360;
+  return normalized === 360 || Object.is(normalized, -0) ? 0 : normalized;
+}
+
+/** Valida que un observador tenga coordenadas en rango y fecha válida. */
+export function isValidStarChartObserver(observer: StarChartObserver): boolean {
+  return (
+    Number.isFinite(observer.latitude) &&
+    observer.latitude >= -90 &&
+    observer.latitude <= 90 &&
+    Number.isFinite(observer.longitude) &&
+    observer.longitude >= -180 &&
+    observer.longitude <= 180 &&
+    observer.date instanceof Date &&
+    !Number.isNaN(observer.date.getTime())
+  );
+}
+
+/** Convierte una fecha JavaScript (UTC) a Fecha Juliana (JD). */
+export function toJulianDate(date: Date): number {
+  return date.getTime() / MS_PER_DAY + UNIX_EPOCH_JD;
+}
+
+/**
+ * Calcula el Tiempo Sidéreo Local (LST) en grados [0, 360)
+ * delegando el Tiempo Sidéreo Aparente de Greenwich a `astronomy-engine`
+ * y sumando la longitud del observador (Este positivo).
+ */
+export function getLocalSiderealTimeDeg(date: Date, longitudeDeg: number): number {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime()) || !Number.isFinite(longitudeDeg)) {
+    return 0;
+  }
+  const gastHoras = Astronomy.SiderealTime(date);
+  return normalizeDegrees(gastHoras * 15 + longitudeDeg);
+}
+
+/**
+ * Transforma coordenadas ecuatoriales J2000 (RA en horas, Dec en grados)
+ * a coordenadas horizontales (Altitud en [-90, 90], Azimut en [0, 360) desde N hacia E)
+ * aplicando precesión J2000 → fecha y refracción estándar mediante `astronomy-engine`.
+ * Garantiza valores finitos sin NaN en los polos celestes (dec = ±90°) y geográficos (lat = ±90°).
+ */
+export function equatorialToHorizontal(
+  raHours: number,
+  decDeg: number,
+  observer: StarChartObserver
+): HorizontalCoordinates {
+  if (
+    !Number.isFinite(raHours) ||
+    !Number.isFinite(decDeg) ||
+    !isValidStarChartObserver(observer)
+  ) {
+    return { altitudeDeg: 0, azimuthDeg: 0 };
+  }
+
+  const latAcotada = clamp(observer.latitude, -90, 90);
+  const lonAcotada = clamp(observer.longitude, -180, 180);
+  const decAcotada = clamp(decDeg, -90, 90);
+  const raNormalizadaGrados = normalizeDegrees(raHours * 15);
+
+  const observador = new Astronomy.Observer(latAcotada, lonAcotada, 0);
+  const rotacion = Astronomy.Rotation_EQJ_HOR(observer.date, observador);
+  const esferaJ2000 = new Astronomy.Spherical(decAcotada, raNormalizadaGrados, 1);
+  const vectorJ2000 = Astronomy.VectorFromSphere(esferaJ2000, observer.date);
+  const vectorHor = Astronomy.RotateVector(rotacion, vectorJ2000);
+  const horizontal = Astronomy.HorizonFromVector(vectorHor, 'normal');
+
+  const altitudeDeg = Number.isFinite(horizontal.lat) ? clamp(horizontal.lat, -90, 90) : 0;
+  const azimuthDeg = Number.isFinite(horizontal.lon) ? normalizeDegrees(horizontal.lon) : 0;
+
+  return { altitudeDeg, azimuthDeg };
+}
+
+export interface PuntoHorizontal {
+  altitud: number;
+  acimut: number;
+}
+
+/**
+ * Recorta un segmento en coordenadas horizontales al plano del horizonte (`altitud = 0°`)
+ * mediante interpolación lineal usando el camino angular más corto en azimut.
+ * Devuelve `null` si todo el segmento queda bajo el horizonte o tiene longitud nula sobre él.
+ */
+export function recortarSegmentoAlHorizonte(
+  desde: PuntoHorizontal,
+  hasta: PuntoHorizontal
+): { desde: PuntoHorizontal; hasta: PuntoHorizontal } | null {
+  const a1 = desde.altitud;
+  const a2 = hasta.altitud;
+
+  if (!Number.isFinite(a1) || !Number.isFinite(a2)) return null;
+  if (!Number.isFinite(desde.acimut) || !Number.isFinite(hasta.acimut)) return null;
+
+  if (a1 < 0 && a2 < 0) return null;
+  if ((a1 <= 0 && a2 < 0) || (a2 <= 0 && a1 < 0)) return null;
+  if (a1 >= 0 && a2 >= 0) {
+    return { desde, hasta };
+  }
+
+  const deltaAlt = a2 - a1;
+  if (deltaAlt === 0) return null;
+
+  const t = (0 - a1) / deltaAlt;
+  const deltaAz = ((hasta.acimut - desde.acimut + 540) % 360) - 180;
+  const acimutCruce = normalizeDegrees(desde.acimut + t * deltaAz);
+  const puntoHorizonte: PuntoHorizontal = { altitud: 0, acimut: acimutCruce };
+
+  if (a1 > 0) {
+    return { desde, hasta: puntoHorizonte };
+  }
+  return { desde: puntoHorizonte, hasta };
+}
+
+/**
+ * Convierte el índice de color B-V a la clase espectral principal (O, B, A, F, G, K, M).
+ */
+export function indiceColorBVAClaseEspectral(indiceColorBV?: number): SpectralClass {
+  if (indiceColorBV === undefined || !Number.isFinite(indiceColorBV)) return 'A';
+  if (indiceColorBV < -0.22) return 'O';
+  if (indiceColorBV < 0.0) return 'B';
+  if (indiceColorBV < 0.3) return 'A';
+  if (indiceColorBV < 0.58) return 'F';
+  if (indiceColorBV < 0.82) return 'G';
+  if (indiceColorBV < 1.4) return 'K';
+  return 'M';
+}
+
+/**
+ * Adapta el catálogo estelar único (`CATALOGO_ESTRELLAS`) al formato de entrada de la Carta Astronómica.
+ */
+export function adaptarEstrellasParaCarta(
+  estrellas: readonly EstrellaCatalogo[]
+): StarCatalogEntry[] {
+  return estrellas.map((estrella) => {
+    const partes = estrella.id.trim().split(/\s+/);
+    const sufijo = partes[partes.length - 1] ?? '';
+    const codigoIAU = /^[A-Za-z]{3}$/.test(sufijo) ? sufijo.toUpperCase() : '—';
+
+    return {
+      id: estrella.id,
+      name: estrella.nombre ?? estrella.id,
+      constellation: codigoIAU,
+      raHours: estrella.raHoras,
+      decDeg: estrella.decGrados,
+      magnitude: estrella.magnitud,
+      spectralClass: indiceColorBVAClaseEspectral(estrella.indiceColorBV),
+    };
+  });
+}
+
+/**
+ * Proyección estereográfica cenital sobre un disco de radio `radius`.
+ * Convención celeste mirando hacia el cenit:
+ * - Norte (0°) arriba: y = centerY - r
+ * - Este (90°) a la izquierda: x = centerX - r
+ * - Sur (180°) abajo: y = centerY + r
+ * - Oeste (270°) a la derecha: x = centerX + r
+ */
+export function projectStereographic(
+  altDeg: number,
+  azDeg: number,
+  centerX: number,
+  centerY: number,
+  radius: number
+): ProjectedPoint {
+  if (!Number.isFinite(altDeg) || !Number.isFinite(azDeg) || !Number.isFinite(radius) || radius <= 0) {
+    return { x: centerX, y: centerY };
+  }
+  // Evita singularidad y estiramientos extremos cerca del nadir (alt <= -85°)
+  const safeAlt = clamp(altDeg, ALTITUD_MINIMA_ESTEREOGRAFICA, 90);
+  const zenithDistanceRad = ((90 - safeAlt) / 2) * DEG_TO_RAD;
+  const cosZenith = Math.cos(zenithDistanceRad);
+  const projectedRadius =
+    Math.abs(cosZenith) < 1e-6 ? radius : radius * (Math.sin(zenithDistanceRad) / cosZenith);
+  const azRad = azDeg * DEG_TO_RAD;
+
+  return {
+    x: centerX - projectedRadius * Math.sin(azRad),
+    y: centerY - projectedRadius * Math.cos(azRad),
+  };
+}
+
+/** Convierte la magnitud aparente en radio visual de estrella (píxeles CSS). */
+export function magnitudeToRadius(magnitude: number): number {
+  return clamp(4.35 - magnitude * 0.62, 1.35, 5.4);
+}
+
+/** Devuelve el color sutil realista asociado a una clase espectral. */
+export function getSpectralColor(spectralClass: SpectralClass): string {
+  return SPECTRAL_COLORS[spectralClass];
+}
+
+/** Devuelve una descripción legible en español de la clase espectral. */
+export function getSpectralLabel(spectralClass: SpectralClass): string {
+  return SPECTRAL_LABELS[spectralClass];
+}
+
+/** Convierte un azimut en grados [0, 360) a abreviatura cardinal en español. */
+export function azimuthToCardinal(azimuthDeg: number): string {
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'] as const;
+  const normalized = normalizeDegrees(azimuthDeg);
+  const index = Math.round(normalized / 45) % dirs.length;
+  return dirs[index] ?? 'N';
+}
+
+/**
+ * Localiza la estrella visible más cercana al punto (x, y) dentro del radio `hitRadius`.
+ * Si varias estrellas están dentro del radio, devuelve la de menor distancia euclídea.
+ */
+export function findNearestStar(
+  x: number,
+  y: number,
+  stars: ReadonlyArray<ProjectedStar>,
+  hitRadius = 16
+): ProjectedStar | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || hitRadius <= 0) {
+    return null;
+  }
+
+  let nearest: ProjectedStar | null = null;
+  let minDistance = hitRadius;
+
+  for (const candidate of stars) {
+    if (!candidate.visible) continue;
+    const dist = Math.hypot(candidate.x - x, candidate.y - y);
+    if (dist <= minDistance) {
+      minDistance = dist;
+      nearest = candidate;
+    }
+  }
+
+  return nearest;
+}
+
+/** Rectángulo CSS del elemento `<canvas>` devuelto por `getBoundingClientRect()`. */
+export interface RectanguloLienzo {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** Resultado de transformar un puntero CSS a coordenadas lógicas del lienzo y base (sin zoom/pan). */
+export interface CoordenadasPunteroLogicas {
+  xLogico: number;
+  yLogico: number;
+  xBase: number;
+  yBase: number;
+  escalaCssX: number;
+  escalaCssY: number;
+}
+
+/**
+ * Calcula la ordenada base `baseY` del plano del horizonte (estación del observador)
+ * en la proyección 3D de la bóveda para mantener el domo centrado en cualquier inclinación.
+ */
+export function calcularBaseY3D(
+  centroY: number,
+  radioHorizonte: number,
+  altitudCamaraDeg: number
+): number {
+  const radio3D = radioHorizonte * FACTOR_RADIO_BOVEDA_3D;
+  const tiltRad = altitudCamaraDeg * DEG_TO_RAD;
+  return centroY + radio3D * FACTOR_DESPLAZAMIENTO_BASE_3D * Math.cos(tiltRad);
+}
+
+function normalizarCero(valor: number): number {
+  return Object.is(valor, -0) || Math.abs(valor) < 1e-12 ? 0 : valor;
+}
+
+/** Estado de zoom y desplazamiento (pan) lógico de la bóveda celeste. */
+export interface EstadoZoomBoveda {
+  nivelZoom: number;
+  desplazamientoX: number;
+  desplazamientoY: number;
+}
+
+/**
+ * Calcula el nuevo nivel de zoom acotado a `[1.0, 5.0]` y el desplazamiento lógico `(desplazamientoX, desplazamientoY)`
+ * para mantener exactamente inmóvil el punto del cielo situado bajo `(focoLogicoX, focoLogicoY)`.
+ * Acota el pan dentro de `±(lado * (nuevoZoom - 1)) / 2` y restablece el origen al volver a `<= 1.001`.
+ */
+export function calcularZoomFocalBoveda(
+  estadoActual: EstadoZoomBoveda,
+  nuevoZoomRaw: number,
+  focoLogicoX: number,
+  focoLogicoY: number,
+  anchoLogico: number,
+  altoLogico: number
+): EstadoZoomBoveda {
+  const nuevoZoomSeguro = Number.isFinite(nuevoZoomRaw) ? nuevoZoomRaw : ZOOM_MINIMO_BOVEDA;
+  const nuevoZoom = Math.max(
+    ZOOM_MINIMO_BOVEDA,
+    Math.min(ZOOM_MAXIMO_BOVEDA, Math.round(nuevoZoomSeguro * 100) / 100)
+  );
+  if (nuevoZoom <= ZOOM_MINIMO_BOVEDA + 0.001) {
+    return { nivelZoom: ZOOM_MINIMO_BOVEDA, desplazamientoX: 0, desplazamientoY: 0 };
+  }
+
+  const anchoSeguro = Number.isFinite(anchoLogico) && anchoLogico > 0 ? anchoLogico : 0;
+  const altoSeguro = Number.isFinite(altoLogico) && altoLogico > 0 ? altoLogico : 0;
+  const cx = anchoSeguro / 2;
+  const cy = altoSeguro / 2;
+  const zoomAnterior =
+    Number.isFinite(estadoActual.nivelZoom) && estadoActual.nivelZoom > 0
+      ? estadoActual.nivelZoom
+      : ZOOM_MINIMO_BOVEDA;
+  const desplActualX = Number.isFinite(estadoActual.desplazamientoX)
+    ? estadoActual.desplazamientoX
+    : 0;
+  const desplActualY = Number.isFinite(estadoActual.desplazamientoY)
+    ? estadoActual.desplazamientoY
+    : 0;
+  const focoXSeguro = Number.isFinite(focoLogicoX) ? focoLogicoX : cx;
+  const focoYSeguro = Number.isFinite(focoLogicoY) ? focoLogicoY : cy;
+
+  // Punto base del cielo bajo el cursor antes de cambiar el zoom
+  const baseX = (focoXSeguro - (cx + desplActualX)) / zoomAnterior + cx;
+  const baseY = (focoYSeguro - (cy + desplActualY)) / zoomAnterior + cy;
+  // Nuevo desplazamiento para que baseX/baseY siga exactamente debajo de focoLogicoX/focoLogicoY
+  const despXBruto = focoXSeguro - cx - (baseX - cx) * nuevoZoom;
+  const despYBruto = focoYSeguro - cy - (baseY - cy) * nuevoZoom;
+  const limiteX = (anchoSeguro * (nuevoZoom - 1)) / 2;
+  const limiteY = (altoSeguro * (nuevoZoom - 1)) / 2;
+
+  return {
+    nivelZoom: nuevoZoom,
+    desplazamientoX: normalizarCero(Math.max(-limiteX, Math.min(limiteX, despXBruto))),
+    desplazamientoY: normalizarCero(Math.max(-limiteY, Math.min(limiteY, despYBruto))),
+  };
+}
+
+/**
+ * Aplica la transformación de zoom y desplazamiento (pan) desde coordenadas lógicas base
+ * hasta coordenadas lógicas visibles en pantalla.
+ */
+export function aplicarTransformacionZoomBoveda(
+  xBase: number,
+  yBase: number,
+  parametros: Pick<
+    ParametrosProyeccionBoveda,
+    'centroX' | 'centroY' | 'nivelZoom' | 'desplazamientoX' | 'desplazamientoY'
+  >
+): { x: number; y: number } {
+  const zoomSeguro =
+    Number.isFinite(parametros.nivelZoom) && parametros.nivelZoom > 0 ? parametros.nivelZoom : 1;
+  const dx = Number.isFinite(parametros.desplazamientoX) ? parametros.desplazamientoX : 0;
+  const dy = Number.isFinite(parametros.desplazamientoY) ? parametros.desplazamientoY : 0;
+
+  return {
+    x: (xBase - parametros.centroX) * zoomSeguro + parametros.centroX + dx,
+    y: (yBase - parametros.centroY) * zoomSeguro + parametros.centroY + dy,
+  };
+}
+
+/**
+ * Aplica la transformación inversa de zoom y desplazamiento (pan) para recuperar
+ * las coordenadas lógicas base usadas por el renderizado y `puntosInteractivosRef`.
+ */
+export function invertirTransformacionZoomBoveda(
+  xLogico: number,
+  yLogico: number,
+  parametros: Pick<
+    ParametrosProyeccionBoveda,
+    'centroX' | 'centroY' | 'nivelZoom' | 'desplazamientoX' | 'desplazamientoY'
+  >
+): { x: number; y: number } {
+  const zoomSeguro =
+    Number.isFinite(parametros.nivelZoom) && parametros.nivelZoom > 0 ? parametros.nivelZoom : 1;
+  const dx = Number.isFinite(parametros.desplazamientoX) ? parametros.desplazamientoX : 0;
+  const dy = Number.isFinite(parametros.desplazamientoY) ? parametros.desplazamientoY : 0;
+
+  return {
+    x: (xLogico - parametros.centroX - dx) / zoomSeguro + parametros.centroX,
+    y: (yLogico - parametros.centroY - dy) / zoomSeguro + parametros.centroY,
+  };
+}
+
+/**
+ * Proyecta coordenadas horizontales `(altitudDeg, acimutDeg)` al espacio lógico base
+ * del lienzo (antes de aplicar la matriz de zoom y desplazamiento del `<canvas>`).
+ */
+export function proyectarCoordenadasHorizontalesBase(
+  altitudDeg: number,
+  acimutDeg: number,
+  parametros: ParametrosProyeccionBoveda
+): PuntoProyectadoBoveda {
+  if (
+    !Number.isFinite(altitudDeg) ||
+    !Number.isFinite(acimutDeg) ||
+    !Number.isFinite(parametros.radioHorizonte) ||
+    parametros.radioHorizonte <= 0
+  ) {
+    return {
+      x: parametros.centroX,
+      y: parametros.centroY,
+      visible: false,
+      profundidad: 0,
+      escala: 1,
+    };
+  }
+
+  const incluirBajoHorizonte = Boolean(parametros.incluirBajoHorizonte);
+
+  if (parametros.modo === '2d') {
+    const divisor = incluirBajoHorizonte ? 180 : 90;
+    const radioProyectado = parametros.radioHorizonte * ((90 - altitudDeg) / divisor);
+    const azimutCamaraSeguro = Number.isFinite(parametros.azimutCamaraDeg)
+      ? parametros.azimutCamaraDeg
+      : 0;
+    const acimutRad = (acimutDeg - azimutCamaraSeguro) * DEG_TO_RAD;
+
+    return {
+      x: parametros.centroX - radioProyectado * Math.sin(acimutRad),
+      y: parametros.centroY - radioProyectado * Math.cos(acimutRad),
+      visible: incluirBajoHorizonte ? altitudDeg >= -90 : altitudDeg >= 0,
+      profundidad: 0,
+      escala: 1,
+    };
+  }
+
+  const factorRadio =
+    parametros.factorRadio !== undefined && Number.isFinite(parametros.factorRadio)
+      ? parametros.factorRadio
+      : 1;
+  const altRad = altitudDeg * DEG_TO_RAD;
+  const azRel = (acimutDeg - parametros.azimutCamaraDeg) * DEG_TO_RAD;
+  const cosAlt = Math.cos(altRad) * factorRadio;
+
+  const x3 = -cosAlt * Math.sin(azRel);
+  const y3 = Math.sin(altRad) * factorRadio;
+  const z3 = -cosAlt * Math.cos(azRel);
+
+  const tiltRad = parametros.altitudCamaraDeg * DEG_TO_RAD;
+  const yRot = y3 * Math.cos(tiltRad) - z3 * Math.sin(tiltRad);
+  const zRot = y3 * Math.sin(tiltRad) + z3 * Math.cos(tiltRad);
+
+  const denominador = DISTANCIA_CAMARA_BOVEDA_3D - zRot;
+  if (denominador <= 0.05) {
+    return {
+      x: parametros.centroX,
+      y: parametros.centroY,
+      visible: false,
+      profundidad: zRot,
+      escala: 0,
+    };
+  }
+
+  const escala = DISTANCIA_CAMARA_BOVEDA_3D / denominador;
+  const radio3D = parametros.radioHorizonte * FACTOR_RADIO_BOVEDA_3D;
+  const baseY = calcularBaseY3D(
+    parametros.centroY,
+    parametros.radioHorizonte,
+    parametros.altitudCamaraDeg
+  );
+
+  return {
+    x: parametros.centroX + x3 * radio3D * escala,
+    y: baseY - yRot * radio3D * escala,
+    visible: incluirBajoHorizonte ? altitudDeg >= -90 : altitudDeg >= 0,
+    profundidad: zRot,
+    escala,
+  };
+}
+
+/**
+ * Proyecta coordenadas horizontales `(altitudDeg, acimutDeg)` al espacio lógico final
+ * visible en pantalla, incluyendo el nivel de zoom y desplazamiento (`pan`) activos.
+ * Comparte exactamente las mismas fórmulas y constantes que el renderizado y el hit-testing.
+ */
+export function proyectarCoordenadasHorizontales(
+  altitudDeg: number,
+  acimutDeg: number,
+  parametros: ParametrosProyeccionBoveda
+): PuntoProyectadoBoveda {
+  const base = proyectarCoordenadasHorizontalesBase(altitudDeg, acimutDeg, parametros);
+  const transformado = aplicarTransformacionZoomBoveda(base.x, base.y, parametros);
+  return {
+    ...base,
+    x: transformado.x,
+    y: transformado.y,
+  };
+}
+
+/**
+ * Convierte coordenadas de puntero CSS `(clientX, clientY)` sobre el `<canvas>`
+ * a coordenadas lógicas visibles y a coordenadas lógicas base (invirtiendo escala CSS
+ * y transformación de zoom/pan). Devuelve `null` si el rectángulo del lienzo es inválido.
+ */
+export function convertirPunteroACoordenadasLogicas(
+  clientX: number,
+  clientY: number,
+  rect: RectanguloLienzo,
+  parametros: ParametrosProyeccionBoveda
+): CoordenadasPunteroLogicas | null {
+  if (
+    !Number.isFinite(clientX) ||
+    !Number.isFinite(clientY) ||
+    !Number.isFinite(rect.width) ||
+    !Number.isFinite(rect.height) ||
+    rect.width <= 0 ||
+    rect.height <= 0
+  ) {
+    return null;
+  }
+
+  const anchoLogico =
+    parametros.anchoLogico !== undefined &&
+    Number.isFinite(parametros.anchoLogico) &&
+    parametros.anchoLogico > 0
+      ? parametros.anchoLogico
+      : parametros.tamanoLogico;
+  const altoLogico =
+    parametros.altoLogico !== undefined &&
+    Number.isFinite(parametros.altoLogico) &&
+    parametros.altoLogico > 0
+      ? parametros.altoLogico
+      : parametros.tamanoLogico;
+
+  if (!Number.isFinite(anchoLogico) || !Number.isFinite(altoLogico) || anchoLogico <= 0 || altoLogico <= 0) {
+    return null;
+  }
+
+  const escalaCssX = anchoLogico / rect.width;
+  const escalaCssY = altoLogico / rect.height;
+  const xLogico = (clientX - rect.left) * escalaCssX;
+  const yLogico = (clientY - rect.top) * escalaCssY;
+  const base = invertirTransformacionZoomBoveda(xLogico, yLogico, parametros);
+
+  return {
+    xLogico,
+    yLogico,
+    xBase: base.x,
+    yBase: base.y,
+    escalaCssX,
+    escalaCssY,
+  };
+}
