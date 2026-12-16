@@ -176,6 +176,7 @@ export interface ResultadoIndiceNocturno {
   puntuacion: number;
   etiqueta: 'Excepcional' | 'Muy favorable' | 'Moderada' | 'Comprometida';
   resumenBreve: string;
+  factorLimitanteTexto: string;
 }
 
 const PESO_BORTLE = 0.4;
@@ -185,6 +186,63 @@ const PESO_VENTANA = 0.1;
 const PUNTUACION_NUBOSIDAD_NEUTRA = 70;
 const PUNTUACION_VENTANA_ASTRONOMICA = 100;
 const PUNTUACION_CREPUSCULO_CONTINUO = 45;
+
+function determinarFactorLimitanteNocturno(params: {
+  puntuacion: number;
+  bortle: number;
+  nubosidad: number | null;
+  iluminacionLunar: number;
+  tieneVentanaAstronomica: boolean;
+  puntosBortle: number;
+  puntosNubes: number;
+  puntosLuna: number;
+  puntosVentana: number;
+}): string {
+  if (params.puntuacion >= 85) {
+    return 'Condiciones óptimas de cielo oscuro';
+  }
+
+  const perdidaVentana = (100 - params.puntosVentana) * PESO_VENTANA;
+  const perdidaNubes = (100 - params.puntosNubes) * PESO_NUBOSIDAD;
+  const perdidaLuna = (100 - params.puntosLuna) * PESO_LUNA;
+  const perdidaBortle = (100 - params.puntosBortle) * PESO_BORTLE;
+
+  const candidatos: readonly { perdida: number; texto: string }[] = [
+    {
+      perdida: params.tieneVentanaAstronomica ? 0 : perdidaVentana,
+      texto: 'Sin ventana astronómica (crepúsculo)',
+    },
+    {
+      perdida: perdidaNubes,
+      texto:
+        params.nubosidad === null
+          ? 'Sin previsión de nubosidad disponible'
+          : params.nubosidad >= 40
+            ? `Nubosidad alta prevista (${Math.round(params.nubosidad)} %)`
+            : `Nubosidad prevista (${Math.round(params.nubosidad)} %)`,
+    },
+    {
+      perdida: perdidaLuna,
+      texto:
+        params.iluminacionLunar >= 50
+          ? `Brillo lunar intenso (${Math.round(params.iluminacionLunar)} %)`
+          : `Brillo lunar (${Math.round(params.iluminacionLunar)} %)`,
+    },
+    {
+      perdida: perdidaBortle,
+      texto: `Contaminación lumínica Bortle ${Math.round(params.bortle)}`,
+    },
+  ];
+
+  let ganador = candidatos[0];
+  for (let i = 1; i < candidatos.length; i += 1) {
+    if (candidatos[i].perdida > ganador.perdida) {
+      ganador = candidatos[i];
+    }
+  }
+
+  return ganador.perdida > 0 ? ganador.texto : 'Condiciones óptimas de cielo oscuro';
+}
 
 /**
  * Calcula un índice compuesto de observación nocturna (0–100) ponderando
@@ -225,6 +283,17 @@ export function calcularIndiceObservacionNocturna(
     puntosVentana * PESO_VENTANA;
 
   const puntuacion = Math.round(acotar(puntuacionBruta, 0, 100));
+  const factorLimitanteTexto = determinarFactorLimitanteNocturno({
+    puntuacion,
+    bortle: bortleSanitizado,
+    nubosidad: nubosidadSanitizada,
+    iluminacionLunar,
+    tieneVentanaAstronomica: parametros.tieneVentanaAstronomica,
+    puntosBortle,
+    puntosNubes,
+    puntosLuna,
+    puntosVentana,
+  });
 
   if (puntuacion >= 85) {
     return {
@@ -234,6 +303,7 @@ export function calcularIndiceObservacionNocturna(
         nubosidadSanitizada === null
           ? 'Cielo muy oscuro; confirma la nubosidad local antes de observar'
           : 'Noche óptima para cielo profundo y fotografía astronómica',
+      factorLimitanteTexto,
     };
   }
 
@@ -245,6 +315,7 @@ export function calcularIndiceObservacionNocturna(
         nubosidadSanitizada === null
           ? 'Buenas condiciones estimadas sin previsión de nubes disponible'
           : 'Buenas condiciones para cúmulos, nebulosas y planetas',
+      factorLimitanteTexto,
     };
   }
 
@@ -261,6 +332,7 @@ export function calcularIndiceObservacionNocturna(
       puntuacion,
       etiqueta: 'Moderada',
       resumenBreve,
+      factorLimitanteTexto,
     };
   }
 
@@ -273,5 +345,6 @@ export function calcularIndiceObservacionNocturna(
     puntuacion,
     etiqueta: 'Comprometida',
     resumenBreve,
+    factorLimitanteTexto,
   };
 }

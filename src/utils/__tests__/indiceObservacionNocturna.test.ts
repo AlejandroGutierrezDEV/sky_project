@@ -120,4 +120,55 @@ describe('calcularIndiceObservacionNocturna', () => {
 
     expect(conNoche.puntuacion - sinNoche.puntuacion).toBeGreaterThanOrEqual(5);
   });
+
+  it('determina factorLimitanteTexto de forma determinista según el factor que más resta puntos', () => {
+    const optimo = calcularIndiceObservacionNocturna({
+      escalaBortle: 1,
+      nubosidadPorcentaje: 0,
+      iluminacionLunarPorcentaje: 0,
+      tieneVentanaAstronomica: true,
+    });
+    expect(optimo.factorLimitanteTexto).toBe('Condiciones óptimas de cielo oscuro');
+
+    const porNubes = calcularIndiceObservacionNocturna({
+      escalaBortle: 3,
+      nubosidadPorcentaje: 80,
+      iluminacionLunarPorcentaje: 20,
+      tieneVentanaAstronomica: true,
+    });
+    expect(porNubes.factorLimitanteTexto).toBe('Nubosidad alta prevista (80 %)');
+
+    const porLuna = calcularIndiceObservacionNocturna({
+      escalaBortle: 2,
+      nubosidadPorcentaje: 10,
+      iluminacionLunarPorcentaje: 100,
+      tieneVentanaAstronomica: true,
+    });
+    expect(porLuna.factorLimitanteTexto).toBe('Brillo lunar intenso (100 %)');
+
+    const porBortle = calcularIndiceObservacionNocturna({
+      escalaBortle: 8,
+      nubosidadPorcentaje: 10,
+      iluminacionLunarPorcentaje: 10,
+      tieneVentanaAstronomica: true,
+    });
+    expect(porBortle.factorLimitanteTexto).toBe('Contaminación lumínica Bortle 8');
+
+    const porCrepusculo = calcularIndiceObservacionNocturna({
+      escalaBortle: 2,
+      nubosidadPorcentaje: 15,
+      iluminacionLunarPorcentaje: 40,
+      tieneVentanaAstronomica: false,
+    });
+    expect(porCrepusculo.puntuacion).toBeLessThan(85);
+    expect(porCrepusculo.factorLimitanteTexto).toBe('Sin ventana astronómica (crepúsculo)');
+
+    const sinPrevisionNubes = calcularIndiceObservacionNocturna({
+      escalaBortle: 3,
+      nubosidadPorcentaje: null,
+      iluminacionLunarPorcentaje: 20,
+      tieneVentanaAstronomica: true,
+    });
+    expect(sinPrevisionNubes.factorLimitanteTexto).toBe('Sin previsión de nubosidad disponible');
+  });
 });

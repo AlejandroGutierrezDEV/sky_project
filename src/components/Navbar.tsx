@@ -72,7 +72,8 @@ const OPCIONES_TEMA: readonly {
   },
 ];
 
-const ORDEN_CICLO_TEMA: readonly TemaVisual[] = ['oscuro', 'claro', 'rojo'];
+/** Orden seguro sin deslumbramiento: desde Oscuro pasa primero a Filtro Rojo antes que a Claro. */
+const ORDEN_CICLO_TEMA: readonly TemaVisual[] = ['oscuro', 'rojo', 'claro'];
 
 function obtenerSiguienteTema(temaActual: TemaVisual): TemaVisual {
   const indice = ORDEN_CICLO_TEMA.indexOf(temaActual);
@@ -183,7 +184,7 @@ export function Navbar({
   const infoTemaActual =
     OPCIONES_TEMA.find((opcion) => opcion.tema === tema) ?? OPCIONES_TEMA[0];
   const infoTemaSiguiente =
-    OPCIONES_TEMA.find((opcion) => opcion.tema === siguienteTema) ?? OPCIONES_TEMA[1];
+    OPCIONES_TEMA.find((opcion) => opcion.tema === siguienteTema) ?? OPCIONES_TEMA[2];
   const IconoTemaActual = infoTemaActual.Icono;
 
   const alternarCicloTema = () => {
@@ -321,7 +322,7 @@ export function Navbar({
             aria-label={`Cambiar a ${descripcion.toLowerCase()}`}
             aria-pressed={activo}
             title={descripcion}
-            className={`inline-flex flex-1 min-h-11 px-2 items-center justify-center gap-1.5 rounded-md text-xs font-medium cursor-pointer transition-[color,background-color,box-shadow] duration-150 motion-reduce:transition-none ${
+            className={`inline-flex flex-1 min-h-11 min-w-11 px-2 items-center justify-center gap-1.5 rounded-md text-xs font-medium cursor-pointer transition-[color,background-color,box-shadow] duration-150 motion-reduce:transition-none ${
               activo ? CLASE_SEGMENTO_ACTIVO : CLASE_SEGMENTO_INACTIVO
             }`}
           >
@@ -442,8 +443,8 @@ export function Navbar({
             <button
               type="button"
               onClick={alternarCicloTema}
-              aria-label={`Tema visual: ${infoTemaActual.etiqueta}. Cambiar a ${infoTemaSiguiente.descripcion}`}
-              title={`Tema ${infoTemaActual.etiqueta} · Pulsar para cambiar a ${infoTemaSiguiente.etiqueta}`}
+              aria-label={`Tema visual: ${infoTemaActual.etiqueta}. Siguiente: ${infoTemaSiguiente.etiqueta} (${infoTemaSiguiente.descripcion})`}
+              title={`Tema ${infoTemaActual.etiqueta} · Siguiente: ${infoTemaSiguiente.etiqueta}`}
               className={`${CLASE_BOTON_UTILIDAD} hidden lg:inline-flex min-h-8 h-8 px-2.5 text-[12px] font-medium`}
             >
               <IconoTemaActual

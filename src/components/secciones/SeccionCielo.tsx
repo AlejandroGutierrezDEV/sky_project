@@ -27,6 +27,7 @@ interface ColoresAnilloNocturno {
   colorFondoInterior: string;
   claseEtiqueta: string;
   claseValor: string;
+  claseFactorLimitante: string;
   claseResumen: string;
 }
 
@@ -41,6 +42,7 @@ function obtenerColoresAnilloNocturno(
       colorFondoInterior: '#000000',
       claseEtiqueta: 'text-[#ef4444]',
       claseValor: 'text-[#ef4444]',
+      claseFactorLimitante: 'text-[#ef4444]',
       claseResumen: 'text-[#dc2626]',
     };
   }
@@ -52,6 +54,7 @@ function obtenerColoresAnilloNocturno(
         colorFondoInterior: 'transparent',
         claseEtiqueta: 'text-emerald-800',
         claseValor: 'text-emerald-950',
+        claseFactorLimitante: 'text-slate-800',
         claseResumen: 'text-slate-600',
       };
     }
@@ -62,6 +65,7 @@ function obtenerColoresAnilloNocturno(
         colorFondoInterior: 'transparent',
         claseEtiqueta: 'text-amber-800',
         claseValor: 'text-amber-950',
+        claseFactorLimitante: 'text-slate-800',
         claseResumen: 'text-slate-600',
       };
     }
@@ -71,6 +75,7 @@ function obtenerColoresAnilloNocturno(
       colorFondoInterior: 'transparent',
       claseEtiqueta: 'text-rose-800',
       claseValor: 'text-rose-950',
+      claseFactorLimitante: 'text-slate-800',
       claseResumen: 'text-slate-600',
     };
   }
@@ -81,6 +86,7 @@ function obtenerColoresAnilloNocturno(
       colorFondoInterior: 'transparent',
       claseEtiqueta: 'text-teal-300',
       claseValor: 'text-slate-100',
+      claseFactorLimitante: 'text-slate-200',
       claseResumen: 'text-slate-400',
     };
   }
@@ -91,6 +97,7 @@ function obtenerColoresAnilloNocturno(
       colorFondoInterior: 'transparent',
       claseEtiqueta: 'text-amber-300',
       claseValor: 'text-slate-100',
+      claseFactorLimitante: 'text-slate-200',
       claseResumen: 'text-slate-400',
     };
   }
@@ -100,6 +107,7 @@ function obtenerColoresAnilloNocturno(
     colorFondoInterior: 'transparent',
     claseEtiqueta: 'text-rose-300',
     claseValor: 'text-slate-100',
+    claseFactorLimitante: 'text-slate-200',
     claseResumen: 'text-slate-400',
   };
 }
@@ -156,6 +164,7 @@ export function SeccionCielo() {
     claveDiaCivil,
     fechaMediodiaCivil,
     tema,
+    cambiarTema,
     establecerFecha,
     irACieloConAstro,
     subpanelCielo,
@@ -333,8 +342,8 @@ export function SeccionCielo() {
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={indiceNocturno.puntuacion}
-              aria-valuetext={`${indiceNocturno.puntuacion} de 100 · ${indiceNocturno.etiqueta}`}
-              title={indiceNocturno.resumenBreve}
+              aria-valuetext={`${indiceNocturno.puntuacion} de 100 · ${indiceNocturno.etiqueta} · ${indiceNocturno.factorLimitanteTexto}`}
+              title={`${indiceNocturno.factorLimitanteTexto} · ${indiceNocturno.resumenBreve}`}
               data-indice-nocturno={indiceNocturno.puntuacion}
               className="flex items-center gap-2.5 shrink-0 pb-2.5 border-b border-[var(--borde-sutil)] xl:pb-0 xl:border-b-0 xl:pr-3 xl:border-r"
             >
@@ -388,7 +397,14 @@ export function SeccionCielo() {
                   </span>
                 </span>
                 <span
-                  className={`mt-0.5 text-[11px] leading-snug truncate max-w-[230px] xl:max-w-[155px] ${coloresAnillo.claseResumen}`}
+                  data-factor-limitante="true"
+                  title={indiceNocturno.factorLimitanteTexto}
+                  className={`dato-tabular mt-0.5 text-[11px] font-medium leading-snug truncate max-w-[230px] xl:max-w-[175px] ${coloresAnillo.claseFactorLimitante}`}
+                >
+                  {indiceNocturno.factorLimitanteTexto}
+                </span>
+                <span
+                  className={`text-[10px] leading-snug truncate max-w-[230px] xl:max-w-[175px] ${coloresAnillo.claseResumen}`}
                 >
                   {indiceNocturno.resumenBreve}
                 </span>
@@ -458,6 +474,22 @@ export function SeccionCielo() {
               </span>
             </div>
             </div>
+
+            {tema !== 'rojo' && (
+              <button
+                type="button"
+                onClick={() => cambiarTema('rojo')}
+                aria-label="Activar Filtro Rojo de visión nocturna en un toque"
+                className={`min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${
+                  tema === 'claro'
+                    ? 'border-red-700/45 bg-red-50 text-red-900 hover:bg-red-100 hover:border-red-700/75'
+                    : 'border-red-500/50 bg-red-950/45 text-red-300 hover:bg-red-950/75 hover:border-red-400'
+                }`}
+              >
+                <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Activar Filtro Rojo</span>
+              </button>
+            )}
           </div>
         </section>
 

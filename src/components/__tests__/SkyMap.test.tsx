@@ -40,6 +40,10 @@ vi.mock('@capacitor-community/keep-awake', () => ({
 import { ObservatoryProvider, useObservatorio } from '../../context/ObservatoryContext';
 import { BarraControlTiempoCapas } from '../BarraControlTiempoCapas';
 import { SkyMap } from '../SkyMap';
+import {
+  calcularRadiosCapturaCanvas,
+  resolverOverlayInferiorBoveda,
+} from '../../utils/skyProjection';
 import type {
   ConstelacionCalculada,
   CuerpoCeleste,
@@ -182,10 +186,15 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     });
   });
 
-  it('muestra la cabecera limpia sin el botón Expandir bóveda y con aviso accesible sobre el lienzo', () => {
+  it('muestra el botón explícito Expandir bóveda (min-h-11 min-w-11) en la esquina superior derecha del mapa compacto', () => {
     renderizarSkyMap();
 
-    expect(screen.queryByRole('button', { name: /Expandir bóveda/i })).toBeNull();
+    const botonExpandir = screen.getByRole('button', { name: /Expandir bóveda/i });
+    expect(botonExpandir).toBeTruthy();
+    expect(botonExpandir.className).toContain('min-h-11');
+    expect(botonExpandir.className).toContain('min-w-11');
+    expect(botonExpandir.className).toContain('top-2.5');
+    expect(botonExpandir.className).toContain('right-2.5');
 
     const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
     expect(canvas.getAttribute('title')).toMatch(/vista inmersiva/i);
@@ -385,19 +394,19 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
   });
 
-  it('muestra la insignia táctil Vista inmersiva en modo compacto y la telemetría horaria con velocidades en el modal inmersivo', () => {
+  it('muestra el botón Expandir bóveda en modo compacto y la telemetría horaria con velocidades en el modal inmersivo', () => {
     renderizarSkyMap();
 
-    // Insignia flotante visible en vista compacta
-    expect(screen.getByText('Vista inmersiva')).toBeTruthy();
+    // Botón explícito visible en vista compacta
+    expect(screen.getByRole('button', { name: /Expandir bóveda/i })).toBeTruthy();
 
     // Abrir la Bóveda Inmersiva
     const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
     fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 110, clientY: 110 });
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 110, clientY: 110 });
 
-    // La insignia compacta desaparece al estar expandida
-    expect(screen.queryByText('Vista inmersiva')).toBeNull();
+    // El botón compacto desaparece al estar expandida
+    expect(screen.queryByRole('button', { name: /Expandir bóveda/i })).toBeNull();
 
     // Reloj local simulado y estado solar visibles en la franja inferior
     const telemetriaInicial = screen.getByLabelText(/Hora local simulada y estado solar/i);
@@ -582,8 +591,20 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     });
     expect(dialogo.getAttribute('data-controles-ocultos')).toBe('true');
 
-    fireEvent.pointerMove(dialogo, { clientX: 200, clientY: 200 });
+    // Botón persistente Controles HUD anclado en esquina superior izquierda (sellado en rojo)
+    const botonRecuperarHud = screen.getByRole('button', {
+      name: /Mostrar controles HUD de la bóveda/i,
+    });
+    expect(botonRecuperarHud.className).toContain('min-h-11');
+    expect(botonRecuperarHud.className).toContain('min-w-11');
+    expect(botonRecuperarHud.className).toContain('opacity-75');
+    expect(botonRecuperarHud.className).toContain('text-[#ef4444]');
+
+    fireEvent.click(botonRecuperarHud);
     expect(dialogo.getAttribute('data-controles-ocultos')).toBe('false');
+    expect(
+      screen.queryByRole('button', { name: /Mostrar controles HUD de la bóveda/i })
+    ).toBeNull();
   });
 
   it('selecciona constelación al pulsar su etiqueta, muestra píldoras Messier clicables y activa guía de star-hopping', () => {
@@ -729,5 +750,267 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     // Un segundo Escape cierra entonces la Bóveda Expandida
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
+  });
+
+  it('garantiza exclusividad mutua de overlays inferiores (satelite > astro > constelacion > tour > ninguno) sin solapamiento', () => {
+    expect(
+      resolverOverlayInferiorBoveda({
+        hayPaseSatelite: true,
+        hayAstroPuntual: true,
+        hayConstelacionSeleccionada: true,
+        tourActivo: true,
+        fichaAbierta: false,
+      })
+    ).toBe('satelite');
+    expect(
+      resolverOverlayInferiorBoveda({
+        hayPaseSatelite: false,
+        hayAstroPuntual: true,
+        hayConstelacionSeleccionada: true,
+        tourActivo: true,
+        fichaAbierta: false,
+      })
+    ).toBe('astro');
+    expect(
+      resolverOverlayInferiorBoveda({
+        hayPaseSatelite: false,
+        hayAstroPuntual: false,
+        hayConstelacionSeleccionada: true,
+        tourActivo: true,
+        fichaAbierta: false,
+      })
+    ).toBe('constelacion');
+    expect(
+      resolverOverlayInferiorBoveda({
+        hayPaseSatelite: false,
+        hayAstroPuntual: false,
+        hayConstelacionSeleccionada: false,
+        tourActivo: true,
+        fichaAbierta: false,
+      })
+    ).toBe('tour');
+    expect(
+      resolverOverlayInferiorBoveda({
+        hayPaseSatelite: true,
+        hayAstroPuntual: true,
+        hayConstelacionSeleccionada: true,
+        tourActivo: true,
+        fichaAbierta: true,
+      })
+    ).toBe('ninguno');
+
+    // Verificación en el DOM: con Tour activo y al seleccionar un astro puntual, solo se muestra la tarjeta de astro + botón de retorno al tour
+    const ctxMock = crearMockContextoCanvasSkyMap();
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      writable: true,
+      value: vi.fn(() => ctxMock),
+    });
+
+    const jupiterEnCenit: CuerpoCeleste = {
+      id: 'Jupiter',
+      nombre: 'Júpiter',
+      tipo: 'planeta',
+      altitud: 90,
+      acimut: 180,
+      direccion: 'S',
+      magnitud: -2.4,
+      constelacionIAU: 'TAU',
+      visible: true,
+      color: '#f59e0b',
+    };
+
+    render(
+      <ObservatoryProvider fechaInicial={new Date('2026-12-01T21:00:00Z')}>
+        <SkyMap bovedaExpandida cuerpos={[jupiterEnCenit]} estrellas={[]} messier={[]} />
+      </ObservatoryProvider>
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Iniciar tour nocturno de constelaciones/i })
+    );
+    expect(
+      screen.getByRole('region', { name: /Controles del tour nocturno de constelaciones/i })
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('region', { name: /Tarjeta de constelación seleccionada/i })
+    ).toBeNull();
+
+    // Tocar Júpiter en el cenit reemplaza el overlay de tour por el de astro (sin colisión)
+    const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 640,
+      height: 480,
+      right: 640,
+      bottom: 480,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 320, clientY: 240 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 320, clientY: 240 });
+
+    expect(screen.getByRole('region', { name: /Tarjeta de astro seleccionado/i })).toBeTruthy();
+    expect(
+      screen.queryByRole('region', { name: /Controles del tour nocturno de constelaciones/i })
+    ).toBeNull();
+
+    // Pulsar "Volver al tour" restaura el overlay de tour
+    fireEvent.click(
+      screen.getByRole('button', { name: /Volver al tour nocturno de constelaciones/i })
+    );
+    expect(
+      screen.getByRole('region', { name: /Controles del tour nocturno de constelaciones/i })
+    ).toBeTruthy();
+    expect(screen.queryByRole('region', { name: /Tarjeta de astro seleccionado/i })).toBeNull();
+  });
+
+  it('en móvil/táctil evita expansión accidental en toque simple, amplía radios de captura (< 1.5x), abre por doble toque o botón explícito y aplica safe-area-inset', () => {
+    expect(calcularRadiosCapturaCanvas(true, 1.0)).toEqual({
+      radioAstroPx: 22,
+      radioConstelacionPx: 32,
+    });
+    expect(calcularRadiosCapturaCanvas(true, 1.8)).toEqual({
+      radioAstroPx: 14,
+      radioConstelacionPx: 26,
+    });
+    expect(calcularRadiosCapturaCanvas(false, 1.0)).toEqual({
+      radioAstroPx: 14,
+      radioConstelacionPx: 26,
+    });
+
+    const innerWidthOriginal = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 375,
+    });
+
+    try {
+      const { container } = renderizarSkyMap();
+      const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
+
+      // Un toque simple en el vacío en móvil NO abre la Bóveda Inmersiva
+      fireEvent.pointerDown(canvas, {
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: 100,
+        clientY: 100,
+      });
+      fireEvent.pointerUp(canvas, {
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: 100,
+        clientY: 100,
+      });
+      expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
+
+      // Un segundo toque inmediato (doble toque) sí abre la Bóveda Inmersiva
+      fireEvent.pointerDown(canvas, {
+        pointerId: 2,
+        pointerType: 'touch',
+        clientX: 104,
+        clientY: 102,
+      });
+      fireEvent.pointerUp(canvas, {
+        pointerId: 2,
+        pointerType: 'touch',
+        clientX: 104,
+        clientY: 102,
+      });
+      expect(
+        screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i })
+      ).toBeTruthy();
+
+      // Las barras flotantes aplican márgenes seguros safe-area-inset
+      const barraSup = container.querySelector('[data-barra-inmersiva="superior"]');
+      const barraInf = container.querySelector('[data-barra-inmersiva="inferior"]');
+      expect(barraSup?.className).toContain('pt-[max(0.75rem,env(safe-area-inset-top))]');
+      expect(barraInf?.className).toContain('pb-[max(0.75rem,env(safe-area-inset-bottom))]');
+
+      // Cerrar y abrir mediante el botón explícito Expandir bóveda
+      fireEvent.click(screen.getByRole('button', { name: /Cerrar bóveda inmersiva/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Expandir bóveda/i }));
+      expect(
+        screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i })
+      ).toBeTruthy();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: innerWidthOriginal,
+      });
+    }
+  });
+
+  it('muestra la píldora accesible de calibración del magnetómetro AR junto al botón de salir y la sella en rojo en tema="rojo"', async () => {
+    const originalDeviceOrientationEvent = globalThis.DeviceOrientationEvent;
+    class MockOrientacionAR extends Event {
+      readonly webkitCompassHeading?: number;
+      readonly webkitCompassAccuracy?: number;
+      readonly beta: number;
+      readonly gamma: number;
+
+      constructor(
+        tipo: string,
+        init: { webkitCompassHeading: number; webkitCompassAccuracy: number }
+      ) {
+        super(tipo);
+        this.webkitCompassHeading = init.webkitCompassHeading;
+        this.webkitCompassAccuracy = init.webkitCompassAccuracy;
+        this.beta = 120;
+        this.gamma = 0;
+      }
+    }
+
+    Object.defineProperty(globalThis, 'DeviceOrientationEvent', {
+      configurable: true,
+      writable: true,
+      value: MockOrientacionAR,
+    });
+    Object.defineProperty(window, 'isSecureContext', {
+      configurable: true,
+      value: true,
+    });
+    window.localStorage.setItem('skyproject_tema', 'rojo');
+
+    try {
+      const { container } = renderizarSkyMap();
+      const botonApuntar = screen.getByRole('button', {
+        name: /Apuntar al cielo con sensores de orientación/i,
+      });
+
+      await act(async () => {
+        fireEvent.click(botonApuntar);
+      });
+
+      act(() => {
+        window.dispatchEvent(
+          new MockOrientacionAR('deviceorientation', {
+            webkitCompassHeading: 90,
+            webkitCompassAccuracy: 30,
+          })
+        );
+      });
+
+      const pildora = container.querySelector('[data-calibracion-ar="precision_media"]');
+      expect(pildora).toBeTruthy();
+      expect(pildora?.getAttribute('role')).toBe('status');
+      expect(pildora?.textContent).toContain('Precisión media');
+      expect(pildora?.textContent).toContain('±30°');
+      expect(pildora?.className).toContain('text-[#ef4444]');
+      expect(pildora?.className).toContain('bg-[#450a0a]');
+    } finally {
+      if (originalDeviceOrientationEvent === undefined) {
+        Reflect.deleteProperty(globalThis, 'DeviceOrientationEvent');
+      } else {
+        Object.defineProperty(globalThis, 'DeviceOrientationEvent', {
+          configurable: true,
+          writable: true,
+          value: originalDeviceOrientationEvent,
+        });
+      }
+    }
   });
 });

@@ -5,6 +5,7 @@ import {
 } from '../components/Compass3DModal';
 import type {
   ConstructorOrientacionConPermiso,
+  EstadoCalibracionSensorAR,
   EventoOrientacionDispositivo,
 } from '../types/astronomy';
 import { calcularDeclinacionMagnetica } from '../utils/astronomia/declinacionMagnetica';
@@ -21,6 +22,8 @@ export const MENSAJE_SENSORES_NO_DISPONIBLES =
 
 const ALTITUD_CAMARA_MIN_DEG = 12;
 const ALTITUD_CAMARA_MAX_DEG = 85;
+/** Umbral en grados por encima del cual la brújula magnética requiere calibración en 8. */
+export const UMBRAL_PRECISION_BRUJULA_AR_DEG = 20;
 
 export type EstadoOrientacionCielo =
   | 'inactivo'
@@ -41,10 +44,53 @@ export interface OpcionesUseOrientacionCielo {
 export interface ResultadoUseOrientacionCielo {
   activo: boolean;
   estado: EstadoOrientacionCielo;
+  estadoCalibracion: EstadoCalibracionSensorAR;
+  precisionGrados: number | null;
   mensajeAviso: string | null;
   activar: () => Promise<boolean>;
   desactivar: (limpiarAviso?: boolean) => void;
   limpiarAviso: () => void;
+}
+
+/**
+ * Evalúa la calidad y calibración del magnetómetro a partir de un evento de orientación
+ * (`webkitCompassAccuracy` en iOS o `absolute` / `deviceorientationabsolute` en Android/Web).
+ */
+export function evaluarCalibracionEventoOrientacion(
+  tipoEvento: string,
+  datos: Pick<
+    EventoOrientacionDispositivo,
+    'webkitCompassHeading' | 'webkitCompassAccuracy' | 'absolute'
+  >
+): { estadoCalibracion: EstadoCalibracionSensorAR; precisionGrados: number | null } {
+  const tieneRumboWebkit =
+    typeof datos.webkitCompassHeading === 'number' && Number.isFinite(datos.webkitCompassHeading);
+
+  if (tieneRumboWebkit) {
+    if (
+      typeof datos.webkitCompassAccuracy === 'number' &&
+      Number.isFinite(datos.webkitCompassAccuracy)
+    ) {
+      if (datos.webkitCompassAccuracy < 0) {
+        return { estadoCalibracion: 'precision_media', precisionGrados: null };
+      }
+      const precisionRedondeada = Math.round(datos.webkitCompassAccuracy);
+      return {
+        estadoCalibracion:
+          datos.webkitCompassAccuracy <= UMBRAL_PRECISION_BRUJULA_AR_DEG
+            ? 'calibrado'
+            : 'precision_media',
+        precisionGrados: precisionRedondeada,
+      };
+    }
+    return { estadoCalibracion: 'calibrado', precisionGrados: null };
+  }
+
+  const esAbsoluta = tipoEvento === 'deviceorientationabsolute' || Boolean(datos.absolute);
+  if (esAbsoluta) {
+    return { estadoCalibracion: 'calibrado', precisionGrados: null };
+  }
+  return { estadoCalibracion: 'sin_brujula_relativo', precisionGrados: null };
 }
 
 /**
@@ -109,6 +155,8 @@ export function useOrientacionCielo({
 }: OpcionesUseOrientacionCielo): ResultadoUseOrientacionCielo {
   const [activo, setActivo] = useState(false);
   const [estado, setEstado] = useState<EstadoOrientacionCielo>('inactivo');
+  const [estadoCalibracion, setEstadoCalibracion] = useState<EstadoCalibracionSensorAR>('inactivo');
+  const [precisionGrados, setPrecisionGrados] = useState<number | null>(null);
   const [mensajeAviso, setMensajeAviso] = useState<string | null>(null);
 
   const { activarPantallaActiva, desactivarPantallaActiva } = usePantallaActiva();
@@ -137,8 +185,24 @@ export function useOrientacionCielo({
   const suavizadoRef = useRef<{ azimutDeg: number; altitudCamaraDeg: number } | null>(null);
   const lecturaRecibidaRef = useRef<boolean>(false);
   const lecturaAbsolutaRef = useRef<boolean>(false);
+  const estadoCalibracionRef = useRef<EstadoCalibracionSensorAR>('inactivo');
+  const precisionGradosRef = useRef<number | null>(null);
   const rafActualizacionRef = useRef<number>(0);
   const montadoRef = useRef<boolean>(true);
+
+  const actualizarCalibracion = useCallback(
+    (siguienteEstado: EstadoCalibracionSensorAR, siguientePrecision: number | null) => {
+      if (estadoCalibracionRef.current !== siguienteEstado) {
+        estadoCalibracionRef.current = siguienteEstado;
+        setEstadoCalibracion(siguienteEstado);
+      }
+      if (precisionGradosRef.current !== siguientePrecision) {
+        precisionGradosRef.current = siguientePrecision;
+        setPrecisionGrados(siguientePrecision);
+      }
+    },
+    []
+  );
 
   const cancelarRafPendiente = useCallback(() => {
     if (rafActualizacionRef.current !== 0 && typeof window !== 'undefined') {
@@ -155,12 +219,13 @@ export function useOrientacionCielo({
       lecturaAbsolutaRef.current = false;
       setActivo(false);
       setEstado('inactivo');
+      actualizarCalibracion('inactivo', null);
       if (limpiarAvisoFlag) {
         setMensajeAviso(null);
       }
       void desactivarPantallaActiva();
     },
-    [cancelarRafPendiente, desactivarPantallaActiva]
+    [cancelarRafPendiente, desactivarPantallaActiva, actualizarCalibracion]
   );
 
   const limpiarAviso = useCallback(() => {
@@ -173,6 +238,7 @@ export function useOrientacionCielo({
     if (typeof window === 'undefined' || typeof DeviceOrientationEvent === 'undefined') {
       setActivo(false);
       setEstado('no_disponible');
+      actualizarCalibracion('no_disponible', null);
       setMensajeAviso(MENSAJE_SENSORES_NO_DISPONIBLES);
       return false;
     }
@@ -180,6 +246,7 @@ export function useOrientacionCielo({
     if (window.isSecureContext === false) {
       setActivo(false);
       setEstado('no_disponible');
+      actualizarCalibracion('no_disponible', null);
       setMensajeAviso(MENSAJE_SENSORES_NO_DISPONIBLES);
       return false;
     }
@@ -194,6 +261,7 @@ export function useOrientacionCielo({
         if (respuesta !== 'granted') {
           setActivo(false);
           setEstado('no_disponible');
+          actualizarCalibracion('no_disponible', null);
           setMensajeAviso(MENSAJE_SENSORES_NO_DISPONIBLES);
           return false;
         }
@@ -201,6 +269,7 @@ export function useOrientacionCielo({
         if (!montadoRef.current) return false;
         setActivo(false);
         setEstado('no_disponible');
+        actualizarCalibracion('no_disponible', null);
         setMensajeAviso(MENSAJE_SENSORES_NO_DISPONIBLES);
         return false;
       }
@@ -210,11 +279,12 @@ export function useOrientacionCielo({
     suavizadoRef.current = null;
     lecturaRecibidaRef.current = false;
     lecturaAbsolutaRef.current = false;
+    actualizarCalibracion('inactivo', null);
     setEstado('buscando');
     setActivo(true);
     void activarPantallaActiva();
     return true;
-  }, [activarPantallaActiva]);
+  }, [activarPantallaActiva, actualizarCalibracion]);
 
   useEffect(() => {
     if (!activo || typeof window === 'undefined' || typeof DeviceOrientationEvent === 'undefined') {
@@ -241,6 +311,7 @@ export function useOrientacionCielo({
         suavizadoRef.current = null;
         setActivo(false);
         setEstado('no_disponible');
+        actualizarCalibracion('no_disponible', null);
         setMensajeAviso(MENSAJE_SENSORES_NO_DISPONIBLES);
         void desactivarPantallaActiva();
       }
@@ -296,6 +367,9 @@ export function useOrientacionCielo({
         lecturaAbsolutaRef.current = true;
       }
 
+      const calibracion = evaluarCalibracionEventoOrientacion(evento.type, datos);
+      actualizarCalibracion(calibracion.estadoCalibracion, calibracion.precisionGrados);
+
       if (!lecturaRecibidaRef.current) {
         lecturaRecibidaRef.current = true;
         window.clearTimeout(temporizadorSinLecturas);
@@ -332,7 +406,14 @@ export function useOrientacionCielo({
       }
       window.removeEventListener('deviceorientation', manejarOrientacion);
     };
-  }, [activo, factorSuavizado, tiempoEsperaLecturaMs, cancelarRafPendiente, desactivarPantallaActiva]);
+  }, [
+    activo,
+    factorSuavizado,
+    tiempoEsperaLecturaMs,
+    cancelarRafPendiente,
+    desactivarPantallaActiva,
+    actualizarCalibracion,
+  ]);
 
   useEffect(() => {
     montadoRef.current = true;
@@ -346,6 +427,8 @@ export function useOrientacionCielo({
   return {
     activo,
     estado,
+    estadoCalibracion,
+    precisionGrados,
     mensajeAviso,
     activar,
     desactivar,
