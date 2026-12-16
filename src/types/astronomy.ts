@@ -384,6 +384,20 @@ export type EstadoSensorBrujula =
   | 'inseguro'
   | 'sin-lecturas';
 
+export type EstadoCalibracionSensorAR =
+  | 'inactivo'
+  | 'calibrado'
+  | 'precision_media'
+  | 'sin_brujula_relativo'
+  | 'no_disponible';
+
+export type OverlayInferiorBoveda =
+  | 'ninguno'
+  | 'satelite'
+  | 'astro'
+  | 'constelacion'
+  | 'tour';
+
 export interface OrientacionBrujula {
   /** Rumbo magnético/geográfico en grados [0, 360). */
   rumbo: number;

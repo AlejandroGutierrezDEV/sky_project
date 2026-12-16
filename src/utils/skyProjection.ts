@@ -1,6 +1,7 @@
 import * as Astronomy from 'astronomy-engine';
 import type {
   EstrellaCatalogo,
+  OverlayInferiorBoveda,
   ParametrosProyeccionBoveda,
   PuntoProyectadoBoveda,
 } from '../types/astronomy';
@@ -595,4 +596,44 @@ export function convertirPunteroACoordenadasLogicas(
     escalaCssX,
     escalaCssY,
   };
+}
+
+export const RADIO_CLIC_ASTRO_PUNTUAL_PX = 14;
+export const RADIO_CLIC_CONSTELACION_PX = 26;
+export const RADIO_CLIC_ASTRO_TACTIL_PX = 22;
+export const RADIO_CLIC_CONSTELACION_TACTIL_PX = 32;
+const UMBRAL_ZOOM_RADIO_TACTIL = 1.5;
+
+/**
+ * Calcula los radios lógicos de captura sobre el `<canvas>` según tipo de puntero/viewport y zoom.
+ * En móvil/táctil con `nivelZoom < 1.5` amplía a 22 px para astros puntuales y 32 px para constelaciones.
+ */
+export function calcularRadiosCapturaCanvas(
+  esMovilOTactil: boolean,
+  nivelZoom: number
+): { radioAstroPx: number; radioConstelacionPx: number } {
+  const ampliar = esMovilOTactil && nivelZoom < UMBRAL_ZOOM_RADIO_TACTIL;
+  return {
+    radioAstroPx: ampliar ? RADIO_CLIC_ASTRO_TACTIL_PX : RADIO_CLIC_ASTRO_PUNTUAL_PX,
+    radioConstelacionPx: ampliar ? RADIO_CLIC_CONSTELACION_TACTIL_PX : RADIO_CLIC_CONSTELACION_PX,
+  };
+}
+
+/**
+ * Resuelve de forma determinista el único overlay inferior activo de la bóveda celeste
+ * siguiendo prioridad estricta: satélite > astro > constelación > tour > ninguno.
+ */
+export function resolverOverlayInferiorBoveda(params: {
+  hayPaseSatelite: boolean;
+  hayAstroPuntual: boolean;
+  hayConstelacionSeleccionada: boolean;
+  tourActivo: boolean;
+  fichaAbierta: boolean;
+}): OverlayInferiorBoveda {
+  if (params.fichaAbierta) return 'ninguno';
+  if (params.hayPaseSatelite) return 'satelite';
+  if (params.hayAstroPuntual) return 'astro';
+  if (params.hayConstelacionSeleccionada) return 'constelacion';
+  if (params.tourActivo) return 'tour';
+  return 'ninguno';
 }

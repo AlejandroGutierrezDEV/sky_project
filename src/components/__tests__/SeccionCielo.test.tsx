@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@capacitor/core', () => ({
@@ -91,9 +91,24 @@ describe('Indicador radial nocturno en SeccionCielo y acabado instrumental HUD',
     expect(anilloSvg).toBeTruthy();
     expect(anilloSvg?.getAttribute('width')).toBe('48');
     expect(anilloSvg?.getAttribute('height')).toBe('48');
+
+    const factorLimitante = container.querySelector('[data-factor-limitante="true"]');
+    expect(factorLimitante).toBeTruthy();
+    expect(factorLimitante?.className).toContain('dato-tabular');
+    expect((factorLimitante?.textContent ?? '').trim().length).toBeGreaterThan(5);
+
+    // Acceso rápido en 1 toque a Filtro Rojo visible cuando tema !== 'rojo'
+    const botonFiltroRojo = screen.getByRole('button', { name: /Activar Filtro Rojo/i });
+    expect(botonFiltroRojo.className).toContain('min-h-11');
+    fireEvent.click(botonFiltroRojo);
+
+    // Tras activar Filtro Rojo el botón se oculta y el anillo se sella en rojo
+    expect(screen.queryByRole('button', { name: /Activar Filtro Rojo/i })).toBeNull();
+    const arcoRojo = container.querySelector('circle[data-arco-indice-nocturno="activo"]');
+    expect(['#ef4444', '#dc2626']).toContain(arcoRojo?.getAttribute('stroke'));
   });
 
-  it('sella el anillo radial de SeccionCielo exclusivamente en canal rojo cuando tema="rojo"', () => {
+  it('sella el anillo radial y factor limitante de SeccionCielo exclusivamente en canal rojo cuando tema="rojo"', () => {
     window.localStorage.setItem('skyproject_tema', 'rojo');
     const { container } = render(
       <ObservatoryProvider fechaInicial={new Date('2026-12-01T21:00:00Z')}>
@@ -104,6 +119,10 @@ describe('Indicador radial nocturno en SeccionCielo y acabado instrumental HUD',
     const arco = container.querySelector('circle[data-arco-indice-nocturno="activo"]');
     expect(arco).toBeTruthy();
     expect(['#ef4444', '#dc2626']).toContain(arco?.getAttribute('stroke'));
+
+    const factorLimitante = container.querySelector('[data-factor-limitante="true"]');
+    expect(factorLimitante?.className).toContain('text-[#ef4444]');
+    expect(screen.queryByRole('button', { name: /Activar Filtro Rojo/i })).toBeNull();
   });
 
   it('CelestialDetailSheet preserva data-modal-superior="true", métricas tabulares y sellado en tema rojo', () => {

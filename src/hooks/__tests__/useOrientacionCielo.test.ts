@@ -100,6 +100,8 @@ describe('useOrientacionCielo — orientación AR 1:1 y degradación segura sin 
     expect(iniciado).toBe(false);
     expect(result.current.activo).toBe(false);
     expect(result.current.estado).toBe('no_disponible');
+    expect(result.current.estadoCalibracion).toBe('no_disponible');
+    expect(result.current.precisionGrados).toBeNull();
     expect(result.current.mensajeAviso).toBe(MENSAJE_SENSORES_NO_DISPONIBLES);
     expect(alActualizar).not.toHaveBeenCalled();
     expect(mocksPantalla.activarPantallaActiva).not.toHaveBeenCalled();
@@ -133,6 +135,8 @@ describe('useOrientacionCielo — orientación AR 1:1 y degradación segura sin 
     expect(iniciado).toBe(false);
     expect(result.current.activo).toBe(false);
     expect(result.current.estado).toBe('no_disponible');
+    expect(result.current.estadoCalibracion).toBe('no_disponible');
+    expect(result.current.precisionGrados).toBeNull();
     expect(result.current.mensajeAviso).toBe(MENSAJE_SENSORES_NO_DISPONIBLES);
   });
 
@@ -230,6 +234,8 @@ describe('useOrientacionCielo — orientación AR 1:1 y degradación segura sin 
 
     expect(result.current.activo).toBe(true);
     expect(result.current.estado).toBe('activo');
+    expect(result.current.estadoCalibracion).toBe('calibrado');
+    expect(result.current.precisionGrados).toBeNull();
     expect(alActualizar).toHaveBeenCalledTimes(1);
     const [azInicial, altInicial] = alActualizar.mock.calls[0] as [number, number];
     expect(Number.isFinite(azInicial)).toBe(true);
@@ -241,6 +247,8 @@ describe('useOrientacionCielo — orientación AR 1:1 y degradación segura sin 
     });
     expect(result.current.activo).toBe(false);
     expect(result.current.estado).toBe('inactivo');
+    expect(result.current.estadoCalibracion).toBe('inactivo');
+    expect(result.current.precisionGrados).toBeNull();
 
     act(() => {
       window.dispatchEvent(
@@ -253,6 +261,111 @@ describe('useOrientacionCielo — orientación AR 1:1 y degradación segura sin 
       );
     });
     expect(alActualizar).toHaveBeenCalledTimes(1);
+
+    rafSpy.mockRestore();
+    cancelRafSpy.mockRestore();
+  });
+
+  it('reporta calibrado, precision_media (webkitCompassAccuracy > 20) y sin_brujula_relativo según los eventos del sensor', async () => {
+    class MockOrientacionExtendida extends Event {
+      readonly alpha: number | null;
+      readonly beta: number | null;
+      readonly gamma: number | null;
+      readonly absolute: boolean;
+      readonly webkitCompassHeading?: number;
+      readonly webkitCompassAccuracy?: number;
+
+      constructor(
+        tipo: string,
+        init: {
+          alpha?: number | null;
+          beta?: number | null;
+          gamma?: number | null;
+          absolute?: boolean;
+          webkitCompassHeading?: number;
+          webkitCompassAccuracy?: number;
+        }
+      ) {
+        super(tipo);
+        this.alpha = init.alpha ?? null;
+        this.beta = init.beta ?? null;
+        this.gamma = init.gamma ?? null;
+        this.absolute = Boolean(init.absolute);
+        this.webkitCompassHeading = init.webkitCompassHeading;
+        this.webkitCompassAccuracy = init.webkitCompassAccuracy;
+      }
+    }
+
+    Object.defineProperty(globalThis, 'DeviceOrientationEvent', {
+      configurable: true,
+      writable: true,
+      value: MockOrientacionExtendida,
+    });
+
+    const rafSpy = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((cb: FrameRequestCallback) => {
+        cb(performance.now());
+        return 1;
+      });
+    const cancelRafSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined);
+
+    const { result } = renderHook(() =>
+      useOrientacionCielo({
+        latitud: 40.4168,
+        longitud: -3.7038,
+        alActualizarOrientacion: vi.fn(),
+      })
+    );
+
+    expect(result.current.estadoCalibracion).toBe('inactivo');
+    expect(result.current.precisionGrados).toBeNull();
+
+    await act(async () => {
+      await result.current.activar();
+    });
+
+    // Evento relativo sin brújula magnética (absolute === false y sin webkitCompassHeading)
+    act(() => {
+      window.dispatchEvent(
+        new MockOrientacionExtendida('deviceorientation', {
+          alpha: 45,
+          beta: 120,
+          gamma: 0,
+          absolute: false,
+        })
+      );
+    });
+    expect(result.current.estadoCalibracion).toBe('sin_brujula_relativo');
+    expect(result.current.precisionGrados).toBeNull();
+
+    // Lectura iOS con precisión media (> 20°)
+    act(() => {
+      window.dispatchEvent(
+        new MockOrientacionExtendida('deviceorientation', {
+          webkitCompassHeading: 180,
+          webkitCompassAccuracy: 35,
+          beta: 120,
+          gamma: 0,
+        })
+      );
+    });
+    expect(result.current.estadoCalibracion).toBe('precision_media');
+    expect(result.current.precisionGrados).toBe(35);
+
+    // Lectura iOS calibrada (<= 20°)
+    act(() => {
+      window.dispatchEvent(
+        new MockOrientacionExtendida('deviceorientation', {
+          webkitCompassHeading: 182,
+          webkitCompassAccuracy: 12,
+          beta: 120,
+          gamma: 0,
+        })
+      );
+    });
+    expect(result.current.estadoCalibracion).toBe('calibrado');
+    expect(result.current.precisionGrados).toBe(12);
 
     rafSpy.mockRestore();
     cancelRafSpy.mockRestore();

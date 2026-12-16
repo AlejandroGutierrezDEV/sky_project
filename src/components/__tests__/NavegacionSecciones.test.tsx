@@ -229,7 +229,7 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
     expect(screen.getByRole('heading', { name: /Cuaderno de Campo Astronómico/i })).toBeTruthy();
   });
 
-  it('simplifica el Navbar sin "Consola Orbital", alterna tema cíclicamente (oscuro → claro → rojo) y gestiona el clic en SkyProject', () => {
+  it('simplifica el Navbar sin "Consola Orbital", alterna tema en ciclo nocturno seguro (oscuro → rojo → claro) y expone botones independientes en móvil', () => {
     const scrollToSpy = vi.mocked(window.scrollTo);
     scrollToSpy.mockClear();
 
@@ -247,17 +247,34 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
     fireEvent.click(botonMarca);
     expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
 
-    // Botón cíclico único de tema: oscuro → claro → rojo → oscuro
+    // Botón cíclico seguro de tema: oscuro → rojo → claro → oscuro (evita destello claro)
     const botonTema = within(navPrincipal).getByRole('button', { name: /Tema visual:/i });
     expect(botonTema.getAttribute('aria-label')).toContain('Tema visual: Oscuro');
-
-    fireEvent.click(botonTema);
-    expect(botonTema.getAttribute('aria-label')).toContain('Tema visual: Claro');
+    expect(botonTema.getAttribute('aria-label')).toContain('Siguiente: Filtro Rojo');
+    expect(botonTema.getAttribute('title')).toContain('Siguiente: Filtro Rojo');
 
     fireEvent.click(botonTema);
     expect(botonTema.getAttribute('aria-label')).toContain('Tema visual: Filtro Rojo');
+    expect(botonTema.getAttribute('aria-label')).toContain('Siguiente: Claro');
+
+    fireEvent.click(botonTema);
+    expect(botonTema.getAttribute('aria-label')).toContain('Tema visual: Claro');
+    expect(botonTema.getAttribute('aria-label')).toContain('Siguiente: Oscuro');
 
     fireEvent.click(botonTema);
     expect(botonTema.getAttribute('aria-label')).toContain('Tema visual: Oscuro');
+
+    // En móvil, los 3 temas se ofrecen como botones independientes con área táctil min-h-11
+    const botonMenuMovil = within(navPrincipal).getByRole('button', {
+      name: /Abrir menú de ajustes y tema/i,
+    });
+    fireEvent.click(botonMenuMovil);
+
+    const grupoTemaMovil = within(navPrincipal).getByRole('group', { name: 'Tema visual' });
+    const botonesMovil = within(grupoTemaMovil).getAllByRole('button');
+    expect(botonesMovil).toHaveLength(3);
+    for (const boton of botonesMovil) {
+      expect(boton.className).toContain('min-h-11');
+    }
   });
 });
