@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef } from 'react';
-import { CalendarClock, Cloud, CloudSun, Eye, Moon, Orbit } from 'lucide-react';
+import { CalendarClock, Cloud, CloudSun, Eye, Moon, MoonStar, Orbit } from 'lucide-react';
 import { useObservatorio } from '../../context/ObservatoryContext';
 import { precargarFotografiasPlanetarias } from '../../data/celestialDetails';
 import type { CalidadCieloCalculada, SubpanelCielo, TemaVisual } from '../../types/astronomy';
@@ -167,6 +167,7 @@ export function SeccionCielo() {
     cambiarTema,
     establecerFecha,
     irACieloConAstro,
+    irASesionGuiada,
     subpanelCielo,
     setSubpanelCielo,
     lunarData,
@@ -475,21 +476,39 @@ export function SeccionCielo() {
             </div>
             </div>
 
-            {tema !== 'rojo' && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => cambiarTema('rojo')}
-                aria-label="Activar Filtro Rojo de visión nocturna en un toque"
+                onClick={irASesionGuiada}
+                aria-label="Iniciar sesión nocturna guiada paso a paso"
                 className={`min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${
-                  tema === 'claro'
-                    ? 'border-red-700/45 bg-red-50 text-red-900 hover:bg-red-100 hover:border-red-700/75'
-                    : 'border-red-500/50 bg-red-950/45 text-red-300 hover:bg-red-950/75 hover:border-red-400'
+                  tema === 'rojo'
+                    ? 'border-red-500 bg-red-950/70 text-red-400 hover:bg-red-950'
+                    : tema === 'claro'
+                      ? 'border-sky-700/50 bg-sky-50 text-sky-900 hover:bg-sky-100 hover:border-sky-700'
+                      : 'border-cyan-400/50 bg-cyan-950/50 text-cyan-200 hover:bg-cyan-900/60 hover:border-cyan-300'
                 }`}
               >
-                <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Activar Filtro Rojo</span>
+                <MoonStar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Iniciar sesión guiada</span>
               </button>
-            )}
+
+              {tema !== 'rojo' && (
+                <button
+                  type="button"
+                  onClick={() => cambiarTema('rojo')}
+                  aria-label="Activar Filtro Rojo de visión nocturna en un toque"
+                  className={`min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${
+                    tema === 'claro'
+                      ? 'border-red-700/45 bg-red-50 text-red-900 hover:bg-red-100 hover:border-red-700/75'
+                      : 'border-red-500/50 bg-red-950/45 text-red-300 hover:bg-red-950/75 hover:border-red-400'
+                  }`}
+                >
+                  <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Activar Filtro Rojo</span>
+                </button>
+              )}
+            </div>
           </div>
         </section>
 

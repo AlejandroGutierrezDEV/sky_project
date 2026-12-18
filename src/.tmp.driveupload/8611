@@ -1,0 +1,725 @@
+export type TemaVisual = 'oscuro' | 'claro' | 'rojo';
+
+export type ThemeMode = 'dark' | 'light';
+
+export interface CelestialThemePalette {
+  /** Color de fondo del canvas/escena */
+  background: string;
+  /** Color base de la esfera/cúpula celeste */
+  domeSurface: string;
+  /** Opacidad de la cúpula (0 a 1) */
+  domeOpacity: number;
+  /** Líneas de cuadrícula (azimut, altitud, eclíptica) */
+  gridPrimary: string;
+  gridSecondary: string;
+  horizonLine: string;
+  /** Puntos cardinales y etiquetas de texto en la bóveda */
+  labelText: string;
+  labelHalo: string;
+  /** Colores por defecto de astros y constelaciones */
+  starDefault: string;
+  constellationLine: string;
+  highlightAccent: string;
+}
+
+export interface ThemePalettes {
+  dark: CelestialThemePalette;
+  light: CelestialThemePalette;
+}
+
+/** Type guard obligatorio para validar lectura desde localStorage */
+export function isThemeMode(value: unknown): value is ThemeMode {
+  return value === 'dark' || value === 'light';
+}
+
+/** Type guard para los tres temas visuales soportados por SkyProject */
+export function esTemaVisual(valor: unknown): valor is TemaVisual {
+  return valor === 'oscuro' || valor === 'claro' || valor === 'rojo';
+}
+
+export type EscalaBortle = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+
+/** Clave de día civil en zona horaria IANA del observatorio (ej. "2026-11-28"). */
+export type ClaveDiaCivil = string;
+
+export interface GeoCoordinates {
+  latitude: number; // Rango válido: [-90, 90]
+  longitude: number; // Rango válido: [-180, 180]
+  timezone: string; // Formato IANA (ej. "Europe/Madrid")
+  name?: string;
+}
+
+export type MoonPhaseName =
+  | 'Luna Nueva'
+  | 'Luna Creciente'
+  | 'Cuarto Creciente'
+  | 'Gibosa Creciente'
+  | 'Luna Llena'
+  | 'Gibosa Menguante'
+  | 'Cuarto Menguante'
+  | 'Luna Menguante';
+
+export interface LunarData {
+  phase: number; // Normalizado [0, 1)
+  phaseName: MoonPhaseName;
+  illumination: number; // Porcentaje [0, 100]
+  ageDays: number; // Días del ciclo sinódico (~0 - 29.53)
+  moonrise: Date | null; // null si es circumpolar o no sale ese día
+  moonset: Date | null; // null si no se pone ese día
+  nextFullMoon: Date;
+  nextNewMoon: Date;
+}
+
+export interface DailyHighlightItem {
+  id: string;
+  category: 'lunar' | 'solar' | 'planetary' | 'meteor' | 'visibility';
+  title: string;
+  subtitle: string;
+  timestamp?: Date;
+  priority: 1 | 2 | 3; // 1 = Máxima relevancia hoy
+  badgeText?: string;
+}
+
+export interface TodayHighlightsState {
+  items: DailyHighlightItem[];
+  isLoading: boolean;
+  error: string | null;
+  lastUpdated: Date | null;
+}
+
+export interface DatosLunares {
+  iluminacion: number; // 0 a 1 (0% a 100%)
+  altitudGrados: number; // -90 a +90
+  faseNombre: string;
+}
+
+export interface CalidadCieloCalculada {
+  magnitudLimiteVisible: number; // Ej: 6.8 en Bortle 2 sin Luna -> 4.1 con Luna llena
+  penalizacionLunar: number; // Magnitudes perdidas por brillo lunar
+  veredicto: 'Excelente' | 'Bueno' | 'Regular' | 'Malo';
+  motivoPrincipal: string;
+}
+
+export interface Ubicacion {
+  latitud: number;
+  longitud: number;
+  altitud: number;
+  nombre: string;
+  bortle?: EscalaBortle;
+  timezone?: string;
+}
+
+export interface UbicacionFavorita extends Ubicacion {
+  id: string;
+  bortle: EscalaBortle;
+}
+
+export type ObservatorioFavorito = UbicacionFavorita;
+
+export interface CuerpoCeleste {
+  id: string;
+  nombre: string;
+  tipo: 'planeta' | 'luna';
+  altitud: number;
+  acimut: number;
+  direccion: string;
+  magnitud: number;
+  raHoras?: number;
+  decGrados?: number;
+  constelacionIAU?: string;
+  iluminacion?: number;
+  faseLunar?: MoonPhaseName;
+  anguloFase?: number;
+  visible: boolean;
+  color: string;
+}
+
+export type TipoObjetoMessier =
+  | 'Galaxia'
+  | 'Nebulosa'
+  | 'CumuloGlobular'
+  | 'CumuloAbierto'
+  | 'RemanenteSupernova'
+  | 'Asterismo';
+
+export type FiltroTipoUI = 'Todos' | 'Galaxia' | 'Nebulosa' | 'Cumulo';
+
+export type InstrumentoObservacion = 'Ojo desnudo' | 'Prismaticos' | 'Telescopio';
+
+export type EstacionAstronomica =
+  | 'Invierno'
+  | 'Primavera'
+  | 'Verano'
+  | 'Otono'
+  | 'Circumpolar';
+
+export interface EstrellaCatalogo {
+  id: string; // Código Bayer/Flamsteed o HIP
+  nombre?: string;
+  magnitud: number; // Magnitud aparente visual real
+  raHoras: number;
+  decGrados: number;
+  indiceColorBV?: number;
+}
+
+export interface EstrellaCalculada extends EstrellaCatalogo {
+  altitud: number;
+  acimut: number;
+  visible: boolean;
+}
+
+export interface ConstelacionIAU {
+  codigo: string; // Código oficial IAU 3 letras
+  nombreEs: string;
+  nombreLatin: string;
+  estacion: EstacionAstronomica;
+  // Pares de coordenadas [raHoras, decGrados] para dibujar los asterismos
+  segmentos: Array<[[number, number], [number, number]]>;
+}
+
+export interface SegmentoHorizontalConstelacion {
+  desde: { altitud: number; acimut: number };
+  hasta: { altitud: number; acimut: number };
+}
+
+export interface ConstelacionCalculada {
+  codigo: string;
+  nombreEs: string;
+  nombreLatin: string;
+  estacion: EstacionAstronomica;
+  segmentos: SegmentoHorizontalConstelacion[];
+  centroAltitud: number;
+  centroAcimut: number;
+  visible: boolean;
+}
+
+export interface FiltrosCatalogo {
+  tipo: FiltroTipoUI;
+  instrumento: InstrumentoObservacion | 'Todos';
+  soloPorEncimaHorizonte: boolean;
+}
+export interface FranjaHorariaMeteo {
+  fechaISO: string;
+  horaLocal: string;
+  nubesTotal: number;
+  vientoKmh: number;
+  veredicto: CondicionesMeteo['veredicto'];
+  esNoche: boolean;
+}
+
+export interface CondicionesMeteo {
+  horaPronostico: string;
+  nubesTotal: number;
+  nubesBajas: number;
+  nubesMedias: number;
+  nubesAltas: number;
+  humedad: number;
+  vientoKmh: number;
+  temperatura: number;
+  veredicto: 'Excelente' | 'Aceptable' | 'Desfavorable';
+  esCache?: boolean;
+  proximasHoras: FranjaHorariaMeteo[];
+}
+export interface ObjetoMessier {
+  id: string; // 'M1' .. 'M110'
+  nombreNGC: string;
+  nombreComun?: string;
+  tipo: TipoObjetoMessier;
+  magnitud: number;
+  raHoras: number; // Ascensión Recta J2000 (0 a 24)
+  decGrados: number; // Declinación J2000 (-90 a +90)
+  constelacionIAU: string; // Código 3 letras (ej. 'ORI', 'AND')
+  instrumentoMinimo: InstrumentoObservacion;
+  tamanoArcmin: string;
+}
+
+export interface MessierCalculado extends ObjetoMessier {
+  altitud: number;
+  acimut: number;
+  visible: boolean;
+}
+
+export type InterferenciaLunarLluvia = 'favorable' | 'moderada' | 'desfavorable';
+
+export interface EventoCeleste {
+  id: string;
+  titulo: string;
+  tipo: 'lluvia' | 'eclipse';
+  lluviaId?: string;
+  fechaPico: Date;
+  diasRestantes: number;
+  resumen: string;
+  detalle: string;
+  /** Porcentaje entero [0..100] de iluminación lunar en el instante/noche del máximo (solo lluvias) */
+  iluminacionLunarPico?: number;
+  /** Clasificación práctica de interferencia lunar para observar meteoros en el máximo */
+  interferenciaLunar?: InterferenciaLunarLluvia;
+}
+
+export interface LluviaAnual {
+  readonly id: string;
+  readonly nombre: string;
+  readonly mesPico: number; // 1-12
+  readonly diaPico: number;
+  readonly thz: number; // Meteoros por hora en condiciones ideales
+  readonly radiante: string;
+  readonly raRadiante: number; // Ascensión Recta J2000 (horas, 0 a 24)
+  readonly decRadiante: number; // Declinación J2000 (grados, -90 a +90)
+}
+
+export type CategoriaMeteoro = 'esporadico' | 'lluvia_activa' | 'bolido';
+
+export interface AvistamientoMeteoro {
+  id: string;
+  instanteIso: string;
+  categoria: CategoriaMeteoro;
+  lluviaId?: string;
+}
+
+export interface ResultadoTasaHorariaReal {
+  zhrNominal: number;
+  tasaEstimadaHora: number; // Ajustada por altitud del radiante, magnitud límite visible (Bortle + Luna) y nubosidad
+  altitudRadianteGrados: number;
+  factorVisibilidad: number; // 0 a 1
+}
+
+export type FaseCrepusculo =
+  | 'Día'
+  | 'Crepúsculo civil'
+  | 'Crepúsculo náutico'
+  | 'Crepúsculo astronómico'
+  | 'Noche astronómica';
+
+export interface EstadoCieloSolar {
+  altitudSol: number;
+  azimutSol?: number;
+  fase: FaseCrepusculo;
+}
+
+export type CategoriaAstro = 'cuerpo' | 'estrella' | 'messier' | 'constelacion';
+
+export interface AstroSeleccionado {
+  id: string;
+  nombre: string;
+  categoria: CategoriaAstro;
+}
+
+export interface PuntoTrayectoria {
+  altitud: number;
+  acimut: number;
+  horaEtiqueta: string;
+}
+
+export interface EfemeridesTransito {
+  salida: Date | null;
+  culminacion: Date | null;
+  puesta: Date | null;
+  alturaMaxima: number | null;
+}
+
+/** Secciones principales de la aplicación (navegación sin router). */
+export type SeccionActiva = 'cielo' | 'explorar' | 'herramientas' | 'guia';
+
+/** Subpaneles internos de la columna lateral en Cielo en Vivo. */
+export type SubpanelCielo = 'meteorologia' | 'sistema-solar' | 'eventos';
+
+/** Subpaneles internos de la sección Explorar. */
+export type SubpanelExplorar = 'destacados' | 'catalogo' | 'planificador';
+
+/** Subpaneles internos de la sección Herramientas de campo. */
+export type SubpanelHerramientas = 'telescopio' | 'meteoros' | 'cuaderno';
+
+/** Identificadores heredados de la navegación anterior (v1.3.0), migrados al vuelo. */
+export type SeccionHeredada = 'observatorio' | 'carta';
+
+/** Configuración declarativa de cada pestaña de la navegación principal. */
+export interface ConfiguracionNavegacion {
+  id: SeccionActiva;
+  etiqueta: string;
+  etiquetaCorta: string;
+  atajoTeclado: '1' | '2' | '3' | '4';
+}
+
+export function esSeccionActiva(valor: unknown): valor is SeccionActiva {
+  return (
+    valor === 'cielo' || valor === 'explorar' || valor === 'herramientas' || valor === 'guia'
+  );
+}
+
+/**
+ * Normaliza un valor arbitrario a una `SeccionActiva` válida, migrando los
+ * identificadores heredados ('observatorio' → 'cielo', 'carta' → 'explorar').
+ * Devuelve `null` si el valor no es reconocible.
+ */
+export function normalizarSeccionActiva(valor: unknown): SeccionActiva | null {
+  if (esSeccionActiva(valor)) return valor;
+  if (valor === 'observatorio') return 'cielo';
+  if (valor === 'carta') return 'explorar';
+  return null;
+}
+
+/** Resultado de la solicitud de permiso de sensores (Safari iOS 13+). */
+export type PermisoOrientacion = 'granted' | 'denied' | 'default';
+
+/** Evento de orientación con la extensión propietaria de Safari iOS. */
+export interface EventoOrientacionDispositivo extends DeviceOrientationEvent {
+  /** Rumbo magnético en grados (0 = Norte), solo en WebKit/iOS. */
+  readonly webkitCompassHeading?: number;
+  /** Precisión estimada del rumbo en grados, solo en WebKit/iOS. */
+  readonly webkitCompassAccuracy?: number;
+}
+
+/** Constructor de DeviceOrientationEvent con el método estático opcional de iOS. */
+export interface ConstructorOrientacionConPermiso {
+  requestPermission?: () => Promise<PermisoOrientacion>;
+}
+
+export type EstadoSensorBrujula =
+  | 'inactivo'
+  | 'solicitando'
+  | 'buscando'
+  | 'activo'
+  | 'denegado'
+  | 'no-disponible'
+  | 'inseguro'
+  | 'sin-lecturas';
+
+export interface OrientacionBrujula {
+  /** Rumbo magnético/geográfico en grados [0, 360). */
+  rumbo: number;
+  /** Inclinación visual para la perspectiva 3D del disco en grados [-65, 65]. */
+  inclinacion: number;
+  /** Altitud real de apuntado sobre el horizonte en grados [-90, 90]. */
+  altitudApuntado: number;
+}
+
+export interface ObjetivoBrujula {
+  id: string;
+  nombre: string;
+  acimut: number;
+  altitud: number;
+  color: string;
+  bajoHorizonte?: boolean;
+}
+
+export const SOLAR_SYSTEM_PLANET_IDS = [
+  'mercury',
+  'venus',
+  'mars',
+  'jupiter',
+  'saturn',
+  'uranus',
+  'neptune',
+] as const;
+
+export type PlanetId = (typeof SOLAR_SYSTEM_PLANET_IDS)[number];
+
+/** 'all' muestra todos los planetas en la brújula; un PlanetId enfoca solo ese planeta */
+export type CompassPlanetFilter = PlanetId | 'all';
+
+export interface CompassPlanetOption {
+  id: PlanetId;
+  name: string;
+  /** Azimut en grados [0, 360) */
+  azimuthDeg: number;
+  /** Altitud en grados [-90, 90] */
+  altitudeDeg: number;
+  /** True si altitudeDeg > 0 */
+  isAboveHorizon: boolean;
+  /** Color identificativo consistente con el mapa/bóveda */
+  accentColor?: string;
+}
+
+export interface UseCompassFilterResult {
+  selectedFilter: CompassPlanetFilter;
+  setSelectedFilter: (filter: CompassPlanetFilter) => void;
+  planetOptions: CompassPlanetOption[];
+  activePlanets: CompassPlanetOption[];
+  isLoading: boolean;
+  error: string | null;
+}
+
+/** Type guard para validar entradas externas o persistencia en localStorage */
+export function isCompassPlanetFilter(value: unknown): value is CompassPlanetFilter {
+  return (
+    value === 'all' ||
+    (typeof value === 'string' &&
+      (SOLAR_SYSTEM_PLANET_IDS as readonly string[]).includes(value))
+  );
+}
+
+export type ModoMapa = '2D' | '3D';
+
+export interface CapasMapa {
+  constelaciones: boolean;
+  estrellas: boolean;
+  messier: boolean;
+}
+
+export interface PreferenciasVisualizacion {
+  modoMapa: ModoMapa;
+  capas: CapasMapa;
+}
+
+export interface ControlBovedaExpandidaProps {
+  bovedaExpandida?: boolean;
+  alAlternarBovedaExpandida?: (expandida: boolean) => void;
+}
+
+/** Parámetros de proyección unificados entre renderizado de bóveda y hit-testing. */
+export interface ParametrosProyeccionBoveda {
+  modo: '2d' | '3d';
+  tamanoLogico: number;
+  centroX: number;
+  centroY: number;
+  radioHorizonte: number;
+  azimutCamaraDeg: number;
+  altitudCamaraDeg: number;
+  nivelZoom: number;
+  desplazamientoX: number;
+  desplazamientoY: number;
+  incluirBajoHorizonte?: boolean;
+  factorRadio?: number;
+  anchoLogico?: number;
+  altoLogico?: number;
+}
+
+/** Punto proyectado en coordenadas lógicas del lienzo de la bóveda celeste. */
+export interface PuntoProyectadoBoveda {
+  x: number;
+  y: number;
+  visible: boolean;
+  profundidad?: number;
+  escala?: number;
+}
+
+export type CategoriaAstroObjetivo = 'messier' | 'estrella' | 'planeta';
+
+export type EstadoVisibilidadObjetivo = 'optimo_noche' | 'visible_parcial' | 'nunca_sale';
+
+export interface ObjetivoSesion {
+  id: string; // Ej: 'messier-M31', 'estrella-HIP32349'
+  codigo: string; // 'M31', 'Sirio'
+  nombre: string;
+  categoria: CategoriaAstroObjetivo;
+  magnitud: number;
+  constelacion: string;
+  raHoras: number;
+  decGrados: number;
+  observado: boolean;
+  notas?: string;
+}
+
+export interface ObjetivoPlanificado extends ObjetivoSesion {
+  horaCulminacion: Date | null; // Paso por el meridiano local
+  altitudMaximaGrados: number; // 90 - |latitud - decGrados|
+  estadoVisibilidad: EstadoVisibilidadObjetivo;
+  etiquetaHoraria: string; // Ej: '01:42 (Alt. máx 78°)' o 'No visible desde esta latitud'
+}
+
+export interface MetadatosExportacionSesion {
+  ubicacionNombre: string;
+  bortle: number;
+  faseLunar: string;
+  fecha: Date;
+  timezone: string;
+}
+
+export type MultiplicadorBarlow = 1 | 2 | 3;
+
+export type FormaAstroVisor =
+  | 'luna'
+  | 'saturno'
+  | 'jupiter'
+  | 'planeta'
+  | 'galaxia'
+  | 'nebulosa'
+  | 'cumulo_globular'
+  | 'cumulo_abierto'
+  | 'estrella';
+
+export interface ConfiguracionTelescopio {
+  aperturaMm: number; // Rango válido: 30 - 600 mm
+  focalTuboMm: number; // Rango válido: 100 - 5000 mm
+  focalOcularMm: number; // Rango válido: 2 - 60 mm
+  fovAparenteGrados: number; // Rango válido: 30 - 100 grados
+  barlow: MultiplicadorBarlow;
+}
+
+export interface MetricasOpticas {
+  aumentos: number;
+  aumentoMaximoUtil: number; // 2 * aperturaMm
+  pupilaSalidaMm: number; // aperturaMm / aumentos
+  campoRealGrados: number; // fovAparenteGrados / aumentos
+  campoRealArcmin: number; // campoRealGrados * 60
+  relacionFocal: number; // focalTuboMm / aperturaMm
+  resolucionRayleighArcsec: number; // 138 / aperturaMm
+  magnitudLimiteEquipo: number; // ~2 + 5 * log10(aperturaMm)
+  excedeLimiteOptico: boolean; // aumentos > aumentoMaximoUtil
+}
+
+export type CategoriaObjetivoTelescopio =
+  | 'todos'
+  | 'sistema_solar'
+  | 'galaxias'
+  | 'nebulosas'
+  | 'cumulos';
+
+export interface ObjetivoReferenciaTelescopio {
+  id: string;
+  nombre: string;
+  subtitulo: string;
+  categoria: Exclude<CategoriaObjetivoTelescopio, 'todos'>;
+  /** Diámetro angular aparente en minutos de arco (arcmin) */
+  diametroArcmin: number;
+  magnitud?: number;
+  /** Identificador SSOT en celestialDetails.ts para fotografía local /astros/*.jpg */
+  astroId?: string;
+}
+
+export interface ObjetivoVisorOptico {
+  id: string;
+  nombre: string;
+  subtitulo: string;
+  diametroArcmin: number;
+  magnitud: number | null;
+  forma: FormaAstroVisor;
+}
+
+export type PlataformaEjecucion = 'android' | 'ios' | 'web';
+
+export interface EstadoPantallaActiva {
+  activa: boolean;
+  soportada: boolean;
+  error: string | null;
+}
+
+export interface OpcionesVibracionAlineacion {
+  habilitada: boolean;
+  precisionAlta: boolean; // true cuando acimut y altitud están alineados
+}
+
+export type ValoracionSeeing = 1 | 2 | 3 | 4 | 5;
+
+export interface RegistroObservacion {
+  id: string;
+  astroId: string;
+  nombreAstro: string;
+  categoriaAstro: 'planeta' | 'estrella' | 'messier' | 'constelacion' | 'luna';
+  fechaIso: string; // Instante ISO 8601 de la observación
+  claveDiaCivil: string; // YYYY-MM-DD en la zona horaria IANA del observatorio
+  timezone: string; // Zona horaria IANA explícita
+  observatorioNombre: string;
+  latitud: number;
+  longitud: number;
+  bortle: number;
+  seeing: ValoracionSeeing;
+  equipoUsado?: string; // Ej. "Newton 150/750 · Ocular 10 mm (75x)"
+  notas: string;
+}
+
+export interface NuevoRegistroObservacion {
+  astroId: string;
+  nombreAstro: string;
+  categoriaAstro: RegistroObservacion['categoriaAstro'];
+  seeing: ValoracionSeeing;
+  equipoUsado?: string;
+  notas: string;
+}
+
+export interface CopiaSeguridadObservatorio {
+  version: 1;
+  aplicacion: 'SkyProject';
+  exportadoEnIso: string;
+  favoritos: UbicacionFavorita[];
+  registrosCuaderno: RegistroObservacion[];
+  configuracionTelescopio: ConfiguracionTelescopio;
+}
+
+export interface ResultadoRestauracionBackup {
+  ok: boolean;
+  mensaje: string;
+  favoritosImportados: number;
+  registrosImportados: number;
+  telescopioRestaurado: boolean;
+}
+
+export interface PasoStarHopping {
+  idOrigen: string;
+  nombreOrigen: string;
+  raOrigenHoras: number;
+  decOrigenDeg: number;
+  magnitudOrigen: number;
+  idDestino: string;
+  nombreDestino: string;
+  raDestinoHoras: number;
+  decDestinoDeg: number;
+  separacionAngularDeg: number;
+}
+
+export interface RutaStarHopping {
+  objetivoId: string;
+  objetivoNombre: string;
+  estrellaGuiaNombre: string;
+  pasos: ReadonlyArray<PasoStarHopping>;
+  separacionTotalDeg: number;
+}
+
+export interface ConstelacionInteractivaMapa {
+  id: string;
+  nombre: string;
+  codigoIAU: string;
+  xEtiqueta: number;
+  yEtiqueta: number;
+  azimutCentroDeg: number;
+  altitudCentroDeg: number;
+  objetosMessierVisibles: ReadonlyArray<{ id: string; nombre: string; magnitud: number }>;
+}
+
+export interface SateliteCatalogoSSOT {
+  id: string;
+  nombre: string;
+  codigoNorad: string;
+  categoria: 'estacion_espacial' | 'telescopio' | 'satelite_brillante';
+  altitudMediaKm: number;
+  inclinacionDeg: number;
+  periodoMinutos: number;
+  magnitudBase: number;
+  /** Época de referencia J2000 / nodo ascendente base para propagación orbital offline */
+  raanReferenciaDeg: number;
+  anomaliaMediaReferenciaDeg: number;
+  epocaReferenciaMs: number;
+}
+
+export interface PuntoTrayectoriaSatelite {
+  timestampMs: number;
+  azimutDeg: number;
+  altitudDeg: number;
+  iluminadoPorSol: boolean;
+}
+
+export interface PasoVisibleSatelite {
+  idPase: string;
+  sateliteId: string;
+  nombreSatelite: string;
+  categoria: SateliteCatalogoSSOT['categoria'];
+  inicioMs: number;
+  culminacionMs: number;
+  finMs: number;
+  horaInicioTexto: string;
+  horaCulminacionTexto: string;
+  horaFinTexto: string;
+  azimutInicioDeg: number;
+  altitudMaximaDeg: number;
+  azimutCulminacionDeg: number;
+  azimutFinDeg: number;
+  magnitudEstimada: number;
+  puntosArco: ReadonlyArray<PuntoTrayectoriaSatelite>;
+}
+
+export type {
+  EstadoObservatorio,
+  ItemResultadoBuscadorAstros,
+  ResultadoBuscadorAstros,
+  VelocidadTimeLapse,
+} from './observatorio';

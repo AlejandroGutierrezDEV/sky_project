@@ -15,10 +15,7 @@ import { useObservatorio } from '../context/ObservatoryContext';
 import { CONSTELACIONES_IAU, obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
 import { CATALOGO_ESTRELLAS } from '../data/estrellasMag4';
 import { CATALOGO_MESSIER } from '../data/messier110';
-import {
-  CLAVE_CONFIGURACION_TELESCOPIO,
-  PRESETS_TELESCOPIOS,
-} from '../data/presetsTelescopio';
+import { CLAVE_CONFIGURACION_TELESCOPIO } from '../data/presetsTelescopio';
 import { normalizarTextoBusqueda } from '../hooks/useBuscadorAstros';
 import {
   MAX_LONGITUD_EQUIPO_CUADERNO,
@@ -26,14 +23,15 @@ import {
   useCuadernoObservacion,
 } from '../hooks/useCuadernoObservacion';
 import type {
+  ContextoRegistroCuaderno,
   CuerpoCeleste,
   RegistroObservacion,
   TemaVisual,
   ValoracionSeeing,
 } from '../types/astronomy';
 import {
-  calcularMetricasOpticas,
   esConfiguracionTelescopioValida,
+  formatearResumenEquipoOptico,
   normalizarConfiguracionTelescopio,
 } from '../utils/astronomia/opticaTelescopio';
 import {
@@ -195,23 +193,52 @@ function leerEquipoTelescopioGuardado(): string {
     const config = esConfiguracionTelescopioValida(parsed)
       ? parsed
       : normalizarConfiguracionTelescopio(parsed);
-    const metricas = calcularMetricasOpticas(config);
-    const preset = PRESETS_TELESCOPIOS.find(
-      (p) =>
-        p.configuracion.aperturaMm === config.aperturaMm &&
-        p.configuracion.focalTuboMm === config.focalTuboMm
-    );
-    const nombreTubo = preset
-      ? preset.nombre
-      : `Telescopio ${config.aperturaMm}/${config.focalTuboMm}`;
-    const barlowTexto = config.barlow > 1 ? ` · Barlow ${config.barlow}x` : '';
-    return `${nombreTubo} · Ocular ${config.focalOcularMm} mm${barlowTexto} (${Math.round(metricas.aumentos)}x)`.slice(
-      0,
-      MAX_LONGITUD_EQUIPO_CUADERNO
-    );
+    return formatearResumenEquipoOptico(config, MAX_LONGITUD_EQUIPO_CUADERNO);
   } catch {
     return '';
   }
+}
+
+function resolverOpcionDesdeContextoInicial(
+  contexto: ContextoRegistroCuaderno | undefined,
+  cuerpos: readonly CuerpoCeleste[]
+): OpcionAstroCuaderno | null {
+  if (!contexto) return null;
+  const idLimpio = contexto.astroId?.trim() ?? '';
+  const nombreLimpio = contexto.nombreAstro?.trim() ?? '';
+  if (!idLimpio && !nombreLimpio) return null;
+
+  if (idLimpio) {
+    const enCatalogo = resolverOpcionDesdeCatalogos(idLimpio, cuerpos);
+    if (enCatalogo) {
+      return nombreLimpio ? { ...enCatalogo, nombre: nombreLimpio } : enCatalogo;
+    }
+    if (idLimpio === 'Sun') {
+      return {
+        id: 'Sun',
+        nombre: nombreLimpio || 'Sol',
+        categoria: 'estrella',
+        subtitulo: 'Estrella · Sistema Solar (requiere filtro solar)',
+      };
+    }
+    return {
+      id: idLimpio,
+      nombre: nombreLimpio || idLimpio,
+      categoria: idLimpio.toUpperCase().startsWith('M') ? 'messier' : 'estrella',
+      subtitulo: 'Objeto pre-cargado',
+    };
+  }
+
+  const busqueda = buscarOpcionesCatalogoSSOT(nombreLimpio, cuerpos);
+  if (busqueda.length > 0) {
+    return busqueda[0];
+  }
+  return {
+    id: nombreLimpio.toLowerCase().replace(/\s+/g, '-').slice(0, 60),
+    nombre: nombreLimpio,
+    categoria: 'estrella',
+    subtitulo: 'Objeto pre-cargado',
+  };
 }
 
 function resolverOpcionDesdeCatalogos(
@@ -343,11 +370,14 @@ export interface CuadernoObservacionModalProps {
   onCerrar?: () => void;
   /** Cuando es `true`, se renderiza integrado dentro de una sección sin backdrop modal. */
   embebido?: boolean;
+  /** Contexto opcional para pre-rellenar astro, equipo óptico y notas al abrir el formulario. */
+  contextoInicial?: ContextoRegistroCuaderno;
 }
 
 export function CuadernoObservacionModal({
   onCerrar: onCerrarProp,
   embebido = false,
+  contextoInicial,
 }: Readonly<CuadernoObservacionModalProps> = {}) {
   const {
     tema,
@@ -385,14 +415,56 @@ export function CuadernoObservacionModal({
     [astroSeleccionadoId, cuerpos]
   );
 
-  const [astroElegido, setAstroElegido] = useState<OpcionAstroCuaderno | null>(astroInicial);
+  const astroDesdeContexto = useMemo(
+    () => resolverOpcionDesdeContextoInicial(contextoInicial, cuerpos),
+    [contextoInicial, cuerpos]
+  );
+
+  const astroPreseleccionado = astroDesdeContexto ?? astroInicial;
+
+  const [astroElegido, setAstroElegido] = useState<OpcionAstroCuaderno | null>(
+    astroPreseleccionado
+  );
   const [consultaCatalogo, setConsultaCatalogo] = useState('');
-  const [selectorCatalogoAbierto, setSelectorCatalogoAbierto] = useState(astroInicial === null);
+  const [selectorCatalogoAbierto, setSelectorCatalogoAbierto] = useState(
+    astroPreseleccionado === null
+  );
   const [seeing, setSeeing] = useState<ValoracionSeeing>(3);
-  const [equipoUsado, setEquipoUsado] = useState<string>(() => leerEquipoTelescopioGuardado());
-  const [notas, setNotas] = useState('');
+  const [equipoUsado, setEquipoUsado] = useState<string>(() => {
+    const equipoContexto = contextoInicial?.equipoOptico?.trim();
+    if (equipoContexto) {
+      return equipoContexto.slice(0, MAX_LONGITUD_EQUIPO_CUADERNO);
+    }
+    return leerEquipoTelescopioGuardado();
+  });
+  const [notas, setNotas] = useState<string>(() => {
+    const notasContexto = contextoInicial?.notasIniciales;
+    return typeof notasContexto === 'string'
+      ? notasContexto.slice(0, MAX_LONGITUD_NOTAS_CUADERNO)
+      : '';
+  });
   const [errorFormulario, setErrorFormulario] = useState<string | null>(null);
   const [avisoGuardado, setAvisoGuardado] = useState<string | null>(null);
+
+  const [ultimoContextoAplicado, setUltimoContextoAplicado] = useState<
+    ContextoRegistroCuaderno | undefined
+  >(contextoInicial);
+
+  if (contextoInicial !== ultimoContextoAplicado) {
+    setUltimoContextoAplicado(contextoInicial);
+    if (contextoInicial) {
+      if (astroDesdeContexto) {
+        setAstroElegido(astroDesdeContexto);
+        setSelectorCatalogoAbierto(false);
+      }
+      if (typeof contextoInicial.equipoOptico === 'string' && contextoInicial.equipoOptico.trim()) {
+        setEquipoUsado(contextoInicial.equipoOptico.trim().slice(0, MAX_LONGITUD_EQUIPO_CUADERNO));
+      }
+      if (typeof contextoInicial.notasIniciales === 'string') {
+        setNotas(contextoInicial.notasIniciales.slice(0, MAX_LONGITUD_NOTAS_CUADERNO));
+      }
+    }
+  }
 
   const [filtroCategoria, setFiltroCategoria] = useState<FiltroCategoriaCuaderno>('todas');
   const [busquedaHistorial, setBusquedaHistorial] = useState('');

@@ -12,6 +12,7 @@ import type {
   CapasMapa,
   CondicionesMeteo,
   ConstelacionCalculada,
+  ContextoRegistroCuaderno,
   CuerpoCeleste,
   DailyHighlightItem,
   DatosLunares,
@@ -112,7 +113,9 @@ export interface ValorContextoObservatorio extends EstadoObservatorio {
   abrirPlanificador: () => void;
   cerrarPlanificador: () => void;
   cuadernoAbierto: boolean;
+  contextoInicialCuaderno: ContextoRegistroCuaderno | null;
   abrirCuaderno: () => void;
+  abrirCuadernoConContexto: (contexto: ContextoRegistroCuaderno) => void;
   cerrarCuaderno: () => void;
   abrirCuadernoDesdeFicha: () => void;
   contadorMeteorosAbierto: boolean;
@@ -120,6 +123,7 @@ export interface ValorContextoObservatorio extends EstadoObservatorio {
   abrirContadorMeteoros: (lluviaId?: string) => void;
   cerrarContadorMeteoros: () => void;
   irASimuladorTelescopio: () => void;
+  irASesionGuiada: () => void;
   pantallaActiva: boolean;
   pantallaActivaSoportada: boolean;
   errorPantallaActiva: string | null;

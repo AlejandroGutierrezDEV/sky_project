@@ -5,6 +5,7 @@ import {
   Compass,
   Download,
   Lightbulb,
+  MoonStar,
   Sparkles,
   Telescope,
   type LucideIcon,
@@ -14,6 +15,7 @@ import type { SubpanelHerramientas } from '../../types/astronomy';
 import { exportarCopiaSeguridadJson } from '../../utils/backupObservatorio';
 import { ContadorMeteorosModal } from '../ContadorMeteorosModal';
 import { CuadernoObservacionModal } from '../CuadernoObservacionModal';
+import { SesionGuiadaPanel } from '../SesionGuiadaPanel';
 import { SimuladorTelescopio } from '../SimuladorTelescopio';
 import { SelectorSubpanel, type OpcionSubpanel } from './SelectorSubpanel';
 
@@ -73,6 +75,7 @@ export function SeccionHerramientas({
 
   const opcionesSubpanel = useMemo<readonly OpcionSubpanel<SubpanelHerramientas>[]>(
     () => [
+      { id: 'sesion_guiada', etiqueta: 'Sesión guiada', Icono: MoonStar },
       { id: 'telescopio', etiqueta: 'Telescopio', Icono: Telescope },
       {
         id: 'meteoros',
@@ -91,6 +94,15 @@ export function SeccionHerramientas({
   );
 
   const tarjetasHerramientas: readonly TarjetaAccesoHerramienta[] = [
+    {
+      id: 'sesion_guiada',
+      titulo: 'Sesión Nocturna Guiada',
+      descripcion: 'Ruta paso a paso en 4 fases adaptada a tu cielo',
+      Icono: MoonStar,
+      activa: subpanelHerramientas === 'sesion_guiada',
+      estadoEtiqueta: subpanelHerramientas === 'sesion_guiada' ? 'Abierto' : 'Iniciar',
+      onAccion: () => setSubpanelHerramientas('sesion_guiada'),
+    },
     {
       id: 'telescopio',
       titulo: 'Simulador de Telescopio',
@@ -198,7 +210,7 @@ export function SeccionHerramientas({
       {/* Tarjetas de acceso directo a herramientas de campo */}
       <div
         aria-label="Accesos rápidos de herramientas de campo"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 shrink-0"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 shrink-0"
       >
         {tarjetasHerramientas.map(({ id, titulo, descripcion, Icono, activa, estadoEtiqueta, onAccion }) => (
           <button
@@ -267,14 +279,18 @@ export function SeccionHerramientas({
         id={idPanelHerramienta}
         role="tabpanel"
         aria-label={
-          subpanelHerramientas === 'telescopio'
-            ? 'Simulador de telescopio y oculares'
-            : subpanelHerramientas === 'meteoros'
-              ? 'Contador de meteoros en vivo y adaptación ocular'
-              : 'Cuaderno de campo astronómico'
+          subpanelHerramientas === 'sesion_guiada'
+            ? 'Sesión nocturna guiada paso a paso'
+            : subpanelHerramientas === 'telescopio'
+              ? 'Simulador de telescopio y oculares'
+              : subpanelHerramientas === 'meteoros'
+                ? 'Contador de meteoros en vivo y adaptación ocular'
+                : 'Cuaderno de campo astronómico'
         }
         className="flex-1 min-h-0 flex flex-col"
       >
+        {subpanelHerramientas === 'sesion_guiada' && <SesionGuiadaPanel />}
+
         {subpanelHerramientas === 'telescopio' && (
           <div className="flex-1 min-h-0 lg:overflow-y-auto pr-0.5">
             <SimuladorTelescopio

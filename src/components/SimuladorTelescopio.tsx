@@ -1,6 +1,7 @@
 import { memo, useEffect, useId, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  BookText,
   Crosshair,
   Eye,
   RotateCcw,
@@ -31,6 +32,7 @@ import type {
 import {
   calcularEscalaObjetoVisor,
   calcularMetricasOpticas,
+  formatearResumenEquipoOptico,
   guardarConfiguracionTelescopio,
   leerConfiguracionTelescopioGuardada,
   resolverObjetivoVisor,
@@ -753,6 +755,15 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
     setCamposTexto((prev) => ({ ...prev, [campo]: String(config[campo]) }));
   };
 
+  const manejarAnotarEnCuaderno = () => {
+    const equipoOptico = formatearResumenEquipoOptico(config);
+    obs.abrirCuadernoConContexto({
+      astroId: objetivo.id,
+      nombreAstro: objetivo.nombre,
+      equipoOptico,
+    });
+  };
+
   const claseEsquemaInput = tema === 'claro' ? '[color-scheme:light]' : '[color-scheme:dark]';
 
   const descripcionVisor = `${objetivo.nombre} (${formatearDiametroAngular(
@@ -789,18 +800,33 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => aplicarConfig({ ...CONFIGURACION_TELESCOPIO_POR_DEFECTO })}
-          className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
-            tema,
-            false
-          )}`}
-          title="Restablecer equipo por defecto (Newton 130/650 · 25 mm)"
-        >
-          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Por defecto</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={manejarAnotarEnCuaderno}
+            aria-label={`Anotar ${objetivo.nombre} en el Cuaderno de Campo con el equipo óptico activo`}
+            className={`min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+              tema,
+              true
+            )}`}
+          >
+            <BookText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Anotar en Cuaderno</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => aplicarConfig({ ...CONFIGURACION_TELESCOPIO_POR_DEFECTO })}
+            className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+              tema,
+              false
+            )}`}
+            title="Restablecer equipo por defecto (Newton 130/650 · 25 mm)"
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Por defecto</span>
+          </button>
+        </div>
       </div>
 
       {/* Contenido principal: Visor ocular + Controles ópticos */}

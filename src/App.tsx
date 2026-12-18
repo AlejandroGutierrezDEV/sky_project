@@ -46,6 +46,7 @@ export function App() {
     apuntarEnBrujulaDesdeFicha,
     planificadorAbierto,
     cuadernoAbierto,
+    contextoInicialCuaderno,
     abrirCuadernoDesdeFicha,
     contadorMeteorosAbierto,
     irASimuladorTelescopio,
@@ -253,7 +254,9 @@ export function App() {
 
         {brujulaAbierta && <Compass3DModal />}
         {planificadorAbierto && <PlanificadorSesionModal />}
-        {cuadernoAbierto && <CuadernoObservacionModal />}
+        {cuadernoAbierto && (
+          <CuadernoObservacionModal contextoInicial={contextoInicialCuaderno ?? undefined} />
+        )}
         {contadorMeteorosAbierto && <ContadorMeteorosModal />}
       </div>
 
