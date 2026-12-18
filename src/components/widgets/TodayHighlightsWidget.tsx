@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { DailyHighlightItem, TemaVisual } from '../../types/astronomy';
 import { formatearHoraEnZona } from '../../utils/lunarCalculations';
+import { TarjetaSpotlight } from '../ui/TarjetaSpotlight';
 
 export interface TodayHighlightsWidgetProps {
   items: DailyHighlightItem[];
@@ -233,7 +234,7 @@ export function TodayHighlightsWidget({
           />
           <h2
             id={headingId}
-            className="font-semibold text-sm uppercase tracking-wider opacity-90"
+            className="font-display font-semibold text-sm uppercase tracking-wider opacity-95"
           >
             Destacados de hoy
           </h2>
@@ -373,9 +374,10 @@ export function TodayHighlightsWidget({
             const badgeTexto = item.badgeText ?? ETIQUETA_PRIORIDAD[item.priority];
 
             return (
-              <li
+              <TarjetaSpotlight
+                como="li"
                 key={item.id}
-                className={`tarjeta-3d min-h-[142px] p-4 rounded-xl border flex flex-col justify-between gap-3.5 ${obtenerClaseBordeItem(
+                className={`min-h-[146px] p-4 sm:p-4.5 rounded-2xl flex flex-col justify-between gap-3.5 ${obtenerClaseBordeItem(
                   tema,
                   item.priority
                 )}`}
@@ -404,7 +406,7 @@ export function TodayHighlightsWidget({
                   </div>
 
                   <div className="space-y-1.5">
-                    <h3 className="font-display font-semibold text-sm sm:text-[14.5px] leading-snug tracking-tight">
+                    <h3 className="font-display font-semibold text-sm sm:text-[15px] leading-snug tracking-tight">
                       {item.title}
                     </h3>
                     <p className="text-xs opacity-80 leading-relaxed">{item.subtitle}</p>
@@ -437,7 +439,7 @@ export function TodayHighlightsWidget({
                     <span className="opacity-70">{ETIQUETA_PRIORIDAD[item.priority]}</span>
                   )}
                 </div>
-              </li>
+              </TarjetaSpotlight>
             );
           })}
         </ul>

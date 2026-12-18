@@ -12,6 +12,7 @@ import {
 } from '../utils/lunarCalculations';
 import { ID_FILTRO_ROJO_ASTRONOMICO, MATRIZ_FILTRO_ROJO } from './CelestialPreview';
 import { MoonPhase3D } from './MoonPhase3D';
+import { TarjetaSpotlight } from './ui/TarjetaSpotlight';
 
 function obtenerEstadoVisibilidadCuerpo(cuerpo: CuerpoCeleste): {
   etiqueta: string;
@@ -278,9 +279,9 @@ export function PanelSistemaSolar({
         const altitudAcotada = Math.max(0, Math.min(90, Math.round(obj.altitud)));
 
         return (
-          <div
+          <TarjetaSpotlight
             key={obj.id}
-            className={`w-full tarjeta-3d rounded-xl border ${claseTarjeta} ${claseHoverTarjeta} ${claseSeleccion} ${
+            className={`w-full rounded-2xl ${claseTarjeta} ${claseHoverTarjeta} ${claseSeleccion} ${
               estaSeleccionado ? 'opacity-100' : visibilidad.opacidad
             }`}
           >
@@ -288,7 +289,7 @@ export function PanelSistemaSolar({
               type="button"
               aria-pressed={estaSeleccionado}
               onClick={() => seleccionarAstro(estaSeleccionado ? null : obj.id)}
-              className="w-full text-left cursor-pointer p-3.5"
+              className="w-full text-left cursor-pointer p-4"
             >
               <div className="flex items-center gap-3.5">
                 {esLunaConFase ? (
@@ -318,7 +319,7 @@ export function PanelSistemaSolar({
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="font-bold flex items-center gap-2 text-[var(--texto-principal)]">
+                    <span className="font-display font-semibold tracking-tight flex items-center gap-2 text-[var(--texto-principal)]">
                       <span
                         className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
                         style={{
@@ -445,7 +446,7 @@ export function PanelSistemaSolar({
             </button>
 
             {objetivoPlaneta && (
-              <div className="px-3.5 pb-3 pt-0 flex justify-end">
+              <div className="px-4 pb-3.5 pt-0 flex justify-end">
                 <button
                   type="button"
                   aria-pressed={estaEnPlanificador}
@@ -464,7 +465,7 @@ export function PanelSistemaSolar({
                 </button>
               </div>
             )}
-          </div>
+          </TarjetaSpotlight>
         );
       })}
     </div>
