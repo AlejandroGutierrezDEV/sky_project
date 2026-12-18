@@ -78,17 +78,28 @@ export function App() {
     useContadorMeteoros();
   const [editandoUbicacion, setEditandoUbicacion] = useState(false);
 
+  const astroFichaId = astroSeleccionado?.id ?? null;
+  const astroFichaNombre = astroSeleccionado?.nombre ?? '';
+  const astroFichaCategoria = astroSeleccionado?.categoria;
+
   // Curva nocturna memoizada estrictamente por claveDiaCivil + ubicación + astro (nunca por reloj de Time-Lapse)
   const datosCurvaAstroFicha = useMemo(() => {
-    if (!isSheetOpen || !astroSeleccionado) return null;
+    if (!isSheetOpen || !astroFichaId || !astroFichaCategoria) return null;
     return calcularCurvaAltitudNocturna({
-      astroId: astroSeleccionado.id,
-      nombreAstro: astroSeleccionado.nombre,
-      categoria: astroSeleccionado.categoria,
+      astroId: astroFichaId,
+      nombreAstro: astroFichaNombre,
+      categoria: astroFichaCategoria,
       ubicacion: coordenadasEstables,
       claveDiaCivil,
     });
-  }, [isSheetOpen, astroSeleccionado, coordenadasEstables, claveDiaCivil]);
+  }, [
+    isSheetOpen,
+    astroFichaId,
+    astroFichaNombre,
+    astroFichaCategoria,
+    coordenadasEstables,
+    claveDiaCivil,
+  ]);
 
   useEffect(() => {
     if (!editandoUbicacion) return;

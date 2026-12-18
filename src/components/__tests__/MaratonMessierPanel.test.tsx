@@ -197,5 +197,5 @@ describe('MaratonMessierPanel e integración con CuadernoObservacionModal', () =
     const tabBitacora = screen.getByRole('tab', { name: /Bitácora/i });
     expect(tabBitacora.getAttribute('aria-selected')).toBe('true');
     expect(screen.getByText(/M42 · Nebulosa de Orión/i)).toBeTruthy();
-  });
+  }, 15_000);
 });

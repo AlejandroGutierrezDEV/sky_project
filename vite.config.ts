@@ -51,4 +51,44 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-react',
+              test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: 'vendor-astronomia',
+              test: /[\\/]node_modules[\\/]astronomy-engine[\\/]/,
+              priority: 25,
+            },
+            {
+              name: 'vendor-ui',
+              test: /[\\/]node_modules[\\/](lucide-react|@capacitor)/,
+              priority: 20,
+            },
+            {
+              name: 'catalogos-ssot',
+              test: /[\\/]src[\\/]data[\\/]/,
+              priority: 15,
+            },
+            {
+              name: 'boveda-celeste',
+              test: /[\\/]src[\\/](components[\\/](SkyMap|boveda[\\/])|utils[\\/]skyCanvasRenderer|utils[\\/]skyProjection)/,
+              priority: 12,
+            },
+            {
+              name: 'herramientas-observatorio',
+              test: /[\\/]src[\\/]components[\\/](AstronomyGuide|SimuladorTelescopio|Compass3DModal|CuadernoObservacionModal|ContadorMeteorosModal|PlanificadorSesionModal|SesionGuiadaPanel|MaratonMessierPanel|star-chart[\\/])/,
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
+  },
 })

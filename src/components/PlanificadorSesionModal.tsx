@@ -77,7 +77,7 @@ const CLASE_BARRA_PROGRESO: Record<TemaVisual, string> = {
 
 function obtenerClaseBotonPrimario(tema: TemaVisual): string {
   if (tema === 'rojo') {
-    return 'border-red-600 bg-red-950/80 text-red-300 hover:bg-red-950';
+    return 'border-red-600 bg-red-950/80 text-[#ef4444] hover:bg-red-950';
   }
   if (tema === 'claro') {
     return 'border-sky-600 bg-sky-600 text-white hover:bg-sky-700';
@@ -97,7 +97,7 @@ function obtenerClaseBotonSecundario(tema: TemaVisual): string {
 
 function obtenerClaseBotonPeligro(tema: TemaVisual, confirmando: boolean): string {
   if (confirmando) {
-    if (tema === 'rojo') return 'border-red-500 bg-red-950 text-red-200 hover:bg-red-900/80';
+    if (tema === 'rojo') return 'border-red-500 bg-red-950 text-[#ef4444] hover:bg-red-900/80';
     if (tema === 'claro') return 'border-rose-600 bg-rose-600 text-white hover:bg-rose-700';
     return 'border-rose-500 bg-rose-600 text-white hover:bg-rose-500';
   }
@@ -111,8 +111,8 @@ function obtenerClaseInsigniaVisibilidad(
   estado: EstadoVisibilidadObjetivo
 ): string {
   if (tema === 'rojo') {
-    if (estado === 'optimo_noche') return 'border-red-600 bg-red-950/70 text-red-300';
-    if (estado === 'visible_parcial') return 'border-red-800 bg-red-950/35 text-red-400';
+    if (estado === 'optimo_noche') return 'border-red-600 bg-red-950/70 text-[#ef4444]';
+    if (estado === 'visible_parcial') return 'border-red-800 bg-red-950/35 text-[#dc2626]';
     return 'border-red-900/80 bg-black text-red-600';
   }
 
@@ -192,22 +192,38 @@ export function PlanificadorSesionModal({
   const claveDiaPlanificador = obs.claveDiaCivil;
   const ubicacionPlanificador = obs.coordenadasEstables;
 
+  const objetivoCurvaActivoId = objetivoCurvaActivo?.id ?? null;
+  const objetivoCurvaActivoNombre = objetivoCurvaActivo?.nombre ?? '';
+  const objetivoCurvaActivoCodigo = objetivoCurvaActivo?.codigo ?? '';
+  const objetivoCurvaActivoCategoria = objetivoCurvaActivo?.categoria;
+  const objetivoCurvaActivoRa = objetivoCurvaActivo?.raHoras;
+  const objetivoCurvaActivoDec = objetivoCurvaActivo?.decGrados;
+
   // Curva nocturna memoizada estrictamente por claveDiaCivil + ubicación + objetivo seleccionado
   const datosCurvaObjetivoActivo = useMemo(() => {
-    if (!objetivoCurvaActivo) return null;
+    if (!objetivoCurvaActivoId || !objetivoCurvaActivoCategoria) return null;
     return calcularCurvaAltitudNocturna({
-      astroId: objetivoCurvaActivo.id,
+      astroId: objetivoCurvaActivoId,
       nombreAstro:
-        objetivoCurvaActivo.nombre.toLowerCase() === objetivoCurvaActivo.codigo.toLowerCase()
-          ? objetivoCurvaActivo.nombre
-          : `${objetivoCurvaActivo.codigo} · ${objetivoCurvaActivo.nombre}`,
-      categoria: objetivoCurvaActivo.categoria,
-      raHoras: objetivoCurvaActivo.raHoras,
-      decGrados: objetivoCurvaActivo.decGrados,
+        objetivoCurvaActivoNombre.toLowerCase() === objetivoCurvaActivoCodigo.toLowerCase()
+          ? objetivoCurvaActivoNombre
+          : `${objetivoCurvaActivoCodigo} · ${objetivoCurvaActivoNombre}`,
+      categoria: objetivoCurvaActivoCategoria,
+      raHoras: objetivoCurvaActivoRa,
+      decGrados: objetivoCurvaActivoDec,
       ubicacion: ubicacionPlanificador,
       claveDiaCivil: claveDiaPlanificador,
     });
-  }, [objetivoCurvaActivo, ubicacionPlanificador, claveDiaPlanificador]);
+  }, [
+    objetivoCurvaActivoId,
+    objetivoCurvaActivoNombre,
+    objetivoCurvaActivoCodigo,
+    objetivoCurvaActivoCategoria,
+    objetivoCurvaActivoRa,
+    objetivoCurvaActivoDec,
+    ubicacionPlanificador,
+    claveDiaPlanificador,
+  ]);
 
   useEffect(() => {
     if (embebido) {
