@@ -446,10 +446,12 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           rápido al <strong>Filtro Rojo</strong>,{' '}
           <strong>Sesión Nocturna Guiada en 4 fases</strong>,{' '}
           <strong>Bóveda Inmersiva estilo Stellarium</strong> (
-          <span className="font-mono">100vw × 100dvh</span>) con puntos cardinales{' '}
+          <span className="font-mono">100vw × 100dvh</span>) con{' '}
+          <strong>dock flotante minimalista</strong>, puntos cardinales{' '}
           <span className="font-mono">N / E / S / O</span>, rotación libre en planisferio{' '}
           <span className="font-mono">2D</span>, <strong>zoom focal</strong>{' '}
           <span className="font-mono">1.0×–5.0×</span>,{' '}
+          <strong>curvas horarias de altitud y ventana óptima</strong>,{' '}
           <strong>Tour nocturno de constelaciones</strong>, rutas de{' '}
           <strong>salto de estrellas (<em>star-hopping</em>)</strong> hacia objetos Messier, modo{' '}
           <strong>Apuntar al cielo (AR 1:1)</strong> con indicador de{' '}
@@ -515,17 +517,18 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-2.5">
               <Maximize2 className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Bóveda Inmersiva estilo Stellarium (100vw × 100dvh, HiDPI hasta 3×):</strong>{' '}
+                <strong>Bóveda Inmersiva estilo Stellarium (100vw × 100dvh) y dock flotante minimalista:</strong>{' '}
                 desde <em>Cielo en Vivo</em>, pulsa sobre el cielo vacío del lienzo compacto sin
-                arrastre (o pulsa <em>«Vista inmersiva»</em> /{' '}
-                <span className="font-mono">Enter</span> / <span className="font-mono">Espacio</span>)
-                para expandir la bóveda a pantalla completa sin marcos. Sus controles flotantes se
-                auto-ocultan tras <span className="font-mono">3,5 s</span> de inactividad (salvo
-                con foco, <em>Time-Lapse</em> o astro seleccionado) e incluyen accesos rápidos
-                cardinales <span className="font-mono">N / E / S / O</span>, capas, buscador y
-                Brújula 3D. Pulsa <strong>«Salir»</strong> o <span className="font-mono">Esc</span>{' '}
-                para volver (si tienes un modal abierto encima, <span className="font-mono">Esc</span>{' '}
-                cierra primero ese modal).
+                arrastre (o usa el <strong>dock flotante</strong> con sus 3 controles esenciales:{' '}
+                <em>Expandir</em>, <em>Apuntar AR</em> y <em>Capas / Herramientas</em>) para entrar
+                en pantalla completa sin marcos. La hoja de <em>Capas</em> agrupa la proyección{' '}
+                <span className="font-mono">2D/3D</span>, <em>Tour</em>, <em>Satélites</em>,{' '}
+                <em>Time-Lapse</em> y capas celestes, pausando el auto-ocultado de{' '}
+                <span className="font-mono">3,5 s</span> mientras permanece abierta, mientras el
+                reloj local IANA flota directamente sobre el cielo en tipografía editorial. Pulsa{' '}
+                <strong>«Salir»</strong> o <span className="font-mono">Esc</span> para volver (si
+                hay una hoja o modal abierto encima, <span className="font-mono">Esc</span> lo
+                cierra primero).
               </span>
             </li>
             <li className="flex gap-2.5">
@@ -861,11 +864,14 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-3">
               <ClipboardList className={`w-5 h-5 shrink-0 mt-0.5 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Orden automático por culminación:</strong> pulsa{' '}
+                <strong>Orden por culminación y curvas horarias de altitud (0°–90°):</strong> pulsa{' '}
                 <em>«Objetivo esta noche»</em> desde la ficha de cualquier planeta, estrella o
-                Messier y ábrelo en <strong>Explorar → Planificador</strong>. Tu lista se ordena por
-                paso por el meridiano (máxima altitud nocturna) en la zona horaria IANA de tu
-                observatorio para que no pierdas ninguna ventana óptima.
+                Messier y ábrelo en <strong>Explorar → Planificador</strong>. Tanto en la ficha
+                técnica como en el planificador (botón <em>«Curva»</em>) verás la{' '}
+                <strong>curva nocturna de altitud</strong> en tu zona horaria IANA con franjas de
+                crepúsculo (civil, náutico y astronómico), curva lunar,{' '}
+                <strong>ventana óptima</strong> y penalización lunar para elegir el mejor tramo de
+                la noche.
               </span>
             </li>
             <li className="flex gap-3">
