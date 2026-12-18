@@ -388,13 +388,6 @@ function obtenerClaseFondoInmersivo(tema: TemaVisual): string {
   return 'bg-[#020617] text-[var(--texto-principal)]';
 }
 
-function obtenerClaseBarraFlotanteInmersiva(tema: TemaVisual): string {
-  if (tema === 'rojo') {
-    return 'dock-boveda-flotante text-red-500';
-  }
-  return 'dock-boveda-flotante text-[var(--texto-principal)]';
-}
-
 function obtenerClaseTarjetaAstro(tema: TemaVisual): string {
   if (tema === 'rojo') {
     return 'bg-black/94 backdrop-blur-md border-red-600/90 text-red-500 shadow-[0_0_26px_-10px_rgba(220,38,38,0.52),inset_0_1px_0_rgba(220,38,38,0.26)]';
@@ -3295,7 +3288,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       role="region"
       aria-label="Controles del tour nocturno de constelaciones"
       className={`pointer-events-auto w-fit max-w-full mx-auto px-3 py-1.5 rounded-xl border text-xs flex flex-wrap items-center justify-center gap-2 transition-[opacity,border-color,box-shadow] duration-200 motion-reduce:transition-none ${
-        bovedaExpandida ? obtenerClaseBarraFlotanteInmersiva(tema) : CLASES_TOOLTIP[tema]
+        bovedaExpandida ? obtenerClaseBarraFlotante(tema) : CLASES_TOOLTIP[tema]
       }`}
     >
       <span
@@ -3802,7 +3795,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         tema === 'rojo'
           ? 'bg-black/95 border-red-600 text-red-500'
           : bovedaExpandida
-            ? obtenerClaseBarraFlotanteInmersiva(tema)
+            ? obtenerClaseBarraFlotante(tema)
             : CLASES_TOOLTIP[tema]
       }`}
     >
@@ -4048,7 +4041,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium opacity-75 hover:opacity-100 focus-visible:opacity-100 cursor-pointer transition-opacity duration-200 motion-reduce:transition-none ${
                 tema === 'rojo'
                   ? 'bg-[#000000]/90 border-[#991b1b] text-[#ef4444]'
-                  : obtenerClaseBarraFlotanteInmersiva(tema)
+                  : obtenerClaseBarraFlotante(tema)
               }`}
             >
               <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -4065,7 +4058,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           className={`absolute top-0 inset-x-2.5 sm:inset-x-4 pt-[max(0.75rem,env(safe-area-inset-top))] z-20 transition-opacity duration-300 motion-reduce:transition-none ${claseVisibilidadFlotante}`}
         >
           <div
-            className={`w-full flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2 rounded-2xl border text-xs transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseBarraFlotanteInmersiva(
+            className={`w-full flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2 rounded-2xl border text-xs transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseBarraFlotante(
               tema
             )}`}
           >
@@ -4265,7 +4258,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             <div
               role="status"
               aria-live="polite"
-              className={`mt-2 w-fit mx-auto px-3 py-1.5 rounded-xl border text-xs flex flex-wrap items-center justify-center gap-2 ${obtenerClaseBarraFlotanteInmersiva(
+              className={`mt-2 w-fit mx-auto px-3 py-1.5 rounded-xl border text-xs flex flex-wrap items-center justify-center gap-2 ${obtenerClaseBarraFlotante(
                 tema
               )}`}
             >
@@ -4302,7 +4295,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             <div
               aria-live="polite"
               aria-atomic="true"
-              className={`mx-auto max-w-full px-3.5 py-1.5 rounded-xl border text-xs font-mono flex flex-wrap items-center justify-center gap-x-2 gap-y-1 transition-opacity duration-300 motion-reduce:transition-none ${obtenerClaseBarraFlotanteInmersiva(
+              className={`mx-auto max-w-full px-3.5 py-1.5 rounded-xl border text-xs font-mono flex flex-wrap items-center justify-center gap-x-2 gap-y-1 transition-opacity duration-300 motion-reduce:transition-none ${obtenerClaseBarraFlotante(
                 tema
               )} ${controlesOcultosActivos ? 'opacity-0' : 'opacity-100'}`}
             >
@@ -4337,7 +4330,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           <div
             role="region"
             aria-label="Controles rápidos de tiempo y capas en bóveda expandida"
-            className={`w-full px-3.5 py-2 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-2.5 transition-[opacity,border-color,box-shadow] duration-300 motion-reduce:transition-none ${obtenerClaseBarraFlotanteInmersiva(
+            className={`w-full px-3.5 py-2 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-2.5 transition-[opacity,border-color,box-shadow] duration-300 motion-reduce:transition-none ${obtenerClaseBarraFlotante(
               tema
             )} ${claseVisibilidadFlotante}`}
           >
