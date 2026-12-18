@@ -15,9 +15,10 @@ import {
   X,
 } from 'lucide-react';
 import { CelestialPreview } from './CelestialPreview';
+import { GraficaCurvaAltitud } from './GraficaCurvaAltitud';
 import { resolverColoresEstrellaBV } from '../data/celestialDetails';
 import type { EntradaObjetivoSesion } from '../hooks/usePlanificadorSesion';
-import type { TemaVisual } from '../types/astronomy';
+import type { DatosCurvaAltitudNocturna, TemaVisual } from '../types/astronomy';
 import type {
   CelestialCategory,
   CelestialTechnicalSheet,
@@ -45,6 +46,10 @@ export interface CelestialDetailSheetProps {
   onToggleObjetivo?: (astro: EntradaObjetivoSesion) => void;
   observadoEnCuaderno?: boolean;
   onRegistrarEnCuaderno?: () => void;
+  /** Curva horaria de altitud nocturna precalculada (memoizada por claveDiaCivil + ubicación + astroId) */
+  datosCurvaAltitud?: DatosCurvaAltitudNocturna | null;
+  /** Instante UTC activo para dibujar la línea vertical de hora actual sin recalcular la curva */
+  instanteActualMs?: number;
 }
 
 const ETIQUETA_CATEGORIA: Readonly<Record<CelestialCategory, string>> = {
@@ -235,6 +240,8 @@ export function CelestialDetailSheet({
   onToggleObjetivo,
   observadoEnCuaderno = false,
   onRegistrarEnCuaderno,
+  datosCurvaAltitud = null,
+  instanteActualMs,
 }: Readonly<CelestialDetailSheetProps>) {
   const tituloId = useId();
   const encabezadoFocoRef = useRef<HTMLDivElement | null>(null);
@@ -593,6 +600,23 @@ export function CelestialDetailSheet({
                     )}
                   </div>
                 )}
+
+                {datosCurvaAltitud && datosCurvaAltitud.puntos.length > 0 && (
+                  <section aria-label="Visibilidad esta noche" className="space-y-2.5">
+                    <h3
+                      className={`etiqueta-telemetria text-[11px] font-semibold ${obtenerClasesTextoSecundario(
+                        tema
+                      )}`}
+                    >
+                      Visibilidad esta noche
+                    </h3>
+                    <GraficaCurvaAltitud
+                      datos={datosCurvaAltitud}
+                      tema={tema}
+                      instanteActualMs={instanteActualMs}
+                    />
+                  </section>
+                )}
               </div>
             </div>
           )}
@@ -672,6 +696,23 @@ export function CelestialDetailSheet({
                         </div>
                       ))}
                     </dl>
+                  </section>
+                )}
+
+                {datosCurvaAltitud && datosCurvaAltitud.puntos.length > 0 && (
+                  <section aria-label="Visibilidad esta noche" className="space-y-2.5">
+                    <h3
+                      className={`etiqueta-telemetria text-[11px] font-semibold ${obtenerClasesTextoSecundario(
+                        tema
+                      )}`}
+                    >
+                      Visibilidad esta noche
+                    </h3>
+                    <GraficaCurvaAltitud
+                      datos={datosCurvaAltitud}
+                      tema={tema}
+                      instanteActualMs={instanteActualMs}
+                    />
                   </section>
                 )}
 

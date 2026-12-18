@@ -808,6 +808,50 @@ export interface ResumenMaratonMessier {
   objetivos: ReadonlyArray<ObjetivoMaratonMessier>;
 }
 
+export interface PuntoCurvaAltitud {
+  /** Marca temporal UTC en milisegundos */
+  instanteMs: number;
+  /** Etiqueta formateada HH:mm en la zona horaria IANA del observatorio */
+  horaLocalTexto: string;
+  /** Altitud del astro en grados (-90 a +90) */
+  altitudAstroDeg: number;
+  /** Altitud de la Luna en grados (-90 a +90) */
+  altitudLunaDeg: number;
+  /** Altitud del Sol en grados (-90 a +90) */
+  altitudSolDeg: number;
+  /** Indica si el instante pertenece a noche astronómica (Sol <= -18°) */
+  esNocheAstronomica: boolean;
+}
+
+export interface VentanaOptimaAstro {
+  inicioMs: number;
+  finMs: number;
+  horaInicioTexto: string;
+  horaFinTexto: string;
+  duracionMinutos: number;
+  altitudMaximaDeg: number;
+  horaPicoTexto: string;
+  penalizacionLunar: 'nula' | 'baja' | 'moderada' | 'alta';
+}
+
+export interface DatosCurvaAltitudNocturna {
+  claveDiaCivil: string;
+  astroId: string;
+  nombreAstro: string;
+  puntos: PuntoCurvaAltitud[];
+  ventanaOptima: VentanaOptimaAstro | null;
+  crepusculos: {
+    civilInicioMs: number | null;
+    nauticoInicioMs: number | null;
+    astronomicoInicioMs: number | null;
+    astronomicoFinMs: number | null;
+    nauticoFinMs: number | null;
+    civilFinMs: number | null;
+  };
+  esCircumpolar: boolean;
+  nuncaCulminaSobreHorizonte: boolean;
+}
+
 export type {
   EstadoObservatorio,
   ItemResultadoBuscadorAstros,

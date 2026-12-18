@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   Check,
   ClipboardList,
@@ -28,6 +29,8 @@ import {
 import { normalizarZonaHoraria, obtenerClaveDiaCivil } from '../utils/lunarCalculations';
 import { useObservatorio } from '../context/ObservatoryContext';
 import { MAX_LONGITUD_NOTA } from '../hooks/usePlanificadorSesion';
+import { calcularCurvaAltitudNocturna } from '../utils/astronomia/curvaAltitud';
+import { GraficaCurvaAltitud } from './GraficaCurvaAltitud';
 
 interface PlanificadorSesionModalProps {
   tema?: TemaVisual;
@@ -169,11 +172,42 @@ export function PlanificadorSesionModal({
   const idDescripcion = useId();
   const botonCerrarRef = useRef<HTMLButtonElement | null>(null);
   const [confirmandoLimpiar, setConfirmandoLimpiar] = useState(false);
+  const [objetivoCurvaId, setObjetivoCurvaId] = useState<string | null>(null);
   const timeoutConfirmarRef = useRef<number | null>(null);
 
   const total = objetivos.length;
   const observados = objetivos.filter((o) => o.observado).length;
   const porcentaje = total > 0 ? Math.round((observados / total) * 100) : 0;
+
+  // Selecciona el objetivo elegido o el primero de la sesión por defecto
+  const objetivoCurvaActivo = useMemo(() => {
+    if (objetivos.length === 0) return null;
+    if (objetivoCurvaId) {
+      const encontrado = objetivos.find((o) => o.id === objetivoCurvaId);
+      if (encontrado) return encontrado;
+    }
+    return objetivos[0];
+  }, [objetivos, objetivoCurvaId]);
+
+  const claveDiaPlanificador = obs.claveDiaCivil;
+  const ubicacionPlanificador = obs.coordenadasEstables;
+
+  // Curva nocturna memoizada estrictamente por claveDiaCivil + ubicación + objetivo seleccionado
+  const datosCurvaObjetivoActivo = useMemo(() => {
+    if (!objetivoCurvaActivo) return null;
+    return calcularCurvaAltitudNocturna({
+      astroId: objetivoCurvaActivo.id,
+      nombreAstro:
+        objetivoCurvaActivo.nombre.toLowerCase() === objetivoCurvaActivo.codigo.toLowerCase()
+          ? objetivoCurvaActivo.nombre
+          : `${objetivoCurvaActivo.codigo} · ${objetivoCurvaActivo.nombre}`,
+      categoria: objetivoCurvaActivo.categoria,
+      raHoras: objetivoCurvaActivo.raHoras,
+      decGrados: objetivoCurvaActivo.decGrados,
+      ubicacion: ubicacionPlanificador,
+      claveDiaCivil: claveDiaPlanificador,
+    });
+  }, [objetivoCurvaActivo, ubicacionPlanificador, claveDiaPlanificador]);
 
   useEffect(() => {
     if (embebido) {
@@ -367,9 +401,36 @@ export function PlanificadorSesionModal({
               </div>
             </div>
           ) : (
-            <ol className="space-y-3">
+            <>
+              {objetivoCurvaActivo && datosCurvaObjetivoActivo && (
+                <section
+                  aria-label={`Curva de altitud nocturna de ${datosCurvaObjetivoActivo.nombreAstro}`}
+                  className="space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xs font-mono uppercase tracking-wider opacity-80 flex items-center gap-1.5">
+                      <Activity className={`w-3.5 h-3.5 shrink-0 ${claseAcento}`} aria-hidden="true" />
+                      <span>Curva nocturna · {datosCurvaObjetivoActivo.nombreAstro}</span>
+                    </h3>
+                    {objetivos.length > 1 && (
+                      <span className="text-[11px] opacity-65">
+                        Pulsa «Curva» en otro objetivo para comparar
+                      </span>
+                    )}
+                  </div>
+                  <GraficaCurvaAltitud
+                    datos={datosCurvaObjetivoActivo}
+                    tema={tema}
+                    instanteActualMs={obs.fechaSeleccionada.getTime()}
+                    compacta
+                  />
+                </section>
+              )}
+
+              <ol className="space-y-3">
               {objetivos.map((obj) => {
                 const esNuncaSale = obj.estadoVisibilidad === 'nunca_sale';
+                const esCurvaSeleccionada = objetivoCurvaActivo?.id === obj.id;
                 const tituloPrincipal =
                   obj.nombre.toLowerCase() === obj.codigo.toLowerCase()
                     ? obj.nombre
@@ -430,6 +491,21 @@ export function PlanificadorSesionModal({
                           </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              aria-pressed={esCurvaSeleccionada}
+                              onClick={() => setObjetivoCurvaId(obj.id)}
+                              aria-label={`Ver curva horaria de altitud de ${tituloPrincipal}`}
+                              title="Ver curva de altitud"
+                              className={`inline-flex items-center gap-1 px-2.5 min-h-11 sm:min-h-9 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors motion-reduce:transition-none ${
+                                esCurvaSeleccionada
+                                  ? obtenerClaseBotonPrimario(tema)
+                                  : obtenerClaseBotonSecundario(tema)
+                              }`}
+                            >
+                              <Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>Curva</span>
+                            </button>
                             {onLocalizarEnMapa && !esNuncaSale && (
                               <button
                                 type="button"
@@ -495,7 +571,8 @@ export function PlanificadorSesionModal({
                   </li>
                 );
               })}
-            </ol>
+              </ol>
+            </>
           )}
         </div>
       </div>
