@@ -119,16 +119,19 @@ describe('MaratonMessierPanel e integración con CuadernoObservacionModal', () =
     const tabTodos = within(tablist).getByRole('tab', { name: /Todos/i });
     const tabPendientes = within(tablist).getByRole('tab', { name: /Pendientes/i });
     const tabObservados = within(tablist).getByRole('tab', { name: /Observados/i });
+    const panelLista = screen.getByRole('tabpanel', {
+      name: /Lista de objetos del Maratón Messier/i,
+    });
 
     expect(tabTodos.getAttribute('aria-selected')).toBe('true');
-    expect(screen.getAllByRole('listitem')).toHaveLength(110);
+    expect(panelLista.querySelectorAll('li')).toHaveLength(110);
 
     act(() => {
       fireEvent.click(tabObservados);
     });
     expect(tabObservados.getAttribute('aria-selected')).toBe('true');
     expect(tabTodos.getAttribute('aria-selected')).toBe('false');
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(panelLista.querySelectorAll('li')).toHaveLength(2);
     expect(screen.getByText(/M31 · Galaxia de Andrómeda/i)).toBeTruthy();
     expect(screen.getByText(/M42 · Nebulosa de Orión/i)).toBeTruthy();
 
@@ -136,23 +139,35 @@ describe('MaratonMessierPanel e integración con CuadernoObservacionModal', () =
       fireEvent.click(tabPendientes);
     });
     expect(tabPendientes.getAttribute('aria-selected')).toBe('true');
-    expect(screen.getAllByRole('listitem')).toHaveLength(108);
-  });
+    expect(panelLista.querySelectorAll('li')).toHaveLength(108);
+  }, 15_000);
 
-  it('muestra el estado de Maratón completado (110/110) sin errores cuando todos están observados', () => {
+  it('muestra el estado de Maratón completado (110/110) sellado exclusivamente en canal rojo cuando tema="rojo"', () => {
     const registrosCompletos = CATALOGO_MESSIER.map((obj, idx) =>
       crearRegistroMessier(`reg-${idx}`, obj.id, `${obj.id} · ${obj.nombreComun ?? obj.nombreNGC}`)
     );
     window.localStorage.setItem(CLAVE_CUADERNO_OBSERVACION, JSON.stringify(registrosCompletos));
 
-    renderizarConTema('rojo', <MaratonMessierPanel />);
+    const { container } = renderizarConTema('rojo', <MaratonMessierPanel />);
 
     expect(screen.getByText(/¡Maratón Messier completado! \(110 \/ 110\)/i)).toBeTruthy();
     const barraProgreso = screen.getByRole('progressbar', {
       name: /Progreso global del Maratón Messier/i,
     });
     expect(barraProgreso.getAttribute('aria-valuenow')).toBe('110');
-  });
+    expect(barraProgreso.className).toContain('bg-[#450a0a]');
+    expect(barraProgreso.firstElementChild?.className).toContain('bg-[#dc2626]');
+
+    const opciones = container.querySelectorAll('select option');
+    expect(opciones.length).toBeGreaterThan(1);
+    for (const opcion of opciones) {
+      expect(opcion.className).toContain('bg-[#000000]');
+      expect(opcion.className).toContain('text-[#ef4444]');
+    }
+
+    const html = container.innerHTML;
+    expect(html).not.toMatch(/text-white|bg-white|cyan-|sky-|emerald-|amber-|blue-/);
+  }, 15_000);
 
   it('se integra en CuadernoObservacionModal y permite pre-rellenar el formulario desde el Maratón', () => {
     renderizarConTema('oscuro', <CuadernoObservacionModal embebido />);

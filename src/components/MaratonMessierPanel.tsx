@@ -25,6 +25,7 @@ import {
   formatearEtiquetaTipoMessier,
 } from '../utils/astronomia/maratonMessier';
 import { formatearHoraEnZona, normalizarZonaHoraria } from '../utils/lunarCalculations';
+import { azimuthToCardinal } from '../utils/skyProjection';
 import { NumeroAnimado } from './ui/NumeroAnimado';
 import {
   PestanaDeslizante,
@@ -153,11 +154,10 @@ function obtenerClaseRellenoBarra(tema: TemaVisual): string {
   return 'bg-cyan-400';
 }
 
-function obtenerDireccionCardinalCorta(azimutDeg: number): string {
-  const direcciones = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'] as const;
-  const normalizado = ((azimutDeg % 360) + 360) % 360;
-  const indice = Math.round(normalizado / 45) % 8;
-  return direcciones[indice] ?? 'N';
+function obtenerClaseOptionSelect(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'bg-[#000000] text-[#ef4444]';
+  if (tema === 'claro') return 'bg-white text-slate-900';
+  return 'bg-slate-900 text-slate-100';
 }
 
 /**
@@ -284,6 +284,7 @@ export function MaratonMessierPanel({
   const claseBotonPrimario = obtenerClaseBotonPrimario(tema);
   const claseBotonSecundario = obtenerClaseBotonSecundario(tema);
   const claseInput = obtenerClaseInput(tema);
+  const claseOption = obtenerClaseOptionSelect(tema);
 
   const porcentajeBarra = Math.max(0, Math.min(100, resumen.porcentajeGlobal));
 
@@ -391,7 +392,7 @@ export function MaratonMessierPanel({
                   </span>
                   <span className="font-mono dato-tabular">
                     Alt {Math.round(resumen.siguienteRecomendado.altitudDeg)}° ·{' '}
-                    {obtenerDireccionCardinalCorta(resumen.siguienteRecomendado.azimutDeg)}
+                    {azimuthToCardinal(resumen.siguienteRecomendado.azimutDeg)}
                   </span>
                 </div>
               </div>
@@ -485,11 +486,11 @@ export function MaratonMessierPanel({
                 onChange={(evento) => setConstelacionSeleccionada(evento.target.value)}
                 className={`w-full min-h-11 pl-9 pr-3 rounded-xl border text-xs sm:text-sm cursor-pointer transition-colors motion-reduce:transition-none ${claseInput} ${claseFoco}`}
               >
-                <option value="todas">
+                <option value="todas" className={claseOption}>
                   Todas las constelaciones ({resumen.totalCatalogo})
                 </option>
                 {resumen.progresoPorConstelacion.map((item) => (
-                  <option key={item.codigoIAU} value={item.codigoIAU}>
+                  <option key={item.codigoIAU} value={item.codigoIAU} className={claseOption}>
                     {item.nombreConstelacion} ({item.observados}/{item.total})
                   </option>
                 ))}
@@ -531,7 +532,7 @@ export function MaratonMessierPanel({
             {objetivosFiltrados.map((objetivo) => {
               const etiquetaAltitud =
                 objetivo.altitudDeg > 0
-                  ? `Alt ${Math.round(objetivo.altitudDeg)}° · ${obtenerDireccionCardinalCorta(objetivo.azimutDeg)}`
+                  ? `Alt ${Math.round(objetivo.altitudDeg)}° · ${azimuthToCardinal(objetivo.azimutDeg)}`
                   : 'Bajo horizonte';
 
               return (

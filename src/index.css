@@ -805,15 +805,6 @@
     background-size: 260% 100%;
   }
 
-  /* Entrada suave blur → nitidez (240 ms) */
-  .revelado-suave {
-    animation: revelado-suave-entrada 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  [data-tema='rojo'] .revelado-suave {
-    animation: revelado-suave-entrada 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
   /* Barra tipo cápsula translúcida y serena para controles esenciales de la Bóveda Celeste */
   .dock-boveda-flotante {
     background-color: var(--dock-fondo);
@@ -861,19 +852,6 @@
   }
   100% {
     background-position: -80% 0;
-  }
-}
-
-@keyframes revelado-suave-entrada {
-  from {
-    opacity: 0;
-    filter: blur(4px);
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    filter: blur(0);
-    transform: translateY(0);
   }
 }
 
@@ -951,8 +929,7 @@
   .alineacion-pulso,
   .hud-pulso-vivo,
   .ocular-seeing-activo,
-  .vista-observatorio-activa,
-  .revelado-suave {
+  .vista-observatorio-activa {
     animation: none;
     filter: none;
     transform: none;
@@ -1015,8 +992,7 @@
     display: none !important;
   }
 
-  .vista-observatorio-activa,
-  .revelado-suave {
+  .vista-observatorio-activa {
     animation: none !important;
     filter: none !important;
     transform: none !important;

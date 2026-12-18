@@ -26,6 +26,7 @@ import {
   Sunset,
   Telescope,
   Timer,
+  Trophy,
   Wind,
   Zap,
   ZoomIn,
@@ -457,7 +458,8 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           <strong>fotografías astronómicas reales</strong> precargadas al instante, simulador de
           telescopio con catálogo completo (~119 objetivos), controles ópticos de ocular (retícula
           de centrado y <em>seeing</em>) y anotación directa en cuaderno, escala Bortle e impacto
-          lunar, Brújula 3D (WMM2025), planificador exportable, cuaderno de campo, lluvias con
+          lunar, Brújula 3D (WMM2025), planificador exportable, cuaderno de campo con{' '}
+          <strong>Desafío Maratón Messier (/110)</strong>, lluvias con
           interferencia lunar, contador de meteoros en vivo, copia de seguridad{' '}
           <span className="font-mono">.json</span> y avisos meteorológicos a 48 h.
         </p>
@@ -1010,13 +1012,26 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
               </span>
             </li>
             <li className="flex gap-2.5">
+              <Trophy className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Desafío Maratón Messier (/110):</strong> dentro del{' '}
+                <strong>Cuaderno de Campo</strong> cambia a la pestaña <em>«Maratón Messier»</em>{' '}
+                para seguir en tiempo real tu progreso sobre los{' '}
+                <span className="font-mono">110</span> objetos del catálogo usando tus propios
+                registros del cuaderno (sin datos duplicados). Muestra el{' '}
+                <strong>siguiente objeto recomendado</strong> por encima de{' '}
+                <span className="font-mono">15°</span> calculado para la noche de tu día civil IANA
+                (priorizando el sector Oeste/Sur y mayor brillo), permite filtrar por{' '}
+                <em>Todos / Pendientes / Observados</em>, constelación IAU o búsqueda, y saltar
+                directamente con <em>«Ver en Bóveda»</em> o <em>«Anotar en Cuaderno»</em>.
+              </span>
+            </li>
+            <li className="flex gap-2.5">
               <FileDown className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Progreso Messier (/110) y exportación (.md):</strong> el cuaderno
-                contabiliza automáticamente cuántos de los <span className="font-mono">110</span>{' '}
-                objetos Messier distintos has observado (visibles también en <em>Explorar</em>) y
-                permite exportar toda la bitácora en un archivo <strong>Markdown (.md)</strong> listo
-                para archivar o compartir.
+                <strong>Exportación de bitácora (.md):</strong> exporta todas tus observaciones y el
+                resumen acumulado de objetos Messier distintos en un archivo{' '}
+                <strong>Markdown (.md)</strong> listo para archivar o compartir.
               </span>
             </li>
           </ul>
