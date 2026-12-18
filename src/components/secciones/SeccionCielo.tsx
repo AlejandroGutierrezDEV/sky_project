@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef } from 'react';
-import { CalendarClock, Cloud, CloudSun, Eye, Moon, MoonStar, Orbit } from 'lucide-react';
+import { CalendarClock, Cloud, CloudSun, Eye, MoonStar, Orbit } from 'lucide-react';
 import { useObservatorio } from '../../context/ObservatoryContext';
 import { precargarFotografiasPlanetarias } from '../../data/celestialDetails';
 import type { CalidadCieloCalculada, SubpanelCielo, TemaVisual } from '../../types/astronomy';
@@ -173,7 +173,6 @@ export function SeccionCielo() {
     subpanelCielo,
     setSubpanelCielo,
     lunarData,
-    datosLunares,
     calidadCielo,
     meteo,
     avisoMeteo,
@@ -272,7 +271,6 @@ export function SeccionCielo() {
     };
   }, [claveDiaCivil, fechaMediodiaCivil, coordinates, ubicacion.altitud]);
 
-  const porcentajeLuna = Math.round(datosLunares.iluminacion * 100);
   const iluminacionLunarDiaria = lunarData ? Math.round(lunarData.illumination) : 0;
 
   const resumenNubosidad = useMemo(() => {
@@ -332,191 +330,245 @@ export function SeccionCielo() {
           <SkyMap />
         </section>
 
-        {/* Franja única compacta de resumen accionable de la noche */}
+        {/* Franja de resumen accionable de la noche en 2 filas adaptables */}
         <TarjetaSpotlight
           como="section"
           aria-label="Resumen accionable de la noche"
-          className="panel-observatorio rounded-2xl px-3.5 py-3 shrink-0"
+          className={`panel-observatorio rounded-2xl px-4 py-4 shrink-0 ${
+            tema === 'rojo' ? 'bg-[#000000] border-[#991b1b]/70' : ''
+          }`}
         >
-          <div className="flex flex-col xl:flex-row xl:items-center gap-3.5">
-            {/* Anillo radial SVG de Índice de Observación Nocturna (0–100) */}
-            <div
-              role="meter"
-              aria-label={`Índice de observación nocturna: ${indiceNocturno.puntuacion} de 100, ${indiceNocturno.etiqueta}`}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={indiceNocturno.puntuacion}
-              aria-valuetext={`${indiceNocturno.puntuacion} de 100 · ${indiceNocturno.etiqueta} · ${indiceNocturno.factorLimitanteTexto}`}
-              title={`${indiceNocturno.factorLimitanteTexto} · ${indiceNocturno.resumenBreve}`}
-              data-indice-nocturno={indiceNocturno.puntuacion}
-              className="flex items-center gap-2.5 shrink-0 pb-2.5 border-b border-[var(--borde-sutil)] xl:pb-0 xl:border-b-0 xl:pr-3 xl:border-r"
-            >
+          <div className="flex flex-col gap-5">
+            {/* Fila 1: Cabecera de diagnóstico nocturno + Acciones */}
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              {/* Izquierda: Anillo radial SVG (0–100) + diagnóstico completo sin truncados */}
               <div
-                className="relative w-12 h-12 shrink-0 flex items-center justify-center rounded-full"
-                style={{ backgroundColor: coloresAnillo.colorFondoInterior }}
+                role="meter"
+                aria-label={`Índice de observación nocturna: ${indiceNocturno.puntuacion} de 100, ${indiceNocturno.etiqueta}`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={indiceNocturno.puntuacion}
+                aria-valuetext={`${indiceNocturno.puntuacion} de 100 · ${indiceNocturno.etiqueta} · ${indiceNocturno.factorLimitanteTexto}`}
+                title={`${indiceNocturno.factorLimitanteTexto} · ${indiceNocturno.resumenBreve}`}
+                data-indice-nocturno={indiceNocturno.puntuacion}
+                className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1"
               >
-                <svg
-                  width={TAMANO_ANILLO_PX}
-                  height={TAMANO_ANILLO_PX}
-                  viewBox="0 0 48 48"
-                  aria-hidden="true"
-                  data-anillo-indice-nocturno="svg"
-                  className="w-12 h-12 -rotate-90"
+                <div
+                  className="relative w-12 h-12 shrink-0 flex items-center justify-center rounded-full"
+                  style={{ backgroundColor: coloresAnillo.colorFondoInterior }}
                 >
-                  <circle
-                    cx="24"
-                    cy="24"
-                    r={RADIO_ANILLO_SVG}
-                    fill="none"
-                    stroke={coloresAnillo.colorPista}
-                    strokeOpacity={tema === 'rojo' ? 0.5 : 1}
-                    strokeWidth="3.5"
+                  <svg
+                    width={TAMANO_ANILLO_PX}
+                    height={TAMANO_ANILLO_PX}
+                    viewBox="0 0 48 48"
+                    aria-hidden="true"
+                    data-anillo-indice-nocturno="svg"
+                    className="w-12 h-12 -rotate-90"
+                  >
+                    <circle
+                      cx="24"
+                      cy="24"
+                      r={RADIO_ANILLO_SVG}
+                      fill="none"
+                      stroke={coloresAnillo.colorPista}
+                      strokeOpacity={tema === 'rojo' ? 0.5 : 1}
+                      strokeWidth="3.5"
+                    />
+                    <circle
+                      cx="24"
+                      cy="24"
+                      r={RADIO_ANILLO_SVG}
+                      fill="none"
+                      stroke={coloresAnillo.colorArco}
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      strokeDasharray={CIRCUNFERENCIA_ANILLO_SVG}
+                      strokeDashoffset={desplazamientoAnillo}
+                      data-arco-indice-nocturno="activo"
+                      className="transition-[stroke-dashoffset] duration-300 motion-reduce:transition-none"
+                    />
+                  </svg>
+                  <NumeroAnimado
+                    valor={indiceNocturno.puntuacion}
+                    className={`absolute font-mono text-xs font-bold leading-none ${coloresAnillo.claseValor}`}
                   />
-                  <circle
-                    cx="24"
-                    cy="24"
-                    r={RADIO_ANILLO_SVG}
-                    fill="none"
-                    stroke={coloresAnillo.colorArco}
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                    strokeDasharray={CIRCUNFERENCIA_ANILLO_SVG}
-                    strokeDashoffset={desplazamientoAnillo}
-                    data-arco-indice-nocturno="activo"
-                    className="transition-[stroke-dashoffset] duration-300 motion-reduce:transition-none"
-                  />
-                </svg>
-                <NumeroAnimado
-                  valor={indiceNocturno.puntuacion}
-                  className={`absolute font-mono text-xs font-bold leading-none ${coloresAnillo.claseValor}`}
-                />
-              </div>
+                </div>
 
-              <div className="min-w-0 flex flex-col justify-center">
-                <span className="etiqueta-telemetria text-[10px] leading-tight text-[var(--texto-secundario)] truncate">
-                  Índice de noche ·{' '}
-                  <span className={`font-semibold ${coloresAnillo.claseEtiqueta}`}>
-                    {indiceNocturno.etiqueta}
+                <div className="min-w-0 flex-1 flex flex-col justify-center">
+                  <span
+                    className={`etiqueta-telemetria text-[11px] uppercase tracking-wider leading-tight ${
+                      tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
+                    }`}
+                  >
+                    Índice de noche ·{' '}
+                    <span className={`font-semibold ${coloresAnillo.claseEtiqueta}`}>
+                      {indiceNocturno.etiqueta}
+                    </span>
                   </span>
-                </span>
-                <span
-                  data-factor-limitante="true"
-                  title={indiceNocturno.factorLimitanteTexto}
-                  className={`dato-tabular mt-0.5 text-[11px] font-medium leading-snug truncate max-w-[230px] xl:max-w-[175px] ${coloresAnillo.claseFactorLimitante}`}
+                  <span
+                    data-factor-limitante="true"
+                    className={`dato-tabular mt-1 text-sm font-medium leading-snug break-words ${coloresAnillo.claseFactorLimitante}`}
+                  >
+                    {indiceNocturno.factorLimitanteTexto}
+                  </span>
+                  <span
+                    className={`mt-0.5 text-xs leading-snug break-words ${coloresAnillo.claseResumen}`}
+                  >
+                    {indiceNocturno.resumenBreve}
+                  </span>
+                </div>
+              </div>
+
+              {/* Derecha: Acciones principales */}
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <TarjetaSpotlight
+                  como="div"
+                  conHazBorde
+                  desactivarSpotlight
+                  className="inline-flex rounded-xl border-transparent"
                 >
-                  {indiceNocturno.factorLimitanteTexto}
-                </span>
-                <span
-                  className={`text-[10px] leading-snug truncate max-w-[230px] xl:max-w-[175px] ${coloresAnillo.claseResumen}`}
-                >
-                  {indiceNocturno.resumenBreve}
-                </span>
+                  <button
+                    type="button"
+                    onClick={irASesionGuiada}
+                    aria-label="Iniciar sesión nocturna guiada paso a paso"
+                    className={`min-h-11 min-w-11 shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 ${
+                      tema === 'rojo'
+                        ? 'border-[#ef4444] bg-[#450a0a]/70 text-[#ef4444] hover:bg-[#450a0a] focus-visible:ring-[#ef4444]'
+                        : tema === 'claro'
+                          ? 'border-sky-700/50 bg-sky-50 text-sky-900 hover:bg-sky-100 hover:border-sky-700 focus-visible:ring-sky-600'
+                          : 'border-cyan-400/50 bg-cyan-950/50 text-cyan-200 hover:bg-cyan-900/60 hover:border-cyan-300 focus-visible:ring-cyan-400'
+                    }`}
+                  >
+                    <MoonStar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Iniciar sesión guiada</span>
+                  </button>
+                </TarjetaSpotlight>
+
+                {tema !== 'rojo' && (
+                  <button
+                    type="button"
+                    onClick={() => cambiarTema('rojo')}
+                    aria-label="Activar Filtro Rojo de visión nocturna en un toque"
+                    className={`min-h-11 min-w-11 shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 ${
+                      tema === 'claro'
+                        ? 'border-red-700/45 bg-red-50 text-red-900 hover:bg-red-100 hover:border-red-700/75 focus-visible:ring-red-600'
+                        : 'border-red-500/50 bg-red-950/45 text-red-300 hover:bg-red-950/75 hover:border-red-400 focus-visible:ring-red-400'
+                    }`}
+                  >
+                    <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Activar Filtro Rojo</span>
+                  </button>
+                )}
               </div>
             </div>
 
-            <div className="flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-4 gap-3 divide-y-0 sm:divide-x sm:divide-[var(--borde-sutil)]">
-            <div className="min-w-0 flex flex-col justify-center">
-              <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] text-[var(--texto-secundario)]">
-                <Eye className="w-3 h-3 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
-                Calidad de cielo
-              </span>
-              <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
-                <span className="dato-tabular font-mono text-xs font-semibold text-[var(--texto-principal)] truncate">
-                  B{bortleActual} · {calidadCielo.magnitudLimiteVisible.toFixed(1)}m
-                </span>
-                <span
-                  className={`font-mono text-[10px] font-semibold px-1.5 py-0.2 rounded-full border shrink-0 ${obtenerClaseVeredicto(
-                    tema,
-                    calidadCielo.veredicto
-                  )}`}
-                >
-                  {calidadCielo.veredicto}
-                </span>
-              </div>
-            </div>
-
-            <div className="min-w-0 sm:pl-3 flex flex-col justify-center">
-              <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] text-[var(--texto-secundario)]">
-                <Cloud className="w-3 h-3 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
-                Nubosidad
-              </span>
-              <span className="mt-0.5 dato-tabular font-mono text-xs font-semibold text-[var(--texto-principal)] truncate">
-                {resumenNubosidad.valor}{' '}
-                <span className="font-sans font-normal text-[11px] text-[var(--texto-secundario)]">
-                  · {resumenNubosidad.detalle}
-                </span>
-              </span>
-            </div>
-
-            <div className="min-w-0 sm:pl-3 flex flex-col justify-center">
-              <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] text-[var(--texto-secundario)]">
-                <Moon className="w-3 h-3 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
-                Luna
-              </span>
-              <span className="mt-0.5 dato-tabular font-mono text-xs font-semibold text-[var(--texto-principal)] truncate">
-                {porcentajeLuna}%{' '}
-                <span className="font-sans font-normal text-[11px] text-[var(--texto-secundario)]">
-                  · {datosLunares.faseNombre}
-                </span>
-              </span>
-            </div>
-
-            <div className="min-w-0 sm:pl-3 flex flex-col justify-center">
-              <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] text-[var(--texto-secundario)]">
-                <CalendarClock
-                  className="w-3 h-3 shrink-0 text-[var(--acento-texto)]"
+            {/* Fila 2: Métricas nocturnas en rejilla limpia sin separadores verticales */}
+            <div
+              className={`border-t pt-4 grid grid-cols-1 gap-4 sm:grid-cols-3 ${
+                tema === 'rojo'
+                  ? 'border-[#991b1b]/60'
+                  : tema === 'claro'
+                    ? 'border-slate-200/80'
+                    : 'border-slate-800/80'
+              }`}
+            >
+              {/* Celda 1: Calidad de cielo */}
+              <div className="flex items-start gap-3 min-w-0">
+                <Eye
+                  className={`w-4 h-4 mt-0.5 shrink-0 ${
+                    tema === 'rojo' ? 'text-[#ef4444]' : 'text-[var(--acento-texto)]'
+                  }`}
                   aria-hidden="true"
                 />
-                Mejor ventana
-              </span>
-              <span
-                className="mt-0.5 dato-tabular font-mono text-xs font-semibold text-[var(--texto-principal)] truncate"
-                title={ventanaObservacion.detalle}
-              >
-                {ventanaObservacion.valor}
-              </span>
-            </div>
-            </div>
+                <div className="min-w-0 flex-1 flex flex-col">
+                  <span
+                    className={`etiqueta-telemetria tracking-wider text-[11px] uppercase leading-snug ${
+                      tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
+                    }`}
+                  >
+                    Calidad de cielo
+                  </span>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span
+                      className={`dato-tabular whitespace-nowrap font-mono text-xs font-semibold ${
+                        tema === 'rojo' ? 'text-[#ef4444]' : 'text-[var(--texto-principal)]'
+                      }`}
+                    >
+                      B{bortleActual} · {calidadCielo.magnitudLimiteVisible.toFixed(1)}m
+                    </span>
+                    <span
+                      className={`font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded-full border shrink-0 whitespace-nowrap ${obtenerClaseVeredicto(
+                        tema,
+                        calidadCielo.veredicto
+                      )}`}
+                    >
+                      {calidadCielo.veredicto}
+                    </span>
+                  </div>
+                </div>
+              </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <TarjetaSpotlight
-                como="div"
-                conHazBorde
-                desactivarSpotlight
-                className="inline-flex rounded-xl border-transparent"
-              >
-                <button
-                  type="button"
-                  onClick={irASesionGuiada}
-                  aria-label="Iniciar sesión nocturna guiada paso a paso"
-                  className={`min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${
-                    tema === 'rojo'
-                      ? 'border-red-500 bg-red-950/70 text-red-400 hover:bg-red-950'
-                      : tema === 'claro'
-                        ? 'border-sky-700/50 bg-sky-50 text-sky-900 hover:bg-sky-100 hover:border-sky-700'
-                        : 'border-cyan-400/50 bg-cyan-950/50 text-cyan-200 hover:bg-cyan-900/60 hover:border-cyan-300'
+              {/* Celda 2: Nubosidad */}
+              <div className="flex items-start gap-3 min-w-0">
+                <Cloud
+                  className={`w-4 h-4 mt-0.5 shrink-0 ${
+                    tema === 'rojo' ? 'text-[#ef4444]' : 'text-[var(--acento-texto)]'
                   }`}
-                >
-                  <MoonStar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Iniciar sesión guiada</span>
-                </button>
-              </TarjetaSpotlight>
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1 flex flex-col">
+                  <span
+                    className={`etiqueta-telemetria tracking-wider text-[11px] uppercase leading-snug ${
+                      tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
+                    }`}
+                  >
+                    Nubosidad
+                  </span>
+                  <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0">
+                    <span
+                      className={`dato-tabular whitespace-nowrap font-mono text-xs font-semibold ${
+                        tema === 'rojo' ? 'text-[#ef4444]' : 'text-[var(--texto-principal)]'
+                      }`}
+                    >
+                      {resumenNubosidad.valor}
+                    </span>
+                    <span
+                      className={`text-xs break-words ${
+                        tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
+                      }`}
+                    >
+                      · {resumenNubosidad.detalle}
+                    </span>
+                  </div>
+                </div>
+              </div>
 
-              {tema !== 'rojo' && (
-                <button
-                  type="button"
-                  onClick={() => cambiarTema('rojo')}
-                  aria-label="Activar Filtro Rojo de visión nocturna en un toque"
-                  className={`min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${
-                    tema === 'claro'
-                      ? 'border-red-700/45 bg-red-50 text-red-900 hover:bg-red-100 hover:border-red-700/75'
-                      : 'border-red-500/50 bg-red-950/45 text-red-300 hover:bg-red-950/75 hover:border-red-400'
+              {/* Celda 3: Mejor ventana */}
+              <div className="flex items-start gap-3 min-w-0">
+                <CalendarClock
+                  className={`w-4 h-4 mt-0.5 shrink-0 ${
+                    tema === 'rojo' ? 'text-[#ef4444]' : 'text-[var(--acento-texto)]'
                   }`}
-                >
-                  <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Activar Filtro Rojo</span>
-                </button>
-              )}
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1 flex flex-col">
+                  <span
+                    className={`etiqueta-telemetria tracking-wider text-[11px] uppercase leading-snug ${
+                      tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
+                    }`}
+                  >
+                    Mejor ventana
+                  </span>
+                  <span
+                    className={`mt-1 dato-tabular whitespace-nowrap font-mono text-xs font-semibold ${
+                      tema === 'rojo' ? 'text-[#ef4444]' : 'text-[var(--texto-principal)]'
+                    }`}
+                    title={ventanaObservacion.detalle}
+                  >
+                    {ventanaObservacion.valor}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </TarjetaSpotlight>
