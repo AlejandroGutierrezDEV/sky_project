@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as EventoTecladoReact } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
@@ -125,10 +125,69 @@ export function Navbar({
 
   const [menuAbierto, setMenuAbierto] = useState(false);
   const idMenu = useId();
+  const contenedorTabsEscritorioRef = useRef<HTMLDivElement | null>(null);
   const refsPestanas = useRef<Record<VarianteListaPestanas, (HTMLButtonElement | null)[]>>({
     escritorio: [],
     movil: [],
   });
+  const [pildoraEscritorio, setPildoraEscritorio] = useState<{
+    x: number;
+    ancho: number;
+    visible: boolean;
+  }>({ x: 0, ancho: 0, visible: false });
+
+  const medirPildoraEscritorio = useCallback(() => {
+    const contenedor = contenedorTabsEscritorioRef.current;
+    const indiceActivo = CONFIGURACION_NAVEGACION.findIndex((item) => item.id === seccionActiva);
+    const botonActivo = indiceActivo >= 0 ? refsPestanas.current.escritorio[indiceActivo] : null;
+    if (!contenedor || !botonActivo) {
+      setPildoraEscritorio((previo) =>
+        previo.visible ? { x: 0, ancho: 0, visible: false } : previo
+      );
+      return;
+    }
+    const rectContenedor = contenedor.getBoundingClientRect();
+    const rectBoton = botonActivo.getBoundingClientRect();
+    if (rectBoton.width <= 0) {
+      setPildoraEscritorio((previo) =>
+        previo.visible ? { x: 0, ancho: 0, visible: false } : previo
+      );
+      return;
+    }
+    const x = rectBoton.left - rectContenedor.left;
+    const ancho = rectBoton.width;
+    setPildoraEscritorio((previo) => {
+      if (
+        previo.visible &&
+        Math.abs(previo.x - x) < 0.5 &&
+        Math.abs(previo.ancho - ancho) < 0.5
+      ) {
+        return previo;
+      }
+      return { x, ancho, visible: true };
+    });
+  }, [seccionActiva]);
+
+  useLayoutEffect(() => {
+    medirPildoraEscritorio();
+  }, [medirPildoraEscritorio, totalObjetivosSesion, sesionMeteorosActiva, totalMeteorosSesion]);
+
+  useEffect(() => {
+    const contenedor = contenedorTabsEscritorioRef.current;
+    if (!contenedor) return undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      const observador = new ResizeObserver(() => {
+        medirPildoraEscritorio();
+      });
+      observador.observe(contenedor);
+      refsPestanas.current.escritorio.forEach((boton) => {
+        if (boton) observador.observe(boton);
+      });
+      return () => observador.disconnect();
+    }
+    window.addEventListener('resize', medirPildoraEscritorio);
+    return () => window.removeEventListener('resize', medirPildoraEscritorio);
+  }, [medirPildoraEscritorio]);
 
   // Cierra el menú móvil con Escape
   useEffect(() => {
@@ -277,13 +336,12 @@ export function Navbar({
           key={id}
           id={`${PREFIJO_ID_PESTANA}${id}`}
           {...comun}
-          className={`relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 xl:px-3 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-[color,background-color,box-shadow] duration-150 motion-reduce:transition-none ${
-            activa ? CLASE_SEGMENTO_ACTIVO : CLASE_SEGMENTO_INACTIVO
+          className={`relative z-10 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 xl:px-3 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 motion-reduce:transition-none ${
+            activa
+              ? 'text-[var(--texto-principal)] font-semibold'
+              : 'text-[var(--texto-secundario)] hover:text-[var(--texto-principal)]'
           }`}
         >
-          {activa && (
-            <span aria-hidden="true" className="indicador-hud inset-x-1.5 -bottom-[3px]" />
-          )}
           <Icono
             className={`w-3.5 h-3.5 shrink-0 ${activa ? 'text-[var(--acento-texto)]' : ''}`}
             aria-hidden="true"
@@ -390,12 +448,23 @@ export function Navbar({
             </button>
           </div>
 
-          {/* Elemento 2: Selector segmentado de las 4 secciones (escritorio) */}
+          {/* Elemento 2: Selector segmentado de las 4 secciones (escritorio) con indicador deslizante */}
           <div
+            ref={contenedorTabsEscritorioRef}
             role="tablist"
             aria-label="Secciones de SkyProject"
-            className="control-segmentado-hud hidden lg:flex items-center gap-0.5 p-0.5 rounded-lg shrink-0"
+            className="control-segmentado-hud relative hidden lg:flex items-center gap-0.5 p-0.5 rounded-lg shrink-0"
           >
+            <span
+              aria-hidden="true"
+              data-pildora-navbar="true"
+              className="pildora-deslizante !top-0.5 !bottom-0.5 !rounded-md"
+              style={{
+                transform: `translateX(${pildoraEscritorio.x}px)`,
+                width: `${pildoraEscritorio.ancho}px`,
+                opacity: pildoraEscritorio.visible ? 1 : 0,
+              }}
+            />
             {renderizarPestanas('escritorio')}
           </div>
 

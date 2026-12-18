@@ -12,6 +12,8 @@ import { BarraControlTiempoCapas } from '../BarraControlTiempoCapas';
 import { EventsPanel } from '../EventsPanel';
 import { PanelSistemaSolar } from '../PanelSistemaSolar';
 import { SkyMap } from '../SkyMap';
+import { NumeroAnimado } from '../ui/NumeroAnimado';
+import { TarjetaSpotlight } from '../ui/TarjetaSpotlight';
 import { WeatherAlertsPanel } from '../weather/WeatherAlertsPanel';
 import { WeatherPanel } from '../WeatherPanel';
 import { SelectorSubpanel, type OpcionSubpanel } from './SelectorSubpanel';
@@ -331,11 +333,12 @@ export function SeccionCielo() {
         </section>
 
         {/* Franja única compacta de resumen accionable de la noche */}
-        <section
+        <TarjetaSpotlight
+          como="section"
           aria-label="Resumen accionable de la noche"
-          className="panel-observatorio borde-fino rounded-2xl px-3 py-2.5 shrink-0"
+          className="panel-observatorio rounded-2xl px-3.5 py-3 shrink-0"
         >
-          <div className="flex flex-col xl:flex-row xl:items-center gap-3">
+          <div className="flex flex-col xl:flex-row xl:items-center gap-3.5">
             {/* Anillo radial SVG de Índice de Observación Nocturna (0–100) */}
             <div
               role="meter"
@@ -383,11 +386,10 @@ export function SeccionCielo() {
                     className="transition-[stroke-dashoffset] duration-300 motion-reduce:transition-none"
                   />
                 </svg>
-                <span
-                  className={`dato-tabular absolute font-mono text-xs font-bold leading-none ${coloresAnillo.claseValor}`}
-                >
-                  {indiceNocturno.puntuacion}
-                </span>
+                <NumeroAnimado
+                  valor={indiceNocturno.puntuacion}
+                  className={`absolute font-mono text-xs font-bold leading-none ${coloresAnillo.claseValor}`}
+                />
               </div>
 
               <div className="min-w-0 flex flex-col justify-center">
@@ -477,21 +479,28 @@ export function SeccionCielo() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={irASesionGuiada}
-                aria-label="Iniciar sesión nocturna guiada paso a paso"
-                className={`min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${
-                  tema === 'rojo'
-                    ? 'border-red-500 bg-red-950/70 text-red-400 hover:bg-red-950'
-                    : tema === 'claro'
-                      ? 'border-sky-700/50 bg-sky-50 text-sky-900 hover:bg-sky-100 hover:border-sky-700'
-                      : 'border-cyan-400/50 bg-cyan-950/50 text-cyan-200 hover:bg-cyan-900/60 hover:border-cyan-300'
-                }`}
+              <TarjetaSpotlight
+                como="div"
+                conHazBorde
+                desactivarSpotlight
+                className="inline-flex rounded-xl border-transparent"
               >
-                <MoonStar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Iniciar sesión guiada</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={irASesionGuiada}
+                  aria-label="Iniciar sesión nocturna guiada paso a paso"
+                  className={`min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${
+                    tema === 'rojo'
+                      ? 'border-red-500 bg-red-950/70 text-red-400 hover:bg-red-950'
+                      : tema === 'claro'
+                        ? 'border-sky-700/50 bg-sky-50 text-sky-900 hover:bg-sky-100 hover:border-sky-700'
+                        : 'border-cyan-400/50 bg-cyan-950/50 text-cyan-200 hover:bg-cyan-900/60 hover:border-cyan-300'
+                  }`}
+                >
+                  <MoonStar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Iniciar sesión guiada</span>
+                </button>
+              </TarjetaSpotlight>
 
               {tema !== 'rojo' && (
                 <button
@@ -510,7 +519,7 @@ export function SeccionCielo() {
               )}
             </div>
           </div>
-        </section>
+        </TarjetaSpotlight>
 
         <div className="shrink-0">
           <BarraControlTiempoCapas claseTarjeta="panel-observatorio borde-fino" compacto />
@@ -542,7 +551,7 @@ export function SeccionCielo() {
                 ? 'Sistema Solar y Luna'
                 : 'Próximos eventos celestes'
           }
-          className={`panel-observatorio hud-esquinas hud-${tema} borde-fino rounded-2xl p-3 flex-1 min-h-0 lg:overflow-y-auto space-y-3`}
+          className="panel-observatorio borde-fino rounded-2xl p-3.5 flex-1 min-h-0 lg:overflow-y-auto space-y-3"
         >
           {subpanelCielo === 'meteorologia' && (
             <>

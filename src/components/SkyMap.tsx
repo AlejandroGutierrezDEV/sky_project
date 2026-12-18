@@ -390,12 +390,9 @@ function obtenerClaseFondoInmersivo(tema: TemaVisual): string {
 
 function obtenerClaseBarraFlotanteInmersiva(tema: TemaVisual): string {
   if (tema === 'rojo') {
-    return 'bg-black/92 backdrop-blur-md border-red-800/85 text-red-500 shadow-[0_0_24px_-10px_rgba(220,38,38,0.42),inset_0_1px_0_rgba(220,38,38,0.22)]';
+    return 'dock-boveda-flotante text-red-500';
   }
-  if (tema === 'claro') {
-    return 'bg-white/88 backdrop-blur-xl border-sky-700/25 text-slate-900 shadow-[0_12px_28px_-14px_rgba(15,23,42,0.22),inset_0_1px_0_rgba(255,255,255,0.95)]';
-  }
-  return 'bg-slate-950/78 backdrop-blur-xl border-sky-400/28 text-slate-100 shadow-[0_14px_32px_-14px_rgba(2,6,23,0.88),inset_0_1px_0_rgba(125,211,252,0.16)]';
+  return 'dock-boveda-flotante text-[var(--texto-principal)]';
 }
 
 function obtenerClaseTarjetaAstro(tema: TemaVisual): string {
@@ -483,10 +480,10 @@ function obtenerClaseBotonCardinal(tema: TemaVisual, activo: boolean): string {
 }
 
 function obtenerClaseBarraFlotante(tema: TemaVisual): string {
-  const base = 'barra-telemetria text-[var(--texto-principal)]';
-  if (tema === 'rojo') return base;
-  if (tema === 'claro') return `${base} shadow-sm`;
-  return `${base} shadow-lg shadow-black/30`;
+  if (tema === 'rojo') {
+    return 'dock-boveda-flotante text-red-500';
+  }
+  return 'dock-boveda-flotante text-[var(--texto-principal)]';
 }
 
 function obtenerConstelacionEstrellaMapa(idEstrella: string): string | null {
