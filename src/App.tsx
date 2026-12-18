@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { AstronomyGuide } from './components/AstronomyGuide';
 import { CelestialDetailSheet } from './components/CelestialDetailSheet';
@@ -19,6 +19,7 @@ import { useObservatorio } from './context/ObservatoryContext';
 import { useContadorMeteoros } from './hooks/useContadorMeteoros';
 import { useCuadernoObservacion } from './hooks/useCuadernoObservacion';
 import type { TemaVisual } from './types/astronomy';
+import { calcularCurvaAltitudNocturna } from './utils/astronomia/curvaAltitud';
 import { ID_PANEL_SECCION, PREFIJO_ID_PESTANA } from './utils/navegacion';
 
 /** Superficie de tarjeta basada en los tokens visuales de precisión (index.css). */
@@ -56,6 +57,9 @@ export function App() {
     cerrarAvisoBortleGPS,
     astroSeleccionado,
     astroSeleccionadoId,
+    claveDiaCivil,
+    coordenadasEstables,
+    fechaSeleccionada,
     seleccionarAstro,
     contextoSeleccionado,
     isSheetOpen,
@@ -73,6 +77,18 @@ export function App() {
   const { activo: sesionMeteorosActiva, totalAvistamientos: totalMeteorosSesion } =
     useContadorMeteoros();
   const [editandoUbicacion, setEditandoUbicacion] = useState(false);
+
+  // Curva nocturna memoizada estrictamente por claveDiaCivil + ubicación + astro (nunca por reloj de Time-Lapse)
+  const datosCurvaAstroFicha = useMemo(() => {
+    if (!isSheetOpen || !astroSeleccionado) return null;
+    return calcularCurvaAltitudNocturna({
+      astroId: astroSeleccionado.id,
+      nombreAstro: astroSeleccionado.nombre,
+      categoria: astroSeleccionado.categoria,
+      ubicacion: coordenadasEstables,
+      claveDiaCivil,
+    });
+  }, [isSheetOpen, astroSeleccionado, coordenadasEstables, claveDiaCivil]);
 
   useEffect(() => {
     if (!editandoUbicacion) return;
@@ -220,6 +236,8 @@ export function App() {
             astroSeleccionadoId ? estaObservado(astroSeleccionadoId) : false
           }
           onRegistrarEnCuaderno={astroSeleccionado ? abrirCuadernoDesdeFicha : undefined}
+          datosCurvaAltitud={datosCurvaAstroFicha}
+          instanteActualMs={fechaSeleccionada.getTime()}
         />
 
         {editandoUbicacion && (
