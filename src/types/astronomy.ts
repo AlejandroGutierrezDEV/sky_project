@@ -327,7 +327,7 @@ export type SubpanelCielo = 'meteorologia' | 'sistema-solar' | 'eventos';
 export type SubpanelExplorar = 'destacados' | 'catalogo' | 'planificador';
 
 /** Subpaneles internos de la sección Herramientas de campo. */
-export type SubpanelHerramientas = 'telescopio' | 'meteoros' | 'cuaderno';
+export type SubpanelHerramientas = 'sesion_guiada' | 'telescopio' | 'meteoros' | 'cuaderno';
 
 /** Identificadores heredados de la navegación anterior (v1.3.0), migrados al vuelo. */
 export type SeccionHeredada = 'observatorio' | 'carta';
@@ -729,6 +729,39 @@ export interface PasoVisibleSatelite {
   azimutFinDeg: number;
   magnitudEstimada: number;
   puntosArco: ReadonlyArray<PuntoTrayectoriaSatelite>;
+}
+
+export type FaseSesionGuiada =
+  | 'preparacion'
+  | 'adaptacion_ocular'
+  | 'observacion_objetivos'
+  | 'cierre_cuaderno';
+
+export interface ObjetivoSesionGuiada {
+  id: string;
+  nombre: string;
+  categoria: 'planeta' | 'luna' | 'messier' | 'estrella';
+  magnitud: number;
+  altitudActualDeg: number;
+  azimutActualDeg: number;
+  horaCulminacionTexto: string;
+  consejoOptico: string;
+  observado: boolean;
+}
+
+export interface EstadoSesionGuiadaPersistido {
+  claveDiaCivil: string;
+  faseActiva: FaseSesionGuiada;
+  checklistPreparacion: Record<string, boolean>;
+  idsObjetivosObservados: string[];
+  notasRapidasSesion: string;
+}
+
+export interface ContextoRegistroCuaderno {
+  astroId?: string;
+  nombreAstro?: string;
+  equipoOptico?: string;
+  notasIniciales?: string;
 }
 
 export type {

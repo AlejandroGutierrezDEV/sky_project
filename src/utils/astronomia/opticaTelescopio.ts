@@ -4,6 +4,7 @@ import {
   CLAVE_CONFIGURACION_TELESCOPIO,
   CONFIGURACION_TELESCOPIO_POR_DEFECTO,
   DIAMETROS_SISTEMA_SOLAR_ARCMIN,
+  PRESETS_TELESCOPIOS,
   RANGOS_TELESCOPIO,
   extraerEjeMayorArcmin,
 } from '../../data/presetsTelescopio';
@@ -401,4 +402,81 @@ export function calcularEscalaObjetoVisor(
     desbordaCampo,
     esPuntual,
   };
+}
+
+/**
+ * Construye una cadena compacta y legible del equipo óptico activo (tubo, ocular,
+ * Barlow y aumentos resultantes) reutilizable en el Simulador y el Cuaderno de Campo.
+ */
+export function formatearResumenEquipoOptico(
+  config: ConfiguracionTelescopio,
+  longitudMaxima = 120
+): string {
+  const segura = normalizarConfiguracionTelescopio(config);
+  const metricas = calcularMetricasOpticas(segura);
+  const preset = PRESETS_TELESCOPIOS.find(
+    (p) =>
+      p.configuracion.aperturaMm === segura.aperturaMm &&
+      p.configuracion.focalTuboMm === segura.focalTuboMm
+  );
+  const nombreTubo = preset
+    ? preset.nombre
+    : `Telescopio ${segura.aperturaMm}/${segura.focalTuboMm}`;
+  const barlowTexto = segura.barlow > 1 ? ` · Barlow ${segura.barlow}×` : '';
+  return `${nombreTubo} · Ocular ${segura.focalOcularMm} mm${barlowTexto} (${Math.round(metricas.aumentos)}×)`.slice(
+    0,
+    Math.max(20, longitudMaxima)
+  );
+}
+
+/**
+ * Genera una recomendación óptica concisa según la categoría del objetivo, su tamaño
+ * angular y la contaminación lumínica (escala Bortle), apoyándose en los criterios
+ * ópticos del observatorio.
+ */
+export function sugerirConsejoOpticoObjetivo(params: {
+  categoria: 'planeta' | 'luna' | 'messier' | 'estrella';
+  id: string;
+  magnitud: number;
+  diametroArcmin?: number;
+  escalaBortle?: number;
+}): string {
+  const { categoria, id, magnitud, diametroArcmin, escalaBortle = 4 } = params;
+
+  if (categoria === 'luna') {
+    return 'Ocular 25 mm para disco completo; 10 mm para relieve junto al terminador.';
+  }
+
+  if (categoria === 'planeta') {
+    if (id === 'Saturn' || id === 'Jupiter') {
+      return 'Aumentos medios-altos (120×–180×, ocular 6–10 mm o Barlow 2×) para anillos y bandas.';
+    }
+    if (id === 'Venus' || id === 'Mercury') {
+      return 'Ocular 10–15 mm en crepúsculo para apreciar la fase sin deslumbramiento.';
+    }
+    return 'Ocular 6–10 mm con buen seeing para resolver disco planetario.';
+  }
+
+  if (categoria === 'messier') {
+    const tamano =
+      typeof diametroArcmin === 'number' && Number.isFinite(diametroArcmin) && diametroArcmin > 0
+        ? diametroArcmin
+        : DIAMETRO_MESSIER_FALLBACK_ARCMIN;
+
+    if (tamano >= 30) {
+      return `Campo amplio (ocular 25 mm o prismáticos 10×50) para encuadrar sus ${Math.round(tamano)}'.`;
+    }
+    if (escalaBortle >= 6) {
+      return 'Ocular 15–25 mm con visión lateral para ganar contraste frente al cielo urbano.';
+    }
+    if (tamano <= 5) {
+      return 'Ocular 10–15 mm (80×–130×) para separar detalles del núcleo compacto.';
+    }
+    return 'Ocular 15–25 mm (40×–80×) para equilibrar brillo superficial y campo.';
+  }
+
+  if (magnitud <= 0.5) {
+    return 'Ocular 25 mm para apreciar el color espectral y el campo estelar cercano.';
+  }
+  return 'Ocular 15–25 mm para enfocar nitidez puntual y estrellas vecinas.';
 }

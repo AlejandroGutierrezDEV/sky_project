@@ -36,6 +36,7 @@ import { useTodayHighlights } from '../hooks/useTodayHighlights';
 import type {
   ClaveDiaCivil,
   CondicionesMeteo,
+  ContextoRegistroCuaderno,
   CuerpoCeleste,
   DatosLunares,
   EfemeridesTransito,
@@ -159,6 +160,8 @@ export function ObservatoryProvider({
   );
   const [planificadorAbierto, setPlanificadorAbierto] = useState(false);
   const [cuadernoAbierto, setCuadernoAbierto] = useState(false);
+  const [contextoInicialCuaderno, setContextoInicialCuaderno] =
+    useState<ContextoRegistroCuaderno | null>(null);
   const [contadorMeteorosAbierto, setContadorMeteorosAbierto] = useState(false);
   const [lluviaPreseleccionadaId, setLluviaPreseleccionadaId] = useState<string | null>(null);
   const [filtrosCatalogo, setFiltrosCatalogo] = useState<FiltrosCatalogo>(
@@ -799,11 +802,22 @@ export function ObservatoryProvider({
   const abrirPlanificador = useCallback(() => setPlanificadorAbierto(true), []);
   const cerrarPlanificador = useCallback(() => setPlanificadorAbierto(false), []);
 
-  const abrirCuaderno = useCallback(() => setCuadernoAbierto(true), []);
-  const cerrarCuaderno = useCallback(() => setCuadernoAbierto(false), []);
+  const abrirCuaderno = useCallback(() => {
+    setContextoInicialCuaderno(null);
+    setCuadernoAbierto(true);
+  }, []);
+  const abrirCuadernoConContexto = useCallback((contexto: ContextoRegistroCuaderno) => {
+    setContextoInicialCuaderno(contexto);
+    setCuadernoAbierto(true);
+  }, []);
+  const cerrarCuaderno = useCallback(() => {
+    setCuadernoAbierto(false);
+    setContextoInicialCuaderno(null);
+  }, []);
 
   const abrirCuadernoDesdeFicha = useCallback(() => {
     toggleSheet(false);
+    setContextoInicialCuaderno(null);
     setCuadernoAbierto(true);
   }, [toggleSheet]);
 
@@ -821,6 +835,18 @@ export function ObservatoryProvider({
     setSeccionActivaEstado('herramientas');
     setSubpanelHerramientas('telescopio');
     setSolicitudDesplazamiento({ idDestino: 'simulador-telescopio' });
+  }, [toggleSheet]);
+
+  const irASesionGuiada = useCallback(() => {
+    toggleSheet(false);
+    setSeccionActivaEstado('herramientas');
+    setSubpanelHerramientas('sesion_guiada');
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({
+        top: 0,
+        behavior: prefiereMovimientoReducido() ? 'auto' : 'smooth',
+      });
+    }
   }, [toggleSheet]);
 
   const irACieloConAstro = useCallback(
@@ -943,7 +969,9 @@ export function ObservatoryProvider({
       abrirPlanificador,
       cerrarPlanificador,
       cuadernoAbierto,
+      contextoInicialCuaderno,
       abrirCuaderno,
+      abrirCuadernoConContexto,
       cerrarCuaderno,
       abrirCuadernoDesdeFicha,
       contadorMeteorosAbierto,
@@ -951,6 +979,7 @@ export function ObservatoryProvider({
       abrirContadorMeteoros,
       cerrarContadorMeteoros,
       irASimuladorTelescopio,
+      irASesionGuiada,
       pantallaActiva,
       pantallaActivaSoportada,
       errorPantallaActiva,
@@ -1062,7 +1091,9 @@ export function ObservatoryProvider({
       abrirPlanificador,
       cerrarPlanificador,
       cuadernoAbierto,
+      contextoInicialCuaderno,
       abrirCuaderno,
+      abrirCuadernoConContexto,
       cerrarCuaderno,
       abrirCuadernoDesdeFicha,
       contadorMeteorosAbierto,
@@ -1070,6 +1101,7 @@ export function ObservatoryProvider({
       abrirContadorMeteoros,
       cerrarContadorMeteoros,
       irASimuladorTelescopio,
+      irASesionGuiada,
       pantallaActiva,
       pantallaActivaSoportada,
       errorPantallaActiva,
