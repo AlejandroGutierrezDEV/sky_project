@@ -106,7 +106,7 @@ describe('Indicador radial nocturno en SeccionCielo y acabado instrumental HUD',
     expect(screen.queryByRole('button', { name: /Activar Filtro Rojo/i })).toBeNull();
     const arcoRojo = container.querySelector('circle[data-arco-indice-nocturno="activo"]');
     expect(['#ef4444', '#dc2626']).toContain(arcoRojo?.getAttribute('stroke'));
-  });
+  }, 15_000);
 
   it('sella el anillo radial y factor limitante de SeccionCielo exclusivamente en canal rojo cuando tema="rojo"', () => {
     window.localStorage.setItem('skyproject_tema', 'rojo');

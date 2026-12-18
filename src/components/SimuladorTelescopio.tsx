@@ -20,6 +20,7 @@ import {
   RANGOS_TELESCOPIO,
   obtenerCatalogoObjetivosTelescopio,
 } from '../data/presetsTelescopio';
+import { normalizarTextoBusqueda } from '../hooks/useBuscadorAstros';
 import type {
   AstroSeleccionado,
   CategoriaObjetivoTelescopio,
@@ -271,7 +272,7 @@ function obtenerClasePildora(tema: TemaVisual, activa: boolean): string {
     if (tema === 'claro') return 'border-slate-300 text-slate-700 hover:bg-slate-200/70';
     return 'border-current/25 hover:bg-current/10';
   }
-  if (tema === 'rojo') return 'border-red-500 bg-red-950 text-red-300 font-semibold';
+  if (tema === 'rojo') return 'border-red-500 bg-red-950 text-red-400 font-semibold';
   if (tema === 'claro') return 'border-sky-700 bg-sky-700 text-white font-semibold';
   return 'border-cyan-400/70 bg-cyan-500/20 text-cyan-200 font-semibold';
 }
@@ -299,14 +300,6 @@ function formatearCampoAngular(campoGrados: number, campoArcmin: number): string
     return `${campoGrados.toFixed(2)}° (${campoArcmin.toFixed(0)}')`;
   }
   return `${campoArcmin.toFixed(1)}' (${campoGrados.toFixed(2)}°)`;
-}
-
-function normalizarTextoBusqueda(texto: string): string {
-  return texto
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
 }
 
 const CATEGORIAS_OBJETIVOS_UI: readonly {

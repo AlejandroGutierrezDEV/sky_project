@@ -116,7 +116,7 @@ function obtenerClaseBotonSecundario(tema: TemaVisual): string {
 
 function obtenerClaseBotonPeligro(tema: TemaVisual, confirmando: boolean): string {
   if (confirmando) {
-    if (tema === 'rojo') return 'border-red-500 bg-red-950 text-red-300 hover:bg-red-900/80';
+    if (tema === 'rojo') return 'border-red-500 bg-red-950 text-red-400 hover:bg-red-900/80';
     if (tema === 'claro') return 'border-rose-600 bg-rose-600 text-white hover:bg-rose-700';
     return 'border-rose-500 bg-rose-600 text-white hover:bg-rose-500';
   }
@@ -131,7 +131,7 @@ function obtenerClaseFiltroChip(tema: TemaVisual, activo: boolean): string {
     if (tema === 'claro') return 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100';
     return 'border-slate-700 bg-slate-900/60 text-slate-300 hover:bg-slate-800';
   }
-  if (tema === 'rojo') return 'border-red-500 bg-red-950/80 text-red-300';
+  if (tema === 'rojo') return 'border-red-500 bg-red-950/80 text-red-400';
   if (tema === 'claro') return 'border-sky-700 bg-sky-700 text-slate-50';
   return 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200';
 }
@@ -142,7 +142,7 @@ function obtenerClaseBotonSeeing(tema: TemaVisual, seleccionado: boolean): strin
     if (tema === 'claro') return 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100';
     return 'border-slate-700 bg-slate-900/70 text-slate-300 hover:bg-slate-800';
   }
-  if (tema === 'rojo') return 'border-red-500 bg-red-950/90 text-red-300';
+  if (tema === 'rojo') return 'border-red-500 bg-red-950/90 text-red-400';
   if (tema === 'claro') return 'border-amber-500 bg-amber-100 text-amber-900';
   return 'border-amber-400/70 bg-amber-500/20 text-amber-200';
 }
@@ -180,7 +180,7 @@ function obtenerClaseInsigniaCategoria(tema: TemaVisual): string {
 }
 
 function obtenerClaseConfirmacionExito(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'border-red-600 bg-red-950/70 text-red-300';
+  if (tema === 'rojo') return 'border-red-600 bg-red-950/70 text-red-400';
   if (tema === 'claro') return 'border-emerald-300 bg-emerald-50 text-emerald-900';
   return 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200';
 }

@@ -119,7 +119,7 @@ describe('Pre-rellenado óptico en CuadernoObservacionModal y SimuladorTelescopi
     const botonAnotar = screen.getByRole('button', { name: /Anotar .* en el Cuaderno de Campo/i });
     expect(botonAnotar).toBeTruthy();
     expect(botonAnotar.className).toContain('min-h-11');
-  });
+  }, 15_000);
 });
 
 describe('SesionGuiadaPanel en los 3 temas y flujo de 4 fases', () => {

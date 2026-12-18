@@ -393,7 +393,7 @@ export function construirResumenSesionMeteorosParaCuaderno(
  * persistida de forma segura en `localStorage` y sincronizada entre componentes.
  */
 export function useContadorMeteoros(): ResultadoHookContadorMeteoros {
-  const { fechaSeleccionada, ubicacion } = useObservatorio();
+  const { fechaMediodiaCivil, ubicacion } = useObservatorio();
   const timezone = normalizarZonaHoraria(
     ubicacion.timezone,
     ubicacion.latitud,
@@ -401,8 +401,8 @@ export function useContadorMeteoros(): ResultadoHookContadorMeteoros {
   );
 
   const lluviaMasCercanaId = useMemo(
-    () => seleccionarLluviaMasCercana(fechaSeleccionada, timezone).lluvia.id,
-    [fechaSeleccionada, timezone]
+    () => seleccionarLluviaMasCercana(fechaMediodiaCivil, timezone).lluvia.id,
+    [fechaMediodiaCivil, timezone]
   );
 
   const [estado, setEstado] = useState<EstadoSesionMeteoros>(() =>
