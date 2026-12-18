@@ -764,6 +764,50 @@ export interface ContextoRegistroCuaderno {
   notasIniciales?: string;
 }
 
+export type FiltroEstadoMessier = 'todos' | 'pendientes' | 'observados';
+
+export type CategoriaObjetoMessierMaraton =
+  | 'galaxia'
+  | 'nebulosa'
+  | 'cumulo_abierto'
+  | 'cumulo_globular'
+  | 'otro';
+
+export interface ProgresoConstelacionMessier {
+  codigoIAU: string;
+  nombreConstelacion: string;
+  total: number;
+  observados: number;
+  porcentaje: number;
+}
+
+export interface ObjetivoMaratonMessier {
+  id: string;
+  nombre: string;
+  codigoConstelacion: string;
+  nombreConstelacion: string;
+  tipo: string;
+  categoriaTipo: CategoriaObjetoMessierMaraton;
+  magnitud: number;
+  observado: boolean;
+  /** Altitud actual sobre el horizonte (o en la hora de referencia del día civil) en grados. */
+  altitudDeg: number;
+  /** Azimut en grados. */
+  azimutDeg: number;
+  /** Orden recomendado para observar (prioriza pendientes visibles y más altos/cercanos al ocaso). */
+  prioridadMaraton: number;
+}
+
+export interface ResumenMaratonMessier {
+  totalCatalogo: number;
+  observados: number;
+  pendientes: number;
+  porcentajeGlobal: number;
+  siguienteRecomendado: ObjetivoMaratonMessier | null;
+  progresoPorConstelacion: ReadonlyArray<ProgresoConstelacionMessier>;
+  objetivos: ReadonlyArray<ObjetivoMaratonMessier>;
+}
+
 export type {
   EstadoObservatorio,
   ItemResultadoBuscadorAstros,

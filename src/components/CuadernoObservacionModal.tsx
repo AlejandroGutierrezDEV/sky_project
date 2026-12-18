@@ -9,6 +9,7 @@ import {
   Star,
   Telescope,
   Trash2,
+  Trophy,
   X,
 } from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
@@ -25,10 +26,12 @@ import {
 import type {
   ContextoRegistroCuaderno,
   CuerpoCeleste,
+  ObjetivoMaratonMessier,
   RegistroObservacion,
   TemaVisual,
   ValoracionSeeing,
 } from '../types/astronomy';
+import { extraerIdsMessierObservados } from '../utils/astronomia/maratonMessier';
 import {
   esConfiguracionTelescopioValida,
   formatearResumenEquipoOptico,
@@ -38,9 +41,15 @@ import {
   exportarCuadernoMarkdown,
   formatearFechaHoraRegistroIANA,
 } from '../utils/exportarSesion';
+import { MaratonMessierPanel } from './MaratonMessierPanel';
+import {
+  PestanaDeslizante,
+  type OpcionPestanaDeslizante,
+} from './ui/PestanaDeslizante';
 
 type CategoriaRegistro = RegistroObservacion['categoriaAstro'];
 type FiltroCategoriaCuaderno = 'todas' | CategoriaRegistro;
+type VistaCuaderno = 'bitacora' | 'maraton';
 
 interface OpcionAstroCuaderno {
   id: string;
@@ -386,6 +395,7 @@ export function CuadernoObservacionModal({
     cuerpos,
     astroSeleccionadoId,
     cerrarCuaderno,
+    irACieloConAstro,
   } = useObservatorio();
 
   const onCerrar = onCerrarProp ?? cerrarCuaderno;
@@ -404,6 +414,7 @@ export function CuadernoObservacionModal({
   const idInputEquipo = useId();
   const idInputNotas = useId();
   const idInputBusquedaHistorial = useId();
+  const idPanelVistaCuaderno = useId();
 
   const botonCerrarRef = useRef<HTMLButtonElement | null>(null);
   const timeoutLimpiarRef = useRef<number | null>(null);
@@ -446,6 +457,7 @@ export function CuadernoObservacionModal({
   const [errorFormulario, setErrorFormulario] = useState<string | null>(null);
   const [avisoGuardado, setAvisoGuardado] = useState<string | null>(null);
 
+  const [vistaActiva, setVistaActiva] = useState<VistaCuaderno>('bitacora');
   const [ultimoContextoAplicado, setUltimoContextoAplicado] = useState<
     ContextoRegistroCuaderno | undefined
   >(contextoInicial);
@@ -463,6 +475,7 @@ export function CuadernoObservacionModal({
       if (typeof contextoInicial.notasIniciales === 'string') {
         setNotas(contextoInicial.notasIniciales.slice(0, MAX_LONGITUD_NOTAS_CUADERNO));
       }
+      setVistaActiva('bitacora');
     }
   }
 
@@ -512,15 +525,55 @@ export function CuadernoObservacionModal({
     [consultaCatalogo, cuerpos]
   );
 
-  const totalMessierUnicos = useMemo(() => {
-    const idsMessier = new Set<string>();
-    for (const registro of registros) {
-      if (registro.categoriaAstro === 'messier') {
-        idsMessier.add(registro.astroId.trim().toUpperCase());
+  const totalMessierUnicos = useMemo(
+    () => extraerIdsMessierObservados(registros).size,
+    [registros]
+  );
+
+  const opcionesVistaCuaderno = useMemo<ReadonlyArray<OpcionPestanaDeslizante<VistaCuaderno>>>(
+    () => [
+      {
+        id: 'bitacora',
+        etiqueta: 'Bitácora',
+        icono: <BookText className="w-3.5 h-3.5" aria-hidden="true" />,
+        insignia: registros.length > 0 ? registros.length : null,
+      },
+      {
+        id: 'maraton',
+        etiqueta: 'Maratón Messier',
+        icono: <Trophy className="w-3.5 h-3.5" aria-hidden="true" />,
+        insignia: `${totalMessierUnicos}/110`,
+      },
+    ],
+    [registros.length, totalMessierUnicos]
+  );
+
+  const manejarVerMessierEnBoveda = useCallback(
+    (objetivo: ObjetivoMaratonMessier) => {
+      if (!embebido) {
+        onCerrar();
       }
-    }
-    return idsMessier.size;
-  }, [registros]);
+      irACieloConAstro(objetivo.id);
+    },
+    [embebido, onCerrar, irACieloConAstro]
+  );
+
+  const manejarAnotarMessierDesdeMaraton = useCallback(
+    (objetivo: ObjetivoMaratonMessier) => {
+      const opcion = resolverOpcionDesdeCatalogos(objetivo.id, cuerpos) ?? {
+        id: objetivo.id,
+        nombre: objetivo.nombre,
+        categoria: 'messier' as const,
+        subtitulo: `${objetivo.tipo} · ${objetivo.nombreConstelacion}`,
+      };
+      setAstroElegido(opcion);
+      setConsultaCatalogo('');
+      setSelectorCatalogoAbierto(false);
+      setErrorFormulario(null);
+      setVistaActiva('bitacora');
+    },
+    [cuerpos]
+  );
 
   const registrosFiltrados = useMemo(() => {
     const consulta = normalizarTextoBusqueda(busquedaHistorial);
@@ -748,10 +801,35 @@ export function CuadernoObservacionModal({
               )}
             </div>
           </div>
+
+          <PestanaDeslizante<VistaCuaderno>
+            opciones={opcionesVistaCuaderno}
+            valorActivo={vistaActiva}
+            onChange={setVistaActiva}
+            ariaLabel="Vistas del cuaderno de campo"
+            idPanelDestino={idPanelVistaCuaderno}
+            className="w-full sm:w-auto sm:max-w-md"
+          />
         </header>
 
         {/* Cuerpo con scroll interno */}
-        <div className="overflow-y-auto p-4 sm:p-6 space-y-6">
+        <div
+          id={idPanelVistaCuaderno}
+          role="tabpanel"
+          aria-label={
+            vistaActiva === 'maraton'
+              ? 'Desafío Maratón Messier'
+              : 'Bitácora de observaciones'
+          }
+          className="overflow-y-auto p-4 sm:p-6 space-y-6"
+        >
+          {vistaActiva === 'maraton' ? (
+            <MaratonMessierPanel
+              onVerEnBoveda={manejarVerMessierEnBoveda}
+              onAnotarEnCuaderno={manejarAnotarMessierDesdeMaraton}
+            />
+          ) : (
+            <>
           {/* Formulario de nueva observación */}
           <form
             onSubmit={manejarGuardarObservacion}
@@ -1146,6 +1224,8 @@ export function CuadernoObservacionModal({
               </ul>
             )}
           </section>
+            </>
+          )}
         </div>
       </div>
   );
