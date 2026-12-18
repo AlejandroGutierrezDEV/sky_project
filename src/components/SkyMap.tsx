@@ -52,6 +52,7 @@ import type {
 } from '../types/astronomy';
 import { useObservatorio } from '../context/ObservatoryContext';
 import { BuscadorAstrosCombobox } from './BuscadorAstrosCombobox';
+import { DockBovedaMinimalista } from './boveda/DockBovedaMinimalista';
 import {
   obtenerEstrellasDeConstelacion,
   obtenerFichaTecnica,
@@ -611,6 +612,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const [idSeleccionadoDesdeMapa, setIdSeleccionadoDesdeMapa] = useState<string | null>(null);
   const [constelacionPreviaId, setConstelacionPreviaId] = useState<string | null>(null);
   const [mostrarGuiaStarHopping, setMostrarGuiaStarHopping] = useState(true);
+  const [panelCapasAbierto, setPanelCapasAbierto] = useState(false);
   const [selectorSatelitesAbierto, setSelectorSatelitesAbierto] = useState(false);
   const [idPaseSateliteSeleccionado, setIdPaseSateliteSeleccionado] = useState<string | null>(null);
   const [simulandoPaseId, setSimulandoPaseId] = useState<string | null>(null);
@@ -706,6 +708,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const alAlternarBovedaExpandidaProp = props.alAlternarBovedaExpandida;
   const alternarBovedaExpandida = useCallback(
     (expandida: boolean) => {
+      setPanelCapasAbierto(false);
       if (!expandida) {
         setEstadoZoom(ESTADO_ZOOM_INICIAL);
         setControlesInmersivosOcultos(false);
@@ -833,6 +836,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const hayAstroSeleccionado = astroSeleccionado !== null;
   const autoOcultarBloqueado =
     !bovedaExpandida ||
+    panelCapasAbierto ||
     obs.timeLapseActivo ||
     hayAstroSeleccionado ||
     tourConstelaciones.activo ||
@@ -1478,6 +1482,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         }
         evento.preventDefault();
         evento.stopPropagation();
+        if (panelCapasAbierto) {
+          setPanelCapasAbierto(false);
+          return;
+        }
         if (selectorSatelitesAbierto) {
           setSelectorSatelitesAbierto(false);
           return;
@@ -1538,6 +1546,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     obs.cuadernoAbierto,
     obs.contadorMeteorosAbierto,
     obs.planificadorAbierto,
+    panelCapasAbierto,
     selectorSatelitesAbierto,
     paseSateliteSeleccionado,
     detenerSimulacionPase,
@@ -1551,11 +1560,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     reiniciarTemporizadorAutoOcultar,
   ]);
 
-  // Cierre accesible por Escape del tour, selector/tarjeta de satélites o tarjeta flotante en vista compacta (respetando modales z-[60])
+  // Cierre accesible por Escape del tour, selector/tarjeta de satélites, hoja de capas o tarjeta flotante en vista compacta (respetando modales z-[60])
   useEffect(() => {
     if (
       bovedaExpandida ||
-      (!tourConstelaciones.activo &&
+      (!panelCapasAbierto &&
+        !tourConstelaciones.activo &&
         !hayAstroSeleccionado &&
         !selectorSatelitesAbierto &&
         !paseSateliteSeleccionado)
@@ -1581,6 +1591,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       }
       evento.preventDefault();
       evento.stopPropagation();
+      if (panelCapasAbierto) {
+        setPanelCapasAbierto(false);
+        return;
+      }
       if (selectorSatelitesAbierto) {
         setSelectorSatelitesAbierto(false);
         return;
@@ -1607,6 +1621,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     };
   }, [
     bovedaExpandida,
+    panelCapasAbierto,
     tourConstelaciones,
     hayAstroSeleccionado,
     selectorSatelitesAbierto,
@@ -2545,6 +2560,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
   const seleccionarAstroDesdeMapa = useCallback(
     (encontrado: ObjetoHover) => {
+      setPanelCapasAbierto(false);
       if (encontrado.categoria === 'constelacion') {
         setConstelacionPreviaId(null);
       } else if (constelacionSeleccionadaId && !tourConstelaciones.activo) {
@@ -3274,14 +3290,77 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           }`
       : null;
 
+  const manejarAlternarPanelCapas = useCallback(() => {
+    setPanelCapasAbierto((prev) => {
+      const siguiente = !prev;
+      if (siguiente) {
+        setSelectorSatelitesAbierto(false);
+      }
+      return siguiente;
+    });
+  }, []);
+
+  const manejarCerrarPanelCapas = useCallback(() => {
+    setPanelCapasAbierto(false);
+  }, []);
+
+  const manejarCambiarProyeccionDock = useCallback(
+    (modo: '2d' | '3d') => {
+      manejarCambiarModoMapa(modo === '2d' ? '2D' : '3D');
+    },
+    [manejarCambiarModoMapa]
+  );
+
+  const manejarAlternarSatelitesDesdeDock = useCallback(() => {
+    setPanelCapasAbierto(false);
+    setSelectorSatelitesAbierto((prev) => !prev);
+  }, []);
+
+  const manejarAlternarTourDesdeDock = useCallback(() => {
+    setPanelCapasAbierto(false);
+    manejarAlternarTour();
+  }, [manejarAlternarTour]);
+
   const claseCheckboxCapa = tema === 'rojo' ? 'accent-red-600' : undefined;
-  const horaSimulada = bovedaExpandida
-    ? formatearHoraEnZona(obs.fechaSeleccionada, obs.coordinates.timezone)
-    : '';
+  const horaSimulada = formatearHoraEnZona(obs.fechaSeleccionada, obs.coordinates.timezone);
   const controlesOcultosActivos = bovedaExpandida && controlesInmersivosOcultos && !autoOcultarBloqueado;
   const claseVisibilidadFlotante = controlesOcultosActivos
     ? 'opacity-0 pointer-events-none'
     : 'opacity-100 pointer-events-auto';
+
+  const dockMinimalistaBoveda = (
+    <DockBovedaMinimalista
+      tema={tema}
+      bovedaExpandida={bovedaExpandida}
+      onAlternarExpansion={() => alternarBovedaExpandida(!bovedaExpandida)}
+      modoARActivo={orientacionCielo.activo}
+      onAlternarModoAR={() => {
+        void manejarAlternarApuntarCielo();
+      }}
+      panelCapasAbierto={panelCapasAbierto}
+      onAlternarPanelCapas={manejarAlternarPanelCapas}
+      onCerrarPanelCapas={manejarCerrarPanelCapas}
+      modoProyeccion={modoMapa === '2D' ? '2d' : '3d'}
+      onCambiarModoProyeccion={manejarCambiarProyeccionDock}
+      tourActivo={tourConstelaciones.activo}
+      onAlternarTour={manejarAlternarTourDesdeDock}
+      tourDeshabilitado={tourConstelaciones.totalPasos === 0}
+      satelitesVisibles={selectorSatelitesAbierto || paseSateliteSeleccionado !== null}
+      onAlternarSatelites={manejarAlternarSatelitesDesdeDock}
+      totalPasosSatelites={pasosSatelitesDia.length}
+      mostrarTimeLapse={obs.timeLapseActivo}
+      onAlternarTimeLapse={obs.alternarTimeLapse}
+      mostrarConstelaciones={obs.preferencias.capas.constelaciones}
+      onToggleConstelaciones={(activa) => obs.toggleCapa('constelaciones', activa)}
+      mostrarEstrellas={obs.preferencias.capas.estrellas}
+      onToggleEstrellas={(activa) => obs.toggleCapa('estrellas', activa)}
+      mostrarMessier={obs.preferencias.capas.messier}
+      onToggleMessier={(activa) => obs.toggleCapa('messier', activa)}
+      onCentrarVista={centrarVista}
+      onAbrirBrujula={obs.abrirBrujula}
+      posicionHoja="arriba"
+    />
+  );
 
   const barraTourNocturno = tourConstelaciones.activo ? (
     <div
@@ -4058,11 +4137,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           className={`absolute top-0 inset-x-2.5 sm:inset-x-4 pt-[max(0.75rem,env(safe-area-inset-top))] z-20 transition-opacity duration-300 motion-reduce:transition-none ${claseVisibilidadFlotante}`}
         >
           <div
-            className={`w-full flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2 rounded-2xl border text-xs transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseBarraFlotante(
+            className={`w-full flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-2xl border text-xs transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseBarraFlotante(
               tema
             )}`}
           >
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+            {/* Controles horizontales serenos reservados a escritorio (>= lg) */}
+            <div className="hidden lg:flex flex-wrap items-center gap-1.5 min-w-0">
               <div
                 role="group"
                 aria-label="Modo de proyección del mapa"
@@ -4114,32 +4194,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
               <button
                 type="button"
-                aria-pressed={orientacionCielo.activo}
-                aria-label={
-                  orientacionCielo.activo
-                    ? 'Salir de Apuntar al cielo con sensores'
-                    : 'Apuntar al cielo con sensores de orientación'
-                }
-                onClick={() => {
-                  void manejarAlternarApuntarCielo();
-                }}
-                className={`shrink-0 min-h-11 sm:min-h-8 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${
-                  orientacionCielo.activo
-                    ? claseBotonVista(true)
-                    : obtenerClaseBotonSecundarioTarjeta(tema)
-                }`}
-              >
-                <Smartphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{orientacionCielo.activo ? 'Salir de Apuntar' : 'Apuntar al cielo'}</span>
-              </button>
-
-              {pildoraCalibracionAR}
-
-              <button
-                type="button"
                 aria-expanded={selectorSatelitesAbierto}
                 aria-label="Mostrar próximos pasos visibles de satélites y EEI"
-                onClick={() => setSelectorSatelitesAbierto((prev) => !prev)}
+                onClick={() => {
+                  setPanelCapasAbierto(false);
+                  setSelectorSatelitesAbierto((prev) => !prev);
+                }}
                 className={`shrink-0 min-h-11 sm:min-h-8 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${
                   selectorSatelitesAbierto || paseSateliteSeleccionado
                     ? claseBotonVista(true)
@@ -4218,13 +4278,16 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
-              <BuscadorAstrosCombobox className="w-40 sm:w-56" />
+            <div className="flex flex-wrap items-center justify-between lg:justify-end gap-1.5 sm:gap-2 min-w-0 flex-1 lg:flex-initial">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <BuscadorAstrosCombobox className="w-36 sm:w-52" />
+                {pildoraCalibracionAR}
+              </div>
 
               {etiquetaNelm && (
                 <span
                   title="Magnitud límite visible estimada según escala Bortle, brillo lunar e instrumento"
-                  className={`dato-tabular shrink-0 hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-semibold ${obtenerClaseMetricaTarjeta(
+                  className={`dato-tabular shrink-0 hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-semibold ${obtenerClaseMetricaTarjeta(
                     tema
                   )}`}
                 >
@@ -4281,17 +4344,17 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           )}
         </div>
 
-        {/* Bloque inferior flotante: overlay exclusivo ganador + telemetría de hover + controles de tiempo y capas */}
+        {/* Bloque inferior flotante: overlay exclusivo ganador + telemetría editorial + dock minimalista + controles escritorio */}
         <div
           data-barra-inmersiva="inferior"
-          data-overlay-inferior={overlayInferiorActivo}
+          data-overlay-inferior={panelCapasAbierto ? 'ninguno' : overlayInferiorActivo}
           onFocusCapture={manejarFocusControlesInmersivos}
           onBlurCapture={manejarBlurControlesInmersivos}
           className="absolute bottom-0 inset-x-2.5 sm:inset-x-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex flex-col gap-2 pointer-events-none"
         >
-          {tarjetaFlotanteActiva}
+          {!panelCapasAbierto && tarjetaFlotanteActiva}
 
-          {!tarjetaFlotanteActiva && hoverInfo && (
+          {!panelCapasAbierto && !tarjetaFlotanteActiva && hoverInfo && (
             <div
               aria-live="polite"
               aria-atomic="true"
@@ -4327,10 +4390,43 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             </div>
           )}
 
+          {/* Reloj local IANA en tipografía flotante editorial (sin caja opaca pesada) */}
+          <div
+            className={`mx-auto px-2 py-0.5 transition-opacity duration-300 motion-reduce:transition-none ${
+              controlesOcultosActivos ? 'opacity-0' : 'opacity-100'
+            }`}
+          >
+            <span
+              aria-label="Hora local simulada y estado solar"
+              className="reloj-boveda-flotante dato-tabular font-mono text-xs sm:text-[13px] inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 tracking-tight"
+            >
+              <Clock className="w-3.5 h-3.5 shrink-0 opacity-85" aria-hidden="true" />
+              <span className="font-semibold">{horaSimulada}</span>
+              {obs.estadoSolar && (
+                <>
+                  <span aria-hidden="true" className="opacity-70">
+                    ·
+                  </span>
+                  <span className="opacity-90">
+                    {obs.estadoSolar.fase} · Sol {obs.estadoSolar.altitudSol}°
+                  </span>
+                </>
+              )}
+            </span>
+          </div>
+
+          {/* Dock minimalista flotante (3 controles esenciales + hoja de capas) */}
+          <div
+            className={`mx-auto transition-opacity duration-300 motion-reduce:transition-none ${claseVisibilidadFlotante}`}
+          >
+            {dockMinimalistaBoveda}
+          </div>
+
+          {/* Cápsula horizontal de tiempo y capas para escritorio (>= lg) */}
           <div
             role="region"
             aria-label="Controles rápidos de tiempo y capas en bóveda expandida"
-            className={`w-full px-3.5 py-2 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-2.5 transition-[opacity,border-color,box-shadow] duration-300 motion-reduce:transition-none ${obtenerClaseBarraFlotante(
+            className={`hidden lg:flex w-full px-3.5 py-2 rounded-2xl border text-xs flex-wrap items-center justify-between gap-2.5 transition-[opacity,border-color,box-shadow] duration-300 motion-reduce:transition-none ${obtenerClaseBarraFlotante(
               tema
             )} ${claseVisibilidadFlotante}`}
           >
@@ -4392,23 +4488,6 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               >
                 +1 h/s
               </button>
-              <span
-                aria-label="Hora local simulada y estado solar"
-                className="dato-tabular min-h-8 max-w-full px-2.5 py-1 rounded-lg border border-current/25 bg-current/5 font-mono text-[11px] inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums"
-              >
-                <Clock className="w-3 h-3 shrink-0 opacity-75" aria-hidden="true" />
-                <span className="font-semibold">{horaSimulada}</span>
-                {obs.estadoSolar && (
-                  <>
-                    <span aria-hidden="true" className="opacity-60">
-                      ·
-                    </span>
-                    <span className="opacity-85">
-                      {obs.estadoSolar.fase} · Sol {obs.estadoSolar.altitudSol}°
-                    </span>
-                  </>
-                )}
-              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
@@ -4463,7 +4542,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     <div className="relative w-full flex-1 min-h-0 flex flex-col justify-between gap-1.5">
       {/* Cabecera compacta tipo cabina en vista normal */}
       <div
-        className={`relative z-20 w-full shrink-0 flex flex-wrap items-center justify-between gap-2.5 px-3 py-2 rounded-xl border text-xs transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseBarraFlotante(
+        className={`relative z-20 w-full shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseBarraFlotante(
           tema
         )}`}
       >
@@ -4484,156 +4563,141 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             </span>
           </div>
 
-          <div
-            role="group"
-            aria-label="Modo de proyección del mapa"
-            className="control-segmentado-hud flex items-center gap-1 p-0.5 rounded-xl shrink-0"
-          >
-            <button
-              type="button"
-              aria-pressed={modoMapa === '2D'}
-              aria-label="Vista 2D Planisferio"
-              onClick={() => manejarCambiarModoMapa('2D')}
-              className={`min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-[color,background-color,box-shadow,border-color] motion-reduce:transition-none ${claseBotonVista(
-                modoMapa === '2D'
-              )}`}
-            >
-              <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>2D</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={modoMapa === '3D'}
-              aria-label="Vista 3D Bóveda"
-              onClick={() => manejarCambiarModoMapa('3D')}
-              className={`min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-[color,background-color,box-shadow,border-color] motion-reduce:transition-none ${claseBotonVista(
-                modoMapa === '3D'
-              )}`}
-            >
-              <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>3D</span>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            aria-label="Centrar bóveda celeste"
-            onClick={centrarVista}
-            className="boton-hud shrink-0 min-h-11 sm:min-h-9 flex items-center gap-1 px-2.5 py-1 rounded-lg text-[var(--texto-principal)] cursor-pointer motion-reduce:transition-none"
-          >
-            <RotateCcw className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
-            <span>Centrar</span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={orientacionCielo.activo}
-            aria-label={
-              orientacionCielo.activo
-                ? 'Salir de Apuntar al cielo con sensores'
-                : 'Apuntar al cielo con sensores de orientación'
-            }
-            onClick={() => {
-              void manejarAlternarApuntarCielo();
-            }}
-            className={`shrink-0 min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] motion-reduce:transition-none ${
-              orientacionCielo.activo
-                ? claseBotonVista(true)
-                : 'boton-hud text-[var(--texto-principal)]'
-            }`}
-          >
-            <Smartphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>{orientacionCielo.activo ? 'Salir de Apuntar' : 'Apuntar al cielo'}</span>
-          </button>
-
           {pildoraCalibracionAR}
 
-          <button
-            type="button"
-            aria-expanded={selectorSatelitesAbierto}
-            aria-label="Mostrar próximos pasos visibles de satélites y EEI"
-            onClick={() => setSelectorSatelitesAbierto((prev) => !prev)}
-            className={`shrink-0 min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] motion-reduce:transition-none ${
-              selectorSatelitesAbierto || paseSateliteSeleccionado
-                ? claseBotonVista(true)
-                : 'boton-hud text-[var(--texto-principal)]'
-            }`}
-          >
-            <Satellite className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Satélites / ISS</span>
-            {pasosSatelitesDia.length > 0 && (
-              <span
-                className={`dato-tabular px-1.5 py-0.25 rounded-md border font-mono text-[10px] font-bold ${obtenerClaseMetricaTarjeta(
-                  tema
+          {/* Controles horizontales compactos para escritorio (>= lg) */}
+          <div className="hidden lg:flex flex-wrap items-center gap-1.5 min-w-0">
+            <div
+              role="group"
+              aria-label="Modo de proyección del mapa"
+              className="control-segmentado-hud flex items-center gap-1 p-0.5 rounded-xl shrink-0"
+            >
+              <button
+                type="button"
+                aria-pressed={modoMapa === '2D'}
+                aria-label="Vista 2D Planisferio"
+                onClick={() => manejarCambiarModoMapa('2D')}
+                className={`min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-[color,background-color,box-shadow,border-color] motion-reduce:transition-none ${claseBotonVista(
+                  modoMapa === '2D'
                 )}`}
               >
-                {pasosSatelitesDia.length}
-              </span>
-            )}
-          </button>
+                <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>2D</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={modoMapa === '3D'}
+                aria-label="Vista 3D Bóveda"
+                onClick={() => manejarCambiarModoMapa('3D')}
+                className={`min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-[color,background-color,box-shadow,border-color] motion-reduce:transition-none ${claseBotonVista(
+                  modoMapa === '3D'
+                )}`}
+              >
+                <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>3D</span>
+              </button>
+            </div>
 
-          <button
-            type="button"
-            aria-pressed={tourConstelaciones.activo}
-            aria-label={
-              tourConstelaciones.activo
-                ? 'Salir del tour nocturno'
-                : 'Iniciar tour nocturno de constelaciones'
-            }
-            disabled={tourConstelaciones.totalPasos === 0}
-            onClick={manejarAlternarTour}
-            className={`shrink-0 min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-[color,background-color,border-color,box-shadow] motion-reduce:transition-none ${
-              tourConstelaciones.activo
-                ? claseBotonVista(true)
-                : 'boton-hud text-[var(--texto-principal)]'
-            }`}
-          >
-            <Route className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Tour nocturno</span>
-          </button>
+            <button
+              type="button"
+              aria-label="Centrar bóveda celeste"
+              onClick={centrarVista}
+              className="boton-hud shrink-0 min-h-11 sm:min-h-9 flex items-center gap-1 px-2.5 py-1 rounded-lg text-[var(--texto-principal)] cursor-pointer motion-reduce:transition-none"
+            >
+              <RotateCcw className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
+              <span>Centrar</span>
+            </button>
 
-          <div
-            role="group"
-            aria-label="Controles de zoom de la bóveda"
-            className="control-segmentado-hud flex items-center gap-0.5 p-0.5 rounded-xl shrink-0"
-          >
             <button
               type="button"
-              aria-label="Alejar zoom"
-              disabled={zoomActivo.nivelZoom <= ZOOM_MINIMO_BOVEDA}
-              onClick={() => ajustarZoomDelta(-PASO_ZOOM)}
-              className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-[var(--superficie-elevada)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
+              aria-expanded={selectorSatelitesAbierto}
+              aria-label="Mostrar próximos pasos visibles de satélites y EEI"
+              onClick={() => {
+                setPanelCapasAbierto(false);
+                setSelectorSatelitesAbierto((prev) => !prev);
+              }}
+              className={`shrink-0 min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] motion-reduce:transition-none ${
+                selectorSatelitesAbierto || paseSateliteSeleccionado
+                  ? claseBotonVista(true)
+                  : 'boton-hud text-[var(--texto-principal)]'
+              }`}
             >
-              −
+              <Satellite className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Satélites / ISS</span>
+              {pasosSatelitesDia.length > 0 && (
+                <span
+                  className={`dato-tabular px-1.5 py-0.25 rounded-md border font-mono text-[10px] font-bold ${obtenerClaseMetricaTarjeta(
+                    tema
+                  )}`}
+                >
+                  {pasosSatelitesDia.length}
+                </span>
+              )}
             </button>
+
             <button
               type="button"
-              aria-label="Restablecer zoom a 1x"
-              title="Restablecer zoom a 1.0× (tecla 0)"
-              onClick={restablecerZoom}
-              className="dato-tabular min-h-11 sm:min-h-9 px-2 inline-flex items-center justify-center rounded-lg font-mono text-xs font-semibold text-[var(--acento-texto)] hover:bg-[var(--superficie-elevada)] cursor-pointer transition-colors motion-reduce:transition-none"
+              aria-pressed={tourConstelaciones.activo}
+              aria-label={
+                tourConstelaciones.activo
+                  ? 'Salir del tour nocturno'
+                  : 'Iniciar tour nocturno de constelaciones'
+              }
+              disabled={tourConstelaciones.totalPasos === 0}
+              onClick={manejarAlternarTour}
+              className={`shrink-0 min-h-11 sm:min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-[color,background-color,border-color,box-shadow] motion-reduce:transition-none ${
+                tourConstelaciones.activo
+                  ? claseBotonVista(true)
+                  : 'boton-hud text-[var(--texto-principal)]'
+              }`}
             >
-              {zoomActivo.nivelZoom.toFixed(1)}×
+              <Route className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Tour nocturno</span>
             </button>
-            <button
-              type="button"
-              aria-label="Acercar zoom"
-              disabled={zoomActivo.nivelZoom >= ZOOM_MAXIMO_BOVEDA}
-              onClick={() => ajustarZoomDelta(PASO_ZOOM)}
-              className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-[var(--superficie-elevada)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
+
+            <div
+              role="group"
+              aria-label="Controles de zoom de la bóveda"
+              className="control-segmentado-hud flex items-center gap-0.5 p-0.5 rounded-xl shrink-0"
             >
-              +
-            </button>
+              <button
+                type="button"
+                aria-label="Alejar zoom"
+                disabled={zoomActivo.nivelZoom <= ZOOM_MINIMO_BOVEDA}
+                onClick={() => ajustarZoomDelta(-PASO_ZOOM)}
+                className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-[var(--superficie-elevada)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                aria-label="Restablecer zoom a 1x"
+                title="Restablecer zoom a 1.0× (tecla 0)"
+                onClick={restablecerZoom}
+                className="dato-tabular min-h-11 sm:min-h-9 px-2 inline-flex items-center justify-center rounded-lg font-mono text-xs font-semibold text-[var(--acento-texto)] hover:bg-[var(--superficie-elevada)] cursor-pointer transition-colors motion-reduce:transition-none"
+              >
+                {zoomActivo.nivelZoom.toFixed(1)}×
+              </button>
+              <button
+                type="button"
+                aria-label="Acercar zoom"
+                disabled={zoomActivo.nivelZoom >= ZOOM_MAXIMO_BOVEDA}
+                onClick={() => ajustarZoomDelta(PASO_ZOOM)}
+                className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-[var(--superficie-elevada)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
+              >
+                +
+              </button>
+            </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <BuscadorAstrosCombobox className="w-44 sm:w-56" />
+          <BuscadorAstrosCombobox className="w-36 sm:w-52" />
 
           {etiquetaNelm && (
             <span
               title="Magnitud límite visible estimada según escala Bortle, brillo lunar e instrumento"
-              className="dato-tabular shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--borde-luminoso)] bg-[var(--acento-suave)] font-mono text-[11px] font-semibold text-[var(--acento-texto)]"
+              className="dato-tabular shrink-0 hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--borde-luminoso)] bg-[var(--acento-suave)] font-mono text-[11px] font-semibold text-[var(--acento-texto)]"
             >
               <span
                 aria-hidden="true"
@@ -4699,6 +4763,15 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             </div>
           )}
 
+          {/* Reloj local IANA en tipografía flotante editorial sobre el lienzo compacto */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute top-3 left-3 z-10 reloj-boveda-flotante dato-tabular font-mono text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5"
+          >
+            <Clock className="w-3 h-3 shrink-0 opacity-85" />
+            <span>{horaSimulada}</span>
+          </div>
+
           {/* Botón explícito en la esquina superior derecha para abrir la Bóveda Inmersiva */}
           <button
             type="button"
@@ -4711,32 +4784,29 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             <span className="hidden sm:inline">Expandir bóveda</span>
           </button>
 
-          {/* Tarjeta inferior única exclusiva (satélite > astro > constelación > tour) */}
-          {tarjetaFlotanteActiva && (
-            <div
-              data-overlay-inferior={overlayInferiorActivo}
-              className="absolute inset-x-2.5 bottom-2.5 z-10 pointer-events-none"
-            >
-              {tarjetaFlotanteActiva}
-            </div>
-          )}
-
-          {/* Aviso discreto cuando el astro en foco está bajo el horizonte y no se muestra tarjeta */}
-          {avisoBajoHorizonte && !tarjetaFlotanteActiva && (
-            <div
-              role="status"
-              className={`pointer-events-none absolute left-1/2 bottom-3 -translate-x-1/2 max-w-[85%] px-3.5 py-2 rounded-xl border text-xs text-center shadow-lg ${CLASES_TOOLTIP[tema]}`}
-            >
-              <span className="inline-flex items-center gap-1.5 font-semibold">
-                <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                {avisoBajoHorizonte.nombre} está bajo el horizonte
-              </span>
-              <span className="block font-mono text-[11px] opacity-80 mt-0.5">
-                Alt {avisoBajoHorizonte.altitud.toFixed(1)}° · Az{' '}
-                {avisoBajoHorizonte.acimut.toFixed(1)}°
-              </span>
-            </div>
-          )}
+          {/* Zona inferior: tarjeta exclusiva (satélite > astro > constelación > tour) y dock flotante minimalista */}
+          <div
+            data-overlay-inferior={panelCapasAbierto ? 'ninguno' : overlayInferiorActivo}
+            className="absolute inset-x-2.5 bottom-2.5 z-20 flex flex-col items-center gap-2 pointer-events-none"
+          >
+            {!panelCapasAbierto && tarjetaFlotanteActiva}
+            {!panelCapasAbierto && avisoBajoHorizonte && !tarjetaFlotanteActiva && (
+              <div
+                role="status"
+                className={`pointer-events-none max-w-[85%] px-3.5 py-2 rounded-xl border text-xs text-center shadow-lg ${CLASES_TOOLTIP[tema]}`}
+              >
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  {avisoBajoHorizonte.nombre} está bajo el horizonte
+                </span>
+                <span className="block font-mono text-[11px] opacity-80 mt-0.5">
+                  Alt {avisoBajoHorizonte.altitud.toFixed(1)}° · Az{' '}
+                  {avisoBajoHorizonte.acimut.toFixed(1)}°
+                </span>
+              </div>
+            )}
+            {dockMinimalistaBoveda}
+          </div>
         </div>
       </div>
 

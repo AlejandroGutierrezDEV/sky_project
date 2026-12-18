@@ -480,6 +480,28 @@ export interface ControlBovedaExpandidaProps {
   alAlternarBovedaExpandida?: (expandida: boolean) => void;
 }
 
+export interface AccionesDockBovedaProps {
+  /** Estado expandido/inmersivo actual de la bóveda */
+  bovedaExpandida: boolean;
+  onAlternarExpansion: () => void;
+  /** Modo Apuntar al cielo AR 1:1 */
+  modoARActivo: boolean;
+  onAlternarModoAR: () => void;
+  /** Estado de la hoja/panel compacto de capas y herramientas */
+  panelCapasAbierto: boolean;
+  onAlternarPanelCapas: () => void;
+  /** Modo de proyección actual */
+  modoProyeccion: '2d' | '3d';
+  onCambiarModoProyeccion: (modo: '2d' | '3d') => void;
+  /** Controles secundarios agrupados en la hoja */
+  tourActivo: boolean;
+  onAlternarTour: () => void;
+  satelitesVisibles: boolean;
+  onAlternarSatelites: () => void;
+  mostrarTimeLapse: boolean;
+  onAlternarTimeLapse: () => void;
+}
+
 /** Parámetros de proyección unificados entre renderizado de bóveda y hit-testing. */
 export interface ParametrosProyeccionBoveda {
   modo: '2d' | '3d';

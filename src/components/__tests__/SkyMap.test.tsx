@@ -1013,4 +1013,33 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
       }
     }
   });
+
+  it('pausa el auto-ocultado de 3.5 s mientras la hoja de Capas / Herramientas está abierta en Bóveda Inmersiva y cierra primero la hoja con Escape', () => {
+    vi.useFakeTimers();
+    renderizarSkyMap();
+
+    const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 100, clientY: 100 });
+
+    const dialogo = screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i });
+    const botonCapas = screen.getByRole('button', { name: /Capas \/ Herramientas/i });
+
+    fireEvent.click(botonCapas);
+    expect(screen.getByRole('dialog', { name: /Capas y herramientas/i })).toBeTruthy();
+
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(dialogo.getAttribute('data-controles-ocultos')).toBe('false');
+
+    // Escape cierra primero la hoja de capas y mantiene abierta la bóveda inmersiva
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /Capas y herramientas/i })).toBeNull();
+    expect(screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeTruthy();
+
+    // Un segundo Escape cierra entonces la bóveda inmersiva
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
+  });
 });
