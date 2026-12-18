@@ -440,8 +440,10 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
         </h1>
         <p className="mt-3 max-w-3xl text-sm md:text-base opacity-80 leading-relaxed">
           Manual práctico para exprimir todas las herramientas de SkyProject sin conexión:
-          navegación panorámica con cabecera simplificada,{' '}
-          <strong>Índice de observación nocturna (0–100)</strong> y resumen nocturno accionable,{' '}
+          navegación panorámica con cabecera simplificada y ciclo nocturno seguro,{' '}
+          <strong>Índice de observación nocturna (0–100)</strong> con factor limitante y acceso
+          rápido al <strong>Filtro Rojo</strong>,{' '}
+          <strong>Sesión Nocturna Guiada en 4 fases</strong>,{' '}
           <strong>Bóveda Inmersiva estilo Stellarium</strong> (
           <span className="font-mono">100vw × 100dvh</span>) con puntos cardinales{' '}
           <span className="font-mono">N / E / S / O</span>, rotación libre en planisferio{' '}
@@ -449,14 +451,15 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           <span className="font-mono">1.0×–5.0×</span>,{' '}
           <strong>Tour nocturno de constelaciones</strong>, rutas de{' '}
           <strong>salto de estrellas (<em>star-hopping</em>)</strong> hacia objetos Messier, modo{' '}
-          <strong>Apuntar al cielo (AR 1:1)</strong> y{' '}
+          <strong>Apuntar al cielo (AR 1:1)</strong> con indicador de{' '}
+          <strong>calibración del magnetómetro</strong> y{' '}
           <strong>pasos visibles de la EEI (ISS) y satélites brillantes</strong>, además de{' '}
           <strong>fotografías astronómicas reales</strong> precargadas al instante, simulador de
-          telescopio con catálogo completo (~119 objetivos) y controles ópticos de ocular (retícula
-          de centrado y <em>seeing</em>), escala Bortle e impacto lunar, Brújula 3D (WMM2025),
-          planificador exportable, cuaderno de campo, lluvias con interferencia lunar, contador de
-          meteoros en vivo, copia de seguridad <span className="font-mono">.json</span> y avisos
-          meteorológicos a 48 h.
+          telescopio con catálogo completo (~119 objetivos), controles ópticos de ocular (retícula
+          de centrado y <em>seeing</em>) y anotación directa en cuaderno, escala Bortle e impacto
+          lunar, Brújula 3D (WMM2025), planificador exportable, cuaderno de campo, lluvias con
+          interferencia lunar, contador de meteoros en vivo, copia de seguridad{' '}
+          <span className="font-mono">.json</span> y avisos meteorológicos a 48 h.
         </p>
         <nav aria-label="Índice de la guía" className="mt-5 flex flex-wrap gap-2 text-xs">
           {[
@@ -503,7 +506,7 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             <Dato etiqueta="1 · Cielo en Vivo" valor="Bóveda, Time-Lapse y Meteo" />
             <Dato etiqueta="2 · Explorar" valor="Catálogos, Carta y Planificador" />
-            <Dato etiqueta="3 · Herramientas" valor="Telescopio, Meteoros y Cuaderno" />
+            <Dato etiqueta="3 · Herramientas" valor="Sesión guiada, Telescopio y Cuaderno" />
             <Dato etiqueta="4 · Guía" valor="Manual de campo offline" />
           </dl>
           <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
@@ -553,16 +556,19 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-2.5">
               <Clock className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Índice de observación nocturna (0–100) y resumen accionable IANA:</strong>{' '}
+                <strong>Índice de observación nocturna (0–100), factor limitante y accesos rápidos:</strong>{' '}
                 bajo la bóveda compacta, un anillo radial evalúa tu noche de{' '}
                 <span className="font-mono">0</span> a <span className="font-mono">100</span>{' '}
                 (<em>Excepcional</em>, <em>Muy favorable</em>, <em>Moderada</em> o{' '}
                 <em>Comprometida</em>) ponderando oscuridad <strong>Bortle (40 %)</strong>,{' '}
                 <strong>despeje de nubes (35 %)</strong>, <strong>brillo lunar (15 %)</strong> y{' '}
-                <strong>ventana de noche astronómica (10 %)</strong> en zona horaria IANA, junto a
-                la magnitud límite (NELM), nubosidad, fase lunar y mejor ventana nocturna. En la
-                bóveda inmersiva dispones además del reloj local simulado, altura solar y velocidad
-                de <em>Time-Lapse</em> (<span className="font-mono">+15 min/s</span> y{' '}
+                <strong>ventana de noche astronómica (10 %)</strong> en zona horaria IANA, mostrando
+                de un vistazo el <strong>factor limitante principal</strong>, los botones de un toque{' '}
+                <em>«Iniciar sesión guiada»</em> y <em>«Activar Filtro Rojo»</em>, magnitud límite
+                (NELM), nubosidad, fase lunar y mejor ventana nocturna. En la bóveda inmersiva
+                dispones además del botón persistente <em>«Controles HUD»</em> cuando el HUD se
+                auto-oculta, reloj local simulado, altura solar y velocidad de <em>Time-Lapse</em> (
+                <span className="font-mono">+15 min/s</span> y{' '}
                 <span className="font-mono">+1 h/s</span>).
               </span>
             </li>
@@ -907,10 +913,14 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-3">
               <Eye className={`w-5 h-5 shrink-0 mt-0.5 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Filtro Rojo nocturno:</strong> tus ojos tardan entre 20 y 30 minutos en
-                adaptarse a la oscuridad, y un destello blanco lo arruina al instante. El modo{' '}
-                <em>Rojo</em> elimina todo píxel blanco, azul o amarillo en mapas, fichas, gráficos y
-                brújula. Baja además el brillo de pantalla al mínimo.
+                <strong>Filtro Rojo nocturno y acceso en un toque:</strong> tus ojos tardan entre 20
+                y 30 minutos en adaptarse a la oscuridad, y un destello blanco lo arruina al
+                instante. El ciclo rápido de tema en la cabecera sigue la secuencia segura{' '}
+                <span className="font-mono">Oscuro → Rojo → Claro</span> y dispones del botón{' '}
+                <em>«Activar Filtro Rojo»</em> en la franja nocturna de <em>Cielo en Vivo</em> (y en
+                la fase de preparación de la <em>Sesión Nocturna Guiada</em>). El modo <em>Rojo</em>{' '}
+                elimina todo píxel blanco, azul, cian, verde o amarillo sobre negro puro en mapas,
+                fichas, gráficos y brújula. Baja además el brillo de pantalla al mínimo.
               </span>
             </li>
             <li className="flex gap-3">
@@ -978,11 +988,15 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-2.5">
               <BookText className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Registro rápido desde fichas o Herramientas:</strong> pulsa{' '}
-                <em>«Registrar en cuaderno»</em> dentro de la ficha de cualquier planeta, estrella,
-                constelación, Luna u objeto Messier, o entra en{' '}
-                <strong>Herramientas → Cuaderno</strong> para añadir entradas manuales, filtrar por
-                categoría y consultar tu historial.
+                <strong>Registro rápido desde fichas, Simulador o Sesión Guiada:</strong> pulsa{' '}
+                <em>«Registrar en cuaderno»</em> dentro de la ficha de cualquier astro,{' '}
+                <em>«Anotar en Cuaderno»</em> desde el <strong>Simulador de Telescopio</strong> (que
+                pre-rellena automáticamente el objeto y tu equipo óptico) o utiliza la{' '}
+                <strong>Sesión Nocturna Guiada</strong> en <strong>Herramientas → Sesión guiada</strong>{' '}
+                para recorrer 4 fases: <em>1) Preparación de campo</em>,{' '}
+                <em>2) Adaptación ocular de 20 min</em> (sincronizada con el contador de meteoros),{' '}
+                <em>3) Ruta de 5–8 objetivos por culminación</em> y{' '}
+                <em>4) Cierre y resumen en el cuaderno</em>.
               </span>
             </li>
             <li className="flex gap-2.5">
@@ -1129,14 +1143,18 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-3">
               <Smartphone className={`w-5 h-5 shrink-0 mt-0.5 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Modo «Apuntar al cielo» (sensores AR 1:1):</strong> en móviles y tabletas
-                con giroscopio y brújula, pulsa <strong>«Apuntar al cielo»</strong> para acoplar la
-                bóveda 3D a la orientación real del dispositivo con corrección de declinación
-                magnética <span className="font-mono">WMM2025</span>, suavizado circular sin saltos
-                en <span className="font-mono">0°/360°</span> y pantalla encendida automática.
-                Arrastrar manualmente el mapa o cambiar a vista <span className="font-mono">2D</span>{' '}
-                desactiva el seguimiento al instante; en ordenadores sin sensores se muestra un
-                aviso discreto sin bloquear el mapa.
+                <strong>Modo «Apuntar al cielo» (sensores AR 1:1) y calibración del magnetómetro:</strong>{' '}
+                en móviles y tabletas con giroscopio y brújula, pulsa{' '}
+                <strong>«Apuntar al cielo»</strong> para acoplar la bóveda 3D a la orientación real
+                del dispositivo con corrección de declinación magnética{' '}
+                <span className="font-mono">WMM2025</span>, suavizado circular sin saltos en{' '}
+                <span className="font-mono">0°/360°</span> y pantalla encendida automática. Mientras
+                está activo, la <strong>píldora de calibración AR</strong> indica si la brújula está
+                calibrada (con margen <span className="font-mono">±°</span> en iOS), si tiene{' '}
+                <em>precisión media</em> (traza un «8» en el aire) o si opera en{' '}
+                <em>modo relativo sin brújula</em>. Arrastrar manualmente el mapa o cambiar a vista{' '}
+                <span className="font-mono">2D</span> desactiva el seguimiento al instante; en
+                ordenadores sin sensores se muestra un aviso discreto sin bloquear el mapa.
               </span>
             </li>
             <li className="flex gap-3">

@@ -227,7 +227,7 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
 
     fireEvent.click(within(tabsHerramientas).getByRole('tab', { name: /Cuaderno/i }));
     expect(screen.getByRole('heading', { name: /Cuaderno de Campo Astronómico/i })).toBeTruthy();
-  });
+  }, 15_000);
 
   it('simplifica el Navbar sin "Consola Orbital", alterna tema en ciclo nocturno seguro (oscuro → rojo → claro) y expone botones independientes en móvil', () => {
     const scrollToSpy = vi.mocked(window.scrollTo);

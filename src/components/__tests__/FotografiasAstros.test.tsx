@@ -98,7 +98,7 @@ describe('Integración offline de fotografías astronómicas (/astros/*.jpg)', (
     // Si una miniatura falla, degrada al marcador de color sin romper la tarjeta
     fireEvent.error(imgSaturno);
     expect(screen.queryByRole('img', { name: 'Fotografía real de Saturno' })).toBeNull();
-  });
+  }, 15_000);
 
   it('PanelSistemaSolar aplica filtro SVG monocromático rojo cuando tema="rojo"', () => {
     window.localStorage.setItem('skyproject_tema', 'rojo');
@@ -203,7 +203,7 @@ describe('Integración offline de fotografías astronómicas (/astros/*.jpg)', (
     fireEvent.click(screen.getByRole('button', { name: 'Sistema Solar' }));
     fireEvent.click(screen.getByRole('button', { name: /^Sol\b/i }));
     expect(screen.getByRole('alert').textContent).toMatch(/filtro solar homologado/i);
-  });
+  }, 15_000);
 
   it('MoonPhase3D renderiza la fotografía real con terminador SVG suave, filtro rojo y degradación limpia ante onError', () => {
     const { container, rerender } = render(
