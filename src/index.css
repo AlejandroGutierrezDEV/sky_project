@@ -824,6 +824,22 @@
     backdrop-filter: none;
   }
 
+  /* Tipografía flotante editorial para reloj IANA y telemetría solar sobre la bóveda */
+  .reloj-boveda-flotante {
+    color: var(--texto-principal);
+    text-shadow: 0 1px 10px rgb(2 6 23 / 0.86), 0 1px 2px rgb(2 6 23 / 0.92);
+  }
+
+  [data-tema='claro'] .reloj-boveda-flotante {
+    color: #0b1220;
+    text-shadow: 0 1px 8px rgb(255 255 255 / 0.92), 0 0 2px rgb(255 255 255 / 0.96);
+  }
+
+  [data-tema='rojo'] .reloj-boveda-flotante {
+    color: #ef4444;
+    text-shadow: 0 0 8px rgb(153 27 27 / 0.55);
+  }
+
   /* Píldora indicadora deslizante para pestañas segmentadas (transform + width, sin layout thrashing) */
   .pildora-deslizante {
     position: absolute;
@@ -1009,6 +1025,10 @@
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
     box-shadow: none !important;
+  }
+
+  .reloj-boveda-flotante {
+    text-shadow: none !important;
   }
 
   .hoja-impresion-sesion {

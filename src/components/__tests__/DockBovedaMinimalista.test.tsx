@@ -1,0 +1,207 @@
+// @vitest-environment jsdom
+
+import { useState } from 'react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  DockBovedaMinimalista,
+  type DockBovedaMinimalistaProps,
+} from '../boveda/DockBovedaMinimalista';
+
+function crearPropsBase(
+  parciales: Partial<DockBovedaMinimalistaProps> = {}
+): DockBovedaMinimalistaProps {
+  return {
+    tema: 'oscuro',
+    bovedaExpandida: false,
+    onAlternarExpansion: vi.fn(),
+    modoARActivo: false,
+    onAlternarModoAR: vi.fn(),
+    panelCapasAbierto: false,
+    onAlternarPanelCapas: vi.fn(),
+    modoProyeccion: '2d',
+    onCambiarModoProyeccion: vi.fn(),
+    tourActivo: false,
+    onAlternarTour: vi.fn(),
+    satelitesVisibles: false,
+    onAlternarSatelites: vi.fn(),
+    mostrarTimeLapse: false,
+    onAlternarTimeLapse: vi.fn(),
+    ...parciales,
+  };
+}
+
+function DockControladoPrueba({
+  propsIniciales,
+}: Readonly<{ propsIniciales?: Partial<DockBovedaMinimalistaProps> }>) {
+  const base = crearPropsBase(propsIniciales);
+  const [abierto, setAbierto] = useState(base.panelCapasAbierto);
+
+  return (
+    <DockBovedaMinimalista
+      {...base}
+      panelCapasAbierto={abierto}
+      onAlternarPanelCapas={() => {
+        base.onAlternarPanelCapas();
+        setAbierto((prev) => !prev);
+      }}
+      onCerrarPanelCapas={() => {
+        base.onCerrarPanelCapas?.();
+        setAbierto(false);
+      }}
+    />
+  );
+}
+
+describe('DockBovedaMinimalista', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('renderiza exactamente los 3 controles principales (Expandir, Apuntar AR, Capas / Herramientas) con min-h-11 y aria-expanded', () => {
+    const props = crearPropsBase();
+    render(<DockBovedaMinimalista {...props} />);
+
+    const toolbar = screen.getByRole('toolbar', {
+      name: /Controles principales de la bóveda celeste/i,
+    });
+    expect(toolbar.className).toContain('dock-boveda-flotante');
+
+    const botonesDock = within(toolbar).getAllByRole('button');
+    expect(botonesDock).toHaveLength(3);
+
+    const botonExpandir = screen.getByRole('button', { name: /Expandir vista inmersiva/i });
+    const botonAR = screen.getByRole('button', {
+      name: /Apuntar al cielo con sensores de orientación/i,
+    });
+    const botonCapas = screen.getByRole('button', { name: /Capas \/ Herramientas/i });
+
+    for (const boton of [botonExpandir, botonAR, botonCapas]) {
+      expect(boton.className).toContain('min-h-11');
+      expect(boton.className).toContain('min-w-11');
+    }
+
+    expect(botonCapas.getAttribute('aria-expanded')).toBe('false');
+    expect(botonCapas.getAttribute('aria-controls')).toBeTruthy();
+
+    fireEvent.click(botonExpandir);
+    fireEvent.click(botonAR);
+    fireEvent.click(botonCapas);
+
+    expect(props.onAlternarExpansion).toHaveBeenCalledTimes(1);
+    expect(props.onAlternarModoAR).toHaveBeenCalledTimes(1);
+    expect(props.onAlternarPanelCapas).toHaveBeenCalledTimes(1);
+  });
+
+  it('despliega la hoja con 2D/3D, Tour, Satélites y Time-Lapse al pulsar Capas / Herramientas y dispara los callbacks', () => {
+    const onCambiarModoProyeccion = vi.fn();
+    const onAlternarTour = vi.fn();
+    const onAlternarSatelites = vi.fn();
+    const onAlternarTimeLapse = vi.fn();
+    const onToggleConstelaciones = vi.fn();
+    const onToggleEstrellas = vi.fn();
+    const onToggleMessier = vi.fn();
+
+    render(
+      <DockControladoPrueba
+        propsIniciales={{
+          onCambiarModoProyeccion,
+          onAlternarTour,
+          onAlternarSatelites,
+          onAlternarTimeLapse,
+          mostrarConstelaciones: true,
+          onToggleConstelaciones,
+          mostrarEstrellas: true,
+          onToggleEstrellas,
+          mostrarMessier: false,
+          onToggleMessier,
+        }}
+      />
+    );
+
+    const botonCapas = screen.getByRole('button', { name: /Capas \/ Herramientas/i });
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(botonCapas);
+    expect(botonCapas.getAttribute('aria-expanded')).toBe('true');
+
+    const hoja = screen.getByRole('dialog', { name: /Capas y herramientas/i });
+    expect(hoja.getAttribute('aria-modal')).toBe('false');
+
+    fireEvent.click(screen.getByRole('button', { name: /Proyección 3D Bóveda/i }));
+    expect(onCambiarModoProyeccion).toHaveBeenCalledWith('3d');
+
+    fireEvent.click(screen.getByRole('button', { name: /Proyección 2D Planisferio/i }));
+    expect(onCambiarModoProyeccion).toHaveBeenCalledWith('2d');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Activar tour nocturno de constelaciones/i })
+    );
+    expect(onAlternarTour).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Alternar pasos visibles de satélites y EEI/i })
+    );
+    expect(onAlternarSatelites).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /Activar simulación Time-Lapse/i }));
+    expect(onAlternarTimeLapse).toHaveBeenCalledTimes(1);
+
+    const checkboxes = within(hoja).getAllByRole('checkbox');
+    expect(checkboxes).toHaveLength(3);
+    fireEvent.click(checkboxes[0]);
+    expect(onToggleConstelaciones).toHaveBeenCalledWith(false);
+  });
+
+  it('cierra la hoja de capas al pulsar Escape', () => {
+    render(<DockControladoPrueba propsIniciales={{ panelCapasAbierto: true }} />);
+
+    expect(screen.getByRole('dialog', { name: /Capas y herramientas/i })).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(screen.queryByRole('dialog', { name: /Capas y herramientas/i })).toBeNull();
+    const botonCapas = screen.getByRole('button', { name: /Capas \/ Herramientas/i });
+    expect(botonCapas.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('en tema="rojo" sella contenedor y botones exclusivamente en espectro rojo sin clases blancas, azules, verdes ni amarillas', () => {
+    const props = crearPropsBase({
+      tema: 'rojo',
+      panelCapasAbierto: true,
+      modoARActivo: true,
+      tourActivo: true,
+      satelitesVisibles: true,
+      mostrarTimeLapse: true,
+      totalPasosSatelites: 2,
+      mostrarConstelaciones: true,
+      onToggleConstelaciones: vi.fn(),
+      mostrarEstrellas: true,
+      onToggleEstrellas: vi.fn(),
+      mostrarMessier: true,
+      onToggleMessier: vi.fn(),
+    });
+
+    const { container } = render(<DockBovedaMinimalista {...props} />);
+
+    const elementosConClase = Array.from(container.querySelectorAll('[class]'));
+    const patronColoresProhibidos =
+      /\b(?:text-white|bg-white|border-white|sky-|blue-|cyan-|emerald-|green-|amber-|yellow-|slate-)\b/;
+
+    expect(elementosConClase.length).toBeGreaterThan(0);
+    for (const elemento of elementosConClase) {
+      const clase = elemento.getAttribute('class') ?? '';
+      expect(clase).not.toMatch(patronColoresProhibidos);
+    }
+
+    const toolbar = screen.getByRole('toolbar', {
+      name: /Controles principales de la bóveda celeste/i,
+    });
+    expect(toolbar.className).toContain('bg-[#000000]');
+    expect(toolbar.className).toContain('text-[#ef4444]');
+
+    const hoja = screen.getByRole('dialog', { name: /Capas y herramientas/i });
+    expect(hoja.className).toContain('bg-[#000000]');
+    expect(hoja.className).toContain('text-[#ef4444]');
+  });
+});

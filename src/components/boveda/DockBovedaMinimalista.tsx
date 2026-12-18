@@ -1,0 +1,495 @@
+import { useEffect, useId } from 'react';
+import {
+  Clock,
+  Compass,
+  Globe,
+  Layers,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Play,
+  RotateCcw,
+  Route,
+  Satellite,
+  SlidersHorizontal,
+  Smartphone,
+  X,
+} from 'lucide-react';
+import type { AccionesDockBovedaProps, TemaVisual } from '../../types/astronomy';
+
+export interface DockBovedaMinimalistaProps extends AccionesDockBovedaProps {
+  tema: TemaVisual;
+  /** Cierre explícito de la hoja (si no se aporta, reutiliza onAlternarPanelCapas) */
+  onCerrarPanelCapas?: () => void;
+  /** Toggles opcionales de capas celestes dentro de la hoja */
+  mostrarConstelaciones?: boolean;
+  onToggleConstelaciones?: (activa: boolean) => void;
+  mostrarEstrellas?: boolean;
+  onToggleEstrellas?: (activa: boolean) => void;
+  mostrarMessier?: boolean;
+  onToggleMessier?: (activa: boolean) => void;
+  /** Metadatos y acciones secundarias opcionales para la hoja */
+  totalPasosSatelites?: number;
+  tourDeshabilitado?: boolean;
+  onCentrarVista?: () => void;
+  onAbrirBrujula?: () => void;
+  /** Posición de despliegue de la hoja respecto al dock */
+  posicionHoja?: 'arriba' | 'abajo';
+  /** Clases adicionales para el contenedor raíz del dock */
+  className?: string;
+}
+
+function obtenerClaseBotonDock(tema: TemaVisual, activo: boolean): string {
+  if (tema === 'rojo') {
+    if (activo) {
+      return 'border-[#ef4444] bg-[#450a0a] text-[#ef4444] shadow-[0_0_12px_-4px_rgb(239_68_68/0.6)]';
+    }
+    return 'border-[#991b1b] bg-[#000000] text-[#ef4444] hover:bg-[#450a0a] hover:border-[#dc2626]';
+  }
+  if (activo) {
+    if (tema === 'claro') {
+      return 'border-sky-700 bg-sky-700 text-white shadow-sm';
+    }
+    return 'border-sky-400/75 bg-sky-500/20 text-sky-100 shadow-[0_0_14px_-4px_rgb(56_189_248/0.65)]';
+  }
+  if (tema === 'claro') {
+    return 'border-slate-300/90 bg-white/85 text-slate-900 hover:bg-sky-50 hover:border-sky-400/70';
+  }
+  return 'border-slate-700/80 bg-slate-900/70 text-slate-100 hover:bg-slate-800/85 hover:border-sky-400/45';
+}
+
+function obtenerClaseContenedorHoja(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'dock-boveda-flotante bg-[#000000] border-[#991b1b] text-[#ef4444]';
+  }
+  if (tema === 'claro') {
+    return 'dock-boveda-flotante text-slate-900';
+  }
+  return 'dock-boveda-flotante text-slate-100';
+}
+
+function obtenerClaseSegmentoGrupo(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'bg-[#000000] border-[#991b1b]';
+  }
+  if (tema === 'claro') {
+    return 'bg-slate-100/90 border-slate-300/90';
+  }
+  return 'bg-slate-950/75 border-slate-700/80';
+}
+
+function obtenerClaseInsignia(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'border-[#dc2626] bg-[#450a0a] text-[#ef4444]';
+  }
+  if (tema === 'claro') {
+    return 'border-sky-700/30 bg-sky-50 text-sky-900';
+  }
+  return 'border-sky-400/35 bg-sky-500/15 text-sky-200';
+}
+
+function obtenerClaseCheckboxCapa(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'accent-[#dc2626]';
+  }
+  return 'accent-[var(--acento-principal)]';
+}
+
+/**
+ * Dock flotante minimalista con exactamente 3 controles principales
+ * (`Expandir`, `Apuntar AR` y `Capas / Herramientas`) y hoja desplegable translúcida
+ * para agrupar proyección 2D/3D, tour nocturno, satélites, Time-Lapse y capas celestes.
+ */
+export function DockBovedaMinimalista({
+  bovedaExpandida,
+  onAlternarExpansion,
+  modoARActivo,
+  onAlternarModoAR,
+  panelCapasAbierto,
+  onAlternarPanelCapas,
+  onCerrarPanelCapas,
+  modoProyeccion,
+  onCambiarModoProyeccion,
+  tourActivo,
+  onAlternarTour,
+  satelitesVisibles,
+  onAlternarSatelites,
+  mostrarTimeLapse,
+  onAlternarTimeLapse,
+  tema,
+  mostrarConstelaciones,
+  onToggleConstelaciones,
+  mostrarEstrellas,
+  onToggleEstrellas,
+  mostrarMessier,
+  onToggleMessier,
+  totalPasosSatelites = 0,
+  tourDeshabilitado = false,
+  onCentrarVista,
+  onAbrirBrujula,
+  posicionHoja = 'arriba',
+  className = '',
+}: Readonly<DockBovedaMinimalistaProps>) {
+  const idHojaCapas = useId();
+  const idTituloHoja = useId();
+
+  useEffect(() => {
+    if (!panelCapasAbierto) return;
+
+    const manejarEscape = (evento: globalThis.KeyboardEvent) => {
+      if (evento.key !== 'Escape') return;
+      evento.preventDefault();
+      evento.stopPropagation();
+      if (onCerrarPanelCapas) {
+        onCerrarPanelCapas();
+      } else {
+        onAlternarPanelCapas();
+      }
+    };
+
+    window.addEventListener('keydown', manejarEscape);
+    return () => {
+      window.removeEventListener('keydown', manejarEscape);
+    };
+  }, [panelCapasAbierto, onCerrarPanelCapas, onAlternarPanelCapas]);
+
+  const tieneTogglesCapas =
+    typeof mostrarConstelaciones === 'boolean' &&
+    typeof onToggleConstelaciones === 'function' &&
+    typeof mostrarEstrellas === 'boolean' &&
+    typeof onToggleEstrellas === 'function' &&
+    typeof mostrarMessier === 'boolean' &&
+    typeof onToggleMessier === 'function';
+
+  const cerrarHoja = () => {
+    if (onCerrarPanelCapas) {
+      onCerrarPanelCapas();
+    } else if (panelCapasAbierto) {
+      onAlternarPanelCapas();
+    }
+  };
+
+  const clasePosicionHoja =
+    posicionHoja === 'abajo' ? 'top-full mt-2' : 'bottom-full mb-2';
+
+  return (
+    <div
+      data-dock-boveda="minimalista"
+      data-tema-dock={tema}
+      className={`relative inline-flex flex-col items-center max-w-full ${className}`.trim()}
+    >
+      {/* Hoja desplegable translúcida de capas y herramientas */}
+      {panelCapasAbierto && (
+        <div
+          id={idHojaCapas}
+          role="dialog"
+          aria-modal="false"
+          aria-labelledby={idTituloHoja}
+          data-hoja-capas="abierta"
+          className={`absolute left-1/2 -translate-x-1/2 ${clasePosicionHoja} z-30 w-[min(22rem,calc(100vw-1.5rem))] p-3.5 rounded-2xl text-xs space-y-3 pointer-events-auto motion-reduce:transition-none ${obtenerClaseContenedorHoja(
+            tema
+          )}`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <h3
+                id={idTituloHoja}
+                className="font-display font-bold text-xs sm:text-sm tracking-tight truncate"
+              >
+                Capas y herramientas
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={cerrarHoja}
+              aria-label="Cerrar hoja de capas y herramientas"
+              className={`min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                tema,
+                false
+              )}`}
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Proyección 2D / 3D */}
+          <div className="space-y-1.5">
+            <span className="etiqueta-telemetria block text-[10px] opacity-80">
+              Proyección celeste
+            </span>
+            <div
+              role="group"
+              aria-label="Selector de proyección 2D o 3D"
+              className={`grid grid-cols-2 gap-1 p-1 rounded-xl border ${obtenerClaseSegmentoGrupo(
+                tema
+              )}`}
+            >
+              <button
+                type="button"
+                aria-pressed={modoProyeccion === '2d'}
+                aria-label="Proyección 2D Planisferio"
+                onClick={() => onCambiarModoProyeccion('2d')}
+                className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                  tema,
+                  modoProyeccion === '2d'
+                )}`}
+              >
+                <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>2D Planisferio</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={modoProyeccion === '3d'}
+                aria-label="Proyección 3D Bóveda"
+                onClick={() => onCambiarModoProyeccion('3d')}
+                className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                  tema,
+                  modoProyeccion === '3d'
+                )}`}
+              >
+                <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>3D Bóveda</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Herramientas nocturnas: Tour, Satélites, Time-Lapse */}
+          <div className="space-y-1.5">
+            <span className="etiqueta-telemetria block text-[10px] opacity-80">
+              Herramientas de cielo
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                aria-pressed={tourActivo}
+                disabled={tourDeshabilitado}
+                onClick={onAlternarTour}
+                aria-label={
+                  tourActivo
+                    ? 'Salir del tour nocturno de constelaciones'
+                    : 'Activar tour nocturno de constelaciones'
+                }
+                className={`min-h-11 min-w-11 inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                  tema,
+                  tourActivo
+                )}`}
+              >
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  <Route className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Tour nocturno</span>
+                </span>
+                <span className="font-mono text-[10px] opacity-85">
+                  {tourActivo ? 'Activo' : 'Off'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={satelitesVisibles}
+                onClick={onAlternarSatelites}
+                aria-label="Alternar pasos visibles de satélites y EEI"
+                className={`min-h-11 min-w-11 inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                  tema,
+                  satelitesVisibles
+                )}`}
+              >
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  <Satellite className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Satélites / EEI</span>
+                </span>
+                {totalPasosSatelites > 0 && (
+                  <span
+                    className={`dato-tabular px-1.5 py-0.25 rounded-md border font-mono text-[10px] font-bold ${obtenerClaseInsignia(
+                      tema
+                    )}`}
+                  >
+                    {totalPasosSatelites}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={mostrarTimeLapse}
+                onClick={onAlternarTimeLapse}
+                aria-label={
+                  mostrarTimeLapse
+                    ? 'Pausar simulación Time-Lapse'
+                    : 'Activar simulación Time-Lapse'
+                }
+                className={`min-h-11 min-w-11 inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                  tema,
+                  mostrarTimeLapse
+                )}`}
+              >
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  {mostrarTimeLapse ? (
+                    <Pause className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span className="truncate">Time-Lapse</span>
+                </span>
+                <Clock className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
+              </button>
+
+              {onCentrarVista && (
+                <button
+                  type="button"
+                  onClick={onCentrarVista}
+                  aria-label="Restablecer orientación y centrado de la bóveda"
+                  className={`min-h-11 min-w-11 inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                    tema,
+                    false
+                  )}`}
+                >
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">Centrar cielo</span>
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Toggles opcionales de capas celestes */}
+          {tieneTogglesCapas && (
+            <div className="space-y-1.5">
+              <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] opacity-80">
+                <Layers className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Capas visibles</span>
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                <label
+                  className={`min-h-11 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                    tema,
+                    mostrarConstelaciones
+                  )}`}
+                >
+                  <input
+                    type="checkbox"
+                    className={obtenerClaseCheckboxCapa(tema)}
+                    checked={mostrarConstelaciones}
+                    onChange={(e) => onToggleConstelaciones(e.target.checked)}
+                  />
+                  <span className="truncate">Constel.</span>
+                </label>
+                <label
+                  className={`min-h-11 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                    tema,
+                    mostrarEstrellas
+                  )}`}
+                >
+                  <input
+                    type="checkbox"
+                    className={obtenerClaseCheckboxCapa(tema)}
+                    checked={mostrarEstrellas}
+                    onChange={(e) => onToggleEstrellas(e.target.checked)}
+                  />
+                  <span className="truncate">Estrellas</span>
+                </label>
+                <label
+                  className={`min-h-11 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                    tema,
+                    mostrarMessier
+                  )}`}
+                >
+                  <input
+                    type="checkbox"
+                    className={obtenerClaseCheckboxCapa(tema)}
+                    checked={mostrarMessier}
+                    onChange={(e) => onToggleMessier(e.target.checked)}
+                  />
+                  <span className="truncate">Messier</span>
+                </label>
+              </div>
+            </div>
+          )}
+
+          {onAbrirBrujula && (
+            <button
+              type="button"
+              onClick={() => {
+                cerrarHoja();
+                onAbrirBrujula();
+              }}
+              aria-label="Abrir brújula 3D de apuntado"
+              className={`w-full min-h-11 min-w-11 inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                tema,
+                false
+              )}`}
+            >
+              <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Abrir Brújula 3D</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Cápsula flotante minimalista con exactamente 3 controles principales */}
+      <div
+        role="toolbar"
+        aria-label="Controles principales de la bóveda celeste"
+        className={`dock-boveda-flotante pointer-events-auto inline-flex items-center gap-1.5 p-1.5 rounded-2xl text-xs ${
+          tema === 'rojo' ? 'bg-[#000000] border-[#991b1b] text-[#ef4444]' : ''
+        }`}
+      >
+        <button
+          type="button"
+          onClick={onAlternarExpansion}
+          aria-pressed={bovedaExpandida}
+          aria-label={
+            bovedaExpandida
+              ? 'Contraer vista inmersiva'
+              : 'Expandir vista inmersiva'
+          }
+          className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+            tema,
+            bovedaExpandida
+          )}`}
+        >
+          {bovedaExpandida ? (
+            <Minimize2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <Maximize2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+          )}
+          <span>{bovedaExpandida ? 'Contraer' : 'Expandir'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onAlternarModoAR}
+          aria-pressed={modoARActivo}
+          aria-label={
+            modoARActivo
+              ? 'Salir de Apuntar al cielo con sensores'
+              : 'Apuntar al cielo con sensores de orientación'
+          }
+          className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+            tema,
+            modoARActivo
+          )}`}
+        >
+          <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{modoARActivo ? 'Salir AR' : 'Apuntar AR'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onAlternarPanelCapas}
+          aria-expanded={panelCapasAbierto}
+          aria-controls={idHojaCapas}
+          aria-label="Capas / Herramientas de la bóveda"
+          className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+            tema,
+            panelCapasAbierto
+          )}`}
+        >
+          <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Capas</span>
+        </button>
+      </div>
+    </div>
+  );
+}
