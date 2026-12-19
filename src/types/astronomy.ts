@@ -874,6 +874,23 @@ export interface DatosCurvaAltitudNocturna {
   nuncaCulminaSobreHorizonte: boolean;
 }
 
+export type NivelRiesgoLunarPlan = 'bajo' | 'moderado' | 'alto';
+
+export interface ResumenVentanaPlanObjetivo {
+  id: string;
+  nombre: string;
+  tipoEtiqueta: string;
+  /** Hora local IANA en formato HH:mm, o null si no alcanza la altitud mínima observable */
+  horaInicioOptima: string | null;
+  horaFinOptima: string | null;
+  horaCulminacion: string;
+  altitudMaximaGrados: number;
+  riesgoLunar: NivelRiesgoLunarPlan;
+  /** Porcentaje relativo (0–100) dentro del rango nocturno 18:00–08:00 para la barra visual */
+  inicioBarraPct: number | null;
+  anchoBarraPct: number | null;
+}
+
 export type {
   EstadoObservatorio,
   ItemResultadoBuscadorAstros,

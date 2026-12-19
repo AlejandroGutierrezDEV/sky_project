@@ -6,7 +6,9 @@ import { CATALOGO_MESSIER } from '../../data/messier110';
 import type {
   ClaveDiaCivil,
   DatosCurvaAltitudNocturna,
+  NivelRiesgoLunarPlan,
   PuntoCurvaAltitud,
+  ResumenVentanaPlanObjetivo,
   Ubicacion,
   VentanaOptimaAstro,
 } from '../../types/astronomy';
@@ -25,6 +27,7 @@ const UMBRAL_CREPUSCULO_NAUTICO_DEG = -12;
 const UMBRAL_CREPUSCULO_CIVIL_DEG = -6;
 const UMBRAL_ALTITUD_OPTIMA_DEG = 20;
 const UMBRAL_ALTITUD_MINIMA_DEG = 10;
+export const ALTITUD_MINIMA_OBSERVABLE_PLAN_DEG = 15;
 const MAX_ENTRADAS_CACHE_CURVA = 64;
 
 const cacheFormateadoresHora = new Map<string, Intl.DateTimeFormat>();
@@ -678,4 +681,183 @@ export function formatearDuracionVentana(duracionMinutos: number): string {
   if (horas === 0) return `${minutos} min`;
   if (minutos === 0) return `${horas} h`;
   return `${horas} h ${minutos} min`;
+}
+
+export interface ParametrosResumenVentanaPlan {
+  id: string;
+  nombre: string;
+  tipoEtiqueta: string;
+  curva: DatosCurvaAltitudNocturna;
+  timezone: string;
+  /** Altitud mínima observable en grados (por defecto 15°) */
+  altitudMinimaObservableDeg?: number;
+  /** Hora de culminación de respaldo en formato HH:mm si la curva no contiene puntos */
+  horaCulminacionRespaldo?: string;
+  /** Altitud máxima de respaldo en grados si la curva no contiene puntos */
+  altitudMaximaRespaldoDeg?: number;
+}
+
+function mapearPenalizacionARiesgoLunar(
+  penalizacion: VentanaOptimaAstro['penalizacionLunar']
+): NivelRiesgoLunarPlan {
+  if (penalizacion === 'alta') return 'alto';
+  if (penalizacion === 'moderada') return 'moderado';
+  return 'bajo';
+}
+
+function esAstroLuna(astroId: string): boolean {
+  const limpio = astroId.trim().toLowerCase().replace(/^planeta-/, '');
+  return limpio === 'moon' || limpio === 'luna';
+}
+
+/**
+ * Convierte una hora `HH:mm` dentro de la noche (18:00–08:00) a minutos desde medianoche
+ * con pivote nocturno en las 18:00 (00:00–17:59 se mapean a 24:00–41:59) para ordenar
+ * cronológicamente sin saltos al cruzar la medianoche.
+ */
+function parsearMinutosNocturnos(horaTexto: string | null | undefined): number {
+  if (!horaTexto) return Number.POSITIVE_INFINITY;
+  const coincidencia = /^(\d{2}):(\d{2})$/.exec(horaTexto.trim());
+  if (!coincidencia) return Number.POSITIVE_INFINITY;
+  const horas = Number(coincidencia[1]);
+  const minutos = Number(coincidencia[2]);
+  if (!Number.isFinite(horas) || !Number.isFinite(minutos) || horas > 23 || minutos > 59) {
+    return Number.POSITIVE_INFINITY;
+  }
+  const horasNocturnas = horas < HORA_INICIO_VENTANA_LOCAL ? horas + 24 : horas;
+  return horasNocturnas * 60 + minutos;
+}
+
+/**
+ * Transforma una curva horaria nocturna ya calculada y memoizada por `claveDiaCivil`
+ * en un resumen compacto para la UI, la exportación Markdown y la hoja imprimible PDF.
+ */
+export function construirResumenVentanaPlan(
+  parametros: ParametrosResumenVentanaPlan
+): ResumenVentanaPlanObjetivo {
+  const {
+    id,
+    nombre,
+    tipoEtiqueta,
+    curva,
+    timezone,
+    altitudMinimaObservableDeg = ALTITUD_MINIMA_OBSERVABLE_PLAN_DEG,
+    horaCulminacionRespaldo = '—',
+    altitudMaximaRespaldoDeg = 0,
+  } = parametros;
+
+  const tzSegura = normalizarZonaHoraria(timezone);
+  const puntos = curva.puntos;
+
+  let puntoMaximo: PuntoCurvaAltitud | null = null;
+  for (const punto of puntos) {
+    if (!puntoMaximo || punto.altitudAstroDeg > puntoMaximo.altitudAstroDeg) {
+      puntoMaximo = punto;
+    }
+  }
+
+  const altitudMaximaGrados =
+    puntoMaximo !== null
+      ? Number(puntoMaximo.altitudAstroDeg.toFixed(1))
+      : Number(
+          (Number.isFinite(altitudMaximaRespaldoDeg) ? altitudMaximaRespaldoDeg : 0).toFixed(1)
+        );
+
+  const horaCulminacion =
+    puntoMaximo !== null
+      ? formatearHoraCurvaIANA(puntoMaximo.instanteMs, tzSegura)
+      : horaCulminacionRespaldo;
+
+  const ventana = curva.ventanaOptima;
+  const tieneVentanaOptima =
+    ventana !== null &&
+    !curva.nuncaCulminaSobreHorizonte &&
+    ventana.altitudMaximaDeg >= altitudMinimaObservableDeg;
+
+  let horaInicioOptima: string | null = null;
+  let horaFinOptima: string | null = null;
+  let inicioBarraPct: number | null = null;
+  let anchoBarraPct: number | null = null;
+
+  if (tieneVentanaOptima && ventana) {
+    horaInicioOptima = formatearHoraCurvaIANA(ventana.inicioMs, tzSegura);
+    horaFinOptima = formatearHoraCurvaIANA(ventana.finMs, tzSegura);
+
+    if (puntos.length >= 2) {
+      const inicioRangoMs = puntos[0].instanteMs;
+      const finRangoMs = puntos[puntos.length - 1].instanteMs;
+      const duracionRangoMs = finRangoMs - inicioRangoMs;
+
+      if (duracionRangoMs > 0) {
+        const inicioCrudo = ((ventana.inicioMs - inicioRangoMs) / duracionRangoMs) * 100;
+        const inicioAcotado = Math.max(0, Math.min(100, inicioCrudo));
+        const finEfectivoMs =
+          ventana.finMs > ventana.inicioMs
+            ? ventana.finMs
+            : Math.min(finRangoMs, ventana.inicioMs + PASO_MUESTREO_MS);
+        const finCrudo = ((finEfectivoMs - inicioRangoMs) / duracionRangoMs) * 100;
+        const finAcotado = Math.max(inicioAcotado, Math.min(100, finCrudo));
+        const anchoAcotado = Math.max(0, Math.min(100 - inicioAcotado, finAcotado - inicioAcotado));
+
+        inicioBarraPct = Number(inicioAcotado.toFixed(1));
+        anchoBarraPct = Number(anchoAcotado.toFixed(1));
+      }
+    }
+  }
+
+  let riesgoLunar: NivelRiesgoLunarPlan;
+  if (ventana) {
+    riesgoLunar = mapearPenalizacionARiesgoLunar(ventana.penalizacionLunar);
+  } else if (puntos.length > 0) {
+    const puntosOscuros = puntos.filter((p) => p.altitudSolDeg <= UMBRAL_CREPUSCULO_CIVIL_DEG);
+    const muestraLunar = puntosOscuros.length > 0 ? puntosOscuros : puntos;
+    riesgoLunar = mapearPenalizacionARiesgoLunar(
+      calcularPenalizacionLunar(muestraLunar, esAstroLuna(curva.astroId))
+    );
+  } else {
+    riesgoLunar = 'bajo';
+  }
+
+  return {
+    id,
+    nombre,
+    tipoEtiqueta,
+    horaInicioOptima,
+    horaFinOptima,
+    horaCulminacion,
+    altitudMaximaGrados,
+    riesgoLunar,
+    inicioBarraPct,
+    anchoBarraPct,
+  };
+}
+
+/**
+ * Comparador cronológico de ataque nocturno:
+ * ordena primero por `horaInicioOptima` ascendente dentro de la noche (18:00→08:00),
+ * desempata por `horaCulminacion`, y deja al final los objetivos sin ventana óptima.
+ */
+export function compararResumenVentanaPlan(
+  a: ResumenVentanaPlanObjetivo,
+  b: ResumenVentanaPlanObjetivo
+): number {
+  const tieneA = a.horaInicioOptima !== null;
+  const tieneB = b.horaInicioOptima !== null;
+  if (tieneA && !tieneB) return -1;
+  if (!tieneA && tieneB) return 1;
+
+  if (tieneA && tieneB) {
+    if (a.inicioBarraPct !== null && b.inicioBarraPct !== null && a.inicioBarraPct !== b.inicioBarraPct) {
+      return a.inicioBarraPct - b.inicioBarraPct;
+    }
+    const inicioA = parsearMinutosNocturnos(a.horaInicioOptima);
+    const inicioB = parsearMinutosNocturnos(b.horaInicioOptima);
+    if (inicioA !== inicioB) return inicioA - inicioB;
+  }
+
+  const culmA = parsearMinutosNocturnos(a.horaCulminacion);
+  const culmB = parsearMinutosNocturnos(b.horaCulminacion);
+  if (culmA !== culmB) return culmA - culmB;
+
+  return b.altitudMaximaGrados - a.altitudMaximaGrados;
 }

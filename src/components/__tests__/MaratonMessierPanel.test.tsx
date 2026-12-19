@@ -31,9 +31,10 @@ vi.mock('@capacitor-community/keep-awake', () => ({
   },
 }));
 
-import { ObservatoryProvider } from '../../context/ObservatoryContext';
+import { ObservatoryProvider, useObservatorio } from '../../context/ObservatoryContext';
 import { CATALOGO_MESSIER } from '../../data/messier110';
 import { CLAVE_CUADERNO_OBSERVACION } from '../../hooks/useCuadernoObservacion';
+import { CLAVE_PLANIFICADOR_SESION } from '../../hooks/usePlanificadorSesion';
 import { CLAVE_TEMA_STORAGE } from '../../hooks/useTemaVisual';
 import type { RegistroObservacion, TemaVisual } from '../../types/astronomy';
 import { CuadernoObservacionModal } from '../CuadernoObservacionModal';
@@ -197,5 +198,84 @@ describe('MaratonMessierPanel e integración con CuadernoObservacionModal', () =
     const tabBitacora = screen.getByRole('tab', { name: /Bitácora/i });
     expect(tabBitacora.getAttribute('aria-selected')).toBe('true');
     expect(screen.getByText(/M42 · Nebulosa de Orión/i)).toBeTruthy();
+  }, 15_000);
+
+  it('envía un Messier pendiente al Planificador sin duplicarlo y muestra confirmación inline role="status"', () => {
+    renderizarConTema('oscuro', <MaratonMessierPanel />);
+
+    const buscador = screen.getByLabelText(/Buscar objeto Messier por código o nombre/i);
+    act(() => {
+      fireEvent.change(buscador, { target: { value: 'M42' } });
+    });
+
+    const botonEnviar = screen.getAllByRole('button', {
+      name: /Enviar M42 · Nebulosa de Orión al planificador de sesión nocturna/i,
+    })[0];
+    expect(botonEnviar).toBeTruthy();
+
+    act(() => {
+      fireEvent.click(botonEnviar);
+    });
+
+    const avisoAñadido = screen.getByRole('status');
+    expect(avisoAñadido.textContent).toContain('M42 · Nebulosa de Orión');
+    expect(avisoAñadido.textContent).toContain('añadido al planificador');
+
+    const guardadosPrimera = JSON.parse(
+      window.localStorage.getItem(CLAVE_PLANIFICADOR_SESION) ?? '[]'
+    ) as Array<{ id: string }>;
+    expect(guardadosPrimera.filter((item) => item.id === 'messier-M42')).toHaveLength(1);
+
+    // Segundo clic: no duplica ni elimina el objetivo del planificador
+    act(() => {
+      fireEvent.click(botonEnviar);
+    });
+
+    const avisoDuplicado = screen.getByRole('status');
+    expect(avisoDuplicado.textContent).toContain('ya está incluido en tu planificador');
+
+    const guardadosSegunda = JSON.parse(
+      window.localStorage.getItem(CLAVE_PLANIFICADOR_SESION) ?? '[]'
+    ) as Array<{ id: string }>;
+    expect(guardadosSegunda.filter((item) => item.id === 'messier-M42')).toHaveLength(1);
+  }, 15_000);
+
+  it('al pulsar "Ver siguiente en Bóveda" desde el modal del Cuaderno cierra el modal, navega a cielo y selecciona el astro', () => {
+    const onCerrarMock = vi.fn();
+
+    function SondaContexto() {
+      const { seccionActiva, astroSeleccionadoId, isSheetOpen } = useObservatorio();
+      return (
+        <output data-testid="sonda-contexto">
+          {`${seccionActiva}|${astroSeleccionadoId ?? ''}|${String(isSheetOpen)}`}
+        </output>
+      );
+    }
+
+    renderizarConTema(
+      'oscuro',
+      <>
+        <SondaContexto />
+        <CuadernoObservacionModal onCerrar={onCerrarMock} />
+      </>
+    );
+
+    const tabMaraton = screen.getByRole('tab', { name: /Maratón Messier/i });
+    act(() => {
+      fireEvent.click(tabMaraton);
+    });
+
+    const botonSiguienteBoveda = screen.getByRole('button', {
+      name: /en la bóveda celeste con ruta de salto estelar/i,
+    });
+    expect(botonSiguienteBoveda).toBeTruthy();
+
+    act(() => {
+      fireEvent.click(botonSiguienteBoveda);
+    });
+
+    expect(onCerrarMock).toHaveBeenCalledTimes(1);
+    const estado = screen.getByTestId('sonda-contexto').textContent ?? '';
+    expect(estado).toMatch(/^cielo\|M\d+\|false$/);
   }, 15_000);
 });

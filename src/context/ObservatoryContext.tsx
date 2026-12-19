@@ -850,7 +850,7 @@ export function ObservatoryProvider({
   }, [toggleSheet]);
 
   const irACieloConAstro = useCallback(
-    (astroId?: string, fecha?: Date) => {
+    (astroId?: string, fecha?: Date, opciones?: OpcionesSeleccionAstro) => {
       setSeccionActivaEstado('cielo');
       if (fecha instanceof Date && !Number.isNaN(fecha.getTime())) {
         establecerFecha(fecha);
@@ -872,7 +872,7 @@ export function ObservatoryProvider({
               toggleCapa('constelaciones', true);
             }
           }
-          seleccionarAstro(idLimpio);
+          seleccionarAstro(idLimpio, opciones);
         }
       }
     },
