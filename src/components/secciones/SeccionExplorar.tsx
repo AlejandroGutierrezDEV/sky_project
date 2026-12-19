@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -18,10 +18,18 @@ import type { SubpanelExplorar } from '../../types/astronomy';
 import { BarraFiltrosCatalogo } from '../BarraFiltrosCatalogo';
 import { BuscadorAstrosCombobox } from '../BuscadorAstrosCombobox';
 import { EventsPanel } from '../EventsPanel';
-import { PlanificadorSesionModal } from '../PlanificadorSesionModal';
-import { StarChartTab } from '../star-chart/StarChartTab';
+import { CargadorDiferido } from '../ui/CargadorDiferido';
 import { TodayHighlightsWidget } from '../widgets/TodayHighlightsWidget';
 import { SelectorSubpanel, type OpcionSubpanel } from './SelectorSubpanel';
+
+const PlanificadorSesionModal = lazy(() =>
+  import('../PlanificadorSesionModal').then((modulo) => ({
+    default: modulo.PlanificadorSesionModal,
+  }))
+);
+const StarChartTab = lazy(() =>
+  import('../star-chart/StarChartTab').then((modulo) => ({ default: modulo.StarChartTab }))
+);
 
 type PestanaCatalogo = 'messier' | 'estrellas' | 'constelaciones';
 
@@ -193,7 +201,9 @@ export function SeccionExplorar() {
         </div>
 
         <div className="flex-1 min-h-0 lg:overflow-y-auto pr-0.5">
-          <StarChartTab claseTarjeta="panel-observatorio borde-fino" />
+          <Suspense fallback={<CargadorDiferido etiqueta="Cargando Carta Astronómica…" />}>
+            <StarChartTab claseTarjeta="panel-observatorio borde-fino" />
+          </Suspense>
         </div>
       </div>
     );
@@ -529,7 +539,11 @@ export function SeccionExplorar() {
             </div>
           )}
 
-          {subpanelExplorar === 'planificador' && <PlanificadorSesionModal embebido />}
+          {subpanelExplorar === 'planificador' && (
+            <Suspense fallback={<CargadorDiferido etiqueta="Cargando Planificador Nocturno…" />}>
+              <PlanificadorSesionModal embebido />
+            </Suspense>
+          )}
         </section>
 
         {/* Columna lateral (4 cols): Acceso integrado a Carta Astronómica y resumen rápido */}

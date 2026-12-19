@@ -432,7 +432,7 @@ export function PlanificadorSesionModal({
               type="button"
               onClick={onCerrar}
               aria-label="Cerrar el planificador de sesión nocturna"
-              className="grid place-items-center min-w-11 min-h-11 rounded-xl border border-current/25 hover:bg-current/10 cursor-pointer shrink-0 transition-colors motion-reduce:transition-none"
+              className={`grid place-items-center min-w-11 min-h-11 rounded-xl border border-current/25 hover:bg-current/10 cursor-pointer shrink-0 transition-colors motion-reduce:transition-none ${claseFoco}`}
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -597,11 +597,11 @@ export function PlanificadorSesionModal({
                           obj.observado ? 'pendiente' : 'observado'
                         }`}
                         onClick={() => onMarcarObservado(obj.id)}
-                        className={`mt-0.5 grid place-items-center min-w-10 min-h-10 sm:min-w-8 sm:min-h-8 rounded-lg border cursor-pointer shrink-0 transition-colors motion-reduce:transition-none ${
+                        className={`mt-0.5 grid place-items-center min-w-11 min-h-11 sm:min-w-8 sm:min-h-8 rounded-lg border cursor-pointer shrink-0 transition-colors motion-reduce:transition-none ${
                           obj.observado
                             ? obtenerClaseBotonPrimario(tema)
                             : 'border-current/35 hover:bg-current/10'
-                        }`}
+                        } ${claseFoco}`}
                       >
                         {obj.observado && <Check className="w-4 h-4" aria-hidden="true" />}
                       </button>
@@ -641,7 +641,7 @@ export function PlanificadorSesionModal({
                                 esCurvaSeleccionada
                                   ? obtenerClaseBotonPrimario(tema)
                                   : obtenerClaseBotonSecundario(tema)
-                              }`}
+                              } ${claseFoco}`}
                             >
                               <Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                               <span>Curva</span>
@@ -657,7 +657,7 @@ export function PlanificadorSesionModal({
                                 }}
                                 aria-label={`Localizar ${tituloPrincipal} en el mapa celeste`}
                                 title="Localizar en el mapa celeste"
-                                className="grid place-items-center min-w-9 min-h-9 rounded-lg border border-current/20 hover:bg-current/10 cursor-pointer transition-colors motion-reduce:transition-none"
+                                className={`grid place-items-center min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 rounded-lg border border-current/20 hover:bg-current/10 cursor-pointer transition-colors motion-reduce:transition-none ${claseFoco}`}
                               >
                                 <LocateFixed className="w-4 h-4" aria-hidden="true" />
                               </button>
@@ -667,7 +667,7 @@ export function PlanificadorSesionModal({
                               onClick={() => onEliminarObjetivo(obj)}
                               aria-label={`Quitar ${tituloPrincipal} de la sesión`}
                               title="Quitar de la sesión"
-                              className="grid place-items-center min-w-9 min-h-9 rounded-lg border border-current/20 hover:bg-current/10 cursor-pointer opacity-75 hover:opacity-100 transition-colors motion-reduce:transition-none"
+                              className={`grid place-items-center min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 rounded-lg border border-current/20 hover:bg-current/10 cursor-pointer opacity-75 hover:opacity-100 transition-colors motion-reduce:transition-none ${claseFoco}`}
                             >
                               <X className="w-4 h-4" aria-hidden="true" />
                             </button>
@@ -757,7 +757,7 @@ export function PlanificadorSesionModal({
                             onChange={(e) => onActualizarNota(obj.id, e.target.value)}
                             aria-label={`Notas de observación para ${tituloPrincipal}`}
                             placeholder="Notas de campo (ocular, filtro, transparencia, dibujo...)"
-                            className={`w-full min-h-9 px-3 py-1.5 rounded-lg border border-current/20 bg-transparent text-xs placeholder:opacity-50 focus:outline-none focus:border-current/60 ${claseEsquemaInput}`}
+                            className={`w-full min-h-11 sm:min-h-9 px-3 py-1.5 rounded-lg border border-current/20 bg-transparent text-xs placeholder:opacity-50 focus:border-current/60 ${claseEsquemaInput} ${claseFoco}`}
                           />
                         </div>
                       </div>

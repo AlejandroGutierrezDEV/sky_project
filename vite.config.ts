@@ -81,11 +81,6 @@ export default defineConfig({
               test: /[\\/]src[\\/](components[\\/](SkyMap|boveda[\\/])|utils[\\/]skyCanvasRenderer|utils[\\/]skyProjection)/,
               priority: 12,
             },
-            {
-              name: 'herramientas-observatorio',
-              test: /[\\/]src[\\/]components[\\/](AstronomyGuide|SimuladorTelescopio|Compass3DModal|CuadernoObservacionModal|ContadorMeteorosModal|PlanificadorSesionModal|SesionGuiadaPanel|MaratonMessierPanel|star-chart[\\/])/,
-              priority: 10,
-            },
           ],
         },
       },

@@ -1,26 +1,46 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
-import { AstronomyGuide } from './components/AstronomyGuide';
 import { CelestialDetailSheet } from './components/CelestialDetailSheet';
-import { Compass3DModal } from './components/Compass3DModal';
-import { ContadorMeteorosModal } from './components/ContadorMeteorosModal';
-import { CuadernoObservacionModal } from './components/CuadernoObservacionModal';
 import { Navbar } from './components/Navbar';
 import { PanelConfiguracionUbicacion } from './components/PanelConfiguracionUbicacion';
-import {
-  HojaImpresionSesion,
-  PlanificadorSesionModal,
-} from './components/PlanificadorSesionModal';
 import { SeccionCielo } from './components/secciones/SeccionCielo';
 import { SeccionExplorar } from './components/secciones/SeccionExplorar';
 import { SeccionHerramientas } from './components/secciones/SeccionHerramientas';
 import { StarfieldBackground } from './components/StarfieldBackground';
+import { CargadorDiferido } from './components/ui/CargadorDiferido';
 import { useObservatorio } from './context/ObservatoryContext';
 import { useContadorMeteoros } from './hooks/useContadorMeteoros';
 import { useCuadernoObservacion } from './hooks/useCuadernoObservacion';
 import type { TemaVisual } from './types/astronomy';
 import { calcularCurvaAltitudNocturna } from './utils/astronomia/curvaAltitud';
 import { ID_PANEL_SECCION, PREFIJO_ID_PESTANA } from './utils/navegacion';
+
+const AstronomyGuide = lazy(() =>
+  import('./components/AstronomyGuide').then((modulo) => ({ default: modulo.AstronomyGuide }))
+);
+const Compass3DModal = lazy(() =>
+  import('./components/Compass3DModal').then((modulo) => ({ default: modulo.Compass3DModal }))
+);
+const ContadorMeteorosModal = lazy(() =>
+  import('./components/ContadorMeteorosModal').then((modulo) => ({
+    default: modulo.ContadorMeteorosModal,
+  }))
+);
+const CuadernoObservacionModal = lazy(() =>
+  import('./components/CuadernoObservacionModal').then((modulo) => ({
+    default: modulo.CuadernoObservacionModal,
+  }))
+);
+const PlanificadorSesionModal = lazy(() =>
+  import('./components/PlanificadorSesionModal').then((modulo) => ({
+    default: modulo.PlanificadorSesionModal,
+  }))
+);
+const HojaImpresionSesion = lazy(() =>
+  import('./components/PlanificadorSesionModal').then((modulo) => ({
+    default: modulo.HojaImpresionSesion,
+  }))
+);
 
 /** Superficie de tarjeta basada en los tokens visuales de precisión (index.css). */
 const CLASE_TARJETA = 'panel-observatorio borde-fino';
@@ -70,6 +90,7 @@ export function App() {
     clearFocus,
     objetivoDetalleSeleccionado,
     idsEnSesion,
+    totalObjetivosSesion,
     toggleObjetivo,
   } = useObservatorio();
 
@@ -204,12 +225,14 @@ export function App() {
 
             {seccionActiva === 'guia' && (
               <div className="flex-1 min-h-0 lg:overflow-y-auto pr-0.5">
-                <AstronomyGuide
-                  tema={tema}
-                  claseTarjeta={CLASE_TARJETA}
-                  onVolver={() => setSeccionActiva('cielo')}
-                  onAbrirBrujula={abrirBrujula}
-                />
+                <Suspense fallback={<CargadorDiferido etiqueta="Cargando Guía del Observatorio…" />}>
+                  <AstronomyGuide
+                    tema={tema}
+                    claseTarjeta={CLASE_TARJETA}
+                    onVolver={() => setSeccionActiva('cielo')}
+                    onAbrirBrujula={abrirBrujula}
+                  />
+                </Suspense>
               </div>
             )}
           </main>
@@ -281,15 +304,33 @@ export function App() {
           </div>
         )}
 
-        {brujulaAbierta && <Compass3DModal />}
-        {planificadorAbierto && <PlanificadorSesionModal />}
-        {cuadernoAbierto && (
-          <CuadernoObservacionModal contextoInicial={contextoInicialCuaderno ?? undefined} />
+        {brujulaAbierta && (
+          <Suspense fallback={<CargadorDiferido modal etiqueta="Cargando Brújula 3D…" />}>
+            <Compass3DModal />
+          </Suspense>
         )}
-        {contadorMeteorosAbierto && <ContadorMeteorosModal />}
+        {planificadorAbierto && (
+          <Suspense fallback={<CargadorDiferido modal etiqueta="Cargando Planificador…" />}>
+            <PlanificadorSesionModal />
+          </Suspense>
+        )}
+        {cuadernoAbierto && (
+          <Suspense fallback={<CargadorDiferido modal etiqueta="Cargando Cuaderno de Campo…" />}>
+            <CuadernoObservacionModal contextoInicial={contextoInicialCuaderno ?? undefined} />
+          </Suspense>
+        )}
+        {contadorMeteorosAbierto && (
+          <Suspense fallback={<CargadorDiferido modal etiqueta="Cargando Contador de Meteoros…" />}>
+            <ContadorMeteorosModal />
+          </Suspense>
+        )}
       </div>
 
-      <HojaImpresionSesion />
+      {(planificadorAbierto || totalObjetivosSesion > 0) && (
+        <Suspense fallback={null}>
+          <HojaImpresionSesion />
+        </Suspense>
+      )}
     </>
   );
 }

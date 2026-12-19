@@ -835,17 +835,18 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-2.5">
               <Telescope className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Simulador de Telescopio y controles ópticos del ocular (~119 objetivos):</strong>{' '}
+                <strong>Simulador de Telescopio, Comparador de Oculares A/B y controles ópticos (~119 objetivos):</strong>{' '}
                 en <strong>Herramientas → Telescopio</strong> puedes comparar el campo real (
                 <span className="font-mono">FOV</span>) de tu tubo, ocular y Barlow sobre el Sol (con
                 aviso de filtro solar homologado), la Luna, los 7 planetas y los{' '}
                 <span className="font-mono">110</span> objetos Messier usando filtros rápidos por
-                categoría y buscador por código o nombre. El visor incorpora viñeteado periférico,
-                escala angular calibrada en <span className="font-mono">arcmin</span> y dos
-                controles ópticos dedicados: <strong>Retícula de centrado</strong> (cruz de
-                colimación con abertura central para alinear astros puntuales o tenues) y{' '}
-                <strong>Simular seeing</strong> (ondulación atmosférica sutil para anticipar el
-                efecto de la turbulencia, desactivada automáticamente si tienes movimiento reducido).
+                categoría y buscador por código o nombre. Activa{' '}
+                <strong>«Comparar oculares»</strong> para enfrentar <em>Ocular A</em> vs.{' '}
+                <em>Ocular B</em> lado a lado con tabla tabular de aumento, campo real (
+                <span className="font-mono">°/arcmin</span>), pupila de salida (con alertas si sale
+                de <span className="font-mono">0,5–7 mm</span>) y encuadre del astro, elegir qué
+                ocular enviar al Cuaderno y alternar <strong>Retícula de centrado</strong> y{' '}
+                <strong>Simular seeing</strong> (desactivada automáticamente en movimiento reducido).
               </span>
             </li>
           </ul>
@@ -864,23 +865,25 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <li className="flex gap-3">
               <ClipboardList className={`w-5 h-5 shrink-0 mt-0.5 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
-                <strong>Orden por culminación y curvas horarias de altitud (0°–90°):</strong> pulsa{' '}
-                <em>«Objetivo esta noche»</em> desde la ficha de cualquier planeta, estrella o
-                Messier y ábrelo en <strong>Explorar → Planificador</strong>. Tanto en la ficha
-                técnica como en el planificador (botón <em>«Curva»</em>) verás la{' '}
-                <strong>curva nocturna de altitud</strong> en tu zona horaria IANA con franjas de
-                crepúsculo (civil, náutico y astronómico), curva lunar,{' '}
-                <strong>ventana óptima</strong> y penalización lunar para elegir el mejor tramo de
-                la noche.
+                <strong>Planificador de Campo 2.0 y curvas horarias de altitud (0°–90°):</strong> pulsa{' '}
+                <em>«Objetivo esta noche»</em> desde la ficha de cualquier astro (o{' '}
+                <em>«Enviar al Planificador»</em> desde el <strong>Maratón Messier</strong>) y ábrelo
+                en <strong>Explorar → Planificador</strong>. Los objetivos se ordenan
+                cronológicamente según su <strong>ventana óptima nocturna</strong> (
+                <span className="font-mono">HH:mm–HH:mm</span> en zona IANA) con mini-línea de tiempo
+                visual (<span className="font-mono">18:00–08:00</span>), culminación, altitud máxima
+                y badge de <strong>riesgo lunar</strong>, además de la curva interactiva completa con
+                crepúsculos.
               </span>
             </li>
             <li className="flex gap-3">
               <FileDown className={`w-5 h-5 shrink-0 mt-0.5 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
                 <strong>Exportación offline (.md y PDF):</strong> añade notas de campo, marca los
-                astros ya observados y descarga tu hoja de sesión en <strong>Markdown (.md)</strong>{' '}
-                o imprímela en <strong>PDF</strong> de alto contraste con paginación automática para
-                llevarla al telescopio.
+                astros ya observados y descarga tu hoja de sesión ordenada cronológicamente en{' '}
+                <strong>Markdown (.md)</strong> o imprímela en <strong>PDF</strong> de alto contraste
+                con ventanas óptimas, barras visuales, culminación y riesgo lunar para llevarla al
+                telescopio.
               </span>
             </li>
             <li className="flex gap-3">
@@ -1029,7 +1032,8 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
                 <span className="font-mono">15°</span> calculado para la noche de tu día civil IANA
                 (priorizando el sector Oeste/Sur y mayor brillo), permite filtrar por{' '}
                 <em>Todos / Pendientes / Observados</em>, constelación IAU o búsqueda, y saltar
-                directamente con <em>«Ver en Bóveda»</em> o <em>«Anotar en Cuaderno»</em>.
+                directamente con <em>«Ver siguiente en Bóveda»</em>,{' '}
+                <em>«Enviar al Planificador»</em> o <em>«Anotar en Cuaderno»</em>.
               </span>
             </li>
             <li className="flex gap-2.5">

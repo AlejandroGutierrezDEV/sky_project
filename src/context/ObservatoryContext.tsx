@@ -611,15 +611,16 @@ export function ObservatoryProvider({
     claveDiaCivil,
   });
 
+  // Anclado a fechaMediodiaCivil (claveDiaCivil IANA) para no recalcular metadatos por segundo en Time-Lapse
   const metadatosSesion = useMemo<MetadatosExportacionSesion>(
     () => ({
       ubicacionNombre: ubicacion.nombre || 'Observatorio sin nombre',
       bortle: bortleActual,
       faseLunar: datosLunares.faseNombre,
-      fecha: fechaSeleccionada,
+      fecha: fechaMediodiaCivil,
       timezone: zonaHorariaActiva,
     }),
-    [ubicacion.nombre, bortleActual, datosLunares.faseNombre, fechaSeleccionada, zonaHorariaActiva]
+    [ubicacion.nombre, bortleActual, datosLunares.faseNombre, fechaMediodiaCivil, zonaHorariaActiva]
   );
 
   const objetivoDetalleSeleccionado = useMemo<EntradaObjetivoSesion | null>(() => {
