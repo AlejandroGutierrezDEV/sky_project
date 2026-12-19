@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Ubicacion } from '../../../types/astronomy';
+import type { DatosCurvaAltitudNocturna, Ubicacion } from '../../../types/astronomy';
 import {
   calcularCurvaAltitudNocturna,
+  compararResumenVentanaPlan,
+  construirResumenVentanaPlan,
   formatearDuracionVentana,
 } from '../curvaAltitud';
 
@@ -154,5 +156,207 @@ describe('curvaAltitud — curvas horarias de altitud y ventana óptima', () => 
     expect(formatearDuracionVentana(45)).toBe('45 min');
     expect(formatearDuracionVentana(120)).toBe('2 h');
     expect(formatearDuracionVentana(195)).toBe('3 h 15 min');
+  });
+
+  describe('construirResumenVentanaPlan y orden cronológico de ataque', () => {
+    it('calcula ventana óptima IANA y porcentajes de barra acotados en [0, 100] para objeto visible', () => {
+      const curvaM42 = calcularCurvaAltitudNocturna({
+        astroId: 'M42',
+        nombreAstro: 'M42 · Nebulosa de Orión',
+        categoria: 'messier',
+        ubicacion: MADRID,
+        claveDiaCivil: '2026-12-09',
+      });
+
+      const resumen = construirResumenVentanaPlan({
+        id: 'messier-M42',
+        nombre: 'M42 · Nebulosa de Orión',
+        tipoEtiqueta: 'Messier',
+        curva: curvaM42,
+        timezone: 'Europe/Madrid',
+      });
+
+      expect(resumen.horaInicioOptima).toMatch(/^\d{2}:\d{2}$/);
+      expect(resumen.horaFinOptima).toMatch(/^\d{2}:\d{2}$/);
+      expect(resumen.horaCulminacion).toMatch(/^\d{2}:\d{2}$/);
+      expect(resumen.altitudMaximaGrados).toBeGreaterThan(35);
+      expect(resumen.riesgoLunar).toBe('bajo');
+      expect(resumen.inicioBarraPct).not.toBeNull();
+      expect(resumen.anchoBarraPct).not.toBeNull();
+      expect(resumen.inicioBarraPct!).toBeGreaterThanOrEqual(0);
+      expect(resumen.inicioBarraPct!).toBeLessThanOrEqual(100);
+      expect(resumen.anchoBarraPct!).toBeGreaterThan(0);
+      expect(resumen.inicioBarraPct! + resumen.anchoBarraPct!).toBeLessThanOrEqual(100);
+    });
+
+    it('devuelve horaInicioOptima null cuando el objeto no supera la altitud mínima observable', () => {
+      const curvaBaja = calcularCurvaAltitudNocturna({
+        astroId: 'test-bajo-horizonte',
+        nombreAstro: 'Objeto Austral Bajo',
+        raHoras: 6,
+        decGrados: -42,
+        ubicacion: MADRID,
+        claveDiaCivil: '2026-12-18',
+      });
+
+      const resumen = construirResumenVentanaPlan({
+        id: 'estrella-austral',
+        nombre: 'Objeto Austral Bajo',
+        tipoEtiqueta: 'Estrella',
+        curva: curvaBaja,
+        timezone: 'Europe/Madrid',
+      });
+
+      expect(resumen.horaInicioOptima).toBeNull();
+      expect(resumen.horaFinOptima).toBeNull();
+      expect(resumen.inicioBarraPct).toBeNull();
+      expect(resumen.anchoBarraPct).toBeNull();
+      expect(resumen.horaCulminacion).toMatch(/^\d{2}:\d{2}$/);
+      expect(resumen.altitudMaximaGrados).toBeLessThan(15);
+    });
+
+    it('clasifica correctamente riesgoLunar en bajo, moderado y alto según penalización lunar', () => {
+      const crearCurvaConPenalizacion = (
+        penalizacionLunar: 'nula' | 'baja' | 'moderada' | 'alta'
+      ): DatosCurvaAltitudNocturna => {
+        const inicioMs = Date.parse('2026-12-18T17:00:00Z');
+        const finMs = Date.parse('2026-12-19T07:00:00Z');
+        return {
+          claveDiaCivil: '2026-12-18',
+          astroId: 'M31',
+          nombreAstro: 'M31 · Andrómeda',
+          puntos: [
+            {
+              instanteMs: inicioMs,
+              horaLocalTexto: '18:00',
+              altitudAstroDeg: 25,
+              altitudLunaDeg: 10,
+              altitudSolDeg: -2,
+              esNocheAstronomica: false,
+            },
+            {
+              instanteMs: Date.parse('2026-12-18T21:00:00Z'),
+              horaLocalTexto: '22:00',
+              altitudAstroDeg: 62,
+              altitudLunaDeg: 35,
+              altitudSolDeg: -32,
+              esNocheAstronomica: true,
+            },
+            {
+              instanteMs: finMs,
+              horaLocalTexto: '08:00',
+              altitudAstroDeg: 12,
+              altitudLunaDeg: -10,
+              altitudSolDeg: -4,
+              esNocheAstronomica: false,
+            },
+          ],
+          ventanaOptima: {
+            inicioMs: Date.parse('2026-12-18T19:00:00Z'),
+            finMs: Date.parse('2026-12-19T01:00:00Z'),
+            horaInicioTexto: '20:00',
+            horaFinTexto: '02:00',
+            duracionMinutos: 360,
+            altitudMaximaDeg: 62,
+            horaPicoTexto: '22:00',
+            penalizacionLunar,
+          },
+          crepusculos: {
+            civilInicioMs: null,
+            nauticoInicioMs: null,
+            astronomicoInicioMs: null,
+            astronomicoFinMs: null,
+            nauticoFinMs: null,
+            civilFinMs: null,
+          },
+          esCircumpolar: false,
+          nuncaCulminaSobreHorizonte: false,
+        };
+      };
+
+      expect(
+        construirResumenVentanaPlan({
+          id: 'm31-nula',
+          nombre: 'M31',
+          tipoEtiqueta: 'Messier',
+          curva: crearCurvaConPenalizacion('nula'),
+          timezone: 'Europe/Madrid',
+        }).riesgoLunar
+      ).toBe('bajo');
+
+      expect(
+        construirResumenVentanaPlan({
+          id: 'm31-baja',
+          nombre: 'M31',
+          tipoEtiqueta: 'Messier',
+          curva: crearCurvaConPenalizacion('baja'),
+          timezone: 'Europe/Madrid',
+        }).riesgoLunar
+      ).toBe('bajo');
+
+      expect(
+        construirResumenVentanaPlan({
+          id: 'm31-moderada',
+          nombre: 'M31',
+          tipoEtiqueta: 'Messier',
+          curva: crearCurvaConPenalizacion('moderada'),
+          timezone: 'Europe/Madrid',
+        }).riesgoLunar
+      ).toBe('moderado');
+
+      expect(
+        construirResumenVentanaPlan({
+          id: 'm31-alta',
+          nombre: 'M31',
+          tipoEtiqueta: 'Messier',
+          curva: crearCurvaConPenalizacion('alta'),
+          timezone: 'Europe/Madrid',
+        }).riesgoLunar
+      ).toBe('alto');
+    });
+
+    it('ordena cronológicamente por ventana nocturna (18:00→08:00) dejando sin ventana al final', () => {
+      const lista = [
+        {
+          id: 'sin-ventana',
+          nombre: 'Austral',
+          tipoEtiqueta: 'Estrella',
+          horaInicioOptima: null,
+          horaFinOptima: null,
+          horaCulminacion: '20:00',
+          altitudMaximaGrados: 5,
+          riesgoLunar: 'bajo' as const,
+          inicioBarraPct: null,
+          anchoBarraPct: null,
+        },
+        {
+          id: 'madrugada',
+          nombre: 'M42',
+          tipoEtiqueta: 'Messier',
+          horaInicioOptima: '01:15',
+          horaFinOptima: '05:00',
+          horaCulminacion: '02:45',
+          altitudMaximaGrados: 44,
+          riesgoLunar: 'bajo' as const,
+          inicioBarraPct: 51.8,
+          anchoBarraPct: 26.8,
+        },
+        {
+          id: 'tarde',
+          nombre: 'M31',
+          tipoEtiqueta: 'Messier',
+          horaInicioOptima: '21:00',
+          horaFinOptima: '02:00',
+          horaCulminacion: '23:30',
+          altitudMaximaGrados: 80,
+          riesgoLunar: 'moderado' as const,
+          inicioBarraPct: 21.4,
+          anchoBarraPct: 35.7,
+        },
+      ];
+
+      const ordenados = [...lista].sort(compararResumenVentanaPlan);
+      expect(ordenados.map((item) => item.id)).toEqual(['tarde', 'madrugada', 'sin-ventana']);
+    });
   });
 });

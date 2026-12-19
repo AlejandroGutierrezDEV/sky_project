@@ -1,6 +1,8 @@
-import { useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  CalendarPlus,
+  Check,
   CheckCircle2,
   Circle,
   Compass,
@@ -10,6 +12,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
+import { CATALOGO_MESSIER } from '../data/messier110';
 import { normalizarTextoBusqueda } from '../hooks/useBuscadorAstros';
 import { useCuadernoObservacion } from '../hooks/useCuadernoObservacion';
 import type {
@@ -34,10 +37,12 @@ import {
 import { TarjetaSpotlight } from './ui/TarjetaSpotlight';
 
 export interface MaratonMessierPanelProps {
-  /** Callback opcional al pulsar "Ver en Bóveda" (por defecto navega a Cielo con el objeto Messier). */
+  /** Callback opcional al pulsar "Ver en Bóveda" / "Ver siguiente en Bóveda". */
   onVerEnBoveda?: (objetivo: ObjetivoMaratonMessier) => void;
   /** Callback opcional al pulsar "Anotar en Cuaderno" (por defecto abre el cuaderno con el objeto pre-rellenado). */
   onAnotarEnCuaderno?: (objetivo: ObjetivoMaratonMessier) => void;
+  /** Callback opcional al pulsar "Enviar al Planificador". */
+  onEnviarAlPlanificador?: (objetivo: ObjetivoMaratonMessier) => void;
 }
 
 const CLASE_FOCO: Readonly<Record<TemaVisual, string>> = {
@@ -160,6 +165,16 @@ function obtenerClaseOptionSelect(tema: TemaVisual): string {
   return 'bg-slate-900 text-slate-100';
 }
 
+function obtenerClaseAvisoPlanificador(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'border-[#dc2626] bg-[#450a0a]/70 text-[#ef4444]';
+  }
+  if (tema === 'claro') {
+    return 'border-emerald-300 bg-emerald-50 text-emerald-900';
+  }
+  return 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200';
+}
+
 /**
  * Panel interactivo del Desafío Maratón Messier (`/110`):
  * - Lee exclusivamente el progreso desde `useCuadernoObservacion` (SSOT).
@@ -170,6 +185,7 @@ function obtenerClaseOptionSelect(tema: TemaVisual): string {
 export function MaratonMessierPanel({
   onVerEnBoveda,
   onAnotarEnCuaderno,
+  onEnviarAlPlanificador,
 }: Readonly<MaratonMessierPanelProps> = {}) {
   const {
     tema,
@@ -178,6 +194,8 @@ export function MaratonMessierPanel({
     fechaMediodiaCivil,
     irACieloConAstro,
     abrirCuadernoConContexto,
+    idsEnSesion,
+    toggleObjetivo,
   } = useObservatorio();
 
   const { registros } = useCuadernoObservacion();
@@ -185,6 +203,16 @@ export function MaratonMessierPanel({
   const [filtroEstado, setFiltroEstado] = useState<FiltroEstadoMessier>('todos');
   const [consulta, setConsulta] = useState('');
   const [constelacionSeleccionada, setConstelacionSeleccionada] = useState<string>('todas');
+  const [avisoPlanificador, setAvisoPlanificador] = useState<string | null>(null);
+  const timeoutAvisoPlanificadorRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timeoutAvisoPlanificadorRef.current !== null) {
+        window.clearTimeout(timeoutAvisoPlanificadorRef.current);
+      }
+    };
+  }, []);
 
   const idInputBusqueda = useId();
   const idSelectConstelacion = useId();
@@ -253,15 +281,59 @@ export function MaratonMessierPanel({
     });
   }, [resumen.objetivos, filtroEstado, constelacionSeleccionada, consulta]);
 
+  const mostrarAvisoPlanificador = useCallback((mensaje: string) => {
+    setAvisoPlanificador(mensaje);
+    if (timeoutAvisoPlanificadorRef.current !== null) {
+      window.clearTimeout(timeoutAvisoPlanificadorRef.current);
+    }
+    timeoutAvisoPlanificadorRef.current = window.setTimeout(() => {
+      setAvisoPlanificador(null);
+      timeoutAvisoPlanificadorRef.current = null;
+    }, 4000);
+  }, []);
+
   const manejarVerEnBoveda = useCallback(
     (objetivo: ObjetivoMaratonMessier) => {
       if (onVerEnBoveda) {
         onVerEnBoveda(objetivo);
         return;
       }
-      irACieloConAstro(objetivo.id);
+      irACieloConAstro(objetivo.id, undefined, { abrirFicha: false });
     },
     [onVerEnBoveda, irACieloConAstro]
+  );
+
+  const manejarEnviarAlPlanificador = useCallback(
+    (objetivo: ObjetivoMaratonMessier) => {
+      if (onEnviarAlPlanificador) {
+        onEnviarAlPlanificador(objetivo);
+        mostrarAvisoPlanificador(`${objetivo.nombre} enviado al planificador nocturno.`);
+        return;
+      }
+
+      const idSesion = `messier-${objetivo.id}`;
+      if (idsEnSesion.has(idSesion)) {
+        mostrarAvisoPlanificador(`${objetivo.nombre} ya está incluido en tu planificador nocturno.`);
+        return;
+      }
+
+      const itemCatalogo = CATALOGO_MESSIER.find((m) => m.id === objetivo.id);
+      if (!itemCatalogo) return;
+
+      toggleObjetivo({
+        id: idSesion,
+        codigo: itemCatalogo.id,
+        nombre: itemCatalogo.nombreComun ?? itemCatalogo.nombreNGC,
+        categoria: 'messier',
+        magnitud: itemCatalogo.magnitud,
+        constelacion: objetivo.nombreConstelacion,
+        raHoras: itemCatalogo.raHoras,
+        decGrados: itemCatalogo.decGrados,
+      });
+
+      mostrarAvisoPlanificador(`${objetivo.nombre} añadido al planificador de sesión nocturna.`);
+    },
+    [onEnviarAlPlanificador, idsEnSesion, toggleObjetivo, mostrarAvisoPlanificador]
   );
 
   const manejarAnotarEnCuaderno = useCallback(
@@ -352,6 +424,20 @@ export function MaratonMessierPanel({
         </div>
       </TarjetaSpotlight>
 
+      {/* Aviso inline no intrusivo al enviar objetos al planificador */}
+      {avisoPlanificador && (
+        <p
+          role="status"
+          aria-live="polite"
+          className={`text-xs px-3.5 py-2.5 rounded-xl border flex items-center gap-2 ${obtenerClaseAvisoPlanificador(
+            tema
+          )}`}
+        >
+          <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{avisoPlanificador}</span>
+        </p>
+      )}
+
       {/* Tarjeta destacada: Siguiente objeto recomendado / Estado completado / Bajo horizonte */}
       <TarjetaSpotlight
         como="div"
@@ -405,11 +491,32 @@ export function MaratonMessierPanel({
                       manejarVerEnBoveda(resumen.siguienteRecomendado);
                     }
                   }}
-                  aria-label={`Ver ${resumen.siguienteRecomendado.nombre} en la bóveda celeste`}
+                  aria-label={`Ver ${resumen.siguienteRecomendado.nombre} en la bóveda celeste con ruta de salto estelar`}
                   className={`min-h-11 inline-flex items-center gap-1.5 px-3.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonPrimario} ${claseFoco}`}
                 >
                   <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Ver en Bóveda</span>
+                  <span>Ver siguiente en Bóveda</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (resumen.siguienteRecomendado) {
+                      manejarEnviarAlPlanificador(resumen.siguienteRecomendado);
+                    }
+                  }}
+                  aria-label={`Enviar ${resumen.siguienteRecomendado.nombre} al planificador de sesión nocturna`}
+                  className={`min-h-11 inline-flex items-center gap-1.5 px-3.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonSecundario} ${claseFoco}`}
+                >
+                  {idsEnSesion.has(`messier-${resumen.siguienteRecomendado.id}`) ? (
+                    <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <CalendarPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    {idsEnSesion.has(`messier-${resumen.siguienteRecomendado.id}`)
+                      ? 'En el Planificador'
+                      : 'Enviar al Planificador'}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -581,11 +688,30 @@ export function MaratonMessierPanel({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {!objetivo.observado && (
+                      <button
+                        type="button"
+                        onClick={() => manejarEnviarAlPlanificador(objetivo)}
+                        aria-label={`Enviar ${objetivo.nombre} al planificador de sesión nocturna`}
+                        className={`min-h-11 inline-flex items-center gap-1.5 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonSecundario} ${claseFoco}`}
+                      >
+                        {idsEnSesion.has(`messier-${objetivo.id}`) ? (
+                          <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <CalendarPlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>
+                          {idsEnSesion.has(`messier-${objetivo.id}`)
+                            ? 'En el Planificador'
+                            : 'Enviar al Planificador'}
+                        </span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => manejarVerEnBoveda(objetivo)}
                       aria-label={`Ver ${objetivo.nombre} en la bóveda celeste`}
-                      className={`min-h-11 sm:min-h-9 inline-flex items-center gap-1.5 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonSecundario} ${claseFoco}`}
+                      className={`min-h-11 inline-flex items-center gap-1.5 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonSecundario} ${claseFoco}`}
                     >
                       <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>Ver en Bóveda</span>
@@ -594,7 +720,7 @@ export function MaratonMessierPanel({
                       type="button"
                       onClick={() => manejarAnotarEnCuaderno(objetivo)}
                       aria-label={`Anotar ${objetivo.nombre} en el cuaderno de campo`}
-                      className={`min-h-11 sm:min-h-9 inline-flex items-center gap-1.5 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonPrimario} ${claseFoco}`}
+                      className={`min-h-11 inline-flex items-center gap-1.5 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonPrimario} ${claseFoco}`}
                     >
                       <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>Anotar en Cuaderno</span>

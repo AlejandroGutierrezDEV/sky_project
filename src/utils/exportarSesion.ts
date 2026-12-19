@@ -1,9 +1,12 @@
 import type {
   CategoriaAstroObjetivo,
   MetadatosExportacionSesion,
+  NivelRiesgoLunarPlan,
   ObjetivoPlanificado,
   RegistroObservacion,
+  ResumenVentanaPlanObjetivo,
 } from '../types/astronomy';
+import { compararResumenVentanaPlan } from './astronomia/curvaAltitud';
 import {
   formatearHoraEnZona,
   normalizarZonaHoraria,
@@ -25,6 +28,46 @@ const ETIQUETA_CATEGORIA_CUADERNO: Readonly<
   constelacion: 'Constelación',
   luna: 'Luna',
 };
+
+const ETIQUETA_RIESGO_LUNAR: Readonly<Record<NivelRiesgoLunarPlan, string>> = {
+  bajo: 'Bajo',
+  moderado: 'Moderado',
+  alto: 'Alto',
+};
+
+export function formatearEtiquetaRiesgoLunar(riesgo: NivelRiesgoLunarPlan): string {
+  return ETIQUETA_RIESGO_LUNAR[riesgo];
+}
+
+export function formatearVentanaOptimaPlan(
+  resumen: Pick<ResumenVentanaPlanObjetivo, 'horaInicioOptima' | 'horaFinOptima'>
+): string {
+  if (resumen.horaInicioOptima && resumen.horaFinOptima) {
+    return `${resumen.horaInicioOptima}–${resumen.horaFinOptima}`;
+  }
+  return 'Sin ventana óptima';
+}
+
+/**
+ * Ordena los objetivos del plan según orden cronológico de ataque nocturno:
+ * `horaInicioOptima` ascendente (desempate por `horaCulminacion`), dejando al final
+ * los objetivos sin ventana óptima.
+ */
+export function ordenarObjetivosPorVentanaOptima(
+  objetivos: readonly ObjetivoPlanificado[],
+  resumenesPorId: ReadonlyMap<string, ResumenVentanaPlanObjetivo>
+): ObjetivoPlanificado[] {
+  return [...objetivos].sort((a, b) => {
+    const resA = resumenesPorId.get(a.id);
+    const resB = resumenesPorId.get(b.id);
+    if (resA && resB) {
+      return compararResumenVentanaPlan(resA, resB);
+    }
+    if (resA && !resB) return -1;
+    if (!resA && resB) return 1;
+    return 0;
+  });
+}
 
 /**
  * Formatea Ascensión Recta (horas decimales) a formato "HHh MM.Mm".
@@ -112,13 +155,21 @@ export function formatearEtiquetaCulminacionEnZona(
 
 /**
  * Genera el contenido completo en formato Markdown (.md) de la hoja de observación nocturna.
+ * Cuando recibe `resumenesVentana`, ordena los objetivos por orden cronológico de ataque
+ * (`horaInicioOptima` → `horaCulminacion`) e incluye ventana óptima IANA, altura máx. y riesgo lunar.
  */
 export function generarMarkdownSesion(
   objetivos: readonly ObjetivoPlanificado[],
   metadatos: MetadatosExportacionSesion,
-  timezone: string = metadatos.timezone
+  timezone: string = metadatos.timezone,
+  resumenesVentana?: ReadonlyMap<string, ResumenVentanaPlanObjetivo>,
+  claveDiaCivil?: string
 ): string {
   const tzSegura = normalizarZonaHoraria(timezone ?? metadatos.timezone);
+  const claveDiaEfectiva =
+    claveDiaCivil && claveDiaCivil.trim().length > 0
+      ? claveDiaCivil.trim()
+      : formatearFechaArchivo(metadatos.fecha, tzSegura);
   const fechaLegible = formatearFechaLegible(metadatos.fecha, tzSegura);
   const ubicacionLimpia = metadatos.ubicacionNombre.trim() || 'Observatorio sin nombre';
   const faseLimpia = metadatos.faseLunar.trim() || 'Sin datos';
@@ -129,6 +180,7 @@ export function generarMarkdownSesion(
     '# Hoja de Observación Nocturna — SkyProject',
     '',
     `- **Fecha:** ${fechaLegible}`,
+    `- **Fecha civil:** ${claveDiaEfectiva}`,
     `- **Ubicación:** ${ubicacionLimpia}`,
     `- **Zona horaria:** ${tzSegura}`,
     `- **Escala Bortle:** Bortle ${bortleSeguro}`,
@@ -139,6 +191,44 @@ export function generarMarkdownSesion(
 
   if (objetivos.length === 0) {
     lineas.push('_No hay objetivos añadidos en esta sesión._', '');
+    return lineas.join('\n');
+  }
+
+  if (resumenesVentana && resumenesVentana.size > 0) {
+    const objetivosOrdenados = ordenarObjetivosPorVentanaOptima(objetivos, resumenesVentana);
+
+    lineas.push(
+      `## Orden sugerido de observación (ventanas óptimas en ${tzSegura})`,
+      '',
+      `| Estado | Objeto | Categoría | Ventana óptima (${tzSegura}) | Culminación | Altitud máx. (°) | Riesgo lunar | Coordenadas (AR / Dec) | Notas |`,
+      '| --- | --- | --- | --- | --- | ---: | --- | --- | --- |'
+    );
+
+    for (const obj of objetivosOrdenados) {
+      const resumen = resumenesVentana.get(obj.id);
+      const casilla = obj.observado ? '- [x]' : '- [ ]';
+      const tituloAstro =
+        obj.nombre.toLowerCase() === obj.codigo.toLowerCase()
+          ? obj.nombre
+          : `${obj.codigo} · ${obj.nombre}`;
+      const categoria = ETIQUETA_CATEGORIA[obj.categoria];
+      const ventanaTexto = resumen ? formatearVentanaOptimaPlan(resumen) : 'Sin ventana óptima';
+      const culminacionTexto = resumen
+        ? resumen.horaCulminacion
+        : formatearEtiquetaCulminacionEnZona(obj, tzSegura);
+      const altitudMaxTexto = `${Math.round(
+        resumen ? resumen.altitudMaximaGrados : obj.altitudMaximaGrados
+      )}°`;
+      const riesgoTexto = resumen ? formatearEtiquetaRiesgoLunar(resumen.riesgoLunar) : 'Bajo';
+      const coords = `AR ${formatearRA(obj.raHoras)} / Dec ${formatearDec(obj.decGrados)}`;
+      const notas = obj.notas && obj.notas.trim().length > 0 ? obj.notas : '—';
+
+      lineas.push(
+        `| ${casilla} | ${escaparCeldaMarkdown(tituloAstro)} | ${categoria} | ${escaparCeldaMarkdown(ventanaTexto)} | ${escaparCeldaMarkdown(culminacionTexto)} | ${altitudMaxTexto} | ${riesgoTexto} | ${coords} | ${escaparCeldaMarkdown(notas)} |`
+      );
+    }
+
+    lineas.push('');
     return lineas.join('\n');
   }
 
@@ -178,10 +268,22 @@ export function generarMarkdownSesion(
 export function descargarSesionMarkdown(
   objetivos: ObjetivoPlanificado[],
   metadatos: MetadatosExportacionSesion,
-  timezone: string = metadatos.timezone
+  timezone: string = metadatos.timezone,
+  resumenesVentana?: ReadonlyMap<string, ResumenVentanaPlanObjetivo>,
+  claveDiaCivil?: string
 ): void {
   const tzSegura = normalizarZonaHoraria(timezone ?? metadatos.timezone);
-  const contenido = generarMarkdownSesion(objetivos, metadatos, tzSegura);
+  const sufijoFecha =
+    claveDiaCivil && claveDiaCivil.trim().length > 0
+      ? claveDiaCivil.trim()
+      : formatearFechaArchivo(metadatos.fecha, tzSegura);
+  const contenido = generarMarkdownSesion(
+    objetivos,
+    metadatos,
+    tzSegura,
+    resumenesVentana,
+    sufijoFecha
+  );
   const blob = new Blob([contenido], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
 
@@ -189,7 +291,7 @@ export function descargarSesionMarkdown(
   try {
     const enlace = document.createElement('a');
     enlace.href = url;
-    enlace.download = `sesion-observacion-${formatearFechaArchivo(metadatos.fecha, tzSegura)}.md`;
+    enlace.download = `sesion-observacion-${sufijoFecha}.md`;
     enlace.rel = 'noopener';
     document.body.appendChild(enlace);
     enlace.click();

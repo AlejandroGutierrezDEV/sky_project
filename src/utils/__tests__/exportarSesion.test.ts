@@ -9,6 +9,7 @@ import {
 import type {
   MetadatosExportacionSesion,
   ObjetivoPlanificado,
+  ResumenVentanaPlanObjetivo,
 } from '../../types/astronomy';
 
 const METADATOS: MetadatosExportacionSesion = {
@@ -178,5 +179,94 @@ describe('Exportación de sesión nocturna (exportarSesion.ts)', () => {
     expect(add).toHaveBeenCalledWith('imprimiendo-sesion');
     expect(printMock).toHaveBeenCalledTimes(1);
     expect(remove).toHaveBeenCalledWith('imprimiendo-sesion');
+  });
+
+  it('genera Markdown enriquecido con ventanas óptimas IANA, orden de ataque, culminación, altura máx. y riesgo lunar', () => {
+    const objetivoTemprano: ObjetivoPlanificado = {
+      id: 'messier-M57',
+      codigo: 'M57',
+      nombre: 'Nebulosa del Anillo',
+      categoria: 'messier',
+      magnitud: 8.8,
+      constelacion: 'Lira',
+      raHoras: 18.893,
+      decGrados: 33.03,
+      observado: false,
+      horaCulminacion: new Date('2026-10-15T20:15:00Z'),
+      altitudMaximaGrados: 84.5,
+      estadoVisibilidad: 'optimo_noche',
+      etiquetaHoraria: '21:15 (Alt. máx 85°)',
+    };
+
+    const resumenes = new Map<string, ResumenVentanaPlanObjetivo>([
+      [
+        'messier-M31',
+        {
+          id: 'messier-M31',
+          nombre: 'M31 · Galaxia de Andrómeda',
+          tipoEtiqueta: 'Messier',
+          horaInicioOptima: '22:30',
+          horaFinOptima: '04:00',
+          horaCulminacion: '01:42',
+          altitudMaximaGrados: 78.2,
+          riesgoLunar: 'moderado',
+          inicioBarraPct: 32.1,
+          anchoBarraPct: 39.3,
+        },
+      ],
+      [
+        'estrella-Alp Cru',
+        {
+          id: 'estrella-Alp Cru',
+          nombre: 'Acrux',
+          tipoEtiqueta: 'Estrella',
+          horaInicioOptima: null,
+          horaFinOptima: null,
+          horaCulminacion: '03:10',
+          altitudMaximaGrados: -1.6,
+          riesgoLunar: 'bajo',
+          inicioBarraPct: null,
+          anchoBarraPct: null,
+        },
+      ],
+      [
+        'messier-M57',
+        {
+          id: 'messier-M57',
+          nombre: 'M57 · Nebulosa del Anillo',
+          tipoEtiqueta: 'Messier',
+          horaInicioOptima: '20:15',
+          horaFinOptima: '23:30',
+          horaCulminacion: '21:15',
+          altitudMaximaGrados: 84.5,
+          riesgoLunar: 'alto',
+          inicioBarraPct: 16.1,
+          anchoBarraPct: 23.2,
+        },
+      ],
+    ]);
+
+    const md = generarMarkdownSesion(
+      [OBJETIVOS_EJEMPLO[1], OBJETIVOS_EJEMPLO[0], objetivoTemprano],
+      METADATOS,
+      'Atlantic/Canary',
+      resumenes,
+      '2026-10-15'
+    );
+
+    expect(md).toContain('**Fecha civil:** 2026-10-15');
+    expect(md).toContain('**Zona horaria:** Atlantic/Canary');
+    expect(md).toContain('Ventana óptima (Atlantic/Canary)');
+    expect(md).toContain('| 20:15–23:30 | 21:15 | 85° | Alto |');
+    expect(md).toContain('| 22:30–04:00 | 01:42 | 78° | Moderado |');
+    expect(md).toContain('| Sin ventana óptima | 03:10 | -2° | Bajo |');
+
+    // Orden cronológico de ataque: M57 (20:15) → M31 (22:30) → Acrux (Sin ventana óptima)
+    const posM57 = md.indexOf('M57 · Nebulosa del Anillo');
+    const posM31 = md.indexOf('M31 · Galaxia de Andrómeda');
+    const posAcrux = md.indexOf('Acrux');
+    expect(posM57).toBeGreaterThan(-1);
+    expect(posM31).toBeGreaterThan(posM57);
+    expect(posAcrux).toBeGreaterThan(posM31);
   });
 });

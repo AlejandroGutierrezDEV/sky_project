@@ -7,6 +7,7 @@ import {
   Clock,
   Download,
   LocateFixed,
+  Moon,
   Printer,
   Sparkles,
   Trash2,
@@ -14,22 +15,35 @@ import {
 } from 'lucide-react';
 import type {
   CategoriaAstroObjetivo,
+  ClaveDiaCivil,
   EstadoVisibilidadObjetivo,
   MetadatosExportacionSesion,
+  NivelRiesgoLunarPlan,
   ObjetivoPlanificado,
+  ResumenVentanaPlanObjetivo,
   TemaVisual,
+  Ubicacion,
 } from '../types/astronomy';
 import {
   descargarSesionMarkdown,
   formatearDec,
-  formatearEtiquetaCulminacionEnZona,
+  formatearEtiquetaRiesgoLunar,
   formatearRA,
+  formatearVentanaOptimaPlan,
   imprimirHojaObservacionPDF,
+  ordenarObjetivosPorVentanaOptima,
 } from '../utils/exportarSesion';
-import { normalizarZonaHoraria, obtenerClaveDiaCivil } from '../utils/lunarCalculations';
+import {
+  formatearHoraEnZona,
+  normalizarZonaHoraria,
+  obtenerClaveDiaCivil,
+} from '../utils/lunarCalculations';
 import { useObservatorio } from '../context/ObservatoryContext';
 import { MAX_LONGITUD_NOTA } from '../hooks/usePlanificadorSesion';
-import { calcularCurvaAltitudNocturna } from '../utils/astronomia/curvaAltitud';
+import {
+  calcularCurvaAltitudNocturna,
+  construirResumenVentanaPlan,
+} from '../utils/astronomia/curvaAltitud';
 import { GraficaCurvaAltitud } from './GraficaCurvaAltitud';
 
 interface PlanificadorSesionModalProps {
@@ -111,9 +125,9 @@ function obtenerClaseInsigniaVisibilidad(
   estado: EstadoVisibilidadObjetivo
 ): string {
   if (tema === 'rojo') {
-    if (estado === 'optimo_noche') return 'border-red-600 bg-red-950/70 text-[#ef4444]';
-    if (estado === 'visible_parcial') return 'border-red-800 bg-red-950/35 text-[#dc2626]';
-    return 'border-red-900/80 bg-black text-red-600';
+    if (estado === 'optimo_noche') return 'border-[#dc2626] bg-[#450a0a]/70 text-[#ef4444]';
+    if (estado === 'visible_parcial') return 'border-[#991b1b] bg-[#450a0a]/35 text-[#dc2626]';
+    return 'border-[#991b1b] bg-[#000000] text-[#dc2626]';
   }
 
   if (tema === 'claro') {
@@ -127,10 +141,85 @@ function obtenerClaseInsigniaVisibilidad(
   return 'border-rose-500/40 bg-rose-500/15 text-rose-300';
 }
 
-function obtenerTextoEstadoVisibilidad(estado: EstadoVisibilidadObjetivo): string {
-  if (estado === 'optimo_noche') return 'Óptimo esta noche';
-  if (estado === 'visible_parcial') return 'Culminación diurna';
-  return 'No sale';
+function obtenerClaseInsigniaRiesgoLunar(
+  tema: TemaVisual,
+  riesgo: NivelRiesgoLunarPlan
+): string {
+  if (tema === 'rojo') {
+    if (riesgo === 'alto') return 'border-[#ef4444] bg-[#450a0a] text-[#ef4444]';
+    if (riesgo === 'moderado') return 'border-[#dc2626] bg-[#450a0a]/60 text-[#ef4444]';
+    return 'border-[#991b1b] bg-[#000000] text-[#dc2626]';
+  }
+  if (tema === 'claro') {
+    if (riesgo === 'alto') return 'border-rose-300 bg-rose-50 text-rose-900';
+    if (riesgo === 'moderado') return 'border-amber-300 bg-amber-50 text-amber-900';
+    return 'border-emerald-300 bg-emerald-50 text-emerald-900';
+  }
+  if (riesgo === 'alto') return 'border-rose-500/40 bg-rose-500/15 text-rose-300';
+  if (riesgo === 'moderado') return 'border-amber-500/40 bg-amber-500/15 text-amber-200';
+  return 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300';
+}
+
+function obtenerClasePistaTimeline(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'bg-[#000000] border-[#991b1b]';
+  if (tema === 'claro') return 'bg-slate-200 border-slate-300';
+  return 'bg-slate-900/90 border-slate-700/80';
+}
+
+function obtenerClaseBarraTimeline(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'bg-[#dc2626] border border-[#ef4444]';
+  if (tema === 'claro') return 'bg-sky-600';
+  return 'bg-cyan-400';
+}
+
+function obtenerClaseFoco(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ef4444]';
+  if (tema === 'claro') return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600';
+  return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400';
+}
+
+function calcularResumenesVentanasObjetivos(
+  objetivos: readonly ObjetivoPlanificado[],
+  ubicacion: Ubicacion,
+  claveDiaCivil: ClaveDiaCivil,
+  timezone: string
+): Map<string, ResumenVentanaPlanObjetivo> {
+  const tzSegura = normalizarZonaHoraria(timezone, ubicacion.latitud, ubicacion.longitud);
+  const mapa = new Map<string, ResumenVentanaPlanObjetivo>();
+
+  for (const obj of objetivos) {
+    const tituloPrincipal =
+      obj.nombre.toLowerCase() === obj.codigo.toLowerCase()
+        ? obj.nombre
+        : `${obj.codigo} · ${obj.nombre}`;
+    const curva = calcularCurvaAltitudNocturna({
+      astroId: obj.id,
+      nombreAstro: tituloPrincipal,
+      categoria: obj.categoria,
+      raHoras: obj.raHoras,
+      decGrados: obj.decGrados,
+      ubicacion,
+      claveDiaCivil,
+    });
+    const horaCulmRespaldo = obj.horaCulminacion
+      ? formatearHoraEnZona(obj.horaCulminacion, tzSegura)
+      : '—';
+
+    mapa.set(
+      obj.id,
+      construirResumenVentanaPlan({
+        id: obj.id,
+        nombre: tituloPrincipal,
+        tipoEtiqueta: ETIQUETA_CATEGORIA[obj.categoria],
+        curva,
+        timezone: tzSegura,
+        horaCulminacionRespaldo: horaCulmRespaldo,
+        altitudMaximaRespaldoDeg: obj.altitudMaximaGrados,
+      })
+    );
+  }
+
+  return mapa;
 }
 
 function formatearFechaEncabezado(fecha: Date, timezone: string): string {
@@ -179,18 +268,36 @@ export function PlanificadorSesionModal({
   const observados = objetivos.filter((o) => o.observado).length;
   const porcentaje = total > 0 ? Math.round((observados / total) * 100) : 0;
 
-  // Selecciona el objetivo elegido o el primero de la sesión por defecto
-  const objetivoCurvaActivo = useMemo(() => {
-    if (objetivos.length === 0) return null;
-    if (objetivoCurvaId) {
-      const encontrado = objetivos.find((o) => o.id === objetivoCurvaId);
-      if (encontrado) return encontrado;
-    }
-    return objetivos[0];
-  }, [objetivos, objetivoCurvaId]);
-
   const claveDiaPlanificador = obs.claveDiaCivil;
   const ubicacionPlanificador = obs.coordenadasEstables;
+
+  // Resúmenes de ventanas óptimas memoizados estrictamente por claveDiaCivil + ubicación + objetivos
+  const resumenesPorId = useMemo(
+    () =>
+      calcularResumenesVentanasObjetivos(
+        objetivos,
+        ubicacionPlanificador,
+        claveDiaPlanificador,
+        metadatos.timezone
+      ),
+    [objetivos, ubicacionPlanificador, claveDiaPlanificador, metadatos.timezone]
+  );
+
+  // Orden cronológico de ataque nocturno (horaInicioOptima asc → horaCulminacion → sin ventana al final)
+  const objetivosOrdenados = useMemo(
+    () => ordenarObjetivosPorVentanaOptima(objetivos, resumenesPorId),
+    [objetivos, resumenesPorId]
+  );
+
+  // Selecciona el objetivo elegido o el primero de la sesión por defecto
+  const objetivoCurvaActivo = useMemo(() => {
+    if (objetivosOrdenados.length === 0) return null;
+    if (objetivoCurvaId) {
+      const encontrado = objetivosOrdenados.find((o) => o.id === objetivoCurvaId);
+      if (encontrado) return encontrado;
+    }
+    return objetivosOrdenados[0];
+  }, [objetivosOrdenados, objetivoCurvaId]);
 
   const objetivoCurvaActivoId = objetivoCurvaActivo?.id ?? null;
   const objetivoCurvaActivoNombre = objetivoCurvaActivo?.nombre ?? '';
@@ -276,6 +383,7 @@ export function PlanificadorSesionModal({
   };
 
   const claseAcento = CLASE_ACENTO[tema];
+  const claseFoco = obtenerClaseFoco(tema);
   const claseEsquemaInput = tema !== 'claro' ? '[color-scheme:dark]' : '';
 
   const contenidoPanel = (
@@ -359,10 +467,18 @@ export function PlanificadorSesionModal({
               <button
                 type="button"
                 disabled={total === 0}
-                onClick={() => descargarSesionMarkdown(objetivos, metadatos, metadatos.timezone)}
-                className={`inline-flex items-center gap-1.5 px-3 min-h-10 sm:min-h-9 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonPrimario(
+                onClick={() =>
+                  descargarSesionMarkdown(
+                    objetivosOrdenados,
+                    metadatos,
+                    metadatos.timezone,
+                    resumenesPorId,
+                    claveDiaPlanificador
+                  )
+                }
+                className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonPrimario(
                   tema
-                )}`}
+                )} ${claseFoco}`}
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 Descargar .MD
@@ -371,9 +487,9 @@ export function PlanificadorSesionModal({
                 type="button"
                 disabled={total === 0}
                 onClick={imprimirHojaObservacionPDF}
-                className={`inline-flex items-center gap-1.5 px-3 min-h-10 sm:min-h-9 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonSecundario(
+                className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonSecundario(
                   tema
-                )}`}
+                )} ${claseFoco}`}
               >
                 <Printer className="w-3.5 h-3.5" aria-hidden="true" />
                 Guardar PDF
@@ -387,10 +503,10 @@ export function PlanificadorSesionModal({
                       ? 'Confirmar vaciado de todos los objetivos de la sesión'
                       : 'Vaciar lista de objetivos de la sesión'
                   }
-                  className={`inline-flex items-center gap-1.5 px-3 min-h-10 sm:min-h-9 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPeligro(
+                  className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPeligro(
                     tema,
                     confirmandoLimpiar
-                  )}`}
+                  )} ${claseFoco}`}
                 >
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   {confirmandoLimpiar ? '¿Confirmar?' : 'Vaciar'}
@@ -444,13 +560,21 @@ export function PlanificadorSesionModal({
               )}
 
               <ol className="space-y-3">
-              {objetivos.map((obj) => {
+              {objetivosOrdenados.map((obj) => {
                 const esNuncaSale = obj.estadoVisibilidad === 'nunca_sale';
                 const esCurvaSeleccionada = objetivoCurvaActivo?.id === obj.id;
+                const resumenVentana = resumenesPorId.get(obj.id);
                 const tituloPrincipal =
                   obj.nombre.toLowerCase() === obj.codigo.toLowerCase()
                     ? obj.nombre
                     : `${obj.codigo} · ${obj.nombre}`;
+                const textoVentanaOptima = resumenVentana
+                  ? formatearVentanaOptimaPlan(resumenVentana)
+                  : 'Sin ventana óptima';
+                const tieneBarraVentana =
+                  resumenVentana !== undefined &&
+                  resumenVentana.inicioBarraPct !== null &&
+                  resumenVentana.anchoBarraPct !== null;
 
                 return (
                   <li
@@ -550,25 +674,79 @@ export function PlanificadorSesionModal({
                           </div>
                         </div>
 
-                        {/* Etiqueta horaria de culminación */}
+                        {/* Etiqueta horaria, ventana óptima y riesgo lunar */}
                         <div className="flex flex-wrap items-center gap-2">
                           <span
-                            className={`inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-lg border ${obtenerClaseInsigniaVisibilidad(
+                            className={`inline-flex items-center gap-1.5 text-[11px] font-mono dato-tabular px-2.5 py-1 rounded-lg border ${obtenerClaseInsigniaVisibilidad(
                               tema,
                               obj.estadoVisibilidad
                             )}`}
                           >
-                            {esNuncaSale ? (
+                            {esNuncaSale || !tieneBarraVentana ? (
                               <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             ) : (
                               <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             )}
                             <span className="font-semibold">
-                              {obtenerTextoEstadoVisibilidad(obj.estadoVisibilidad)}:
+                              {tieneBarraVentana
+                                ? `Ventana: ${textoVentanaOptima}`
+                                : textoVentanaOptima}
                             </span>
-                            <span>{obj.etiquetaHoraria}</span>
+                            {resumenVentana && (
+                              <span className="opacity-85">
+                                · Culm. {resumenVentana.horaCulminacion} (Máx.{' '}
+                                {Math.round(resumenVentana.altitudMaximaGrados)}°)
+                              </span>
+                            )}
                           </span>
+
+                          {resumenVentana && (
+                            <span
+                              className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-1 rounded-lg border ${obtenerClaseInsigniaRiesgoLunar(
+                                tema,
+                                resumenVentana.riesgoLunar
+                              )}`}
+                            >
+                              <Moon className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              <span>
+                                Riesgo lunar: {formatearEtiquetaRiesgoLunar(resumenVentana.riesgoLunar)}
+                              </span>
+                            </span>
+                          )}
                         </div>
+
+                        {/* Mini-línea de tiempo nocturna (18:00 – 08:00 IANA) */}
+                        {resumenVentana && (
+                          <div
+                            className="space-y-1"
+                            aria-label={`Línea de tiempo nocturna de ${tituloPrincipal}: ${textoVentanaOptima}`}
+                          >
+                            <div
+                              className={`relative h-2 w-full rounded-full border overflow-hidden ${obtenerClasePistaTimeline(
+                                tema
+                              )}`}
+                            >
+                              {tieneBarraVentana &&
+                              resumenVentana.inicioBarraPct !== null &&
+                              resumenVentana.anchoBarraPct !== null ? (
+                                <div
+                                  className={`absolute top-0 bottom-0 rounded-full ${obtenerClaseBarraTimeline(
+                                    tema
+                                  )}`}
+                                  style={{
+                                    left: `${resumenVentana.inicioBarraPct}%`,
+                                    width: `${Math.max(2, resumenVentana.anchoBarraPct)}%`,
+                                  }}
+                                />
+                              ) : null}
+                            </div>
+                            <div className="flex items-center justify-between text-[10px] font-mono dato-tabular opacity-65">
+                              <span>18:00</span>
+                              <span>01:00</span>
+                              <span>08:00</span>
+                            </div>
+                          </div>
+                        )}
 
                         {/* Campo breve de notas */}
                         <div>
@@ -624,7 +802,25 @@ export function HojaImpresionSesion({
   const obs = useObservatorio();
   const objetivos = objetivosProp ?? obs.objetivosPlanificados;
   const metadatos = metadatosProp ?? obs.metadatosSesion;
+  const ubicacionImpresion = obs.coordenadasEstables;
+  const claveDiaImpresion = obs.claveDiaCivil;
   const observados = objetivos.filter((o) => o.observado).length;
+
+  const resumenesPorId = useMemo(
+    () =>
+      calcularResumenesVentanasObjetivos(
+        objetivos,
+        ubicacionImpresion,
+        claveDiaImpresion,
+        metadatos.timezone
+      ),
+    [objetivos, ubicacionImpresion, claveDiaImpresion, metadatos.timezone]
+  );
+
+  const objetivosOrdenados = useMemo(
+    () => ordenarObjetivosPorVentanaOptima(objetivos, resumenesPorId),
+    [objetivos, resumenesPorId]
+  );
 
   return (
     <section
@@ -635,7 +831,7 @@ export function HojaImpresionSesion({
         <div>
           <h1>Hoja de Observación Nocturna — SkyProject</h1>
           <p className="hoja-impresion-subtitulo">
-            Lista ordenada por culminación meridiana para trabajo de campo sin conexión
+            Orden sugerido por ventana óptima nocturna ({metadatos.timezone}) · {claveDiaImpresion}
           </p>
         </div>
         <div className="hoja-impresion-progreso">
@@ -645,12 +841,16 @@ export function HojaImpresionSesion({
 
       <dl className="hoja-impresion-metadatos">
         <div>
-          <dt>Fecha</dt>
-          <dd>{formatearFechaEncabezado(metadatos.fecha, metadatos.timezone)}</dd>
+          <dt>Fecha civil</dt>
+          <dd>
+            {formatearFechaEncabezado(metadatos.fecha, metadatos.timezone)} ({claveDiaImpresion})
+          </dd>
         </div>
         <div>
-          <dt>Ubicación</dt>
-          <dd>{metadatos.ubicacionNombre || 'Observatorio sin nombre'}</dd>
+          <dt>Ubicación y zona IANA</dt>
+          <dd>
+            {metadatos.ubicacionNombre || 'Observatorio sin nombre'} · {metadatos.timezone}
+          </dd>
         </div>
         <div>
           <dt>Cielo (Bortle)</dt>
@@ -662,7 +862,7 @@ export function HojaImpresionSesion({
         </div>
       </dl>
 
-      {objetivos.length === 0 ? (
+      {objetivosOrdenados.length === 0 ? (
         <p className="hoja-impresion-vacia">
           No hay objetivos seleccionados en esta sesión nocturna.
         </p>
@@ -673,34 +873,63 @@ export function HojaImpresionSesion({
               <th scope="col" className="col-check">
                 Obs.
               </th>
-              <th scope="col">Astro</th>
-              <th scope="col">Cat.</th>
-              <th scope="col">Constelación</th>
+              <th scope="col">Objeto</th>
+              <th scope="col">Ventana óptima ({metadatos.timezone})</th>
+              <th scope="col">Culminación</th>
               <th scope="col" className="col-num">
-                Mag
+                Alt. máx.
               </th>
-              <th scope="col">Coordenadas (AR / Dec)</th>
-              <th scope="col">Hora óptima / Culminación</th>
+              <th scope="col">Riesgo lunar</th>
               <th scope="col">Notas de campo</th>
             </tr>
           </thead>
           <tbody>
-            {objetivos.map((obj) => {
+            {objetivosOrdenados.map((obj) => {
               const tituloPrincipal =
                 obj.nombre.toLowerCase() === obj.codigo.toLowerCase()
                   ? obj.nombre
                   : `${obj.codigo} · ${obj.nombre}`;
+              const resumen = resumenesPorId.get(obj.id);
+              const textoVentana = resumen
+                ? formatearVentanaOptimaPlan(resumen)
+                : 'Sin ventana óptima';
+              const textoCulminacion = resumen ? resumen.horaCulminacion : '—';
+              const altMax = Math.round(
+                resumen ? resumen.altitudMaximaGrados : obj.altitudMaximaGrados
+              );
+              const textoRiesgo = resumen
+                ? formatearEtiquetaRiesgoLunar(resumen.riesgoLunar)
+                : 'Bajo';
+
               return (
                 <tr key={obj.id}>
                   <td className="col-check">{obj.observado ? '☑' : '☐'}</td>
-                  <td className="col-astro">{tituloPrincipal}</td>
-                  <td>{ETIQUETA_CATEGORIA[obj.categoria]}</td>
-                  <td>{obj.constelacion || '—'}</td>
-                  <td className="col-num">{obj.magnitud.toFixed(1)}</td>
-                  <td className="col-mono">
-                    {formatearRA(obj.raHoras)} / {formatearDec(obj.decGrados)}
+                  <td className="col-astro">
+                    <div>{tituloPrincipal}</div>
+                    <div className="col-mono">
+                      {ETIQUETA_CATEGORIA[obj.categoria]} · Mag {obj.magnitud.toFixed(1)} · AR{' '}
+                      {formatearRA(obj.raHoras)} / Dec {formatearDec(obj.decGrados)}
+                    </div>
                   </td>
-                  <td>{formatearEtiquetaCulminacionEnZona(obj, metadatos.timezone)}</td>
+                  <td className="col-mono">
+                    <div>{textoVentana}</div>
+                    {resumen &&
+                      resumen.inicioBarraPct !== null &&
+                      resumen.anchoBarraPct !== null && (
+                        <div className="hoja-impresion-barra-pista" aria-hidden="true">
+                          <div
+                            className="hoja-impresion-barra-ventana"
+                            style={{
+                              left: `${resumen.inicioBarraPct}%`,
+                              width: `${Math.max(2, resumen.anchoBarraPct)}%`,
+                            }}
+                          />
+                        </div>
+                      )}
+                  </td>
+                  <td className="col-mono">{textoCulminacion}</td>
+                  <td className="col-num">{altMax}°</td>
+                  <td>{textoRiesgo}</td>
                   <td>{obj.notas && obj.notas.trim().length > 0 ? obj.notas : ''}</td>
                 </tr>
               );

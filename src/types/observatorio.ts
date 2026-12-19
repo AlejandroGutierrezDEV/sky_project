@@ -101,7 +101,11 @@ export interface ValorContextoObservatorio extends EstadoObservatorio {
   subpanelHerramientas: SubpanelHerramientas;
   setSubpanelHerramientas: (subpanel: SubpanelHerramientas) => void;
   /** Cambia a 'cielo', aplica fecha opcional y enfoca el astro indicado si existe. */
-  irACieloConAstro: (astroId?: string, fecha?: Date) => void;
+  irACieloConAstro: (
+    astroId?: string,
+    fecha?: Date,
+    opciones?: OpcionesSeleccionAstro
+  ) => void;
   /** `true` si hay algún modal bloqueante abierto (brújula, planificador, cuaderno o meteoros). */
   hayModalAbierto: boolean;
   brujulaAbierta: boolean;

@@ -612,6 +612,19 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const [idSeleccionadoDesdeMapa, setIdSeleccionadoDesdeMapa] = useState<string | null>(null);
   const [constelacionPreviaId, setConstelacionPreviaId] = useState<string | null>(null);
   const [mostrarGuiaStarHopping, setMostrarGuiaStarHopping] = useState(true);
+  const claveFocoStarHopping =
+    astroSeleccionado?.categoria === 'messier'
+      ? `${astroSeleccionado.id}:${contadorFoco}`
+      : null;
+  const [ultimoFocoStarHopping, setUltimoFocoStarHopping] = useState<string | null>(
+    claveFocoStarHopping
+  );
+  if (claveFocoStarHopping !== ultimoFocoStarHopping) {
+    setUltimoFocoStarHopping(claveFocoStarHopping);
+    if (claveFocoStarHopping !== null) {
+      setMostrarGuiaStarHopping(true);
+    }
+  }
   const [panelCapasAbierto, setPanelCapasAbierto] = useState(false);
   const [selectorSatelitesAbierto, setSelectorSatelitesAbierto] = useState(false);
   const [idPaseSateliteSeleccionado, setIdPaseSateliteSeleccionado] = useState<string | null>(null);

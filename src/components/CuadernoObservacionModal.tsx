@@ -553,7 +553,7 @@ export function CuadernoObservacionModal({
       if (!embebido) {
         onCerrar();
       }
-      irACieloConAstro(objetivo.id);
+      irACieloConAstro(objetivo.id, undefined, { abrirFicha: false });
     },
     [embebido, onCerrar, irACieloConAstro]
   );
