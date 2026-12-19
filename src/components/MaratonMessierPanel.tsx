@@ -46,9 +46,11 @@ export interface MaratonMessierPanelProps {
 }
 
 const CLASE_FOCO: Readonly<Record<TemaVisual, string>> = {
-  oscuro: 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
-  claro: 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600',
-  rojo: 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ef4444]',
+  oscuro:
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-950',
+  claro:
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-1 focus-visible:ring-offset-white',
+  rojo: 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ef4444] focus-visible:ring-offset-1 focus-visible:ring-offset-black',
 };
 
 const CLASE_ACENTO: Readonly<Record<TemaVisual, string>> = {
@@ -623,7 +625,7 @@ export function MaratonMessierPanel({
             <button
               type="button"
               onClick={() => setConstelacionSeleccionada('todas')}
-              className={`min-h-11 sm:min-h-8 px-2.5 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonSecundario} ${claseFoco}`}
+              className={`min-h-11 px-3 rounded-xl border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${claseBotonSecundario} ${claseFoco}`}
             >
               Ver todas las constelaciones
             </button>
@@ -687,7 +689,7 @@ export function MaratonMessierPanel({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">
                     {!objetivo.observado && (
                       <button
                         type="button"

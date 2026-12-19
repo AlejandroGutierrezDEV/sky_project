@@ -39,23 +39,44 @@ export interface DockBovedaMinimalistaProps extends AccionesDockBovedaProps {
   className?: string;
 }
 
+function obtenerClaseFocoDock(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ef4444] focus-visible:ring-offset-1 focus-visible:ring-offset-black';
+  }
+  if (tema === 'claro') {
+    return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-1 focus-visible:ring-offset-white';
+  }
+  return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-950';
+}
+
+function obtenerClaseFocoCheckboxDock(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'focus-within:ring-2 focus-within:ring-[#ef4444] focus-within:ring-offset-1 focus-within:ring-offset-black';
+  }
+  if (tema === 'claro') {
+    return 'focus-within:ring-2 focus-within:ring-sky-600 focus-within:ring-offset-1 focus-within:ring-offset-white';
+  }
+  return 'focus-within:ring-2 focus-within:ring-cyan-400 focus-within:ring-offset-1 focus-within:ring-offset-slate-950';
+}
+
 function obtenerClaseBotonDock(tema: TemaVisual, activo: boolean): string {
+  const foco = obtenerClaseFocoDock(tema);
   if (tema === 'rojo') {
     if (activo) {
-      return 'border-[#ef4444] bg-[#450a0a] text-[#ef4444] shadow-[0_0_12px_-4px_rgb(239_68_68/0.6)]';
+      return `border-[#ef4444] bg-[#450a0a] text-[#ef4444] shadow-[0_0_12px_-4px_rgb(239_68_68/0.6)] ${foco}`;
     }
-    return 'border-[#991b1b] bg-[#000000] text-[#ef4444] hover:bg-[#450a0a] hover:border-[#dc2626]';
+    return `border-[#991b1b] bg-[#000000] text-[#ef4444] hover:bg-[#450a0a] hover:border-[#dc2626] ${foco}`;
   }
   if (activo) {
     if (tema === 'claro') {
-      return 'border-sky-700 bg-sky-700 text-white shadow-sm';
+      return `border-sky-700 bg-sky-700 text-white shadow-sm ${foco}`;
     }
-    return 'border-sky-400/75 bg-sky-500/20 text-sky-100 shadow-[0_0_14px_-4px_rgb(56_189_248/0.65)]';
+    return `border-sky-400/75 bg-sky-500/20 text-sky-100 shadow-[0_0_14px_-4px_rgb(56_189_248/0.65)] ${foco}`;
   }
   if (tema === 'claro') {
-    return 'border-slate-300/90 bg-white/85 text-slate-900 hover:bg-sky-50 hover:border-sky-400/70';
+    return `border-slate-300/90 bg-white/85 text-slate-900 hover:bg-sky-50 hover:border-sky-400/70 ${foco}`;
   }
-  return 'border-slate-700/80 bg-slate-900/70 text-slate-100 hover:bg-slate-800/85 hover:border-sky-400/45';
+  return `border-slate-700/80 bg-slate-900/70 text-slate-100 hover:bg-slate-800/85 hover:border-sky-400/45 ${foco}`;
 }
 
 function obtenerClaseContenedorHoja(tema: TemaVisual): string {
@@ -365,7 +386,7 @@ export function DockBovedaMinimalista({
                   className={`min-h-11 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                     tema,
                     mostrarConstelaciones
-                  )}`}
+                  )} ${obtenerClaseFocoCheckboxDock(tema)}`}
                 >
                   <input
                     type="checkbox"
@@ -379,7 +400,7 @@ export function DockBovedaMinimalista({
                   className={`min-h-11 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                     tema,
                     mostrarEstrellas
-                  )}`}
+                  )} ${obtenerClaseFocoCheckboxDock(tema)}`}
                 >
                   <input
                     type="checkbox"
@@ -393,7 +414,7 @@ export function DockBovedaMinimalista({
                   className={`min-h-11 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                     tema,
                     mostrarMessier
-                  )}`}
+                  )} ${obtenerClaseFocoCheckboxDock(tema)}`}
                 >
                   <input
                     type="checkbox"
@@ -431,7 +452,7 @@ export function DockBovedaMinimalista({
       <div
         role="toolbar"
         aria-label="Controles principales de la bóveda celeste"
-        className={`dock-boveda-flotante pointer-events-auto inline-flex items-center gap-1.5 p-1.5 rounded-2xl text-xs ${
+        className={`dock-boveda-flotante pointer-events-auto inline-flex flex-wrap justify-center items-center gap-1.5 p-1.5 rounded-2xl text-xs max-w-[calc(100vw-1rem)] ${
           tema === 'rojo' ? 'bg-[#000000] border-[#991b1b] text-[#ef4444]' : ''
         }`}
       >
@@ -444,7 +465,7 @@ export function DockBovedaMinimalista({
               ? 'Contraer vista inmersiva'
               : 'Expandir vista inmersiva'
           }
-          className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+          className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
             tema,
             bovedaExpandida
           )}`}
@@ -466,7 +487,7 @@ export function DockBovedaMinimalista({
               ? 'Salir de Apuntar al cielo con sensores'
               : 'Apuntar al cielo con sensores de orientación'
           }
-          className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+          className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
             tema,
             modoARActivo
           )}`}
@@ -481,7 +502,7 @@ export function DockBovedaMinimalista({
           aria-expanded={panelCapasAbierto}
           aria-controls={idHojaCapas}
           aria-label="Capas / Herramientas de la bóveda"
-          className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+          className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
             tema,
             panelCapasAbierto
           )}`}
