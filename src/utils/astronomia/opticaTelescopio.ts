@@ -10,6 +10,7 @@ import {
 } from '../../data/presetsTelescopio';
 import type {
   AstroSeleccionado,
+  ComparativaOcularResumen,
   ConfiguracionTelescopio,
   CuerpoCeleste,
   FormaAstroVisor,
@@ -237,6 +238,72 @@ export function calcularMetricasOpticas(config: ConfiguracionTelescopio): Metric
     resolucionRayleighArcsec,
     magnitudLimiteEquipo,
     excedeLimiteOptico,
+  };
+}
+
+export const PUPILA_SALIDA_MIN_RECOMENDADA_MM = 0.5;
+export const PUPILA_SALIDA_MAX_RECOMENDADA_MM = 7;
+
+export interface AlertaOpticaOcular {
+  codigo: 'aumento_excesivo' | 'pupila_pequena' | 'pupila_grande';
+  mensaje: string;
+}
+
+/**
+ * Evalúa condiciones ópticas extremas para un conjunto tubo + ocular + Barlow:
+ * aumento por encima del límite teórico (2× apertura) o pupila de salida fuera de [0.5, 7] mm.
+ */
+export function evaluarAlertasOpticasOcular(metricas: MetricasOpticas): AlertaOpticaOcular[] {
+  const alertas: AlertaOpticaOcular[] = [];
+
+  if (metricas.excedeLimiteOptico) {
+    alertas.push({
+      codigo: 'aumento_excesivo',
+      mensaje: `Supera el aumento máximo útil (${metricas.aumentoMaximoUtil.toFixed(0)}×): pérdida de nitidez por difracción.`,
+    });
+  }
+
+  if (metricas.pupilaSalidaMm < PUPILA_SALIDA_MIN_RECOMENDADA_MM) {
+    alertas.push({
+      codigo: 'pupila_pequena',
+      mensaje: `Pupila de salida muy pequeña (${metricas.pupilaSalidaMm.toFixed(2)} mm < 0.5 mm): imagen tenue y sensible a flotadores oculares.`,
+    });
+  } else if (metricas.pupilaSalidaMm > PUPILA_SALIDA_MAX_RECOMENDADA_MM) {
+    alertas.push({
+      codigo: 'pupila_grande',
+      mensaje: `Pupila de salida muy grande (${metricas.pupilaSalidaMm.toFixed(1)} mm > 7 mm): parte de la luz se desaprovecha fuera de la pupila.`,
+    });
+  }
+
+  return alertas;
+}
+
+/**
+ * Construye el resumen comparativo de un ocular reutilizando `calcularMetricasOpticas`
+ * para el modo lado a lado del Simulador de Telescopio.
+ */
+export function calcularComparativaOcular(
+  config: ConfiguracionTelescopio,
+  diametroAstroArcmin: number,
+  etiquetaOcular?: string
+): ComparativaOcularResumen {
+  const segura = normalizarConfiguracionTelescopio(config);
+  const metricas = calcularMetricasOpticas(segura);
+  const coberturaAstroPct =
+    Number.isFinite(diametroAstroArcmin) &&
+    diametroAstroArcmin > 0 &&
+    metricas.campoRealArcmin > 0
+      ? (diametroAstroArcmin / metricas.campoRealArcmin) * 100
+      : 0;
+
+  return {
+    etiquetaOcular:
+      etiquetaOcular?.trim() || `${segura.focalOcularMm} mm · ${segura.fovAparenteGrados}°`,
+    aumento: metricas.aumentos,
+    campoRealGrados: metricas.campoRealGrados,
+    campoRealArcmin: metricas.campoRealArcmin,
+    pupilaSalidaMm: metricas.pupilaSalidaMm,
+    coberturaAstroPct,
   };
 }
 

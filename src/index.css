@@ -48,6 +48,12 @@
     --borde-sutil: rgb(148 184 232 / 0.13);
     --borde-activo: rgb(56 189 248 / 0.46);
     --borde-luminoso: rgb(56 189 248 / 0.56);
+    --divisor-sutil: rgb(148 163 184 / 0.15);
+    --radio-panel: 1rem;
+    --radio-control: 0.75rem;
+    --radio-chip: 0.5rem;
+    --anillo-foco: #38bdf8;
+    --anillo-foco-halo: rgb(56 189 248 / 0.22);
     --texto-principal: #f1f5f9;
     --texto-secundario: #94a3b8;
     --acento-principal: #38bdf8;
@@ -96,9 +102,15 @@
       rgb(252 254 255 / 0.98) 0%,
       rgb(240 246 253 / 0.95) 100%
     );
-    --borde-sutil: rgb(15 23 42 / 0.11);
+    --borde-sutil: rgb(15 23 42 / 0.12);
     --borde-activo: rgb(2 132 199 / 0.52);
     --borde-luminoso: rgb(2 132 199 / 0.64);
+    --divisor-sutil: rgb(15 23 42 / 0.1);
+    --radio-panel: 1rem;
+    --radio-control: 0.75rem;
+    --radio-chip: 0.5rem;
+    --anillo-foco: #0284c7;
+    --anillo-foco-halo: rgb(2 132 199 / 0.2);
     --texto-principal: #0b1220;
     --texto-secundario: #475569;
     --acento-principal: #0284c7;
@@ -143,9 +155,15 @@
       rgb(24 3 3 / 0.65) 0%,
       #000000 100%
     );
-    --borde-sutil: rgb(153 27 27 / 0.52);
-    --borde-activo: rgb(220 38 38 / 0.78);
-    --borde-luminoso: rgb(239 68 68 / 0.9);
+    --borde-sutil: rgb(153 27 27 / 0.6);
+    --borde-activo: rgb(220 38 38 / 0.82);
+    --borde-luminoso: rgb(239 68 68 / 0.92);
+    --divisor-sutil: rgb(69 10 10 / 0.95);
+    --radio-panel: 1rem;
+    --radio-control: 0.75rem;
+    --radio-chip: 0.5rem;
+    --anillo-foco: #ef4444;
+    --anillo-foco-halo: rgb(220 38 38 / 0.32);
     --texto-principal: #ef4444;
     --texto-secundario: #dc2626;
     --acento-principal: #ef4444;
@@ -178,9 +196,9 @@
 
   /* Foco visible preciso y monocromático por tema (en rojo nunca azul ni blanco) */
   [data-tema] :focus-visible {
-    outline: 2px solid var(--acento-principal);
+    outline: 2px solid var(--anillo-foco);
     outline-offset: 2px;
-    box-shadow: 0 0 0 4px var(--acento-suave);
+    box-shadow: 0 0 0 4px var(--anillo-foco-halo);
   }
 
   /* Barras de desplazamiento discretas coherentes con cada tema (sin grises en Filtro Rojo) */
@@ -503,6 +521,24 @@
     border-width: 1px;
     border-style: solid;
     border-color: var(--borde-sutil);
+  }
+
+  /* Divisor horizontal o vertical sobrio unificado en los 3 temas */
+  .divisor-sutil {
+    border-color: var(--divisor-sutil);
+  }
+
+  /* Panel secundario unificado con radio y borde editorial consistente en los 3 temas */
+  .panel-secundario {
+    border-radius: var(--radio-panel);
+    border: 1px solid var(--borde-sutil);
+    background-color: var(--superficie-elevada);
+  }
+
+  [data-tema='rojo'] .panel-secundario {
+    background-color: #000000;
+    border-color: #991b1b;
+    color: #ef4444;
   }
 
   /* Cifras de ancho fijo para datos astronómicos (coordenadas, magnitudes, horas) */

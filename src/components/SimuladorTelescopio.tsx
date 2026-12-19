@@ -2,10 +2,12 @@ import { memo, useEffect, useId, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BookText,
+  Columns2,
   Crosshair,
   Eye,
   RotateCcw,
   Search,
+  Square,
   Telescope,
   Waves,
   X,
@@ -27,17 +29,22 @@ import type {
   ConfiguracionTelescopio,
   CuerpoCeleste,
   FormaAstroVisor,
+  MetricasOpticas,
   MultiplicadorBarlow,
+  ObjetivoVisorOptico,
   TemaVisual,
 } from '../types/astronomy';
 import {
+  calcularComparativaOcular,
   calcularEscalaObjetoVisor,
   calcularMetricasOpticas,
+  evaluarAlertasOpticasOcular,
   formatearResumenEquipoOptico,
   guardarConfiguracionTelescopio,
   leerConfiguracionTelescopioGuardada,
   resolverObjetivoVisor,
   suscribirConfiguracionTelescopio,
+  type EscalaObjetoVisorSvg,
 } from '../utils/astronomia/opticaTelescopio';
 import { ID_FILTRO_ROJO_ASTRONOMICO, MATRIZ_FILTRO_ROJO } from './CelestialPreview';
 
@@ -290,10 +297,363 @@ function obtenerClaseAvisoDesborde(tema: TemaVisual): string {
 }
 
 function obtenerClaseTarjetaMetrica(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'border-red-900/80 bg-black';
-  if (tema === 'claro') return 'border-slate-200 bg-white/85';
+  if (tema === 'rojo') return 'border-[#991b1b] bg-[#000000] text-[#ef4444]';
+  if (tema === 'claro') return 'border-slate-200 bg-white/90 text-slate-900';
   return 'border-current/15 bg-current/5';
 }
+
+function obtenerClaseFocoControl(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ef4444] focus-visible:ring-offset-1 focus-visible:ring-offset-black';
+  }
+  if (tema === 'claro') {
+    return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-1 focus-visible:ring-offset-white';
+  }
+  return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-950';
+}
+
+function obtenerClasePanelComparador(tema: TemaVisual, seleccionadoCuaderno: boolean): string {
+  if (tema === 'rojo') {
+    return seleccionadoCuaderno
+      ? 'border-[#ef4444] bg-[#000000] text-[#ef4444]'
+      : 'border-[#991b1b] bg-[#000000] text-[#ef4444]';
+  }
+  if (tema === 'claro') {
+    return seleccionadoCuaderno
+      ? 'border-sky-600/70 bg-white text-slate-900 shadow-xs'
+      : 'border-slate-200 bg-white/85 text-slate-900';
+  }
+  return seleccionadoCuaderno
+    ? 'border-cyan-400/55 bg-slate-950/60 text-slate-100'
+    : 'border-slate-800 bg-slate-950/45 text-slate-100';
+}
+
+function obtenerClaseCeldaDestacada(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'font-bold text-[#ef4444] bg-[#450a0a]/60';
+  if (tema === 'claro') return 'font-bold text-sky-900 bg-sky-50';
+  return 'font-bold text-cyan-200 bg-cyan-500/12';
+}
+
+function obtenerClaseTablaComparativa(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'border-[#991b1b] bg-[#000000] text-[#ef4444]';
+  if (tema === 'claro') return 'border-slate-200 bg-white text-slate-900';
+  return 'border-slate-800/90 bg-slate-950/55 text-slate-100';
+}
+
+function obtenerClaseDivisorTabla(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'border-[#450a0a]';
+  if (tema === 'claro') return 'border-slate-200';
+  return 'border-slate-800/80';
+}
+
+function formatearCoberturaAstroPct(pct: number): string {
+  if (!Number.isFinite(pct) || pct <= 0) return '0%';
+  if (pct < 1) return `${pct.toFixed(1)}%`;
+  if (pct > 100) return `${Math.round(pct)}% (desborda)`;
+  return `${Math.round(pct)}%`;
+}
+
+interface SeleccionOcularComparador {
+  focalOcularMm: number;
+  fovAparenteGrados: number;
+}
+
+interface VisorOcularSvgProps {
+  tema: TemaVisual;
+  objetivo: ObjetivoVisorOptico;
+  metricas: MetricasOpticas;
+  escalaVisor: EscalaObjetoVisorSvg;
+  opticaOcular: ConfiguracionOpticaOcular;
+  paletaVisor: PaletaVisorSvg;
+  mostrarFotoObjetivo: boolean;
+  urlFotoObjetivo?: string | null;
+  onErrorFoto: (url: string) => void;
+  descripcionVisor: string;
+  claseAncho?: string;
+  idFiltroRojo?: string;
+}
+
+const VisorOcularSvg = memo(function VisorOcularSvg({
+  tema,
+  objetivo,
+  metricas,
+  escalaVisor,
+  opticaOcular,
+  paletaVisor,
+  mostrarFotoObjetivo,
+  urlFotoObjetivo,
+  onErrorFoto,
+  descripcionVisor,
+  claseAncho = 'max-w-60',
+  idFiltroRojo = ID_FILTRO_ROJO_ASTRONOMICO,
+}: Readonly<VisorOcularSvgProps>) {
+  const clipOcularId = useId();
+  const gradGalaxiaId = useId();
+  const gradNebulosaId = useId();
+  const gradGlobularId = useId();
+  const gradVineteoId = useId();
+  const diametroFotoOcularPx = escalaVisor.radioPx * 2;
+
+  return (
+    <div className={`w-full ${claseAncho} aspect-square relative mx-auto`}>
+      <svg
+        viewBox="0 0 240 240"
+        role="img"
+        aria-label={descripcionVisor}
+        className={`w-full h-full rounded-2xl border ${
+          tema === 'rojo' ? 'border-[#991b1b]' : 'border-current/20'
+        }`}
+      >
+        <defs>
+          <clipPath id={clipOcularId}>
+            <circle cx={CENTRO_SVG} cy={CENTRO_SVG} r={RADIO_CAMPO_SVG} />
+          </clipPath>
+          <radialGradient id={gradGalaxiaId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor={paletaVisor.galaxiaNucleo} stopOpacity="0.95" />
+            <stop offset="45%" stopColor={paletaVisor.galaxiaHalo} stopOpacity="0.55" />
+            <stop offset="100%" stopColor={paletaVisor.galaxiaHalo} stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id={gradNebulosaId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor={paletaVisor.nebulosaInterior} stopOpacity="0.85" />
+            <stop offset="55%" stopColor={paletaVisor.nebulosaExterior} stopOpacity="0.45" />
+            <stop offset="100%" stopColor={paletaVisor.nebulosaExterior} stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id={gradGlobularId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor={paletaVisor.cumuloEstrella} stopOpacity="0.95" />
+            <stop offset="45%" stopColor={paletaVisor.cumuloEstrella} stopOpacity="0.45" />
+            <stop offset="100%" stopColor={paletaVisor.cumuloEstrella} stopOpacity="0" />
+          </radialGradient>
+          {/* Viñeteado óptico periférico progresivo en el 12 % exterior del diafragma de campo */}
+          <radialGradient id={gradVineteoId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#000000" stopOpacity="0" />
+            <stop offset="88%" stopColor="#000000" stopOpacity="0" />
+            <stop offset="94%" stopColor="#000000" stopOpacity="0.42" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0.88" />
+          </radialGradient>
+          {tema === 'rojo' && (
+            <filter id={idFiltroRojo} colorInterpolationFilters="sRGB">
+              <feColorMatrix type="matrix" values={MATRIZ_FILTRO_ROJO} />
+            </filter>
+          )}
+        </defs>
+
+        <rect width="240" height="240" fill={paletaVisor.fondoExterior} />
+        <circle
+          cx={CENTRO_SVG}
+          cy={CENTRO_SVG}
+          r={RADIO_CAMPO_SVG}
+          fill={paletaVisor.fondoOcular}
+        />
+
+        {/* Contenido recortado al diafragma de campo circular */}
+        <g clipPath={`url(#${clipOcularId})`}>
+          {/* Campo estelar y astro con simulación opcional de seeing atmosférico */}
+          <g
+            className={opticaOcular.simularTurbulencia ? 'ocular-seeing-activo' : undefined}
+            style={{ transformOrigin: `${CENTRO_SVG}px ${CENTRO_SVG}px` }}
+            data-seeing-ocular={opticaOcular.simularTurbulencia ? 'activo' : 'inactivo'}
+          >
+            {/* Estrellas tenues de fondo */}
+            {ESTRELLAS_FONDO_VISOR.map((est, idx) => (
+              <circle
+                key={idx}
+                cx={CENTRO_SVG + est.x * RADIO_CAMPO_SVG}
+                cy={CENTRO_SVG + est.y * RADIO_CAMPO_SVG}
+                r={est.r}
+                fill={paletaVisor.estrellaFondo}
+                opacity={est.o}
+              />
+            ))}
+
+            {/* Objeto astronómico escalado a su tamaño angular real */}
+            {mostrarFotoObjetivo && urlFotoObjetivo ? (
+              <image
+                href={urlFotoObjetivo}
+                x={CENTRO_SVG - escalaVisor.radioPx}
+                y={CENTRO_SVG - escalaVisor.radioPx}
+                width={diametroFotoOcularPx}
+                height={diametroFotoOcularPx}
+                preserveAspectRatio="xMidYMid meet"
+                filter={tema === 'rojo' ? `url(#${idFiltroRojo})` : undefined}
+                style={tema === 'rojo' ? undefined : { mixBlendMode: 'lighten' }}
+                data-foto-ocular={urlFotoObjetivo}
+                onError={() => onErrorFoto(urlFotoObjetivo)}
+              />
+            ) : (
+              renderizarAstroVectorial(
+                objetivo.forma,
+                escalaVisor.radioPx,
+                paletaVisor,
+                gradGalaxiaId,
+                gradNebulosaId,
+                gradGlobularId,
+                objetivo.id
+              )
+            )}
+          </g>
+
+          {/* Retícula fina de colimación y centrado (activable) */}
+          {opticaOcular.mostrarReticula && (
+            <g data-reticula-ocular="activa" pointerEvents="none">
+              <circle
+                cx={CENTRO_SVG}
+                cy={CENTRO_SVG}
+                r={RADIO_CAMPO_SVG * 0.5}
+                fill="none"
+                stroke={paletaVisor.reticula}
+                strokeWidth="0.6"
+                strokeDasharray="3 4"
+                opacity="0.34"
+              />
+              <circle
+                cx={CENTRO_SVG}
+                cy={CENTRO_SVG}
+                r="11"
+                fill="none"
+                stroke={paletaVisor.reticula}
+                strokeWidth="0.55"
+                opacity="0.45"
+              />
+              {/* Cruz de centrado con abertura central de 5 px para no ocultar astros puntuales */}
+              <line
+                x1={CENTRO_SVG - RADIO_CAMPO_SVG}
+                y1={CENTRO_SVG}
+                x2={CENTRO_SVG - 5}
+                y2={CENTRO_SVG}
+                stroke={paletaVisor.reticula}
+                strokeWidth="0.55"
+                opacity="0.38"
+              />
+              <line
+                x1={CENTRO_SVG + 5}
+                y1={CENTRO_SVG}
+                x2={CENTRO_SVG + RADIO_CAMPO_SVG}
+                y2={CENTRO_SVG}
+                stroke={paletaVisor.reticula}
+                strokeWidth="0.55"
+                opacity="0.38"
+              />
+              <line
+                x1={CENTRO_SVG}
+                y1={CENTRO_SVG - RADIO_CAMPO_SVG}
+                x2={CENTRO_SVG}
+                y2={CENTRO_SVG - 5}
+                stroke={paletaVisor.reticula}
+                strokeWidth="0.55"
+                opacity="0.38"
+              />
+              <line
+                x1={CENTRO_SVG}
+                y1={CENTRO_SVG + 5}
+                x2={CENTRO_SVG}
+                y2={CENTRO_SVG + RADIO_CAMPO_SVG}
+                stroke={paletaVisor.reticula}
+                strokeWidth="0.55"
+                opacity="0.38"
+              />
+            </g>
+          )}
+
+          {/* Viñeteado óptico periférico en el 12 % exterior del campo */}
+          <circle
+            cx={CENTRO_SVG}
+            cy={CENTRO_SVG}
+            r={RADIO_CAMPO_SVG}
+            fill={`url(#${gradVineteoId})`}
+            data-vineteo-ocular="activo"
+            pointerEvents="none"
+          />
+
+          {/* Barra calibrada de escala angular real (25 % del diámetro del campo) en arcmin */}
+          <g data-escala-ocular="arcmin" pointerEvents="none" opacity="0.82">
+            <line
+              x1={CENTRO_SVG - LONGITUD_BARRA_ESCALA_SVG / 2}
+              y1={CENTRO_SVG + RADIO_CAMPO_SVG - 17}
+              x2={CENTRO_SVG + LONGITUD_BARRA_ESCALA_SVG / 2}
+              y2={CENTRO_SVG + RADIO_CAMPO_SVG - 17}
+              stroke={paletaVisor.textoEscala}
+              strokeWidth="0.85"
+            />
+            <line
+              x1={CENTRO_SVG - LONGITUD_BARRA_ESCALA_SVG / 2}
+              y1={CENTRO_SVG + RADIO_CAMPO_SVG - 20}
+              x2={CENTRO_SVG - LONGITUD_BARRA_ESCALA_SVG / 2}
+              y2={CENTRO_SVG + RADIO_CAMPO_SVG - 14}
+              stroke={paletaVisor.textoEscala}
+              strokeWidth="0.85"
+            />
+            <line
+              x1={CENTRO_SVG + LONGITUD_BARRA_ESCALA_SVG / 2}
+              y1={CENTRO_SVG + RADIO_CAMPO_SVG - 20}
+              x2={CENTRO_SVG + LONGITUD_BARRA_ESCALA_SVG / 2}
+              y2={CENTRO_SVG + RADIO_CAMPO_SVG - 14}
+              stroke={paletaVisor.textoEscala}
+              strokeWidth="0.85"
+            />
+            <text
+              x={CENTRO_SVG}
+              y={CENTRO_SVG + RADIO_CAMPO_SVG - 21}
+              textAnchor="middle"
+              fill={paletaVisor.textoEscala}
+              fontSize="7.5"
+              fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+            >
+              {formatearEscalaArcmin(metricas.campoRealArcmin * 0.25)} arcmin
+            </text>
+          </g>
+
+          {/* Anillo interior graduado de escala angular perimetral */}
+          <g data-anillo-graduado="ocular" pointerEvents="none">
+            {MARCAS_ANILLO_OCULAR.map((marca, idx) => (
+              <line
+                key={idx}
+                x1={marca.x1}
+                y1={marca.y1}
+                x2={marca.x2}
+                y2={marca.y2}
+                stroke={paletaVisor.reticula}
+                strokeWidth={marca.destacada ? '0.9' : '0.55'}
+                opacity={marca.destacada ? '0.68' : '0.38'}
+              />
+            ))}
+          </g>
+        </g>
+
+        {/* Aro exterior del ocular */}
+        <circle
+          cx={CENTRO_SVG}
+          cy={CENTRO_SVG}
+          r={RADIO_CAMPO_SVG}
+          fill="none"
+          stroke={paletaVisor.bordeOcular}
+          strokeWidth="2"
+        />
+
+        {/* Etiquetas angulares del campo */}
+        <text
+          x={CENTRO_SVG}
+          y="13"
+          textAnchor="middle"
+          fill={paletaVisor.textoEscala}
+          fontSize="9"
+          fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+        >
+          FOV {metricas.campoRealArcmin.toFixed(1)}&apos; · {metricas.aumentos.toFixed(0)}×
+        </text>
+        <text
+          x={CENTRO_SVG}
+          y="234"
+          textAnchor="middle"
+          fill={paletaVisor.textoEscala}
+          fontSize="8.5"
+          fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+        >
+          Ø astro {formatearDiametroAngular(objetivo.diametroArcmin)}
+        </text>
+      </svg>
+    </div>
+  );
+});
 
 function formatearCampoAngular(campoGrados: number, campoArcmin: number): string {
   if (campoGrados >= 1) {
@@ -621,15 +981,18 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
   const focalTuboId = useId();
   const focalOcularId = useId();
   const fovAparenteId = useId();
-  const clipOcularId = useId();
-  const gradGalaxiaId = useId();
-  const gradNebulosaId = useId();
-  const gradGlobularId = useId();
-  const gradVineteoId = useId();
 
   const [config, setConfig] = useState<ConfiguracionTelescopio>(() =>
     leerConfiguracionTelescopioGuardada()
   );
+  const [modoComparador, setModoComparador] = useState<boolean>(false);
+  const [ocularB, setOcularB] = useState<SeleccionOcularComparador>(() => {
+    const inicial = leerConfiguracionTelescopioGuardada();
+    return inicial.focalOcularMm === 10
+      ? { focalOcularMm: 25, fovAparenteGrados: 52 }
+      : { focalOcularMm: 10, fovAparenteGrados: 52 };
+  });
+  const [ocularCuaderno, setOcularCuaderno] = useState<'A' | 'B'>('A');
   const [opticaOcular, setOpticaOcular] = useState<ConfiguracionOpticaOcular>({
     mostrarReticula: true,
     simularTurbulencia: false,
@@ -670,7 +1033,28 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
     });
   }, []);
 
+  const configB = useMemo<ConfiguracionTelescopio>(
+    () => ({
+      aperturaMm: config.aperturaMm,
+      focalTuboMm: config.focalTuboMm,
+      barlow: config.barlow,
+      focalOcularMm: ocularB.focalOcularMm,
+      fovAparenteGrados: ocularB.fovAparenteGrados,
+    }),
+    [
+      config.aperturaMm,
+      config.focalTuboMm,
+      config.barlow,
+      ocularB.focalOcularMm,
+      ocularB.fovAparenteGrados,
+    ]
+  );
+
   const metricas = useMemo(() => calcularMetricasOpticas(config), [config]);
+  const metricasB = useMemo(() => calcularMetricasOpticas(configB), [configB]);
+
+  const alertasOpticasA = useMemo(() => evaluarAlertasOpticasOcular(metricas), [metricas]);
+  const alertasOpticasB = useMemo(() => evaluarAlertasOpticasOcular(metricasB), [metricasB]);
 
   const sincronizadoConMapa =
     astroSeleccionado !== null && astroSeleccionado.categoria !== 'constelacion';
@@ -690,15 +1074,45 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
     [objetivo.diametroArcmin, metricas.campoRealArcmin]
   );
 
+  const escalaVisorB = useMemo(
+    () =>
+      calcularEscalaObjetoVisor(
+        objetivo.diametroArcmin,
+        metricasB.campoRealArcmin,
+        RADIO_CAMPO_SVG
+      ),
+    [objetivo.diametroArcmin, metricasB.campoRealArcmin]
+  );
+
+  const comparativaA = useMemo(
+    () =>
+      calcularComparativaOcular(
+        config,
+        objetivo.diametroArcmin,
+        `Ocular A (${config.focalOcularMm} mm · ${config.fovAparenteGrados}°)`
+      ),
+    [config, objetivo.diametroArcmin]
+  );
+
+  const comparativaB = useMemo(
+    () =>
+      calcularComparativaOcular(
+        configB,
+        objetivo.diametroArcmin,
+        `Ocular B (${configB.focalOcularMm} mm · ${configB.fovAparenteGrados}°)`
+      ),
+    [configB, objetivo.diametroArcmin]
+  );
+
   const urlFotoObjetivo = useMemo(
     () => obtenerUrlFotografiaAstro(objetivo.id),
     [objetivo.id]
   );
   const mostrarFotoObjetivo =
     Boolean(urlFotoObjetivo) && urlFotoConError !== urlFotoObjetivo;
-  const diametroFotoOcularPx = escalaVisor.radioPx * 2;
 
   const paletaVisor = useMemo(() => obtenerPaletaVisor(tema), [tema]);
+  const claseFoco = useMemo(() => obtenerClaseFocoControl(tema), [tema]);
 
   const presetActivoId = useMemo(() => {
     const encontrado = PRESETS_TELESCOPIOS.find(
@@ -728,6 +1142,10 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
     });
   };
 
+  const manejarSeleccionOcularB = (focalOcularMm: number, fovAparenteGrados: number) => {
+    setOcularB({ focalOcularMm, fovAparenteGrados });
+  };
+
   const manejarSeleccionBarlow = (barlow: MultiplicadorBarlow) => {
     setConfig((prev) => ({ ...prev, barlow }));
   };
@@ -748,8 +1166,10 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
     setCamposTexto((prev) => ({ ...prev, [campo]: String(config[campo]) }));
   };
 
+  const configParaCuaderno = modoComparador && ocularCuaderno === 'B' ? configB : config;
+
   const manejarAnotarEnCuaderno = () => {
-    const equipoOptico = formatearResumenEquipoOptico(config);
+    const equipoOptico = formatearResumenEquipoOptico(configParaCuaderno);
     obs.abrirCuadernoConContexto({
       astroId: objetivo.id,
       nombreAstro: objetivo.nombre,
@@ -770,17 +1190,33 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
       : ''
   }`;
 
+  const descripcionVisorB = `Ocular B: ${objetivo.nombre} (${formatearDiametroAngular(
+    objetivo.diametroArcmin
+  )}) visto a ${metricasB.aumentos.toFixed(0)} aumentos con un campo visual real de ${formatearCampoAngular(
+    metricasB.campoRealGrados,
+    metricasB.campoRealArcmin
+  )}${
+    escalaVisorB.desbordaCampo
+      ? '. El objeto supera el campo visual actual y aparece recortado.'
+      : ''
+  }`;
+
   const alertaVisibilidadMagnitud =
     objetivo.magnitud !== null && objetivo.magnitud > metricas.magnitudLimiteEquipo;
+
+  const aTieneMayorAumento = comparativaA.aumento > comparativaB.aumento + 0.05;
+  const bTieneMayorAumento = comparativaB.aumento > comparativaA.aumento + 0.05;
+  const aTieneMayorCampo = comparativaA.campoRealArcmin > comparativaB.campoRealArcmin + 0.05;
+  const bTieneMayorCampo = comparativaB.campoRealArcmin > comparativaA.campoRealArcmin + 0.05;
 
   return (
     <section
       id={idSeccion}
       aria-labelledby={tituloId}
-      className={`p-4 rounded-2xl border space-y-4 ${claseTarjeta}`}
+      className={`p-4 rounded-2xl border space-y-4 min-w-0 ${claseTarjeta}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <h2
             id={tituloId}
             className="font-semibold text-sm uppercase tracking-wider opacity-80 flex items-center gap-2"
@@ -794,14 +1230,55 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Modo de visualización del simulador"
+            className={`inline-flex items-center gap-1 p-1 rounded-xl border ${
+              tema === 'rojo'
+                ? 'border-[#991b1b] bg-[#000000]'
+                : tema === 'claro'
+                  ? 'border-slate-300 bg-slate-100/80'
+                  : 'border-slate-700/80 bg-slate-950/60'
+            }`}
+          >
+            <button
+              type="button"
+              aria-pressed={!modoComparador}
+              onClick={() => setModoComparador(false)}
+              className={`min-h-11 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                tema,
+                !modoComparador
+              )} ${claseFoco}`}
+            >
+              <Square className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Vista simple</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={modoComparador}
+              onClick={() => setModoComparador(true)}
+              className={`min-h-11 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                tema,
+                modoComparador
+              )} ${claseFoco}`}
+            >
+              <Columns2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Comparar oculares</span>
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={manejarAnotarEnCuaderno}
-            aria-label={`Anotar ${objetivo.nombre} en el Cuaderno de Campo con el equipo óptico activo`}
+            aria-label={
+              modoComparador
+                ? `Anotar ${objetivo.nombre} en el Cuaderno de Campo con el Ocular ${ocularCuaderno}`
+                : `Anotar ${objetivo.nombre} en el Cuaderno de Campo con el equipo óptico activo`
+            }
             className={`min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
               tema,
               true
-            )}`}
+            )} ${claseFoco}`}
           >
             <BookText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Anotar en Cuaderno</span>
@@ -809,11 +1286,15 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
 
           <button
             type="button"
-            onClick={() => aplicarConfig({ ...CONFIGURACION_TELESCOPIO_POR_DEFECTO })}
-            className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+            onClick={() => {
+              aplicarConfig({ ...CONFIGURACION_TELESCOPIO_POR_DEFECTO });
+              setOcularB({ focalOcularMm: 10, fovAparenteGrados: 52 });
+              setOcularCuaderno('A');
+            }}
+            className={`min-h-11 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
               tema,
               false
-            )}`}
+            )} ${claseFoco}`}
             title="Restablecer equipo por defecto (Newton 130/650 · 25 mm)"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -822,271 +1303,246 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
         </div>
       </div>
 
-      {/* Contenido principal: Visor ocular + Controles ópticos */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-        {/* Columna Visor Ocular SVG */}
-        <div className="md:col-span-5 flex flex-col items-center space-y-2.5">
-          <div className="w-full max-w-60 aspect-square relative">
-            <svg
-              viewBox="0 0 240 240"
-              role="img"
-              aria-label={descripcionVisor}
-              className="w-full h-full rounded-2xl border border-current/20"
-            >
-              <defs>
-                <clipPath id={clipOcularId}>
-                  <circle cx={CENTRO_SVG} cy={CENTRO_SVG} r={RADIO_CAMPO_SVG} />
-                </clipPath>
-                <radialGradient id={gradGalaxiaId} cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor={paletaVisor.galaxiaNucleo} stopOpacity="0.95" />
-                  <stop offset="45%" stopColor={paletaVisor.galaxiaHalo} stopOpacity="0.55" />
-                  <stop offset="100%" stopColor={paletaVisor.galaxiaHalo} stopOpacity="0" />
-                </radialGradient>
-                <radialGradient id={gradNebulosaId} cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor={paletaVisor.nebulosaInterior} stopOpacity="0.85" />
-                  <stop offset="55%" stopColor={paletaVisor.nebulosaExterior} stopOpacity="0.45" />
-                  <stop offset="100%" stopColor={paletaVisor.nebulosaExterior} stopOpacity="0" />
-                </radialGradient>
-                <radialGradient id={gradGlobularId} cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor={paletaVisor.cumuloEstrella} stopOpacity="0.95" />
-                  <stop offset="45%" stopColor={paletaVisor.cumuloEstrella} stopOpacity="0.45" />
-                  <stop offset="100%" stopColor={paletaVisor.cumuloEstrella} stopOpacity="0" />
-                </radialGradient>
-                {/* Viñeteado óptico periférico progresivo en el 12 % exterior del diafragma de campo */}
-                <radialGradient id={gradVineteoId} cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#000000" stopOpacity="0" />
-                  <stop offset="88%" stopColor="#000000" stopOpacity="0" />
-                  <stop offset="94%" stopColor="#000000" stopOpacity="0.42" />
-                  <stop offset="100%" stopColor="#000000" stopOpacity="0.88" />
-                </radialGradient>
-                {tema === 'rojo' && (
-                  <filter id={ID_FILTRO_ROJO_ASTRONOMICO} colorInterpolationFilters="sRGB">
-                    <feColorMatrix type="matrix" values={MATRIZ_FILTRO_ROJO} />
-                  </filter>
-                )}
-              </defs>
+      {/* Modo Comparador A/B lado a lado */}
+      {modoComparador && (
+        <div className="space-y-4 min-w-0" data-comparador-oculares="activo">
+          {/* Encabezado compartido: objetivo + controles ópticos + selector de ocular para Cuaderno */}
+          <div
+            className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2.5 ${obtenerClaseTablaComparativa(
+              tema
+            )}`}
+          >
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-xs font-semibold truncate">
+                {objetivo.nombre}{' '}
+                <span className="font-mono dato-tabular opacity-75">
+                  ({formatearDiametroAngular(objetivo.diametroArcmin)})
+                </span>
+              </p>
+              <p className="text-[11px] opacity-75">
+                Tubo compartido: {config.aperturaMm}/{config.focalTuboMm} mm · Barlow {config.barlow}×
+                {sincronizadoConMapa ? ' · Sincronizado con el mapa' : ''}
+              </p>
+            </div>
 
-              <rect width="240" height="240" fill={paletaVisor.fondoExterior} />
-              <circle
-                cx={CENTRO_SVG}
-                cy={CENTRO_SVG}
-                r={RADIO_CAMPO_SVG}
-                fill={paletaVisor.fondoOcular}
-              />
-
-              {/* Contenido recortado al diafragma de campo circular */}
-              <g clipPath={`url(#${clipOcularId})`}>
-                {/* Campo estelar y astro con simulación opcional de seeing atmosférico */}
-                <g
-                  className={opticaOcular.simularTurbulencia ? 'ocular-seeing-activo' : undefined}
-                  style={{ transformOrigin: `${CENTRO_SVG}px ${CENTRO_SVG}px` }}
-                  data-seeing-ocular={opticaOcular.simularTurbulencia ? 'activo' : 'inactivo'}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] opacity-75">Para Cuaderno:</span>
+              <div
+                role="group"
+                aria-label="Seleccionar ocular para anotar en el Cuaderno de Campo"
+                className="inline-flex items-center gap-1"
+              >
+                <button
+                  type="button"
+                  aria-pressed={ocularCuaderno === 'A'}
+                  onClick={() => setOcularCuaderno('A')}
+                  className={`min-h-11 px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                    tema,
+                    ocularCuaderno === 'A'
+                  )} ${claseFoco}`}
                 >
-                  {/* Estrellas tenues de fondo */}
-                  {ESTRELLAS_FONDO_VISOR.map((est, idx) => (
-                    <circle
-                      key={idx}
-                      cx={CENTRO_SVG + est.x * RADIO_CAMPO_SVG}
-                      cy={CENTRO_SVG + est.y * RADIO_CAMPO_SVG}
-                      r={est.r}
-                      fill={paletaVisor.estrellaFondo}
-                      opacity={est.o}
-                    />
-                  ))}
-
-                  {/* Objeto astronómico escalado a su tamaño angular real */}
-                  {mostrarFotoObjetivo && urlFotoObjetivo ? (
-                    <image
-                      href={urlFotoObjetivo}
-                      x={CENTRO_SVG - escalaVisor.radioPx}
-                      y={CENTRO_SVG - escalaVisor.radioPx}
-                      width={diametroFotoOcularPx}
-                      height={diametroFotoOcularPx}
-                      preserveAspectRatio="xMidYMid meet"
-                      filter={tema === 'rojo' ? `url(#${ID_FILTRO_ROJO_ASTRONOMICO})` : undefined}
-                      style={tema === 'rojo' ? undefined : { mixBlendMode: 'lighten' }}
-                      data-foto-ocular={urlFotoObjetivo}
-                      onError={() => setUrlFotoConError(urlFotoObjetivo)}
-                    />
-                  ) : (
-                    renderizarAstroVectorial(
-                      objetivo.forma,
-                      escalaVisor.radioPx,
-                      paletaVisor,
-                      gradGalaxiaId,
-                      gradNebulosaId,
-                      gradGlobularId,
-                      objetivo.id
-                    )
-                  )}
-                </g>
-
-                {/* Retícula fina de colimación y centrado (activable) */}
-                {opticaOcular.mostrarReticula && (
-                  <g data-reticula-ocular="activa" pointerEvents="none">
-                    <circle
-                      cx={CENTRO_SVG}
-                      cy={CENTRO_SVG}
-                      r={RADIO_CAMPO_SVG * 0.5}
-                      fill="none"
-                      stroke={paletaVisor.reticula}
-                      strokeWidth="0.6"
-                      strokeDasharray="3 4"
-                      opacity="0.34"
-                    />
-                    <circle
-                      cx={CENTRO_SVG}
-                      cy={CENTRO_SVG}
-                      r="11"
-                      fill="none"
-                      stroke={paletaVisor.reticula}
-                      strokeWidth="0.55"
-                      opacity="0.45"
-                    />
-                    {/* Cruz de centrado con abertura central de 5 px para no ocultar astros puntuales */}
-                    <line
-                      x1={CENTRO_SVG - RADIO_CAMPO_SVG}
-                      y1={CENTRO_SVG}
-                      x2={CENTRO_SVG - 5}
-                      y2={CENTRO_SVG}
-                      stroke={paletaVisor.reticula}
-                      strokeWidth="0.55"
-                      opacity="0.38"
-                    />
-                    <line
-                      x1={CENTRO_SVG + 5}
-                      y1={CENTRO_SVG}
-                      x2={CENTRO_SVG + RADIO_CAMPO_SVG}
-                      y2={CENTRO_SVG}
-                      stroke={paletaVisor.reticula}
-                      strokeWidth="0.55"
-                      opacity="0.38"
-                    />
-                    <line
-                      x1={CENTRO_SVG}
-                      y1={CENTRO_SVG - RADIO_CAMPO_SVG}
-                      x2={CENTRO_SVG}
-                      y2={CENTRO_SVG - 5}
-                      stroke={paletaVisor.reticula}
-                      strokeWidth="0.55"
-                      opacity="0.38"
-                    />
-                    <line
-                      x1={CENTRO_SVG}
-                      y1={CENTRO_SVG + 5}
-                      x2={CENTRO_SVG}
-                      y2={CENTRO_SVG + RADIO_CAMPO_SVG}
-                      stroke={paletaVisor.reticula}
-                      strokeWidth="0.55"
-                      opacity="0.38"
-                    />
-                  </g>
-                )}
-
-                {/* Viñeteado óptico periférico en el 12 % exterior del campo */}
-                <circle
-                  cx={CENTRO_SVG}
-                  cy={CENTRO_SVG}
-                  r={RADIO_CAMPO_SVG}
-                  fill={`url(#${gradVineteoId})`}
-                  data-vineteo-ocular="activo"
-                  pointerEvents="none"
-                />
-
-                {/* Barra calibrada de escala angular real (25 % del diámetro del campo) en arcmin */}
-                <g data-escala-ocular="arcmin" pointerEvents="none" opacity="0.82">
-                  <line
-                    x1={CENTRO_SVG - LONGITUD_BARRA_ESCALA_SVG / 2}
-                    y1={CENTRO_SVG + RADIO_CAMPO_SVG - 17}
-                    x2={CENTRO_SVG + LONGITUD_BARRA_ESCALA_SVG / 2}
-                    y2={CENTRO_SVG + RADIO_CAMPO_SVG - 17}
-                    stroke={paletaVisor.textoEscala}
-                    strokeWidth="0.85"
-                  />
-                  <line
-                    x1={CENTRO_SVG - LONGITUD_BARRA_ESCALA_SVG / 2}
-                    y1={CENTRO_SVG + RADIO_CAMPO_SVG - 20}
-                    x2={CENTRO_SVG - LONGITUD_BARRA_ESCALA_SVG / 2}
-                    y2={CENTRO_SVG + RADIO_CAMPO_SVG - 14}
-                    stroke={paletaVisor.textoEscala}
-                    strokeWidth="0.85"
-                  />
-                  <line
-                    x1={CENTRO_SVG + LONGITUD_BARRA_ESCALA_SVG / 2}
-                    y1={CENTRO_SVG + RADIO_CAMPO_SVG - 20}
-                    x2={CENTRO_SVG + LONGITUD_BARRA_ESCALA_SVG / 2}
-                    y2={CENTRO_SVG + RADIO_CAMPO_SVG - 14}
-                    stroke={paletaVisor.textoEscala}
-                    strokeWidth="0.85"
-                  />
-                  <text
-                    x={CENTRO_SVG}
-                    y={CENTRO_SVG + RADIO_CAMPO_SVG - 21}
-                    textAnchor="middle"
-                    fill={paletaVisor.textoEscala}
-                    fontSize="7.5"
-                    fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                  >
-                    {formatearEscalaArcmin(metricas.campoRealArcmin * 0.25)} arcmin
-                  </text>
-                </g>
-
-                {/* Anillo interior graduado de escala angular perimetral */}
-                <g data-anillo-graduado="ocular" pointerEvents="none">
-                  {MARCAS_ANILLO_OCULAR.map((marca, idx) => (
-                    <line
-                      key={idx}
-                      x1={marca.x1}
-                      y1={marca.y1}
-                      x2={marca.x2}
-                      y2={marca.y2}
-                      stroke={paletaVisor.reticula}
-                      strokeWidth={marca.destacada ? '0.9' : '0.55'}
-                      opacity={marca.destacada ? '0.68' : '0.38'}
-                    />
-                  ))}
-                </g>
-              </g>
-
-              {/* Aro exterior del ocular */}
-              <circle
-                cx={CENTRO_SVG}
-                cy={CENTRO_SVG}
-                r={RADIO_CAMPO_SVG}
-                fill="none"
-                stroke={paletaVisor.bordeOcular}
-                strokeWidth="2"
-              />
-
-              {/* Etiquetas angulares del campo */}
-              <text
-                x={CENTRO_SVG}
-                y="13"
-                textAnchor="middle"
-                fill={paletaVisor.textoEscala}
-                fontSize="9"
-                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-              >
-                FOV {metricas.campoRealArcmin.toFixed(1)}&apos; · {metricas.aumentos.toFixed(0)}×
-              </text>
-              <text
-                x={CENTRO_SVG}
-                y="234"
-                textAnchor="middle"
-                fill={paletaVisor.textoEscala}
-                fontSize="8.5"
-                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-              >
-                Ø astro {formatearDiametroAngular(objetivo.diametroArcmin)}
-              </text>
-            </svg>
+                  Ocular A
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={ocularCuaderno === 'B'}
+                  onClick={() => setOcularCuaderno('B')}
+                  className={`min-h-11 px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                    tema,
+                    ocularCuaderno === 'B'
+                  )} ${claseFoco}`}
+                >
+                  Ocular B
+                </button>
+              </div>
+            </div>
           </div>
 
-          {/* Controles ópticos del ocular: Retícula de centrado y simulación de seeing */}
+          {/* Visores A y B lado a lado en escritorio (>= 768px) y apilados en móvil */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start min-w-0">
+            {/* Tarjeta Ocular A */}
+            <div
+              data-visor-comparador="A"
+              className={`p-3.5 rounded-2xl border space-y-3 min-w-0 ${obtenerClasePanelComparador(
+                tema,
+                ocularCuaderno === 'A'
+              )}`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider">Ocular A</h3>
+                  <p className="text-[11px] font-mono dato-tabular opacity-80">
+                    {config.focalOcularMm} mm · {config.fovAparenteGrados}° ·{' '}
+                    {metricas.aumentos.toFixed(0)}×
+                  </p>
+                </div>
+                <div
+                  className="flex flex-wrap gap-1"
+                  role="group"
+                  aria-label="Selector rápido de Ocular A"
+                >
+                  {OCULARES_COMUNES.map((ocular) => {
+                    const activo = config.focalOcularMm === ocular.focalOcularMm;
+                    return (
+                      <button
+                        key={`A-${ocular.focalOcularMm}`}
+                        type="button"
+                        aria-pressed={activo}
+                        aria-label={`Ocular A ${ocular.etiqueta}`}
+                        title={ocular.descripcion}
+                        onClick={() =>
+                          manejarSeleccionOcular(ocular.focalOcularMm, ocular.fovAparenteGrados)
+                        }
+                        className={`min-h-11 px-2.5 py-1 rounded-lg border text-xs font-mono cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                          tema,
+                          activo
+                        )} ${claseFoco}`}
+                      >
+                        {ocular.etiqueta}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <VisorOcularSvg
+                tema={tema}
+                objetivo={objetivo}
+                metricas={metricas}
+                escalaVisor={escalaVisor}
+                opticaOcular={opticaOcular}
+                paletaVisor={paletaVisor}
+                mostrarFotoObjetivo={mostrarFotoObjetivo}
+                urlFotoObjetivo={urlFotoObjetivo}
+                onErrorFoto={(url) => setUrlFotoConError(url)}
+                descripcionVisor={`Ocular A: ${descripcionVisor}`}
+                claseAncho="max-w-56"
+              />
+
+              {escalaVisor.desbordaCampo && (
+                <p
+                  role="status"
+                  className={`text-[11px] px-2.5 py-1.5 rounded-lg border leading-snug ${obtenerClaseAvisoDesborde(
+                    tema
+                  )}`}
+                >
+                  Desborda el campo real ({metricas.campoRealArcmin.toFixed(1)}&apos;).
+                </p>
+              )}
+
+              {alertasOpticasA.length > 0 && (
+                <div className="space-y-1.5">
+                  {alertasOpticasA.map((alerta) => (
+                    <p
+                      key={`alerta-A-${alerta.codigo}`}
+                      role="status"
+                      className={`flex items-start gap-1.5 text-[11px] px-2.5 py-1.5 rounded-lg border leading-snug ${obtenerClaseAlertaLimite(
+                        tema
+                      )}`}
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{alerta.mensaje}</span>
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Tarjeta Ocular B */}
+            <div
+              data-visor-comparador="B"
+              className={`p-3.5 rounded-2xl border space-y-3 min-w-0 ${obtenerClasePanelComparador(
+                tema,
+                ocularCuaderno === 'B'
+              )}`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider">Ocular B</h3>
+                  <p className="text-[11px] font-mono dato-tabular opacity-80">
+                    {configB.focalOcularMm} mm · {configB.fovAparenteGrados}° ·{' '}
+                    {metricasB.aumentos.toFixed(0)}×
+                  </p>
+                </div>
+                <div
+                  className="flex flex-wrap gap-1"
+                  role="group"
+                  aria-label="Selector rápido de Ocular B"
+                >
+                  {OCULARES_COMUNES.map((ocular) => {
+                    const activo = ocularB.focalOcularMm === ocular.focalOcularMm;
+                    return (
+                      <button
+                        key={`B-${ocular.focalOcularMm}`}
+                        type="button"
+                        aria-pressed={activo}
+                        aria-label={`Ocular B ${ocular.etiqueta}`}
+                        title={ocular.descripcion}
+                        onClick={() =>
+                          manejarSeleccionOcularB(ocular.focalOcularMm, ocular.fovAparenteGrados)
+                        }
+                        className={`min-h-11 px-2.5 py-1 rounded-lg border text-xs font-mono cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                          tema,
+                          activo
+                        )} ${claseFoco}`}
+                      >
+                        {ocular.etiqueta}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <VisorOcularSvg
+                tema={tema}
+                objetivo={objetivo}
+                metricas={metricasB}
+                escalaVisor={escalaVisorB}
+                opticaOcular={opticaOcular}
+                paletaVisor={paletaVisor}
+                mostrarFotoObjetivo={mostrarFotoObjetivo}
+                urlFotoObjetivo={urlFotoObjetivo}
+                onErrorFoto={(url) => setUrlFotoConError(url)}
+                descripcionVisor={descripcionVisorB}
+                claseAncho="max-w-56"
+                idFiltroRojo={`${ID_FILTRO_ROJO_ASTRONOMICO}-b`}
+              />
+
+              {escalaVisorB.desbordaCampo && (
+                <p
+                  role="status"
+                  className={`text-[11px] px-2.5 py-1.5 rounded-lg border leading-snug ${obtenerClaseAvisoDesborde(
+                    tema
+                  )}`}
+                >
+                  Desborda el campo real ({metricasB.campoRealArcmin.toFixed(1)}&apos;).
+                </p>
+              )}
+
+              {alertasOpticasB.length > 0 && (
+                <div className="space-y-1.5">
+                  {alertasOpticasB.map((alerta) => (
+                    <p
+                      key={`alerta-B-${alerta.codigo}`}
+                      role="status"
+                      className={`flex items-start gap-1.5 text-[11px] px-2.5 py-1.5 rounded-lg border leading-snug ${obtenerClaseAlertaLimite(
+                        tema
+                      )}`}
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{alerta.mensaje}</span>
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Controles ópticos compartidos (retícula y seeing) */}
           <div
-            className="w-full flex flex-wrap items-center justify-center gap-1.5"
+            className="flex flex-wrap items-center justify-center gap-2"
             role="group"
-            aria-label="Controles ópticos del ocular"
+            aria-label="Controles ópticos compartidos de ambos visores"
           >
             <button
               type="button"
@@ -1097,10 +1553,10 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                   mostrarReticula: !prev.mostrarReticula,
                 }))
               }
-              className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+              className={`min-h-11 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
                 tema,
                 opticaOcular.mostrarReticula
-              )}`}
+              )} ${claseFoco}`}
             >
               <Crosshair className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Retícula de centrado</span>
@@ -1114,53 +1570,228 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                   simularTurbulencia: !prev.simularTurbulencia,
                 }))
               }
-              className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+              className={`min-h-11 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
                 tema,
                 opticaOcular.simularTurbulencia
-              )}`}
+              )} ${claseFoco}`}
             >
               <Waves className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Simular seeing</span>
             </button>
           </div>
 
-          <div className="w-full text-center space-y-1">
-            <p className="text-xs font-semibold truncate">{objetivo.nombre}</p>
-            <p className="text-[11px] opacity-75">
-              {objetivo.subtitulo}
-              {objetivo.magnitud !== null ? ` · Mag ${objetivo.magnitud.toFixed(1)}` : ''}
-            </p>
-            {sincronizadoConMapa && (
-              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border border-current/25 opacity-80">
-                <Eye className="w-3 h-3" aria-hidden="true" />
-                Sincronizado con el mapa
-              </span>
+          {/* Tabla comparativa compacta con tipografía .dato-tabular */}
+          <div
+            className={`rounded-xl border overflow-x-auto ${obtenerClaseTablaComparativa(tema)}`}
+          >
+            <table
+              className="w-full text-xs border-collapse"
+              aria-label="Comparativa óptica entre Ocular A y Ocular B"
+            >
+              <thead>
+                <tr className={`border-b ${obtenerClaseDivisorTabla(tema)}`}>
+                  <th
+                    scope="col"
+                    className="text-left px-3 py-2 text-[10px] uppercase tracking-wider opacity-75 font-semibold"
+                  >
+                    Métrica óptica
+                  </th>
+                  <th
+                    scope="col"
+                    className="text-right px-3 py-2 text-[10px] uppercase tracking-wider font-semibold"
+                  >
+                    Ocular A ({config.focalOcularMm} mm)
+                  </th>
+                  <th
+                    scope="col"
+                    className="text-right px-3 py-2 text-[10px] uppercase tracking-wider font-semibold"
+                  >
+                    Ocular B ({configB.focalOcularMm} mm)
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="font-mono dato-tabular">
+                <tr className={`border-b ${obtenerClaseDivisorTabla(tema)}`}>
+                  <th scope="row" className="text-left px-3 py-2 font-sans font-medium opacity-85">
+                    Aumento
+                  </th>
+                  <td
+                    className={`text-right px-3 py-2 ${
+                      aTieneMayorAumento ? obtenerClaseCeldaDestacada(tema) : ''
+                    }`}
+                  >
+                    {comparativaA.aumento.toFixed(0)}×
+                    {aTieneMayorAumento && (
+                      <span className="ml-1 text-[10px] font-sans opacity-80">· Mayor</span>
+                    )}
+                  </td>
+                  <td
+                    className={`text-right px-3 py-2 ${
+                      bTieneMayorAumento ? obtenerClaseCeldaDestacada(tema) : ''
+                    }`}
+                  >
+                    {comparativaB.aumento.toFixed(0)}×
+                    {bTieneMayorAumento && (
+                      <span className="ml-1 text-[10px] font-sans opacity-80">· Mayor</span>
+                    )}
+                  </td>
+                </tr>
+
+                <tr className={`border-b ${obtenerClaseDivisorTabla(tema)}`}>
+                  <th scope="row" className="text-left px-3 py-2 font-sans font-medium opacity-85">
+                    Campo real
+                  </th>
+                  <td
+                    className={`text-right px-3 py-2 ${
+                      aTieneMayorCampo ? obtenerClaseCeldaDestacada(tema) : ''
+                    }`}
+                  >
+                    {comparativaA.campoRealGrados.toFixed(2)}° ({comparativaA.campoRealArcmin.toFixed(1)}
+                    &apos;)
+                    {aTieneMayorCampo && (
+                      <span className="ml-1 text-[10px] font-sans opacity-80">· Mayor</span>
+                    )}
+                  </td>
+                  <td
+                    className={`text-right px-3 py-2 ${
+                      bTieneMayorCampo ? obtenerClaseCeldaDestacada(tema) : ''
+                    }`}
+                  >
+                    {comparativaB.campoRealGrados.toFixed(2)}° ({comparativaB.campoRealArcmin.toFixed(1)}
+                    &apos;)
+                    {bTieneMayorCampo && (
+                      <span className="ml-1 text-[10px] font-sans opacity-80">· Mayor</span>
+                    )}
+                  </td>
+                </tr>
+
+                <tr className={`border-b ${obtenerClaseDivisorTabla(tema)}`}>
+                  <th scope="row" className="text-left px-3 py-2 font-sans font-medium opacity-85">
+                    Pupila de salida
+                  </th>
+                  <td className="text-right px-3 py-2">
+                    {comparativaA.pupilaSalidaMm.toFixed(1)} mm
+                  </td>
+                  <td className="text-right px-3 py-2">
+                    {comparativaB.pupilaSalidaMm.toFixed(1)} mm
+                  </td>
+                </tr>
+
+                <tr>
+                  <th scope="row" className="text-left px-3 py-2 font-sans font-medium opacity-85">
+                    Encuadre del astro
+                  </th>
+                  <td className="text-right px-3 py-2">
+                    {formatearCoberturaAstroPct(comparativaA.coberturaAstroPct)}
+                  </td>
+                  <td className="text-right px-3 py-2">
+                    {formatearCoberturaAstroPct(comparativaB.coberturaAstroPct)}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Contenido principal: Visor ocular (en vista simple) + Controles ópticos */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+        {/* Columna Visor Ocular SVG (solo en vista simple) */}
+        {!modoComparador && (
+          <div className="md:col-span-5 flex flex-col items-center space-y-2.5">
+            <VisorOcularSvg
+              tema={tema}
+              objetivo={objetivo}
+              metricas={metricas}
+              escalaVisor={escalaVisor}
+              opticaOcular={opticaOcular}
+              paletaVisor={paletaVisor}
+              mostrarFotoObjetivo={mostrarFotoObjetivo}
+              urlFotoObjetivo={urlFotoObjetivo}
+              onErrorFoto={(url) => setUrlFotoConError(url)}
+              descripcionVisor={descripcionVisor}
+            />
+
+            {/* Controles ópticos del ocular: Retícula de centrado y simulación de seeing */}
+            <div
+              className="w-full flex flex-wrap items-center justify-center gap-1.5"
+              role="group"
+              aria-label="Controles ópticos del ocular"
+            >
+              <button
+                type="button"
+                aria-pressed={opticaOcular.mostrarReticula}
+                onClick={() =>
+                  setOpticaOcular((prev) => ({
+                    ...prev,
+                    mostrarReticula: !prev.mostrarReticula,
+                  }))
+                }
+                className={`min-h-11 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                  tema,
+                  opticaOcular.mostrarReticula
+                )} ${claseFoco}`}
+              >
+                <Crosshair className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Retícula de centrado</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={opticaOcular.simularTurbulencia}
+                onClick={() =>
+                  setOpticaOcular((prev) => ({
+                    ...prev,
+                    simularTurbulencia: !prev.simularTurbulencia,
+                  }))
+                }
+                className={`min-h-11 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                  tema,
+                  opticaOcular.simularTurbulencia
+                )} ${claseFoco}`}
+              >
+                <Waves className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Simular seeing</span>
+              </button>
+            </div>
+
+            <div className="w-full text-center space-y-1">
+              <p className="text-xs font-semibold truncate">{objetivo.nombre}</p>
+              <p className="text-[11px] opacity-75">
+                {objetivo.subtitulo}
+                {objetivo.magnitud !== null ? ` · Mag ${objetivo.magnitud.toFixed(1)}` : ''}
+              </p>
+              {sincronizadoConMapa && (
+                <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border border-current/25 opacity-80">
+                  <Eye className="w-3 h-3" aria-hidden="true" />
+                  Sincronizado con el mapa
+                </span>
+              )}
+            </div>
+
+            {escalaVisor.desbordaCampo && (
+              <p
+                role="status"
+                className={`w-full text-[11px] px-2.5 py-2 rounded-lg border leading-snug ${obtenerClaseAvisoDesborde(
+                  tema
+                )}`}
+              >
+                El objeto ({formatearDiametroAngular(objetivo.diametroArcmin)}) desborda el campo
+                visual actual ({metricas.campoRealArcmin.toFixed(1)}&apos;). Prueba un ocular de mayor
+                focal o reduce el Barlow.
+              </p>
+            )}
+
+            {escalaVisor.esPuntual && !escalaVisor.desbordaCampo && (
+              <p className="w-full text-[11px] opacity-70 text-center leading-snug">
+                Disco angular muy pequeño a {metricas.aumentos.toFixed(0)}×; se muestra con tamaño
+                mínimo visible.
+              </p>
             )}
           </div>
-
-          {escalaVisor.desbordaCampo && (
-            <p
-              role="status"
-              className={`w-full text-[11px] px-2.5 py-2 rounded-lg border leading-snug ${obtenerClaseAvisoDesborde(
-                tema
-              )}`}
-            >
-              El objeto ({formatearDiametroAngular(objetivo.diametroArcmin)}) desborda el campo
-              visual actual ({metricas.campoRealArcmin.toFixed(1)}&apos;). Prueba un ocular de mayor
-              focal o reduce el Barlow.
-            </p>
-          )}
-
-          {escalaVisor.esPuntual && !escalaVisor.desbordaCampo && (
-            <p className="w-full text-[11px] opacity-70 text-center leading-snug">
-              Disco angular muy pequeño a {metricas.aumentos.toFixed(0)}×; se muestra con tamaño
-              mínimo visible.
-            </p>
-          )}
-        </div>
+        )}
 
         {/* Columna Controles y Parámetros Ópticos */}
-        <div className="md:col-span-7 space-y-3.5">
+        <div className={`${modoComparador ? 'md:col-span-12' : 'md:col-span-7'} space-y-3.5`}>
           {/* Selector completo de objetivos SSOT (Sistema Solar + 110 Messier) cuando no hay astro sincronizado */}
           {!sincronizadoConMapa && (
             <div className="space-y-2">
@@ -1411,7 +2042,7 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
 
             <div className="space-y-1">
               <label htmlFor={focalOcularId} className="block text-[11px] opacity-75">
-                Focal ocular (mm)
+                {modoComparador ? 'Focal ocular A (mm)' : 'Focal ocular (mm)'}
               </label>
               <input
                 id={focalOcularId}
@@ -1423,13 +2054,13 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                 value={camposTexto.focalOcularMm}
                 onChange={(e) => manejarCambioCampoNumerico('focalOcularMm', e.target.value)}
                 onBlur={() => manejarBlurCampoNumerico('focalOcularMm')}
-                className={`w-full min-h-11 sm:min-h-9 px-2.5 py-1 rounded-lg border border-current/25 bg-transparent font-mono ${claseEsquemaInput}`}
+                className={`w-full min-h-11 px-2.5 py-1 rounded-lg border border-current/25 bg-transparent font-mono ${claseEsquemaInput} ${claseFoco}`}
               />
             </div>
 
             <div className="space-y-1">
               <label htmlFor={fovAparenteId} className="block text-[11px] opacity-75">
-                FOV aparente (°)
+                {modoComparador ? 'FOV aparente A (°)' : 'FOV aparente (°)'}
               </label>
               <input
                 id={fovAparenteId}
@@ -1441,88 +2072,91 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                 value={camposTexto.fovAparenteGrados}
                 onChange={(e) => manejarCambioCampoNumerico('fovAparenteGrados', e.target.value)}
                 onBlur={() => manejarBlurCampoNumerico('fovAparenteGrados')}
-                className={`w-full min-h-11 sm:min-h-9 px-2.5 py-1 rounded-lg border border-current/25 bg-transparent font-mono ${claseEsquemaInput}`}
+                className={`w-full min-h-11 px-2.5 py-1 rounded-lg border border-current/25 bg-transparent font-mono ${claseEsquemaInput} ${claseFoco}`}
               />
             </div>
           </div>
         </div>
       </div>
 
-      {/* Alerta de límite óptico excedido */}
-      {metricas.excedeLimiteOptico && (
-        <div
-          role="alert"
-          className={`flex items-start gap-2 px-3 py-2 rounded-xl border text-xs ${obtenerClaseAlertaLimite(
-            tema
-          )}`}
-        >
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-          <span>
-            <strong>Aumento por encima del límite útil ({metricas.aumentoMaximoUtil}×):</strong> a{' '}
-            <span className="font-mono">{metricas.aumentos.toFixed(0)}×</span> la imagen perderá
-            nitidez y contraste por difracción (máximo recomendado: 2× apertura).
-          </span>
+      {/* Alertas ópticas en vista simple (límite útil y pupila de salida extrema) */}
+      {!modoComparador && alertasOpticasA.length > 0 && (
+        <div className="space-y-2">
+          {alertasOpticasA.map((alerta) => (
+            <div
+              key={alerta.codigo}
+              role="alert"
+              className={`flex items-start gap-2 px-3 py-2 rounded-xl border text-xs ${obtenerClaseAlertaLimite(
+                tema
+              )}`}
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{alerta.mensaje}</span>
+            </div>
+          ))}
         </div>
       )}
 
-      {/* Panel de métricas ópticas */}
-      <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs">
-        <div className={`p-2.5 rounded-xl border ${obtenerClaseTarjetaMetrica(tema)}`}>
-          <dt className="text-[10px] uppercase tracking-wider opacity-70">Aumentos</dt>
-          <dd className="font-mono font-bold text-sm mt-0.5">
-            {metricas.aumentos.toFixed(0)}×
-          </dd>
-          <dd className="font-mono text-[10px] opacity-70">
-            Máx {metricas.aumentoMaximoUtil.toFixed(0)}×
-          </dd>
-        </div>
+      {/* Panel de métricas ópticas (vista simple) */}
+      {!modoComparador && (
+        <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs">
+          <div className={`p-2.5 rounded-xl border ${obtenerClaseTarjetaMetrica(tema)}`}>
+            <dt className="text-[10px] uppercase tracking-wider opacity-70">Aumentos</dt>
+            <dd className="font-mono dato-tabular font-bold text-sm mt-0.5">
+              {metricas.aumentos.toFixed(0)}×
+            </dd>
+            <dd className="font-mono dato-tabular text-[10px] opacity-70">
+              Máx {metricas.aumentoMaximoUtil.toFixed(0)}×
+            </dd>
+          </div>
 
-        <div className={`p-2.5 rounded-xl border ${obtenerClaseTarjetaMetrica(tema)}`}>
-          <dt className="text-[10px] uppercase tracking-wider opacity-70">Campo real</dt>
-          <dd className="font-mono font-bold text-sm mt-0.5">
-            {metricas.campoRealGrados.toFixed(2)}°
-          </dd>
-          <dd className="font-mono text-[10px] opacity-70">
-            {metricas.campoRealArcmin.toFixed(1)}&apos;
-          </dd>
-        </div>
+          <div className={`p-2.5 rounded-xl border ${obtenerClaseTarjetaMetrica(tema)}`}>
+            <dt className="text-[10px] uppercase tracking-wider opacity-70">Campo real</dt>
+            <dd className="font-mono dato-tabular font-bold text-sm mt-0.5">
+              {metricas.campoRealGrados.toFixed(2)}°
+            </dd>
+            <dd className="font-mono dato-tabular text-[10px] opacity-70">
+              {metricas.campoRealArcmin.toFixed(1)}&apos;
+            </dd>
+          </div>
 
-        <div className={`p-2.5 rounded-xl border ${obtenerClaseTarjetaMetrica(tema)}`}>
-          <dt className="text-[10px] uppercase tracking-wider opacity-70">Pupila salida</dt>
-          <dd className="font-mono font-bold text-sm mt-0.5">
-            {metricas.pupilaSalidaMm.toFixed(1)} mm
-          </dd>
-          <dd className="font-mono text-[10px] opacity-70">
-            Rayleigh {metricas.resolucionRayleighArcsec.toFixed(2)}&quot;
-          </dd>
-        </div>
+          <div className={`p-2.5 rounded-xl border ${obtenerClaseTarjetaMetrica(tema)}`}>
+            <dt className="text-[10px] uppercase tracking-wider opacity-70">Pupila salida</dt>
+            <dd className="font-mono dato-tabular font-bold text-sm mt-0.5">
+              {metricas.pupilaSalidaMm.toFixed(1)} mm
+            </dd>
+            <dd className="font-mono dato-tabular text-[10px] opacity-70">
+              Rayleigh {metricas.resolucionRayleighArcsec.toFixed(2)}&quot;
+            </dd>
+          </div>
 
-        <div className={`p-2.5 rounded-xl border ${obtenerClaseTarjetaMetrica(tema)}`}>
-          <dt className="text-[10px] uppercase tracking-wider opacity-70">Relación focal</dt>
-          <dd className="font-mono font-bold text-sm mt-0.5">
-            f/{metricas.relacionFocal.toFixed(1)}
-          </dd>
-          <dd className="font-mono text-[10px] opacity-70">
-            {config.aperturaMm}/{config.focalTuboMm} mm
-          </dd>
-        </div>
+          <div className={`p-2.5 rounded-xl border ${obtenerClaseTarjetaMetrica(tema)}`}>
+            <dt className="text-[10px] uppercase tracking-wider opacity-70">Relación focal</dt>
+            <dd className="font-mono dato-tabular font-bold text-sm mt-0.5">
+              f/{metricas.relacionFocal.toFixed(1)}
+            </dd>
+            <dd className="font-mono dato-tabular text-[10px] opacity-70">
+              {config.aperturaMm}/{config.focalTuboMm} mm
+            </dd>
+          </div>
 
-        <div
-          className={`p-2.5 rounded-xl border col-span-2 sm:col-span-1 ${obtenerClaseTarjetaMetrica(
-            tema
-          )}`}
-        >
-          <dt className="text-[10px] uppercase tracking-wider opacity-70">Mag. límite</dt>
-          <dd className="font-mono font-bold text-sm mt-0.5">
-            {metricas.magnitudLimiteEquipo.toFixed(1)}
-          </dd>
-          <dd className="font-mono text-[10px] opacity-70">
-            {typeof magnitudLimiteCielo === 'number' && Number.isFinite(magnitudLimiteCielo)
-              ? `Cielo ${magnitudLimiteCielo.toFixed(1)}`
-              : 'Límite teórico'}
-          </dd>
-        </div>
-      </dl>
+          <div
+            className={`p-2.5 rounded-xl border col-span-2 sm:col-span-1 ${obtenerClaseTarjetaMetrica(
+              tema
+            )}`}
+          >
+            <dt className="text-[10px] uppercase tracking-wider opacity-70">Mag. límite</dt>
+            <dd className="font-mono dato-tabular font-bold text-sm mt-0.5">
+              {metricas.magnitudLimiteEquipo.toFixed(1)}
+            </dd>
+            <dd className="font-mono dato-tabular text-[10px] opacity-70">
+              {typeof magnitudLimiteCielo === 'number' && Number.isFinite(magnitudLimiteCielo)
+                ? `Cielo ${magnitudLimiteCielo.toFixed(1)}`
+                : 'Límite teórico'}
+            </dd>
+          </div>
+        </dl>
+      )}
 
       {alertaVisibilidadMagnitud && (
         <p className="text-[11px] opacity-75">

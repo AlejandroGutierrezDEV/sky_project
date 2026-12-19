@@ -195,6 +195,26 @@ function obtenerClasesTextoSecundario(tema: TemaVisual): string {
   return 'text-slate-400';
 }
 
+function obtenerClasesFocoGrafica(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#ef4444]';
+  }
+  if (tema === 'claro') {
+    return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-600';
+  }
+  return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-400';
+}
+
+function obtenerClasesMarcoGrafica(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'border-[#991b1b] focus-within:border-[#ef4444]';
+  }
+  if (tema === 'claro') {
+    return 'border-slate-200 focus-within:border-sky-600';
+  }
+  return 'border-slate-800/90 focus-within:border-cyan-400/75';
+}
+
 function mapearAltitudAY(altitudDeg: number): number {
   const clamped = Math.max(-15, Math.min(90, altitudDeg));
   const fraccion = clamped / 90;
@@ -512,7 +532,11 @@ export function GraficaCurvaAltitud({
       </div>
 
       {/* Gráfica SVG interactiva */}
-      <div className="relative rounded-lg overflow-hidden border border-current/15">
+      <div
+        className={`relative rounded-lg overflow-hidden border transition-colors motion-reduce:transition-none ${obtenerClasesMarcoGrafica(
+          tema
+        )}`}
+      >
         <svg
           ref={svgRef}
           viewBox={`0 0 ${ANCHO_VIEWBOX} ${ALTO_VIEWBOX}`}
@@ -524,7 +548,9 @@ export function GraficaCurvaAltitud({
           onPointerDown={manejarMovimientoPuntero}
           onPointerLeave={() => setIndiceInspeccion(null)}
           onKeyDown={manejarTecladoGrafica}
-          className="w-full h-auto block select-none touch-none cursor-crosshair focus:outline-none focus-visible:ring-2 focus-visible:ring-current"
+          className={`w-full h-auto block select-none touch-none cursor-crosshair ${obtenerClasesFocoGrafica(
+            tema
+          )}`}
           style={{ backgroundColor: paleta.fondo }}
         >
           <defs>
@@ -719,7 +745,7 @@ export function GraficaCurvaAltitud({
       </div>
 
       {/* Readout tabular compacto + leyenda */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] min-w-0">
         {puntoActivo ? (
           <div className="dato-tabular flex flex-wrap items-center gap-x-3 gap-y-1 font-mono">
             <span>

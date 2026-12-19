@@ -594,6 +594,16 @@ export interface MetricasOpticas {
   excedeLimiteOptico: boolean; // aumentos > aumentoMaximoUtil
 }
 
+export interface ComparativaOcularResumen {
+  etiquetaOcular: string;
+  aumento: number;
+  campoRealGrados: number;
+  campoRealArcmin: number;
+  pupilaSalidaMm: number;
+  /** Porcentaje relativo del eje mayor del astro respecto al campo visual real */
+  coberturaAstroPct: number;
+}
+
 export type CategoriaObjetivoTelescopio =
   | 'todos'
   | 'sistema_solar'
