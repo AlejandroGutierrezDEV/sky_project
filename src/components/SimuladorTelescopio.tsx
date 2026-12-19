@@ -201,12 +201,12 @@ function obtenerPaletaVisor(tema: TemaVisual): PaletaVisorSvg {
       planetaBase: '#ef4444',
       planetaBanda: '#991b1b',
       planetaDetalle: '#dc2626',
-      saturnoAnillo: '#f87171',
+      saturnoAnillo: '#ef4444',
       galaxiaHalo: '#991b1b',
       galaxiaNucleo: '#ef4444',
       nebulosaExterior: '#7f1d1d',
       nebulosaInterior: '#ef4444',
-      cumuloEstrella: '#f87171',
+      cumuloEstrella: '#ef4444',
       estrellaPico: '#ef4444',
     };
   }
@@ -1828,7 +1828,7 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                       className={`min-h-11 sm:min-h-8 px-2.5 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
                         tema,
                         activa
-                      )}`}
+                      )} ${claseFoco}`}
                     >
                       {etiqueta}
                     </button>
@@ -1849,14 +1849,14 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                   onChange={(e) => setConsultaObjetivo(e.target.value)}
                   placeholder="Buscar objetivo (M31, Andrómeda, Saturno, Orión…)"
                   aria-label="Buscar objetivo en el simulador de telescopio"
-                  className={`w-full min-h-11 sm:min-h-9 pl-8 pr-8 py-1 rounded-lg border border-current/25 bg-transparent text-xs ${claseEsquemaInput}`}
+                  className={`w-full min-h-11 sm:min-h-9 pl-8 pr-11 sm:pr-8 py-1 rounded-lg border border-current/25 bg-transparent text-xs ${claseEsquemaInput} ${claseFoco}`}
                 />
                 {consultaObjetivo.trim().length > 0 && (
                   <button
                     type="button"
                     onClick={() => setConsultaObjetivo('')}
                     aria-label="Limpiar búsqueda de objetivo"
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded opacity-70 hover:opacity-100 cursor-pointer"
+                    className={`absolute right-0.5 sm:right-1.5 top-1/2 -translate-y-1/2 grid place-items-center min-w-11 min-h-11 sm:min-w-7 sm:min-h-7 rounded opacity-70 hover:opacity-100 cursor-pointer ${claseFoco}`}
                   >
                     <X className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -1885,7 +1885,7 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                         className={`min-h-11 sm:min-h-9 px-2.5 py-1.5 rounded-lg border text-left text-xs cursor-pointer transition-colors motion-reduce:transition-none flex items-center justify-between gap-2 ${obtenerClasePildora(
                           tema,
                           activo
-                        )}`}
+                        )} ${claseFoco}`}
                       >
                         <span className="truncate font-medium">{item.nombre}</span>{' '}
                         <span className="font-mono text-[10px] opacity-75 shrink-0">
@@ -1927,7 +1927,7 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
               id={presetSelectId}
               value={presetActivoId}
               onChange={(e) => manejarSeleccionPreset(e.target.value)}
-              className={`w-full min-h-11 sm:min-h-9 px-3 py-1.5 rounded-lg border border-current/25 bg-transparent text-xs cursor-pointer ${claseEsquemaInput}`}
+              className={`w-full min-h-11 sm:min-h-9 px-3 py-1.5 rounded-lg border border-current/25 bg-transparent text-xs cursor-pointer ${claseEsquemaInput} ${claseFoco}`}
             >
               {PRESETS_TELESCOPIOS.map((preset) => (
                 <option
@@ -1967,7 +1967,7 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                       className={`min-h-11 sm:min-h-8 px-2.5 py-1 rounded-lg border text-xs font-mono cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
                         tema,
                         activo
-                      )}`}
+                      )} ${claseFoco}`}
                     >
                       {ocular.etiqueta}
                     </button>
@@ -1992,7 +1992,7 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                       className={`min-h-11 sm:min-h-8 px-3 py-1 rounded-lg border text-xs font-mono cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
                         tema,
                         activo
-                      )}`}
+                      )} ${claseFoco}`}
                     >
                       {mult}×
                     </button>
@@ -2018,7 +2018,7 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                 value={camposTexto.aperturaMm}
                 onChange={(e) => manejarCambioCampoNumerico('aperturaMm', e.target.value)}
                 onBlur={() => manejarBlurCampoNumerico('aperturaMm')}
-                className={`w-full min-h-11 sm:min-h-9 px-2.5 py-1 rounded-lg border border-current/25 bg-transparent font-mono ${claseEsquemaInput}`}
+                className={`w-full min-h-11 sm:min-h-9 px-2.5 py-1 rounded-lg border border-current/25 bg-transparent font-mono ${claseEsquemaInput} ${claseFoco}`}
               />
             </div>
 
@@ -2036,7 +2036,7 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                 value={camposTexto.focalTuboMm}
                 onChange={(e) => manejarCambioCampoNumerico('focalTuboMm', e.target.value)}
                 onBlur={() => manejarBlurCampoNumerico('focalTuboMm')}
-                className={`w-full min-h-11 sm:min-h-9 px-2.5 py-1 rounded-lg border border-current/25 bg-transparent font-mono ${claseEsquemaInput}`}
+                className={`w-full min-h-11 sm:min-h-9 px-2.5 py-1 rounded-lg border border-current/25 bg-transparent font-mono ${claseEsquemaInput} ${claseFoco}`}
               />
             </div>
 

@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import {
   BookText,
   ClipboardList,
@@ -13,11 +13,25 @@ import {
 import { useObservatorio } from '../../context/ObservatoryContext';
 import type { SubpanelHerramientas } from '../../types/astronomy';
 import { exportarCopiaSeguridadJson } from '../../utils/backupObservatorio';
-import { ContadorMeteorosModal } from '../ContadorMeteorosModal';
-import { CuadernoObservacionModal } from '../CuadernoObservacionModal';
-import { SesionGuiadaPanel } from '../SesionGuiadaPanel';
-import { SimuladorTelescopio } from '../SimuladorTelescopio';
+import { CargadorDiferido } from '../ui/CargadorDiferido';
 import { SelectorSubpanel, type OpcionSubpanel } from './SelectorSubpanel';
+
+const ContadorMeteorosModal = lazy(() =>
+  import('../ContadorMeteorosModal').then((modulo) => ({
+    default: modulo.ContadorMeteorosModal,
+  }))
+);
+const CuadernoObservacionModal = lazy(() =>
+  import('../CuadernoObservacionModal').then((modulo) => ({
+    default: modulo.CuadernoObservacionModal,
+  }))
+);
+const SesionGuiadaPanel = lazy(() =>
+  import('../SesionGuiadaPanel').then((modulo) => ({ default: modulo.SesionGuiadaPanel }))
+);
+const SimuladorTelescopio = lazy(() =>
+  import('../SimuladorTelescopio').then((modulo) => ({ default: modulo.SimuladorTelescopio }))
+);
 
 export interface SeccionHerramientasProps {
   totalRegistrosCuaderno: number;
@@ -289,20 +303,22 @@ export function SeccionHerramientas({
         }
         className="flex-1 min-h-0 flex flex-col"
       >
-        {subpanelHerramientas === 'sesion_guiada' && <SesionGuiadaPanel />}
+        <Suspense fallback={<CargadorDiferido etiqueta="Cargando herramienta de campo…" />}>
+          {subpanelHerramientas === 'sesion_guiada' && <SesionGuiadaPanel />}
 
-        {subpanelHerramientas === 'telescopio' && (
-          <div className="flex-1 min-h-0 lg:overflow-y-auto pr-0.5">
-            <SimuladorTelescopio
-              claseTarjeta="panel-observatorio borde-fino"
-              idSeccion="simulador-telescopio"
-            />
-          </div>
-        )}
+          {subpanelHerramientas === 'telescopio' && (
+            <div className="flex-1 min-h-0 lg:overflow-y-auto pr-0.5">
+              <SimuladorTelescopio
+                claseTarjeta="panel-observatorio borde-fino"
+                idSeccion="simulador-telescopio"
+              />
+            </div>
+          )}
 
-        {subpanelHerramientas === 'meteoros' && <ContadorMeteorosModal embebido />}
+          {subpanelHerramientas === 'meteoros' && <ContadorMeteorosModal embebido />}
 
-        {subpanelHerramientas === 'cuaderno' && <CuadernoObservacionModal embebido />}
+          {subpanelHerramientas === 'cuaderno' && <CuadernoObservacionModal embebido />}
+        </Suspense>
       </div>
     </div>
   );

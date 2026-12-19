@@ -86,7 +86,7 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
     vi.unstubAllGlobals();
   });
 
-  it('permite cambiar entre las 4 secciones desde el Navbar y desmonta las vistas inactivas', () => {
+  it('permite cambiar entre las 4 secciones desde el Navbar y desmonta las vistas inactivas', async () => {
     render(
       <ObservatoryProvider fechaInicial={new Date('2026-12-01T21:00:00Z')}>
         <App />
@@ -123,7 +123,9 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
     expect(
       screen.queryByRole('tablist', { name: /Herramientas de equipo y campo/i })
     ).toBeNull();
-    expect(screen.getByRole('button', { name: /Volver/i })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: /Volver/i }, { timeout: 5000 })
+    ).toBeTruthy();
 
     // Volver a Cielo en Vivo
     fireEvent.click(tabCielo);
@@ -201,7 +203,7 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
     expect(screen.getByRole('heading', { name: /Bóveda Celeste/i })).toBeTruthy();
   });
 
-  it('alterna los subpaneles internos de Cielo en Vivo y Herramientas montando solo el activo', () => {
+  it('alterna los subpaneles internos de Cielo en Vivo y Herramientas montando solo el activo', async () => {
     render(
       <ObservatoryProvider fechaInicial={new Date('2026-12-01T21:00:00Z')}>
         <App />
@@ -223,10 +225,22 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
     });
 
     fireEvent.click(within(tabsHerramientas).getByRole('tab', { name: /Meteoros/i }));
-    expect(screen.getByRole('heading', { name: /Contador de Meteoros en Vivo/i })).toBeTruthy();
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: /Contador de Meteoros en Vivo/i },
+        { timeout: 5000 }
+      )
+    ).toBeTruthy();
 
     fireEvent.click(within(tabsHerramientas).getByRole('tab', { name: /Cuaderno/i }));
-    expect(screen.getByRole('heading', { name: /Cuaderno de Campo Astronómico/i })).toBeTruthy();
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: /Cuaderno de Campo Astronómico/i },
+        { timeout: 5000 }
+      )
+    ).toBeTruthy();
   }, 15_000);
 
   it('simplifica el Navbar sin "Consola Orbital", alterna tema en ciclo nocturno seguro (oscuro → rojo → claro) y expone botones independientes en móvil', () => {
