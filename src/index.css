@@ -50,6 +50,13 @@
     --borde-luminoso: rgb(56 189 248 / 0.56);
     --anillo-foco: #38bdf8;
     --anillo-foco-halo: rgb(56 189 248 / 0.22);
+    /* Tokens editoriales de superficie secundaria: grafito/obsidiana con borde sutil sin cajas competidoras */
+    --superficie-secundaria: #0a1322;
+    --borde-editorial: rgb(148 184 232 / 0.14);
+    --borde-editorial-fuerte: rgb(148 184 232 / 0.26);
+    --borde-separador: rgb(148 184 232 / 0.1);
+    --sombra-editorial: inset 0 1px 0 0 rgb(148 163 184 / 0.06);
+    --radio-editorial: 0.875rem;
     --texto-principal: #f1f5f9;
     --texto-secundario: #94a3b8;
     --acento-principal: #38bdf8;
@@ -103,6 +110,13 @@
     --borde-luminoso: rgb(2 132 199 / 0.64);
     --anillo-foco: #0284c7;
     --anillo-foco-halo: rgb(2 132 199 / 0.2);
+    /* Papel frío editorial con contraste WCAG AA y sombra tenue */
+    --superficie-secundaria: #f7fafd;
+    --borde-editorial: rgb(15 23 42 / 0.14);
+    --borde-editorial-fuerte: rgb(15 23 42 / 0.26);
+    --borde-separador: rgb(15 23 42 / 0.09);
+    --sombra-editorial: 0 1px 2px rgb(15 23 42 / 0.05), 0 6px 16px -12px rgb(15 23 42 / 0.16);
+    --radio-editorial: 0.875rem;
     --texto-principal: #0b1220;
     --texto-secundario: #475569;
     --acento-principal: #0284c7;
@@ -152,6 +166,13 @@
     --borde-luminoso: rgb(239 68 68 / 0.92);
     --anillo-foco: #ef4444;
     --anillo-foco-halo: rgb(220 38 38 / 0.32);
+    /* Negro puro con bordes #450a0a / #991b1b y foco en rojo legible */
+    --superficie-secundaria: #000000;
+    --borde-editorial: rgb(153 27 27 / 0.72);
+    --borde-editorial-fuerte: #991b1b;
+    --borde-separador: #450a0a;
+    --sombra-editorial: none;
+    --radio-editorial: 0.875rem;
     --texto-principal: #ef4444;
     --texto-secundario: #dc2626;
     --acento-principal: #ef4444;
@@ -866,6 +887,83 @@
     background-color: rgb(153 27 27 / 0.32);
     box-shadow: inset 0 0 0 1px #dc2626, 0 0 12px -6px rgb(220 38 38 / 0.5);
   }
+
+  /* ── Tokens editoriales unificados (superficie secundaria, borde, radio y foco) ── */
+  /* Superficie secundaria serena reutilizable en tarjetas internas y paneles de apoyo */
+  .superficie-editorial {
+    background-color: var(--superficie-secundaria);
+    border: 1px solid var(--borde-editorial);
+    border-radius: var(--radio-editorial);
+    box-shadow: var(--sombra-editorial);
+    transition: border-color 200ms ease, background-color 200ms ease;
+  }
+
+  [data-tema='rojo'] .superficie-editorial {
+    background-color: #000000;
+    border-color: rgb(153 27 27 / 0.72);
+    box-shadow: none;
+  }
+
+  .borde-editorial {
+    border-color: var(--borde-editorial);
+  }
+
+  .borde-editorial-fuerte {
+    border-color: var(--borde-editorial-fuerte);
+  }
+
+  .borde-separador-editorial {
+    border-color: var(--borde-separador);
+  }
+
+  /* Marco que se ilumina con el anillo de foco cuando un hijo recibe foco */
+  .marco-foco-editorial:focus-within {
+    border-color: var(--anillo-foco);
+  }
+
+  /* Foco visible unificado por tokens (--anillo-foco / --anillo-foco-halo) en los 3 temas */
+  .foco-editorial:focus-visible {
+    outline: 2px solid var(--anillo-foco);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--anillo-foco-halo);
+  }
+
+  /* Variante interior para lienzos y SVG enmarcados (evita recortes por overflow) */
+  .foco-editorial-interno:focus-visible {
+    outline: 2px solid var(--anillo-foco);
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 4px var(--anillo-foco-halo);
+  }
+
+  /* Contenedor (p. ej. etiqueta de checkbox) que refleja el foco de teclado de su control */
+  .foco-editorial-contenedor:has(:focus-visible) {
+    outline: 2px solid var(--anillo-foco);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--anillo-foco-halo);
+  }
+
+  /* Micro-etiqueta descriptiva de una línea en controles del dock y paneles */
+  .micro-etiqueta-editorial {
+    display: block;
+    font-size: 0.6875rem;
+    line-height: 1.25;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--texto-secundario);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  [data-tema='rojo'] .micro-etiqueta-editorial {
+    color: #dc2626;
+  }
+
+  /* En controles activos la micro-etiqueta hereda el color del texto para conservar contraste AA */
+  [aria-pressed='true'] .micro-etiqueta-editorial {
+    color: inherit;
+    opacity: 0.9;
+  }
 }
 
 @keyframes haz-borde-deslizar {
@@ -978,6 +1076,7 @@
   .tarjeta-spotlight,
   .dock-boveda-flotante,
   .pildora-deslizante,
+  .superficie-editorial,
   .rango-hud::-webkit-slider-thumb,
   .rango-hud::-moz-range-thumb {
     transition: none;
@@ -1035,6 +1134,14 @@
 
   .reloj-boveda-flotante {
     text-shadow: none !important;
+  }
+
+  .superficie-editorial {
+    box-shadow: none !important;
+  }
+
+  .onboarding-cielo {
+    display: none !important;
   }
 
   .hoja-impresion-sesion {

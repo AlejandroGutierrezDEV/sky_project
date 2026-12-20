@@ -119,4 +119,30 @@ describe('GraficaCurvaAltitud — accesibilidad, interacción y blindaje Filtro 
       expect(htmlNormalizado).not.toContain(colorProhibido);
     }
   });
+
+  it('aplica tokens editoriales unificados, foco interior y área táctil min-h-11 en los 3 temas', () => {
+    const datos = calcularCurvaAltitudNocturna({
+      astroId: 'M42',
+      nombreAstro: 'M42 · Nebulosa de Orión',
+      categoria: 'messier',
+      ubicacion: MADRID,
+      claveDiaCivil: '2026-12-09',
+    });
+
+    for (const tema of ['oscuro', 'claro', 'rojo'] as const) {
+      const { container, unmount } = render(
+        <GraficaCurvaAltitud datos={datos} tema={tema} />
+      );
+
+      const tarjeta = container.querySelector('section');
+      expect(tarjeta?.className).toContain('superficie-editorial');
+
+      const svg = screen.getByRole('img', { name: /Curva nocturna de M42/i });
+      expect(svg.getAttribute('class') ?? '').toContain('foco-editorial-interno');
+      expect(svg.getAttribute('class') ?? '').toContain('min-h-11');
+      expect(svg.parentElement?.className ?? '').toContain('marco-foco-editorial');
+
+      unmount();
+    }
+  });
 });

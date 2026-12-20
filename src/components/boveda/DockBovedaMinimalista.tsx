@@ -39,28 +39,25 @@ export interface DockBovedaMinimalistaProps extends AccionesDockBovedaProps {
   className?: string;
 }
 
-function obtenerClaseFocoDock(tema: TemaVisual): string {
-  if (tema === 'rojo') {
-    return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ef4444] focus-visible:ring-offset-1 focus-visible:ring-offset-black';
-  }
-  if (tema === 'claro') {
-    return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-1 focus-visible:ring-offset-white';
-  }
-  return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-950';
+/** Micro-etiquetas de descubrimiento de una línea para la hoja de capas y herramientas. */
+const MICRO_ETIQUETAS_DOCK = {
+  proyeccion: 'Proyección cenital o perspectiva del horizonte',
+  tour: 'Ruta guiada de constelaciones visibles hoy',
+  satelites: 'Pasos visibles de la EEI y objetos brillantes',
+  timeLapse: 'Simula el avance del cielo por hora',
+} as const;
+
+/** Foco visible unificado por tokens (`--anillo-foco` / `--anillo-foco-halo`), rojo legible en Filtro Rojo. */
+function obtenerClaseFocoDock(): string {
+  return 'foco-editorial';
 }
 
-function obtenerClaseFocoCheckboxDock(tema: TemaVisual): string {
-  if (tema === 'rojo') {
-    return 'focus-within:ring-2 focus-within:ring-[#ef4444] focus-within:ring-offset-1 focus-within:ring-offset-black';
-  }
-  if (tema === 'claro') {
-    return 'focus-within:ring-2 focus-within:ring-sky-600 focus-within:ring-offset-1 focus-within:ring-offset-white';
-  }
-  return 'focus-within:ring-2 focus-within:ring-cyan-400 focus-within:ring-offset-1 focus-within:ring-offset-slate-950';
+function obtenerClaseFocoCheckboxDock(): string {
+  return 'foco-editorial-contenedor';
 }
 
 function obtenerClaseBotonDock(tema: TemaVisual, activo: boolean): string {
-  const foco = obtenerClaseFocoDock(tema);
+  const foco = obtenerClaseFocoDock();
   if (tema === 'rojo') {
     if (activo) {
       return `border-[#ef4444] bg-[#450a0a] text-[#ef4444] shadow-[0_0_12px_-4px_rgb(239_68_68/0.6)] ${foco}`;
@@ -93,10 +90,14 @@ function obtenerClaseSegmentoGrupo(tema: TemaVisual): string {
   if (tema === 'rojo') {
     return 'bg-[#000000] border-[#991b1b]';
   }
-  if (tema === 'claro') {
-    return 'bg-slate-100/90 border-slate-300/90';
+  return 'bg-[var(--superficie-secundaria)] borde-editorial';
+}
+
+function obtenerClaseSeparadorSeccion(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'border-t border-[#450a0a] pt-3';
   }
-  return 'bg-slate-950/75 border-slate-700/80';
+  return 'border-t borde-separador-editorial pt-3';
 }
 
 function obtenerClaseInsignia(tema: TemaVisual): string {
@@ -153,6 +154,11 @@ export function DockBovedaMinimalista({
 }: Readonly<DockBovedaMinimalistaProps>) {
   const idHojaCapas = useId();
   const idTituloHoja = useId();
+  const idMicroProyeccion = useId();
+  const idMicroTour = useId();
+  const idMicroSatelites = useId();
+  const idMicroTimeLapse = useId();
+  const claseSeparadorSeccion = obtenerClaseSeparadorSeccion(tema);
 
   useEffect(() => {
     if (!panelCapasAbierto) return;
@@ -236,12 +242,23 @@ export function DockBovedaMinimalista({
 
           {/* Proyección 2D / 3D */}
           <div className="space-y-1.5">
-            <span className="etiqueta-telemetria block text-[10px] opacity-80">
-              Proyección celeste
-            </span>
+            <div className="min-w-0">
+              <span className="etiqueta-telemetria block text-[10px] opacity-80">
+                Proyección celeste
+              </span>
+              <span
+                id={idMicroProyeccion}
+                data-micro-etiqueta="proyeccion"
+                className="micro-etiqueta-editorial"
+                title={MICRO_ETIQUETAS_DOCK.proyeccion}
+              >
+                {MICRO_ETIQUETAS_DOCK.proyeccion}
+              </span>
+            </div>
             <div
               role="group"
               aria-label="Selector de proyección 2D o 3D"
+              aria-describedby={idMicroProyeccion}
               className={`grid grid-cols-2 gap-1 p-1 rounded-xl border ${obtenerClaseSegmentoGrupo(
                 tema
               )}`}
@@ -250,6 +267,7 @@ export function DockBovedaMinimalista({
                 type="button"
                 aria-pressed={modoProyeccion === '2d'}
                 aria-label="Proyección 2D Planisferio"
+                aria-describedby={idMicroProyeccion}
                 onClick={() => onCambiarModoProyeccion('2d')}
                 className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                   tema,
@@ -263,6 +281,7 @@ export function DockBovedaMinimalista({
                 type="button"
                 aria-pressed={modoProyeccion === '3d'}
                 aria-label="Proyección 3D Bóveda"
+                aria-describedby={idMicroProyeccion}
                 onClick={() => onCambiarModoProyeccion('3d')}
                 className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                   tema,
@@ -276,11 +295,11 @@ export function DockBovedaMinimalista({
           </div>
 
           {/* Herramientas nocturnas: Tour, Satélites, Time-Lapse */}
-          <div className="space-y-1.5">
+          <div className={`space-y-1.5 ${claseSeparadorSeccion}`}>
             <span className="etiqueta-telemetria block text-[10px] opacity-80">
               Herramientas de cielo
             </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-1 gap-1.5">
               <button
                 type="button"
                 aria-pressed={tourActivo}
@@ -291,16 +310,26 @@ export function DockBovedaMinimalista({
                     ? 'Salir del tour nocturno de constelaciones'
                     : 'Activar tour nocturno de constelaciones'
                 }
-                className={`min-h-11 min-w-11 inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                aria-describedby={idMicroTour}
+                className={`min-h-11 min-w-11 inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border font-medium text-left cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                   tema,
                   tourActivo
                 )}`}
               >
-                <span className="inline-flex items-center gap-1.5 min-w-0">
+                <span className="inline-flex items-center gap-2 min-w-0">
                   <Route className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">Tour nocturno</span>
+                  <span className="flex flex-col min-w-0">
+                    <span className="truncate">Tour nocturno</span>
+                    <span
+                      id={idMicroTour}
+                      data-micro-etiqueta="tour"
+                      className="micro-etiqueta-editorial"
+                    >
+                      {MICRO_ETIQUETAS_DOCK.tour}
+                    </span>
+                  </span>
                 </span>
-                <span className="font-mono text-[10px] opacity-85">
+                <span className="font-mono text-[10px] opacity-85 shrink-0">
                   {tourActivo ? 'Activo' : 'Off'}
                 </span>
               </button>
@@ -310,18 +339,28 @@ export function DockBovedaMinimalista({
                 aria-pressed={satelitesVisibles}
                 onClick={onAlternarSatelites}
                 aria-label="Alternar pasos visibles de satélites y EEI"
-                className={`min-h-11 min-w-11 inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                aria-describedby={idMicroSatelites}
+                className={`min-h-11 min-w-11 inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border font-medium text-left cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                   tema,
                   satelitesVisibles
                 )}`}
               >
-                <span className="inline-flex items-center gap-1.5 min-w-0">
+                <span className="inline-flex items-center gap-2 min-w-0">
                   <Satellite className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">Satélites / EEI</span>
+                  <span className="flex flex-col min-w-0">
+                    <span className="truncate">Satélites / EEI</span>
+                    <span
+                      id={idMicroSatelites}
+                      data-micro-etiqueta="satelites"
+                      className="micro-etiqueta-editorial"
+                    >
+                      {MICRO_ETIQUETAS_DOCK.satelites}
+                    </span>
+                  </span>
                 </span>
                 {totalPasosSatelites > 0 && (
                   <span
-                    className={`dato-tabular px-1.5 py-0.25 rounded-md border font-mono text-[10px] font-bold ${obtenerClaseInsignia(
+                    className={`dato-tabular shrink-0 px-1.5 py-0.25 rounded-md border font-mono text-[10px] font-bold ${obtenerClaseInsignia(
                       tema
                     )}`}
                   >
@@ -339,18 +378,28 @@ export function DockBovedaMinimalista({
                     ? 'Pausar simulación Time-Lapse'
                     : 'Activar simulación Time-Lapse'
                 }
-                className={`min-h-11 min-w-11 inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                aria-describedby={idMicroTimeLapse}
+                className={`min-h-11 min-w-11 inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border font-medium text-left cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                   tema,
                   mostrarTimeLapse
                 )}`}
               >
-                <span className="inline-flex items-center gap-1.5 min-w-0">
+                <span className="inline-flex items-center gap-2 min-w-0">
                   {mostrarTimeLapse ? (
                     <Pause className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   ) : (
                     <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   )}
-                  <span className="truncate">Time-Lapse</span>
+                  <span className="flex flex-col min-w-0">
+                    <span className="truncate">Time-Lapse</span>
+                    <span
+                      id={idMicroTimeLapse}
+                      data-micro-etiqueta="time-lapse"
+                      className="micro-etiqueta-editorial"
+                    >
+                      {MICRO_ETIQUETAS_DOCK.timeLapse}
+                    </span>
+                  </span>
                 </span>
                 <Clock className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
               </button>
@@ -376,7 +425,7 @@ export function DockBovedaMinimalista({
 
           {/* Toggles opcionales de capas celestes */}
           {tieneTogglesCapas && (
-            <div className="space-y-1.5">
+            <div className={`space-y-1.5 ${claseSeparadorSeccion}`}>
               <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] opacity-80">
                 <Layers className="w-3 h-3 shrink-0" aria-hidden="true" />
                 <span>Capas visibles</span>
@@ -386,7 +435,7 @@ export function DockBovedaMinimalista({
                   className={`min-h-11 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                     tema,
                     mostrarConstelaciones
-                  )} ${obtenerClaseFocoCheckboxDock(tema)}`}
+                  )} ${obtenerClaseFocoCheckboxDock()}`}
                 >
                   <input
                     type="checkbox"
@@ -400,7 +449,7 @@ export function DockBovedaMinimalista({
                   className={`min-h-11 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                     tema,
                     mostrarEstrellas
-                  )} ${obtenerClaseFocoCheckboxDock(tema)}`}
+                  )} ${obtenerClaseFocoCheckboxDock()}`}
                 >
                   <input
                     type="checkbox"
@@ -414,7 +463,7 @@ export function DockBovedaMinimalista({
                   className={`min-h-11 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                     tema,
                     mostrarMessier
-                  )} ${obtenerClaseFocoCheckboxDock(tema)}`}
+                  )} ${obtenerClaseFocoCheckboxDock()}`}
                 >
                   <input
                     type="checkbox"

@@ -45,13 +45,8 @@ export interface MaratonMessierPanelProps {
   onEnviarAlPlanificador?: (objetivo: ObjetivoMaratonMessier) => void;
 }
 
-const CLASE_FOCO: Readonly<Record<TemaVisual, string>> = {
-  oscuro:
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-950',
-  claro:
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-1 focus-visible:ring-offset-white',
-  rojo: 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ef4444] focus-visible:ring-offset-1 focus-visible:ring-offset-black',
-};
+/** Foco visible unificado por tokens (`--anillo-foco` / `--anillo-foco-halo`) en los 3 temas. */
+const CLASE_FOCO = 'foco-editorial';
 
 const CLASE_ACENTO: Readonly<Record<TemaVisual, string>> = {
   oscuro: 'text-cyan-300',
@@ -59,14 +54,15 @@ const CLASE_ACENTO: Readonly<Record<TemaVisual, string>> = {
   rojo: 'text-[#ef4444]',
 };
 
+/** Superficie secundaria editorial unificada (fondo, borde y radio por tokens de `index.css`). */
 function obtenerClaseSuperficie(tema: TemaVisual): string {
   if (tema === 'rojo') {
-    return 'border-[#991b1b] bg-[#000000] text-[#ef4444]';
+    return 'superficie-editorial text-[#ef4444]';
   }
   if (tema === 'claro') {
-    return 'border-slate-200 bg-white text-slate-900';
+    return 'superficie-editorial text-slate-900';
   }
-  return 'border-slate-800 bg-slate-900/65 text-slate-100';
+  return 'superficie-editorial text-slate-100';
 }
 
 function obtenerClaseTarjetaDestacada(tema: TemaVisual): string {
@@ -104,9 +100,9 @@ function obtenerClaseInput(tema: TemaVisual): string {
     return 'border-[#991b1b] bg-[#000000] text-[#ef4444] placeholder:text-[#991b1b] [color-scheme:dark]';
   }
   if (tema === 'claro') {
-    return 'border-slate-300 bg-white text-slate-900 placeholder:text-slate-400';
+    return 'borde-editorial-fuerte bg-[var(--superficie-secundaria)] text-slate-900 placeholder:text-slate-500';
   }
-  return 'border-slate-700 bg-slate-900/80 text-slate-100 placeholder:text-slate-400 [color-scheme:dark]';
+  return 'borde-editorial-fuerte bg-[var(--superficie-secundaria)] text-slate-100 placeholder:text-slate-400 [color-scheme:dark]';
 }
 
 function obtenerClaseInsigniaEstado(tema: TemaVisual, observado: boolean): string {
@@ -352,7 +348,7 @@ export function MaratonMessierPanel({
     [onAnotarEnCuaderno, abrirCuadernoConContexto]
   );
 
-  const claseFoco = CLASE_FOCO[tema];
+  const claseFoco = CLASE_FOCO;
   const claseAcento = CLASE_ACENTO[tema];
   const claseSuperficie = obtenerClaseSuperficie(tema);
   const claseBotonPrimario = obtenerClaseBotonPrimario(tema);
@@ -370,7 +366,7 @@ export function MaratonMessierPanel({
       {/* Cabecera de progreso global */}
       <TarjetaSpotlight
         como="div"
-        className={`rounded-2xl border p-4 space-y-3 min-w-0 ${claseSuperficie}`}
+        className={`p-4 space-y-3 min-w-0 ${claseSuperficie}`}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
@@ -559,6 +555,7 @@ export function MaratonMessierPanel({
             onChange={setFiltroEstado}
             ariaLabel="Filtrar objetos Messier por estado"
             idPanelDestino={idPanelLista}
+            alturaTactilCompleta
             className="w-full md:w-auto"
           />
 
@@ -633,7 +630,7 @@ export function MaratonMessierPanel({
         </div>
 
         {objetivosFiltrados.length === 0 ? (
-          <div className={`p-5 rounded-2xl border text-center text-xs sm:text-sm opacity-80 ${claseSuperficie}`}>
+          <div className={`p-5 text-center text-xs sm:text-sm opacity-80 ${claseSuperficie}`}>
             No hay objetos Messier que coincidan con el filtro actual.
           </div>
         ) : (
@@ -647,7 +644,7 @@ export function MaratonMessierPanel({
               return (
                 <li
                   key={objetivo.id}
-                  className={`p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0 ${claseSuperficie}`}
+                  className={`p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0 ${claseSuperficie}`}
                 >
                   <div className="min-w-0 space-y-1 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
