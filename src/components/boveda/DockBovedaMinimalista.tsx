@@ -159,6 +159,12 @@ export function DockBovedaMinimalista({
 
     const manejarEscape = (evento: globalThis.KeyboardEvent) => {
       if (evento.key !== 'Escape') return;
+      if (
+        typeof document !== 'undefined' &&
+        document.querySelector('[data-modal-superior="true"]')
+      ) {
+        return;
+      }
       evento.preventDefault();
       evento.stopPropagation();
       if (onCerrarPanelCapas) {
@@ -207,7 +213,7 @@ export function DockBovedaMinimalista({
           aria-modal="false"
           aria-labelledby={idTituloHoja}
           data-hoja-capas="abierta"
-          className={`absolute left-1/2 -translate-x-1/2 ${clasePosicionHoja} z-30 w-[min(22rem,calc(100vw-1.5rem))] p-3.5 rounded-2xl text-xs space-y-3 pointer-events-auto motion-reduce:transition-none ${obtenerClaseContenedorHoja(
+          className={`absolute left-1/2 -translate-x-1/2 ${clasePosicionHoja} z-30 w-[min(22rem,calc(100vw-1.5rem-env(safe-area-inset-left)-env(safe-area-inset-right)))] max-h-[calc(100dvh-9rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto p-3.5 rounded-2xl text-xs space-y-3 pointer-events-auto motion-reduce:transition-none ${obtenerClaseContenedorHoja(
             tema
           )}`}
         >
@@ -495,7 +501,7 @@ export function DockBovedaMinimalista({
       <div
         role="toolbar"
         aria-label="Controles principales de la bóveda celeste"
-        className={`dock-boveda-flotante pointer-events-auto inline-flex flex-wrap justify-center items-center gap-1.5 p-1.5 rounded-2xl text-xs max-w-[calc(100vw-1rem)] ${
+        className={`dock-boveda-flotante pointer-events-auto inline-flex flex-wrap justify-center items-center gap-1.5 p-1.5 rounded-2xl text-xs max-w-[calc(100vw-1rem-env(safe-area-inset-left)-env(safe-area-inset-right))] ${
           tema === 'rojo' ? 'bg-[#000000] border-[#991b1b] text-[#ef4444]' : ''
         }`}
       >
