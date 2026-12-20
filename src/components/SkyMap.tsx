@@ -58,6 +58,11 @@ import {
   obtenerFichaTecnica,
 } from '../data/celestialDetails';
 import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
+import {
+  PRIORIDAD_ATRAS_BOVEDA,
+  resolverPrioridadCierreCapa,
+  useBotonAtrasAndroid,
+} from '../hooks/useBotonAtrasAndroid';
 import { useOrientacionCielo } from '../hooks/useOrientacionCielo';
 import type { EntradaObjetivoSesion } from '../hooks/usePlanificadorSesion';
 import {
@@ -4013,6 +4018,57 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     fichaAbierta: isSheetOpen,
   });
 
+  const capaSuperiorBoveda = resolverPrioridadCierreCapa({
+    hojaCapasAbierta: panelCapasAbierto,
+    selectorSatelitesAbierto,
+    overlayInferiorActivo,
+    bovedaExpandida,
+  });
+
+  useBotonAtrasAndroid({
+    capaActiva: capaSuperiorBoveda,
+    prioridad: PRIORIDAD_ATRAS_BOVEDA,
+    cerrarCapaSuperior: () => {
+      if (panelCapasAbierto) {
+        setPanelCapasAbierto(false);
+        return true;
+      }
+      if (selectorSatelitesAbierto) {
+        setSelectorSatelitesAbierto(false);
+        return true;
+      }
+      if (paseSateliteSeleccionado) {
+        detenerSimulacionPase();
+        setIdPaseSateliteSeleccionado(null);
+        return true;
+      }
+      if (tourConstelaciones.activo) {
+        tourConstelaciones.cerrarTour();
+        setIdSeleccionadoDesdeMapa(null);
+        if (onClearFocus) {
+          onClearFocus();
+        } else {
+          onSeleccionarAstro(null);
+        }
+        return true;
+      }
+      if (hayAstroSeleccionado) {
+        setIdSeleccionadoDesdeMapa(null);
+        if (onClearFocus) {
+          onClearFocus();
+        } else {
+          onSeleccionarAstro(null);
+        }
+        return true;
+      }
+      if (bovedaExpandida) {
+        alternarBovedaExpandida(false);
+        return true;
+      }
+      return false;
+    },
+  });
+
   const tarjetaFlotanteActiva =
     overlayInferiorActivo === 'satelite'
       ? tarjetaFlotanteSatelite
@@ -4122,7 +4178,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
         {/* Botón mínimo persistente de recuperación de HUD cuando los controles están auto-ocultos */}
         {controlesOcultosActivos && (
-          <div className="absolute top-0 left-2.5 sm:left-4 pt-[max(0.75rem,env(safe-area-inset-top))] z-30 pointer-events-auto">
+          <div className="absolute top-0 left-[max(0.625rem,env(safe-area-inset-left))] sm:left-[max(1rem,env(safe-area-inset-left))] pt-[max(0.75rem,env(safe-area-inset-top))] z-30 pointer-events-auto">
             <button
               type="button"
               onClick={(e) => {
@@ -4147,7 +4203,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           data-barra-inmersiva="superior"
           onFocusCapture={manejarFocusControlesInmersivos}
           onBlurCapture={manejarBlurControlesInmersivos}
-          className={`absolute top-0 inset-x-2.5 sm:inset-x-4 pt-[max(0.75rem,env(safe-area-inset-top))] z-20 transition-opacity duration-300 motion-reduce:transition-none ${claseVisibilidadFlotante}`}
+          className={`absolute top-0 left-0 right-0 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))] z-20 transition-opacity duration-300 motion-reduce:transition-none ${claseVisibilidadFlotante}`}
         >
           <div
             className={`w-full flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-2xl border text-xs transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseBarraFlotante(
@@ -4363,7 +4419,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           data-overlay-inferior={panelCapasAbierto ? 'ninguno' : overlayInferiorActivo}
           onFocusCapture={manejarFocusControlesInmersivos}
           onBlurCapture={manejarBlurControlesInmersivos}
-          className="absolute bottom-0 inset-x-2.5 sm:inset-x-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex flex-col gap-2 pointer-events-none"
+          className="absolute bottom-0 left-0 right-0 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex flex-col gap-2 pointer-events-none"
         >
           {!panelCapasAbierto && tarjetaFlotanteActiva}
 

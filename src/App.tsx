@@ -9,6 +9,11 @@ import { SeccionHerramientas } from './components/secciones/SeccionHerramientas'
 import { StarfieldBackground } from './components/StarfieldBackground';
 import { CargadorDiferido } from './components/ui/CargadorDiferido';
 import { useObservatorio } from './context/ObservatoryContext';
+import {
+  PRIORIDAD_ATRAS_MODAL_SUPERIOR,
+  resolverPrioridadCierreCapa,
+  useBotonAtrasAndroid,
+} from './hooks/useBotonAtrasAndroid';
 import { useContadorMeteoros } from './hooks/useContadorMeteoros';
 import { useCuadernoObservacion } from './hooks/useCuadernoObservacion';
 import type { TemaVisual } from './types/astronomy';
@@ -64,12 +69,16 @@ export function App() {
     setSeccionActiva,
     brujulaAbierta,
     abrirBrujula,
+    cerrarBrujula,
     apuntarEnBrujulaDesdeFicha,
     planificadorAbierto,
+    cerrarPlanificador,
     cuadernoAbierto,
+    cerrarCuaderno,
     contextoInicialCuaderno,
     abrirCuadernoDesdeFicha,
     contadorMeteorosAbierto,
+    cerrarContadorMeteoros,
     irASimuladorTelescopio,
     errorPantallaActiva,
     errorGPS,
@@ -98,6 +107,47 @@ export function App() {
   const { activo: sesionMeteorosActiva, totalAvistamientos: totalMeteorosSesion } =
     useContadorMeteoros();
   const [editandoUbicacion, setEditandoUbicacion] = useState(false);
+
+  const capaSuperiorApp = resolverPrioridadCierreCapa({
+    modalUbicacionAbierto: editandoUbicacion,
+    planificadorAbierto,
+    cuadernoAbierto,
+    contadorMeteorosAbierto,
+    brujulaAbierta,
+    fichaDetalleAbierta: isSheetOpen,
+  });
+
+  useBotonAtrasAndroid({
+    capaActiva: capaSuperiorApp,
+    prioridad: PRIORIDAD_ATRAS_MODAL_SUPERIOR,
+    cerrarCapaSuperior: () => {
+      if (capaSuperiorApp === 'modal_ubicacion') {
+        setEditandoUbicacion(false);
+        return true;
+      }
+      if (capaSuperiorApp === 'modal_planificador') {
+        cerrarPlanificador();
+        return true;
+      }
+      if (capaSuperiorApp === 'modal_cuaderno') {
+        cerrarCuaderno();
+        return true;
+      }
+      if (capaSuperiorApp === 'modal_meteoros') {
+        cerrarContadorMeteoros();
+        return true;
+      }
+      if (capaSuperiorApp === 'modal_brujula') {
+        cerrarBrujula();
+        return true;
+      }
+      if (capaSuperiorApp === 'ficha_detalle') {
+        toggleSheet(false);
+        return true;
+      }
+      return false;
+    },
+  });
 
   const astroFichaId = astroSeleccionado?.id ?? null;
   const astroFichaNombre = astroSeleccionado?.nombre ?? '';
@@ -280,7 +330,7 @@ export function App() {
             aria-modal="true"
             aria-label="Configuración de punto de observación y favoritos"
             data-modal-superior="true"
-            className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm"
+            className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-3 sm:p-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] bg-black/70 backdrop-blur-sm"
             onPointerDown={(evento) => {
               if (evento.target === evento.currentTarget) {
                 setEditandoUbicacion(false);
