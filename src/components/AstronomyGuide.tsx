@@ -88,7 +88,7 @@ const PALETAS: Record<TemaVisual, PaletaGuia> = {
     claseAcento: 'text-red-500',
     claseBotonPrimario: 'bg-red-950 border-red-600 text-red-400 hover:bg-red-900/60',
     crepusculo: ['#dc2626', '#b91c1c', '#7f1d1d', '#450a0a', '#000000'],
-    magnitudes: ['#f87171', '#450a0a'],
+    magnitudes: ['#ef4444', '#450a0a'],
     bortle: ['#000000', '#dc2626'],
   },
 };
@@ -458,8 +458,9 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           <strong>calibración del magnetómetro</strong> y{' '}
           <strong>pasos visibles de la EEI (ISS) y satélites brillantes</strong>, además de{' '}
           <strong>fotografías astronómicas reales</strong> precargadas al instante, simulador de
-          telescopio con catálogo completo (~119 objetivos), controles ópticos de ocular (retícula
-          de centrado y <em>seeing</em>) y anotación directa en cuaderno, escala Bortle e impacto
+          telescopio con <strong>Comparador de Oculares A/B</strong>, catálogo completo (~119
+          objetivos), controles ópticos de ocular (retícula de centrado y <em>seeing</em>) y
+          anotación directa en cuaderno, escala Bortle e impacto
           lunar, Brújula 3D (WMM2025), planificador exportable, cuaderno de campo con{' '}
           <strong>Desafío Maratón Messier (/110)</strong>, lluvias con
           interferencia lunar, contador de meteoros en vivo, copia de seguridad{' '}
@@ -518,12 +519,15 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
               <Maximize2 className={`w-4 h-4 mt-0.5 shrink-0 ${paleta.claseAcento}`} aria-hidden="true" />
               <span>
                 <strong>Bóveda Inmersiva estilo Stellarium (100vw × 100dvh) y dock flotante minimalista:</strong>{' '}
-                desde <em>Cielo en Vivo</em>, pulsa sobre el cielo vacío del lienzo compacto sin
-                arrastre (o usa el <strong>dock flotante</strong> con sus 3 controles esenciales:{' '}
-                <em>Expandir</em>, <em>Apuntar AR</em> y <em>Capas / Herramientas</em>) para entrar
-                en pantalla completa sin marcos. La hoja de <em>Capas</em> agrupa la proyección{' '}
-                <span className="font-mono">2D/3D</span>, <em>Tour</em>, <em>Satélites</em>,{' '}
-                <em>Time-Lapse</em> y capas celestes, pausando el auto-ocultado de{' '}
+                en tu primera visita a <em>Cielo en Vivo</em> dispones de una{' '}
+                <strong>guía rápida descartable</strong> (<em>«Tu cielo esta noche»</em>) para
+                lanzar la <em>Sesión Guiada</em> en un toque; además, pulsa sobre el cielo vacío del
+                lienzo compacto sin arrastre (o usa el <strong>dock flotante</strong> con sus 3
+                controles esenciales: <em>Expandir</em>, <em>Apuntar AR</em> y{' '}
+                <em>Capas / Herramientas</em>) para entrar en pantalla completa sin marcos. La hoja
+                de <em>Capas</em> agrupa la proyección <span className="font-mono">2D/3D</span>,{' '}
+                <em>Tour</em>, <em>Satélites</em>, <em>Time-Lapse</em> y capas celestes con
+                micro-etiquetas descriptivas, pausando el auto-ocultado de{' '}
                 <span className="font-mono">3,5 s</span> mientras permanece abierta, mientras el
                 reloj local IANA flota directamente sobre el cielo en tipografía editorial. Pulsa{' '}
                 <strong>«Salir»</strong> o <span className="font-mono">Esc</span> para volver (si

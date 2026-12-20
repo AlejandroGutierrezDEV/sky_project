@@ -48,32 +48,26 @@ const MICRO_ETIQUETAS_DOCK = {
 } as const;
 
 /** Foco visible unificado por tokens (`--anillo-foco` / `--anillo-foco-halo`), rojo legible en Filtro Rojo. */
-function obtenerClaseFocoDock(): string {
-  return 'foco-editorial';
-}
-
-function obtenerClaseFocoCheckboxDock(): string {
-  return 'foco-editorial-contenedor';
-}
+const CLASE_FOCO_DOCK = 'foco-editorial';
+const CLASE_FOCO_CHECKBOX_DOCK = 'foco-editorial-contenedor';
 
 function obtenerClaseBotonDock(tema: TemaVisual, activo: boolean): string {
-  const foco = obtenerClaseFocoDock();
   if (tema === 'rojo') {
     if (activo) {
-      return `border-[#ef4444] bg-[#450a0a] text-[#ef4444] shadow-[0_0_12px_-4px_rgb(239_68_68/0.6)] ${foco}`;
+      return `border-[#ef4444] bg-[#450a0a] text-[#ef4444] shadow-[0_0_12px_-4px_rgb(239_68_68/0.6)] ${CLASE_FOCO_DOCK}`;
     }
-    return `border-[#991b1b] bg-[#000000] text-[#ef4444] hover:bg-[#450a0a] hover:border-[#dc2626] ${foco}`;
+    return `border-[#991b1b] bg-[#000000] text-[#ef4444] hover:bg-[#450a0a] hover:border-[#dc2626] ${CLASE_FOCO_DOCK}`;
   }
   if (activo) {
     if (tema === 'claro') {
-      return `border-sky-700 bg-sky-700 text-white shadow-sm ${foco}`;
+      return `border-sky-700 bg-sky-700 text-white shadow-sm ${CLASE_FOCO_DOCK}`;
     }
-    return `border-sky-400/75 bg-sky-500/20 text-sky-100 shadow-[0_0_14px_-4px_rgb(56_189_248/0.65)] ${foco}`;
+    return `border-sky-400/75 bg-sky-500/20 text-sky-100 shadow-[0_0_14px_-4px_rgb(56_189_248/0.65)] ${CLASE_FOCO_DOCK}`;
   }
   if (tema === 'claro') {
-    return `border-slate-300/90 bg-white/85 text-slate-900 hover:bg-sky-50 hover:border-sky-400/70 ${foco}`;
+    return `border-slate-300/90 bg-white/85 text-slate-900 hover:bg-sky-50 hover:border-sky-400/70 ${CLASE_FOCO_DOCK}`;
   }
-  return `border-slate-700/80 bg-slate-900/70 text-slate-100 hover:bg-slate-800/85 hover:border-sky-400/45 ${foco}`;
+  return `border-slate-700/80 bg-slate-900/70 text-slate-100 hover:bg-slate-800/85 hover:border-sky-400/45 ${CLASE_FOCO_DOCK}`;
 }
 
 function obtenerClaseContenedorHoja(tema: TemaVisual): string {
@@ -435,7 +429,7 @@ export function DockBovedaMinimalista({
                   className={`min-h-11 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                     tema,
                     mostrarConstelaciones
-                  )} ${obtenerClaseFocoCheckboxDock()}`}
+                  )} ${CLASE_FOCO_CHECKBOX_DOCK}`}
                 >
                   <input
                     type="checkbox"
@@ -449,7 +443,7 @@ export function DockBovedaMinimalista({
                   className={`min-h-11 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                     tema,
                     mostrarEstrellas
-                  )} ${obtenerClaseFocoCheckboxDock()}`}
+                  )} ${CLASE_FOCO_CHECKBOX_DOCK}`}
                 >
                   <input
                     type="checkbox"
@@ -463,7 +457,7 @@ export function DockBovedaMinimalista({
                   className={`min-h-11 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                     tema,
                     mostrarMessier
-                  )} ${obtenerClaseFocoCheckboxDock()}`}
+                  )} ${CLASE_FOCO_CHECKBOX_DOCK}`}
                 >
                   <input
                     type="checkbox"

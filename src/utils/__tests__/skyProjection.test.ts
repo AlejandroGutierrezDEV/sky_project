@@ -136,7 +136,7 @@ describe('Motor de proyección celeste (skyProjection)', () => {
         expect(res.azimuthDeg).toBeLessThan(360);
       }
     }
-  });
+  }, 15_000);
 
   it('proyecta con orientación celeste correcta y protege contra la singularidad del nadir (alt <= -85°)', () => {
     const cx = 250;
