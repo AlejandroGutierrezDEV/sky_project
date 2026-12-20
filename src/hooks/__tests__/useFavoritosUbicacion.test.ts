@@ -168,4 +168,35 @@ describe('useFavoritosUbicacion — validación, escala Bortle y persistencia se
     });
     expect(() => guardarFavoritosEnStorage(favoritos)).not.toThrow();
   });
+
+  it('recupera lista vacía sin excepciones ante null, tipos no array, arrays corruptos o bloqueo de almacenamiento', () => {
+    const cargasCorruptas: readonly (string | null)[] = [
+      null,
+      '',
+      'null',
+      '{}',
+      '42',
+      '"cadena"',
+      'true',
+      JSON.stringify([
+        null,
+        42,
+        'invalido',
+        [],
+        { id: 123, nombre: true, latitud: 'norte', longitud: null, altitud: 'alto', bortle: '4' },
+        { id: 'fav-infinito', nombre: 'Mal', latitud: Number.NaN, longitud: 0, altitud: 10 },
+      ]),
+    ];
+
+    for (const carga of cargasCorruptas) {
+      expect(() => parsearFavoritosGuardados(carga)).not.toThrow();
+      expect(parsearFavoritosGuardados(carga)).toEqual([]);
+    }
+
+    mockStorage.getItem.mockImplementation(() => {
+      throw new DOMException('SecurityError');
+    });
+    expect(() => leerFavoritosGuardados()).not.toThrow();
+    expect(leerFavoritosGuardados()).toEqual([]);
+  });
 });

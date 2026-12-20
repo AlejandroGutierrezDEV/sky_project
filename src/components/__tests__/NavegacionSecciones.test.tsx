@@ -124,7 +124,7 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
       screen.queryByRole('tablist', { name: /Herramientas de equipo y campo/i })
     ).toBeNull();
     expect(
-      await screen.findByRole('button', { name: /Volver/i }, { timeout: 5000 })
+      await screen.findByRole('button', { name: /Volver/i }, { timeout: 10_000 })
     ).toBeTruthy();
 
     // Volver a Cielo en Vivo

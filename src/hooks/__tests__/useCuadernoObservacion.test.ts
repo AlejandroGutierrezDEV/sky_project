@@ -256,4 +256,59 @@ describe('useCuadernoObservacion — validación, IANA, límites y persistencia'
     expect(html).toContain('data-m31="true"');
     expect(html).toContain('data-m42="false"');
   });
+
+  it('recupera estado limpio sin lanzar ante null, arrays con tipos inesperados o fallos de lectura de localStorage', () => {
+    const cargasCorruptas: readonly (string | null)[] = [
+      null,
+      '',
+      'null',
+      '{}',
+      '123',
+      '"texto"',
+      JSON.stringify([
+        null,
+        99,
+        'registro-roto',
+        [],
+        {
+          id: 123,
+          astroId: true,
+          nombreAstro: {},
+          categoriaAstro: 'messier',
+          fechaIso: '2026-11-30T23:30:00.000Z',
+          claveDiaCivil: '2026-11-30',
+          timezone: 'Europe/Madrid',
+          observatorioNombre: 'Madrid',
+          latitud: '40.4',
+          longitud: -3.7,
+          bortle: 4,
+          seeing: '5',
+          notas: 999,
+        },
+      ]),
+    ];
+
+    for (const carga of cargasCorruptas) {
+      expect(() => parsearRegistrosCuaderno(carga)).not.toThrow();
+      expect(parsearRegistrosCuaderno(carga)).toEqual([]);
+    }
+
+    // Montaje del hook con localStorage corrupto no debe lanzar
+    mockStorage.setItem(CLAVE_CUADERNO_OBSERVACION, 'null');
+    const htmlRecuperado = renderToStaticMarkup(
+      createElement(ObservatoryProvider, {
+        fechaInicial: new Date('2026-11-30T23:00:00.000Z'),
+        children: createElement(ConsumidorCuadernoPrueba),
+      })
+    );
+    expect(htmlRecuperado).toContain('data-total="0"');
+    expect(htmlRecuperado).toContain('data-unicos="0"');
+
+    // Excepción al leer localStorage
+    mockStorage.getItem.mockImplementation(() => {
+      throw new DOMException('SecurityError');
+    });
+    expect(() => leerRegistrosCuadernoGuardados()).not.toThrow();
+    expect(leerRegistrosCuadernoGuardados()).toEqual([]);
+  });
 });

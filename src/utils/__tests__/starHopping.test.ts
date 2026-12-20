@@ -124,4 +124,47 @@ describe('starHopping', () => {
     expect(calcularRutaStarHopping('Jupiter')).toBeNull();
     expect(calcularRutaStarHopping('M999')).toBeNull();
   });
+
+  it('garantiza rutas sin bucles ni valores NaN en objetos Messier aislados, cercanos y en todo el catálogo', () => {
+    // Objetos cercanos a estrellas brillantes (M4 junto a Antares, M45, M42) y aislados (M87, M104, M51)
+    for (const id of ['M4', 'M45', 'M42', 'M87', 'M104', 'M51']) {
+      const ruta = calcularRutaStarHopping(id);
+      expect(ruta).not.toBeNull();
+      if (!ruta) continue;
+
+      const nodosVisitados = new Set<string>([ruta.pasos[0].idOrigen]);
+      for (const paso of ruta.pasos) {
+        expect(nodosVisitados.has(paso.idDestino)).toBe(false);
+        nodosVisitados.add(paso.idDestino);
+      }
+      expect(nodosVisitados.size).toBe(ruta.pasos.length + 1);
+    }
+
+    // Validación exhaustiva de ausencia de bucles y NaN en los 110 Messier
+    for (const obj of CATALOGO_MESSIER) {
+      const ruta = calcularRutaStarHopping(obj.id);
+      expect(ruta).not.toBeNull();
+      if (!ruta) continue;
+
+      expect(Number.isFinite(ruta.separacionTotalDeg)).toBe(true);
+      expect(ruta.separacionTotalDeg).toBeGreaterThan(0);
+
+      const nodos = new Set<string>([ruta.pasos[0].idOrigen]);
+      for (const paso of ruta.pasos) {
+        expect(Number.isFinite(paso.raOrigenHoras)).toBe(true);
+        expect(Number.isFinite(paso.decOrigenDeg)).toBe(true);
+        expect(Number.isFinite(paso.magnitudOrigen)).toBe(true);
+        expect(Number.isFinite(paso.raDestinoHoras)).toBe(true);
+        expect(Number.isFinite(paso.decDestinoDeg)).toBe(true);
+        expect(Number.isFinite(paso.separacionAngularDeg)).toBe(true);
+        expect(nodos.has(paso.idDestino)).toBe(false);
+        nodos.add(paso.idDestino);
+      }
+    }
+
+    // Normalización de minúsculas y espacios + entradas no finitas en separación angular
+    expect(calcularRutaStarHopping('  m31  ')?.objetivoId).toBe('M31');
+    expect(calcularSeparacionAngularGrados(Number.NaN, 0, 1, 0)).toBe(Number.POSITIVE_INFINITY);
+    expect(calcularSeparacionAngularGrados(0, 90, 12, -90)).toBeCloseTo(180, 5);
+  });
 });

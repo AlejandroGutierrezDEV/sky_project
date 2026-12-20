@@ -286,4 +286,94 @@ describe('backupObservatorio', () => {
     expect(result.current.favoritos).toHaveLength(1);
     expect(result.current.favoritos[0]?.id).toBe('fav-valido');
   });
+
+  it('rechaza cadenas vacías, JSON no objeto, campos obligatorios faltantes, tipos inválidos y exceso UTF-8 > 2 MB', () => {
+    const favoritoPrevio = crearFavoritoEjemplo(1, 'fav-intacto');
+    guardarFavoritosEnStorage([favoritoPrevio]);
+
+    // Cadenas vacías y primitivos JSON
+    for (const entrada of ['', '   ', 'null', '[]', '42', '"solo-texto"']) {
+      expect(restaurarCopiaSeguridadJson(entrada).ok).toBe(false);
+    }
+
+    // Campos obligatorios faltantes o con tipos incorrectos
+    const estructurasInvalidas = [
+      { version: 1, aplicacion: 'SkyProject' },
+      {
+        version: 1,
+        aplicacion: 'SkyProject',
+        exportadoEnIso: 'no-es-fecha',
+        favoritos: [],
+        registrosCuaderno: [],
+        configuracionTelescopio: CONFIG_OPTICA_EJEMPLO,
+      },
+      {
+        version: 1,
+        aplicacion: 'SkyProject',
+        exportadoEnIso: '2026-12-03T10:00:00.000Z',
+        favoritos: 'no-es-array',
+        registrosCuaderno: [],
+        configuracionTelescopio: CONFIG_OPTICA_EJEMPLO,
+      },
+      {
+        version: 1,
+        aplicacion: 'SkyProject',
+        exportadoEnIso: '2026-12-03T10:00:00.000Z',
+        favoritos: [],
+        registrosCuaderno: { invalido: true },
+        configuracionTelescopio: CONFIG_OPTICA_EJEMPLO,
+      },
+      {
+        version: 1,
+        aplicacion: 'SkyProject',
+        exportadoEnIso: '2026-12-03T10:00:00.000Z',
+        favoritos: [],
+        registrosCuaderno: [],
+        configuracionTelescopio: null,
+      },
+      {
+        version: 1,
+        aplicacion: 'SkyProject',
+        exportadoEnIso: '2026-12-03T10:00:00.000Z',
+        favoritos: [null, 123, 'texto', []],
+        registrosCuaderno: [false, 99],
+        configuracionTelescopio: CONFIG_OPTICA_EJEMPLO,
+      },
+    ];
+
+    for (const estructura of estructurasInvalidas) {
+      expect(restaurarCopiaSeguridadJson(JSON.stringify(estructura)).ok).toBe(false);
+    }
+
+    // Multibyte UTF-8: cada carácter 'ñ' ocupa 2 bytes, superando 2 MB con < 2M caracteres
+    const cadenaUtf8Excedida = 'ñ'.repeat(Math.floor(MAX_BYTES_BACKUP_OBSERVATORIO / 2) + 5);
+    expect(restaurarCopiaSeguridadJson(cadenaUtf8Excedida).ok).toBe(false);
+
+    // Ningún rechazo debe alterar los datos previos
+    expect(leerFavoritosGuardados()).toEqual([favoritoPrevio]);
+  });
+
+  it('deduplica entradas repetidas por id dentro del propio archivo de respaldo al fusionar', () => {
+    const copiaConDuplicadosInternos = {
+      version: 1,
+      aplicacion: 'SkyProject',
+      exportadoEnIso: '2026-12-03T10:00:00.000Z',
+      favoritos: [
+        crearFavoritoEjemplo(1, 'fav-unico'),
+        crearFavoritoEjemplo(2, 'fav-unico'),
+      ],
+      registrosCuaderno: [
+        crearRegistroEjemplo(1, 'obs-unico'),
+        crearRegistroEjemplo(2, 'obs-unico'),
+      ],
+      configuracionTelescopio: CONFIG_OPTICA_EJEMPLO,
+    };
+
+    const resultado = restaurarCopiaSeguridadJson(JSON.stringify(copiaConDuplicadosInternos));
+    expect(resultado.ok).toBe(true);
+    expect(resultado.favoritosImportados).toBe(1);
+    expect(resultado.registrosImportados).toBe(1);
+    expect(leerFavoritosGuardados()).toHaveLength(1);
+    expect(leerRegistrosCuadernoGuardados()).toHaveLength(1);
+  });
 });

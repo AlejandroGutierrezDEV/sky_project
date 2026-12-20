@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DatosCurvaAltitudNocturna, Ubicacion } from '../../../types/astronomy';
+import type { ClaveDiaCivil, DatosCurvaAltitudNocturna, Ubicacion } from '../../../types/astronomy';
 import {
   calcularCurvaAltitudNocturna,
   compararResumenVentanaPlan,
@@ -33,6 +33,57 @@ const REIKIAVIK: Ubicacion = {
   bortle: 5,
   timezone: 'Atlantic/Reykjavik',
 };
+
+const SANTIAGO_DE_CHILE: Ubicacion = {
+  latitud: -33.4489,
+  longitud: -70.6693,
+  altitud: 570,
+  nombre: 'Santiago de Chile',
+  bortle: 6,
+  timezone: 'America/Santiago',
+};
+
+const SVALBARD: Ubicacion = {
+  latitud: 78.2232,
+  longitud: 15.6267,
+  altitud: 28,
+  nombre: 'Longyearbyen',
+  bortle: 2,
+  timezone: 'Europe/Oslo',
+};
+
+const PASO_QUINCE_MINUTOS_MS = 15 * 60_000;
+
+function verificarIntegridadCurva(curva: DatosCurvaAltitudNocturna): void {
+  expect(curva.puntos.length).toBeGreaterThan(1);
+  expect(curva.puntos[0].horaLocalTexto).toBe('18:00');
+  expect(curva.puntos[curva.puntos.length - 1].horaLocalTexto).toBe('08:00');
+
+  for (let i = 0; i < curva.puntos.length; i += 1) {
+    const punto = curva.puntos[i];
+    expect(Number.isFinite(punto.instanteMs)).toBe(true);
+    expect(Number.isFinite(punto.altitudAstroDeg)).toBe(true);
+    expect(Number.isFinite(punto.altitudLunaDeg)).toBe(true);
+    expect(Number.isFinite(punto.altitudSolDeg)).toBe(true);
+    expect(punto.horaLocalTexto).toMatch(/^\d{2}:\d{2}$/);
+    if (i > 0) {
+      expect(punto.instanteMs - curva.puntos[i - 1].instanteMs).toBe(PASO_QUINCE_MINUTOS_MS);
+    }
+  }
+
+  if (curva.ventanaOptima !== null) {
+    const v = curva.ventanaOptima;
+    expect(Number.isFinite(v.inicioMs)).toBe(true);
+    expect(Number.isFinite(v.finMs)).toBe(true);
+    expect(v.inicioMs).toBeLessThanOrEqual(v.finMs);
+    expect(Number.isFinite(v.duracionMinutos)).toBe(true);
+    expect(v.duracionMinutos).toBeGreaterThan(0);
+    expect(Number.isFinite(v.altitudMaximaDeg)).toBe(true);
+    expect(v.horaInicioTexto).toMatch(/^\d{2}:\d{2}$/);
+    expect(v.horaFinTexto).toMatch(/^\d{2}:\d{2}$/);
+    expect(v.horaPicoTexto).toMatch(/^\d{2}:\d{2}$/);
+  }
+}
 
 describe('curvaAltitud — curvas horarias de altitud y ventana óptima', () => {
   it('muestrea de 18:00 a 08:00 en zona IANA explícita (Europe/Madrid y America/New_York)', () => {
@@ -357,6 +408,212 @@ describe('curvaAltitud — curvas horarias de altitud y ventana óptima', () => 
 
       const ordenados = [...lista].sort(compararResumenVentanaPlan);
       expect(ordenados.map((item) => item.id)).toEqual(['tarde', 'madrugada', 'sin-ventana']);
+    });
+  });
+
+  describe('bordes astronómicos extremos, transiciones DST IANA y aislamiento de caché LRU', () => {
+    it('calcula curvas válidas en hemisferio sur (Santiago de Chile) sin NaN ni inversiones', () => {
+      // M7 (Cúmulo de Ptolomeo, Dec -34.8°) culmina cerca del cenit desde Santiago en invierno austral
+      const curvaAustralVisible = calcularCurvaAltitudNocturna({
+        astroId: 'M7',
+        nombreAstro: 'M7 · Cúmulo de Ptolomeo',
+        categoria: 'messier',
+        ubicacion: SANTIAGO_DE_CHILE,
+        claveDiaCivil: '2026-06-21',
+      });
+
+      verificarIntegridadCurva(curvaAustralVisible);
+      expect(curvaAustralVisible.puntos).toHaveLength(57);
+      expect(curvaAustralVisible.nuncaCulminaSobreHorizonte).toBe(false);
+      expect(curvaAustralVisible.ventanaOptima).not.toBeNull();
+      expect(curvaAustralVisible.ventanaOptima!.altitudMaximaDeg).toBeGreaterThan(75);
+
+      // Objeto boreal polar (Dec +75°) nunca culmina sobre el horizonte desde Santiago (-33.45°)
+      const curvaBorealInvisible = calcularCurvaAltitudNocturna({
+        astroId: 'test-boreal-santiago',
+        nombreAstro: 'Objeto Polar Norte',
+        raHoras: 12,
+        decGrados: 75,
+        ubicacion: SANTIAGO_DE_CHILE,
+        claveDiaCivil: '2026-06-21',
+      });
+
+      verificarIntegridadCurva(curvaBorealInvisible);
+      expect(curvaBorealInvisible.nuncaCulminaSobreHorizonte).toBe(true);
+      expect(curvaBorealInvisible.esCircumpolar).toBe(false);
+      expect(curvaBorealInvisible.ventanaOptima).toBeNull();
+    });
+
+    it('soporta solsticio de invierno (noche polar) y de verano (día polar) en latitud boreal extrema (78.2° N)', () => {
+      const nochePolar = calcularCurvaAltitudNocturna({
+        astroId: 'M31',
+        nombreAstro: 'M31 · Galaxia de Andrómeda',
+        categoria: 'messier',
+        ubicacion: SVALBARD,
+        claveDiaCivil: '2026-12-21',
+      });
+
+      verificarIntegridadCurva(nochePolar);
+      expect(nochePolar.puntos).toHaveLength(57);
+      expect(nochePolar.esCircumpolar).toBe(true);
+      expect(nochePolar.ventanaOptima).not.toBeNull();
+      expect(nochePolar.puntos.every((p) => p.altitudSolDeg < -6)).toBe(true);
+
+      const diaPolar = calcularCurvaAltitudNocturna({
+        astroId: 'M31',
+        nombreAstro: 'M31 · Galaxia de Andrómeda',
+        categoria: 'messier',
+        ubicacion: SVALBARD,
+        claveDiaCivil: '2026-06-21',
+      });
+
+      verificarIntegridadCurva(diaPolar);
+      expect(diaPolar.puntos).toHaveLength(57);
+      expect(diaPolar.puntos.every((p) => p.altitudSolDeg > 0)).toBe(true);
+      expect(diaPolar.puntos.every((p) => !p.esNocheAstronomica)).toBe(true);
+      expect(diaPolar.ventanaOptima).toBeNull();
+    });
+
+    it('gestiona cambios DST (adelanto y atraso) y rollovers de año/bisiesto en Europe/Madrid y America/New_York', () => {
+      const casosDST: ReadonlyArray<{
+        descripcion: string;
+        ubicacion: Ubicacion;
+        claveDiaCivil: ClaveDiaCivil;
+        puntosEsperados: number;
+        astroId: string;
+      }> = [
+        {
+          descripcion: 'Madrid adelanto primavera (13 h reales)',
+          ubicacion: MADRID,
+          claveDiaCivil: '2026-03-28',
+          puntosEsperados: 53,
+          astroId: 'M44',
+        },
+        {
+          descripcion: 'Madrid atraso otoño (15 h reales)',
+          ubicacion: MADRID,
+          claveDiaCivil: '2026-10-24',
+          puntosEsperados: 61,
+          astroId: 'M31',
+        },
+        {
+          descripcion: 'Nueva York adelanto primavera (13 h reales)',
+          ubicacion: NUEVA_YORK,
+          claveDiaCivil: '2026-03-07',
+          puntosEsperados: 53,
+          astroId: 'M42',
+        },
+        {
+          descripcion: 'Nueva York atraso otoño (15 h reales)',
+          ubicacion: NUEVA_YORK,
+          claveDiaCivil: '2026-10-31',
+          puntosEsperados: 61,
+          astroId: 'M31',
+        },
+        {
+          descripcion: 'Rollover fin de año (31 dic → 1 ene)',
+          ubicacion: MADRID,
+          claveDiaCivil: '2026-12-31',
+          puntosEsperados: 57,
+          astroId: 'M42',
+        },
+        {
+          descripcion: 'Rollover año bisiesto (28 feb → 29 feb)',
+          ubicacion: NUEVA_YORK,
+          claveDiaCivil: '2028-02-28',
+          puntosEsperados: 57,
+          astroId: 'M42',
+        },
+      ];
+
+      for (const caso of casosDST) {
+        const curva = calcularCurvaAltitudNocturna({
+          astroId: caso.astroId,
+          nombreAstro: caso.astroId,
+          categoria: 'messier',
+          ubicacion: caso.ubicacion,
+          claveDiaCivil: caso.claveDiaCivil,
+        });
+
+        verificarIntegridadCurva(curva);
+        expect(curva.claveDiaCivil).toBe(caso.claveDiaCivil);
+        expect(curva.puntos).toHaveLength(caso.puntosEsperados);
+
+        const resumen = construirResumenVentanaPlan({
+          id: `plan-${caso.astroId}-${caso.claveDiaCivil}`,
+          nombre: caso.astroId,
+          tipoEtiqueta: 'Messier',
+          curva,
+          timezone: caso.ubicacion.timezone ?? 'UTC',
+        });
+
+        expect(Number.isFinite(resumen.altitudMaximaGrados)).toBe(true);
+        if (resumen.inicioBarraPct !== null && resumen.anchoBarraPct !== null) {
+          expect(Number.isFinite(resumen.inicioBarraPct)).toBe(true);
+          expect(Number.isFinite(resumen.anchoBarraPct)).toBe(true);
+          expect(resumen.inicioBarraPct).toBeGreaterThanOrEqual(0);
+          expect(resumen.anchoBarraPct).toBeGreaterThanOrEqual(0);
+          expect(resumen.inicioBarraPct + resumen.anchoBarraPct).toBeLessThanOrEqual(100.1);
+          expect(resumen.horaInicioOptima).toMatch(/^\d{2}:\d{2}$/);
+          expect(resumen.horaFinOptima).toMatch(/^\d{2}:\d{2}$/);
+        }
+      }
+    });
+
+    it('aísla la caché LRU por claveDiaCivil + ubicación, soporta desalojo (>64) y no muta resultados entre llamadas', () => {
+      const primeraMadrid = calcularCurvaAltitudNocturna({
+        astroId: 'M45',
+        nombreAstro: 'M45 · Pléyades',
+        categoria: 'messier',
+        ubicacion: MADRID,
+        claveDiaCivil: '2026-11-10',
+      });
+      const instantaneaInicial = structuredClone(primeraMadrid);
+
+      const mismaFechaSantiago = calcularCurvaAltitudNocturna({
+        astroId: 'M45',
+        nombreAstro: 'M45 · Pléyades',
+        categoria: 'messier',
+        ubicacion: SANTIAGO_DE_CHILE,
+        claveDiaCivil: '2026-11-10',
+      });
+      const otraFechaMadrid = calcularCurvaAltitudNocturna({
+        astroId: 'M45',
+        nombreAstro: 'M45 · Pléyades',
+        categoria: 'messier',
+        ubicacion: MADRID,
+        claveDiaCivil: '2026-11-11',
+      });
+
+      expect(primeraMadrid.puntos[0].instanteMs).not.toBe(mismaFechaSantiago.puntos[0].instanteMs);
+      expect(primeraMadrid.claveDiaCivil).toBe('2026-11-10');
+      expect(otraFechaMadrid.claveDiaCivil).toBe('2026-11-11');
+      expect(primeraMadrid.puntos[0].instanteMs).not.toBe(otraFechaMadrid.puntos[0].instanteMs);
+
+      // Llenamos por encima del límite de 64 entradas para provocar desalojo LRU
+      for (let i = 1; i <= 68; i += 1) {
+        const dia = String(((i - 1) % 28) + 1).padStart(2, '0');
+        const mes = String(Math.floor((i - 1) / 28) + 1).padStart(2, '0');
+        calcularCurvaAltitudNocturna({
+          astroId: 'M31',
+          nombreAstro: 'M31',
+          categoria: 'messier',
+          ubicacion: MADRID,
+          claveDiaCivil: `2026-${mes}-${dia}` as ClaveDiaCivil,
+        });
+      }
+
+      // La primera entrada no ha sido mutada por cálculos posteriores y su recálculo tras desalojo es determinista
+      expect(primeraMadrid).toEqual(instantaneaInicial);
+
+      const recalculadaMadrid = calcularCurvaAltitudNocturna({
+        astroId: 'M45',
+        nombreAstro: 'M45 · Pléyades',
+        categoria: 'messier',
+        ubicacion: MADRID,
+        claveDiaCivil: '2026-11-10',
+      });
+      expect(recalculadaMadrid).toEqual(instantaneaInicial);
     });
   });
 });
