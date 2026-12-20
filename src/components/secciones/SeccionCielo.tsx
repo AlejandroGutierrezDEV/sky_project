@@ -54,7 +54,11 @@ function leerOnboardingCieloCompletado(): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     const bruto = window.localStorage.getItem(CLAVE_ONBOARDING_CIELO);
-    if (bruto === null || bruto.length > 512) return false;
+    if (bruto === null) return false;
+    if (bruto.length > 512) {
+      window.localStorage.removeItem(CLAVE_ONBOARDING_CIELO);
+      return false;
+    }
     const analizado: unknown = JSON.parse(bruto);
     if (esEstadoOnboardingCieloValido(analizado)) return true;
     window.localStorage.removeItem(CLAVE_ONBOARDING_CIELO);

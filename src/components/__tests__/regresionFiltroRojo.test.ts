@@ -18,6 +18,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/SimuladorTelescopio.tsx',
   'src/components/SesionGuiadaPanel.tsx',
   'src/components/secciones/SeccionCielo.tsx',
+  'src/components/AstronomyGuide.tsx',
 ] as const;
 
 const PATRON_CLASE_TAILWIND_PROHIBIDA =
