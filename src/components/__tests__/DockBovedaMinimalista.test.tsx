@@ -204,4 +204,62 @@ describe('DockBovedaMinimalista', () => {
     expect(hoja.className).toContain('bg-[#000000]');
     expect(hoja.className).toContain('text-[#ef4444]');
   });
+
+  it('muestra micro-etiquetas de descubrimiento de una línea enlazadas por aria-describedby en la hoja', () => {
+    const { container } = render(
+      <DockBovedaMinimalista
+        {...crearPropsBase({ panelCapasAbierto: true, onCentrarVista: vi.fn() })}
+      />
+    );
+
+    const textosEsperados: ReadonlyArray<[string, RegExp]> = [
+      ['proyeccion', /Proyección cenital o perspectiva del horizonte/],
+      ['tour', /Ruta guiada de constelaciones visibles hoy/],
+      ['satelites', /Pasos visibles de la EEI y objetos brillantes/],
+      ['time-lapse', /Simula el avance del cielo por hora/],
+    ];
+
+    for (const [clave, patron] of textosEsperados) {
+      const micro = container.querySelector(`[data-micro-etiqueta="${clave}"]`);
+      expect(micro).toBeTruthy();
+      expect(micro?.textContent ?? '').toMatch(patron);
+      expect(micro?.className).toContain('micro-etiqueta-editorial');
+      expect(micro?.id).toBeTruthy();
+    }
+
+    const relaciones: ReadonlyArray<[RegExp, string]> = [
+      [/Proyección 2D Planisferio/i, 'proyeccion'],
+      [/Proyección 3D Bóveda/i, 'proyeccion'],
+      [/Activar tour nocturno de constelaciones/i, 'tour'],
+      [/Alternar pasos visibles de satélites y EEI/i, 'satelites'],
+      [/Activar simulación Time-Lapse/i, 'time-lapse'],
+    ];
+    for (const [nombre, clave] of relaciones) {
+      const boton = screen.getByRole('button', { name: nombre });
+      const idMicro = container.querySelector(`[data-micro-etiqueta="${clave}"]`)?.id ?? '';
+      expect(boton.getAttribute('aria-describedby')).toBe(idMicro);
+    }
+
+    const hoja = screen.getByRole('dialog', { name: /Capas y herramientas/i });
+    for (const boton of within(hoja).getAllByRole('button')) {
+      expect(boton.getAttribute('aria-label')).toBeTruthy();
+      expect(boton.className).toContain('min-h-11');
+      expect(boton.className).toContain('foco-editorial');
+    }
+  });
+
+  it('en tema="rojo" las micro-etiquetas y separadores de la hoja usan solo espectro rojo', () => {
+    const { container } = render(
+      <DockBovedaMinimalista {...crearPropsBase({ tema: 'rojo', panelCapasAbierto: true })} />
+    );
+
+    const hoja = screen.getByRole('dialog', { name: /Capas y herramientas/i });
+    expect(container.querySelectorAll('[data-micro-etiqueta]')).toHaveLength(4);
+    const patronProhibido =
+      /\b(?:text-white|bg-white|border-white|sky-|blue-|cyan-|emerald-|green-|amber-|yellow-|slate-|ring-offset-white)/;
+    for (const elemento of Array.from(hoja.querySelectorAll('[class]'))) {
+      expect(elemento.getAttribute('class') ?? '').not.toMatch(patronProhibido);
+    }
+    expect(hoja.innerHTML).toContain('border-[#450a0a]');
+  });
 });

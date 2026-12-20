@@ -278,4 +278,33 @@ describe('MaratonMessierPanel e integración con CuadernoObservacionModal', () =
     const estado = screen.getByTestId('sonda-contexto').textContent ?? '';
     expect(estado).toMatch(/^cielo\|M\d+\|false$/);
   }, 15_000);
+
+  it('aplica superficie editorial, foco unificado y min-h-11 en pestañas, buscador, selector de constelación y botones', () => {
+    const { container } = renderizarConTema('claro', <MaratonMessierPanel />);
+
+    expect(container.querySelectorAll('.superficie-editorial').length).toBeGreaterThan(0);
+
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.length).toBeGreaterThanOrEqual(3);
+    for (const tab of tabs) {
+      expect(tab.className).toContain('min-h-11');
+      expect(tab.className).toContain('foco-editorial');
+      expect(tab.className).not.toContain('lg:min-h-9');
+    }
+
+    const buscador = screen.getByLabelText(/Buscar objeto Messier por código o nombre/i);
+    expect(buscador.className).toContain('min-h-11');
+    expect(buscador.className).toContain('foco-editorial');
+
+    const selectorConstelacion = screen.getByLabelText(/Filtrar por constelación IAU/i);
+    expect(selectorConstelacion.className).toContain('min-h-11');
+    expect(selectorConstelacion.className).toContain('foco-editorial');
+
+    const botones = screen.getAllByRole('button');
+    expect(botones.length).toBeGreaterThan(0);
+    for (const boton of botones.slice(0, 10)) {
+      expect(boton.className).toContain('min-h-11');
+      expect(boton.className).toContain('foco-editorial');
+    }
+  }, 15_000);
 });

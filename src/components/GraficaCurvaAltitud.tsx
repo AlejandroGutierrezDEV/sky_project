@@ -183,10 +183,11 @@ function obtenerClasesInsigniaLuna(
   return 'border-rose-500/40 bg-rose-500/15 text-rose-200';
 }
 
+/** Superficie secundaria editorial unificada (tokens de `index.css`) con color de texto por tema. */
 function obtenerClasesTarjetaInterna(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'border-red-900/90 bg-[#000000] text-[#ef4444]';
-  if (tema === 'claro') return 'border-slate-200 bg-white text-slate-900';
-  return 'border-slate-800/90 bg-slate-950/80 text-slate-100';
+  if (tema === 'rojo') return 'superficie-editorial text-[#ef4444]';
+  if (tema === 'claro') return 'superficie-editorial text-slate-900';
+  return 'superficie-editorial text-slate-100';
 }
 
 function obtenerClasesTextoSecundario(tema: TemaVisual): string {
@@ -195,24 +196,14 @@ function obtenerClasesTextoSecundario(tema: TemaVisual): string {
   return 'text-slate-400';
 }
 
-function obtenerClasesFocoGrafica(tema: TemaVisual): string {
-  if (tema === 'rojo') {
-    return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#ef4444]';
-  }
-  if (tema === 'claro') {
-    return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-600';
-  }
-  return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-400';
-}
+/** Foco interior por tokens (`--anillo-foco` / `--anillo-foco-halo`) para el SVG enmarcado y navegable por teclado. */
+const CLASE_FOCO_GRAFICA = 'foco-editorial-interno';
 
 function obtenerClasesMarcoGrafica(tema: TemaVisual): string {
   if (tema === 'rojo') {
-    return 'border-[#991b1b] focus-within:border-[#ef4444]';
+    return 'borde-editorial-fuerte marco-foco-editorial';
   }
-  if (tema === 'claro') {
-    return 'border-slate-200 focus-within:border-sky-600';
-  }
-  return 'border-slate-800/90 focus-within:border-cyan-400/75';
+  return 'borde-editorial marco-foco-editorial';
 }
 
 function mapearAltitudAY(altitudDeg: number): number {
@@ -465,7 +456,7 @@ export function GraficaCurvaAltitud({
       como="section"
       desactivarSpotlight={compacta}
       aria-label={`Curva horaria de altitud nocturna de ${nombreAstro}`}
-      className={`rounded-xl border ${compacta ? 'p-3 space-y-2.5' : 'p-3.5 sm:p-4 space-y-3'} ${obtenerClasesTarjetaInterna(
+      className={`${compacta ? 'p-3 space-y-2.5' : 'p-3.5 sm:p-4 space-y-3'} ${obtenerClasesTarjetaInterna(
         tema
       )} ${className}`}
     >
@@ -548,9 +539,7 @@ export function GraficaCurvaAltitud({
           onPointerDown={manejarMovimientoPuntero}
           onPointerLeave={() => setIndiceInspeccion(null)}
           onKeyDown={manejarTecladoGrafica}
-          className={`w-full h-auto block select-none touch-none cursor-crosshair ${obtenerClasesFocoGrafica(
-            tema
-          )}`}
+          className={`w-full h-auto min-h-11 block select-none touch-none cursor-crosshair ${CLASE_FOCO_GRAFICA}`}
           style={{ backgroundColor: paleta.fondo }}
         >
           <defs>

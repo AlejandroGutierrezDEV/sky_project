@@ -27,6 +27,8 @@ export interface PestanaDeslizanteProps<T extends string> {
   className?: string;
   /** Identificador del `tabpanel` controlado por estas pestañas (para `aria-controls`). */
   idPanelDestino?: string;
+  /** Mantiene el área táctil de 44 px (`min-h-11`) también en escritorio (sin compactar a `lg:min-h-9`). */
+  alturaTactilCompleta?: boolean;
 }
 
 interface GeometriaPildora {
@@ -53,6 +55,7 @@ export function PestanaDeslizante<T extends string>({
   ariaLabel,
   className = '',
   idPanelDestino,
+  alturaTactilCompleta = false,
 }: Readonly<PestanaDeslizanteProps<T>>) {
   const prefijoId = useId();
   const contenedorRef = useRef<HTMLDivElement | null>(null);
@@ -162,7 +165,7 @@ export function PestanaDeslizante<T extends string>({
             tabIndex={seleccionado ? 0 : -1}
             onClick={() => onChange(id)}
             onKeyDown={(evento) => manejarTecla(evento, indice)}
-            className={`relative z-10 shrink-0 sm:flex-1 sm:min-w-0 inline-flex items-center justify-center gap-2 min-h-11 lg:min-h-9 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer transition-colors duration-200 motion-reduce:transition-none ${
+            className={`foco-editorial relative z-10 shrink-0 sm:flex-1 sm:min-w-0 inline-flex items-center justify-center gap-2 min-h-11 ${alturaTactilCompleta ? '' : 'lg:min-h-9'} px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer transition-colors duration-200 motion-reduce:transition-none ${
               seleccionado
                 ? 'text-[var(--texto-principal)] font-semibold'
                 : 'text-[var(--texto-secundario)] hover:text-[var(--texto-principal)]'

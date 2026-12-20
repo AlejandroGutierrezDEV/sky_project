@@ -1,5 +1,15 @@
-import { useCallback, useEffect, useId, useMemo, useRef } from 'react';
-import { CalendarClock, Cloud, CloudSun, Eye, MoonStar, Orbit } from 'lucide-react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  CalendarClock,
+  Check,
+  Cloud,
+  CloudSun,
+  Eye,
+  MoonStar,
+  Orbit,
+  Sparkles,
+} from 'lucide-react';
 import { useObservatorio } from '../../context/ObservatoryContext';
 import { precargarFotografiasPlanetarias } from '../../data/celestialDetails';
 import type { CalidadCieloCalculada, SubpanelCielo, TemaVisual } from '../../types/astronomy';
@@ -19,6 +29,56 @@ import { WeatherPanel } from '../WeatherPanel';
 import { SelectorSubpanel, type OpcionSubpanel } from './SelectorSubpanel';
 
 const MS_POR_DIA = 86_400_000;
+/** Clave versionada de persistencia del onboarding contextual de primera visita. */
+const CLAVE_ONBOARDING_CIELO = 'skyproject_onboarding_cielo_v1';
+
+interface EstadoOnboardingCieloPersistido {
+  version: 1;
+  completado: true;
+  motivo: 'descartado' | 'sesion_guiada';
+}
+
+/** Type guard defensivo: solo acepta el esquema v1 completo; cualquier otro dato se trata como corrupto. */
+function esEstadoOnboardingCieloValido(valor: unknown): valor is EstadoOnboardingCieloPersistido {
+  if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) return false;
+  const candidato = valor as Record<string, unknown>;
+  return (
+    candidato.version === 1 &&
+    candidato.completado === true &&
+    (candidato.motivo === 'descartado' || candidato.motivo === 'sesion_guiada')
+  );
+}
+
+/** Lee si el onboarding ya fue completado; ante datos corruptos o almacenamiento inaccesible lo muestra de nuevo. */
+function leerOnboardingCieloCompletado(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const bruto = window.localStorage.getItem(CLAVE_ONBOARDING_CIELO);
+    if (bruto === null || bruto.length > 512) return false;
+    const analizado: unknown = JSON.parse(bruto);
+    if (esEstadoOnboardingCieloValido(analizado)) return true;
+    window.localStorage.removeItem(CLAVE_ONBOARDING_CIELO);
+    return false;
+  } catch {
+    try {
+      window.localStorage.removeItem(CLAVE_ONBOARDING_CIELO);
+    } catch {
+      // Almacenamiento no disponible (modo privado o cuota): se ignora sin romper la vista
+    }
+    return false;
+  }
+}
+
+function guardarOnboardingCieloCompletado(
+  motivo: EstadoOnboardingCieloPersistido['motivo']
+): void {
+  try {
+    const estado: EstadoOnboardingCieloPersistido = { version: 1, completado: true, motivo };
+    window.localStorage.setItem(CLAVE_ONBOARDING_CIELO, JSON.stringify(estado));
+  } catch {
+    // Si no se puede persistir, el banner se oculta igualmente durante esta sesión
+  }
+}
 const TAMANO_ANILLO_PX = 48;
 const RADIO_ANILLO_SVG = 19;
 const CIRCUNFERENCIA_ANILLO_SVG = 2 * Math.PI * RADIO_ANILLO_SVG;
@@ -182,7 +242,24 @@ export function SeccionCielo() {
   } = useObservatorio();
 
   const idPanelLateral = useId();
+  const idTituloOnboarding = useId();
   const mapaContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Visibilidad del onboarding desacoplada del reloj de Time-Lapse: solo se lee una vez al montar
+  const [onboardingVisible, setOnboardingVisible] = useState<boolean>(
+    () => !leerOnboardingCieloCompletado()
+  );
+
+  const descartarOnboarding = useCallback(() => {
+    guardarOnboardingCieloCompletado('descartado');
+    setOnboardingVisible(false);
+  }, []);
+
+  const empezarSesionDesdeOnboarding = useCallback(() => {
+    guardarOnboardingCieloCompletado('sesion_guiada');
+    setOnboardingVisible(false);
+    irASesionGuiada();
+  }, [irASesionGuiada]);
 
   useEffect(() => {
     precargarFotografiasPlanetarias();
@@ -317,9 +394,64 @@ export function SeccionCielo() {
     CIRCUNFERENCIA_ANILLO_SVG * (1 - indiceNocturno.puntuacion / 100);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:h-full lg:min-h-0 lg:overflow-y-auto pb-4">
+    <div className="flex flex-col gap-4 lg:h-full lg:min-h-0 lg:overflow-y-auto pb-4">
       <h1 className="sr-only">SkyProject · Cielo en Vivo</h1>
 
+      {/* Onboarding contextual de primera visita: píldora serena, descartable y no bloqueante */}
+      {onboardingVisible && (
+        <TarjetaSpotlight
+          como="section"
+          desactivarSpotlight
+          aria-labelledby={idTituloOnboarding}
+          className="onboarding-cielo no-imprimir print:hidden superficie-editorial px-4 py-3 shrink-0"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3 min-w-0">
+              <Sparkles
+                className="w-4 h-4 mt-0.5 shrink-0 text-[var(--acento-texto)]"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex flex-col gap-0.5">
+                <h2
+                  id={idTituloOnboarding}
+                  className="font-display text-sm font-semibold leading-tight text-[var(--texto-principal)]"
+                >
+                  Tu cielo esta noche
+                </h2>
+                <p className="text-xs leading-snug break-words text-[var(--texto-secundario)]">
+                  <span>Revisa el índice nocturno</span>
+                  <span aria-hidden="true"> → </span>
+                  <span className="sr-only">y después </span>
+                  <span>lanza la Sesión Guiada</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={empezarSesionDesdeOnboarding}
+                className="foco-editorial min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors motion-reduce:transition-none border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] hover:border-[var(--borde-luminoso)]"
+              >
+                <span>Empezar Sesión Guiada</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={descartarOnboarding}
+                aria-label="Ocultar guía de inicio rápido"
+                className="foco-editorial borde-editorial min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border bg-transparent text-xs font-medium cursor-pointer whitespace-nowrap transition-colors motion-reduce:transition-none text-[var(--texto-secundario)] hover:text-[var(--texto-principal)] hover:border-[var(--borde-activo)]"
+              >
+                <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Entendido</span>
+              </button>
+            </div>
+          </div>
+        </TarjetaSpotlight>
+      )}
+
+      {/* Columna principal y lateral en rejilla adaptable de 12 columnas */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 min-h-0">
       {/* Columna principal: Bóveda celeste protagonista + franja nocturna accionable + controles de tiempo */}
       <div className="lg:col-span-8 flex flex-col gap-3.5 min-h-0">
         <section
@@ -648,6 +780,7 @@ export function SeccionCielo() {
           )}
         </div>
       </aside>
+      </div>
     </div>
   );
 }
