@@ -1,0 +1,408 @@
+// @vitest-environment node
+/// <reference types="node" />
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const DIRECTORIO_ACTUAL = path.dirname(fileURLToPath(import.meta.url));
+const RAIZ_PROYECTO = path.resolve(DIRECTORIO_ACTUAL, '../../..');
+const DIRECTORIO_SRC = path.join(RAIZ_PROYECTO, 'src');
+
+const COMPONENTES_CRITICOS_FILTRO_ROJO = [
+  'src/components/boveda/DockBovedaMinimalista.tsx',
+  'src/components/GraficaCurvaAltitud.tsx',
+  'src/components/MaratonMessierPanel.tsx',
+  'src/components/PlanificadorSesionModal.tsx',
+  'src/components/SimuladorTelescopio.tsx',
+  'src/components/SesionGuiadaPanel.tsx',
+  'src/components/secciones/SeccionCielo.tsx',
+] as const;
+
+const PATRON_CLASE_TAILWIND_PROHIBIDA =
+  /(?:^|[\s:'"`])(?:(?:hover|focus|focus-visible|active|placeholder|disabled|sm|md|lg|xl|dark):)*(?:bg|text|border|ring|ring-offset|accent|fill|stroke|from|via|to|shadow)-(?:white|slate|gray|zinc|neutral|stone|sky|cyan|blue|indigo|violet|purple|fuchsia|pink|emerald|green|teal|lime|yellow|amber|orange)(?:-\d{2,3})?(?:\/\d{1,3})?(?=$|[\s'"`])/g;
+
+const PATRON_HEX = /#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g;
+const PATRON_RGB =
+  /rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})(?:\s*[,/]\s*[\d.]+%?)?\s*\)/gi;
+
+function esTripleteRojoONegroSeguro(r: number, g: number, b: number): boolean {
+  // Negro puro (#000000) siempre permitido para fondo OLED nocturno
+  if (r === 0 && g === 0 && b === 0) return true;
+  // Espectro rojo puro: canal rojo claramente dominante y verde/azul acotados (<= 80, ej. #ef4444 = 239,68,68)
+  return r > g && r > b && g <= 80 && b <= 80;
+}
+
+function parsearHexARgb(hex: string): { r: number; g: number; b: number } | null {
+  const limpio = hex.slice(1);
+  if (limpio.length === 3) {
+    const r = Number.parseInt(limpio[0] + limpio[0], 16);
+    const g = Number.parseInt(limpio[1] + limpio[1], 16);
+    const b = Number.parseInt(limpio[2] + limpio[2], 16);
+    return { r, g, b };
+  }
+  if (limpio.length === 6) {
+    const r = Number.parseInt(limpio.slice(0, 2), 16);
+    const g = Number.parseInt(limpio.slice(2, 4), 16);
+    const b = Number.parseInt(limpio.slice(4, 6), 16);
+    return { r, g, b };
+  }
+  return null;
+}
+
+function detectarColoresProhibidosEnFragmentoRojo(fragmento: string): string[] {
+  const hallazgos: string[] = [];
+
+  for (const coincidencia of fragmento.matchAll(PATRON_HEX)) {
+    const hex = coincidencia[0];
+    const rgb = parsearHexARgb(hex);
+    if (rgb && !esTripleteRojoONegroSeguro(rgb.r, rgb.g, rgb.b)) {
+      hallazgos.push(`hex prohibido ${hex}`);
+    }
+  }
+
+  for (const coincidencia of fragmento.matchAll(PATRON_RGB)) {
+    const r = Number(coincidencia[1]);
+    const g = Number(coincidencia[2]);
+    const b = Number(coincidencia[3]);
+    if (!esTripleteRojoONegroSeguro(r, g, b)) {
+      hallazgos.push(`rgb prohibido ${coincidencia[0]}`);
+    }
+  }
+
+  for (const coincidencia of fragmento.matchAll(PATRON_CLASE_TAILWIND_PROHIBIDA)) {
+    hallazgos.push(`clase Tailwind prohibida ${coincidencia[0].trim()}`);
+  }
+
+  return hallazgos;
+}
+
+/**
+ * Extrae el contenido balanceado entre `{` y `}` comenzando en `indiceLlaveInicio`.
+ */
+function extraerBloqueLlavesBalanceado(texto: string, indiceLlaveInicio: number): string {
+  if (texto[indiceLlaveInicio] !== '{') return '';
+  let profundidad = 0;
+  let enComilla: "'" | '"' | '`' | null = null;
+
+  for (let i = indiceLlaveInicio; i < texto.length; i += 1) {
+    const ch = texto[i];
+    const previo = i > 0 ? texto[i - 1] : '';
+
+    if (enComilla !== null) {
+      if (ch === enComilla && previo !== '\\') {
+        enComilla = null;
+      }
+      continue;
+    }
+
+    if (ch === "'" || ch === '"' || ch === '`') {
+      enComilla = ch;
+      continue;
+    }
+
+    if (ch === '{') {
+      profundidad += 1;
+    } else if (ch === '}') {
+      profundidad -= 1;
+      if (profundidad === 0) {
+        return texto.slice(indiceLlaveInicio, i + 1);
+      }
+    }
+  }
+
+  return '';
+}
+
+/**
+ * Extrae todas las reglas CSS cuyo selector incluye `[data-tema='rojo']`,
+ * `[data-tema="rojo"]` o `.hud-rojo`.
+ */
+function extraerBloquesCssFiltroRojo(contenidoCss: string): Array<{ selector: string; cuerpo: string }> {
+  const sinComentarios = contenidoCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  const bloques: Array<{ selector: string; cuerpo: string }> = [];
+  const patronSelectorRojo =
+    /(?:^|[}\n;])([^{};@]*(?:\[data-tema=['"]rojo['"]\]|\.hud-rojo)[^{};]*)\{/g;
+
+  for (const coincidencia of sinComentarios.matchAll(patronSelectorRojo)) {
+    const selector = coincidencia[1].trim();
+    const indiceLlave = (coincidencia.index ?? 0) + coincidencia[0].length - 1;
+    const cuerpo = extraerBloqueLlavesBalanceado(sinComentarios, indiceLlave);
+    if (cuerpo.length > 0) {
+      bloques.push({ selector, cuerpo });
+    }
+  }
+
+  return bloques;
+}
+
+/**
+ * Extrae la rama verdadera de un operador ternario comenzando justo tras `?`,
+ * deteniéndose en el `:` del mismo nivel de anidamiento.
+ */
+function extraerRamaVerdaderaTernario(texto: string, indiceInicio: number): string {
+  let profundidadParen = 0;
+  let profundidadLlave = 0;
+  let profundidadCorchete = 0;
+  let ternariosAnidados = 0;
+  let enComilla: "'" | '"' | '`' | null = null;
+
+  for (let i = indiceInicio; i < texto.length; i += 1) {
+    const ch = texto[i];
+    const previo = i > 0 ? texto[i - 1] : '';
+
+    if (enComilla !== null) {
+      if (ch === enComilla && previo !== '\\') {
+        enComilla = null;
+      }
+      continue;
+    }
+
+    if (ch === "'" || ch === '"' || ch === '`') {
+      enComilla = ch;
+      continue;
+    }
+
+    if (ch === '(') profundidadParen += 1;
+    else if (ch === ')') profundidadParen = Math.max(0, profundidadParen - 1);
+    else if (ch === '{') profundidadLlave += 1;
+    else if (ch === '}') profundidadLlave = Math.max(0, profundidadLlave - 1);
+    else if (ch === '[') profundidadCorchete += 1;
+    else if (ch === ']') profundidadCorchete = Math.max(0, profundidadCorchete - 1);
+    else if (
+      profundidadParen === 0 &&
+      profundidadLlave === 0 &&
+      profundidadCorchete === 0
+    ) {
+      if (ch === '?') {
+        ternariosAnidados += 1;
+      } else if (ch === ':') {
+        if (ternariosAnidados === 0) {
+          return texto.slice(indiceInicio, i);
+        }
+        ternariosAnidados -= 1;
+      }
+    }
+  }
+
+  return '';
+}
+
+/**
+ * Extrae bloques de código activos únicamente en modo rojo dentro de componentes TSX:
+ * - `if (tema === 'rojo') { ... }`
+ * - `if (tema === 'rojo') return ...;`
+ * - Ternarios `tema === 'rojo' ? ... : ...`
+ * - Entradas `rojo: { ... }` y `rojo: '...'` en mapas de tema.
+ */
+function extraerBloquesModoRojoTsx(contenidoTsx: string): string[] {
+  const sinComentarios = contenidoTsx
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/[^\n]*/g, '');
+
+  const fragmentos: string[] = [];
+
+  // 1. Bloques `if (tema === 'rojo') { ... }`
+  const patronIfBloque = /if\s*\(\s*tema\s*===\s*['"]rojo['"]\s*\)\s*\{/g;
+  for (const m of sinComentarios.matchAll(patronIfBloque)) {
+    const indiceLlave = (m.index ?? 0) + m[0].length - 1;
+    const bloque = extraerBloqueLlavesBalanceado(sinComentarios, indiceLlave);
+    if (bloque) fragmentos.push(bloque);
+  }
+
+  // 2. Sentencias en una línea `if (tema === 'rojo') return ...;`
+  const patronIfLinea = /if\s*\(\s*tema\s*===\s*['"]rojo['"]\s*\)\s*return\s+([^;\n]+);/g;
+  for (const m of sinComentarios.matchAll(patronIfLinea)) {
+    if (m[1]) fragmentos.push(m[1]);
+  }
+
+  // 3. Ternarios `tema === 'rojo' ? <ramaRoja> : ...`
+  const patronTernario = /tema\s*===\s*['"]rojo['"]\s*\?/g;
+  for (const m of sinComentarios.matchAll(patronTernario)) {
+    const inicio = (m.index ?? 0) + m[0].length;
+    const rama = extraerRamaVerdaderaTernario(sinComentarios, inicio);
+    if (rama.trim().length > 0) fragmentos.push(rama);
+  }
+
+  // 4. Paletas/mapas `rojo: { ... }` y `rojo: '...'`
+  const patronMapaObjeto = /\brojo\s*:\s*\{/g;
+  for (const m of sinComentarios.matchAll(patronMapaObjeto)) {
+    const indiceLlave = (m.index ?? 0) + m[0].length - 1;
+    const bloque = extraerBloqueLlavesBalanceado(sinComentarios, indiceLlave);
+    if (bloque) fragmentos.push(bloque);
+  }
+
+  const patronMapaCadena = /\brojo\s*:\s*(['"`])((?:\\.|(?!\1)[\s\S])*)\1/g;
+  for (const m of sinComentarios.matchAll(patronMapaCadena)) {
+    if (m[2]) fragmentos.push(m[2]);
+  }
+
+  return fragmentos;
+}
+
+function recolectarArchivosTsEnSrc(directorio: string): string[] {
+  const resultado: string[] = [];
+  const entradas = fs.readdirSync(directorio, { withFileTypes: true });
+
+  for (const entrada of entradas) {
+    const rutaCompleta = path.join(directorio, entrada.name);
+    if (entrada.isDirectory()) {
+      resultado.push(...recolectarArchivosTsEnSrc(rutaCompleta));
+    } else if (entrada.isFile() && /\.(ts|tsx)$/.test(entrada.name)) {
+      resultado.push(rutaCompleta);
+    }
+  }
+
+  return resultado;
+}
+
+function eliminarComentariosCodigo(fuente: string): string {
+  return fuente.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+}
+
+describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de código', () => {
+  it('el detector de espectro rojo rechaza blancos, azules, cianes, verdes y amarillos pero acepta negro puro y espectro rojo', () => {
+    expect(detectarColoresProhibidosEnFragmentoRojo('bg-[#000000] border-[#991b1b] text-[#ef4444]')).toEqual([]);
+    expect(detectarColoresProhibidosEnFragmentoRojo('color: rgb(220 38 38 / 0.45); background: #000;')).toEqual([]);
+    expect(detectarColoresProhibidosEnFragmentoRojo('bg-black border-red-800 text-red-500')).toEqual([]);
+
+    expect(detectarColoresProhibidosEnFragmentoRojo('color: #ffffff;').length).toBeGreaterThan(0);
+    expect(detectarColoresProhibidosEnFragmentoRojo('color: #fff;').length).toBeGreaterThan(0);
+    expect(detectarColoresProhibidosEnFragmentoRojo('stroke: #38bdf8;').length).toBeGreaterThan(0);
+    expect(detectarColoresProhibidosEnFragmentoRojo('fill: rgb(52, 211, 153);').length).toBeGreaterThan(0);
+    expect(detectarColoresProhibidosEnFragmentoRojo('bg-white text-cyan-300 border-emerald-400 text-amber-300').length).toBe(4);
+  });
+
+  describe('src/index.css — blindaje de [data-tema="rojo"] sobre fondo #000000 puro', () => {
+    const rutaIndexCss = path.join(RAIZ_PROYECTO, 'src/index.css');
+    const contenidoCss = fs.readFileSync(rutaIndexCss, 'utf8');
+    const bloquesRojo = extraerBloquesCssFiltroRojo(contenidoCss);
+
+    it('declara fondo #000000 puro en los tokens principales de [data-tema="rojo"]', () => {
+      expect(bloquesRojo.length).toBeGreaterThan(0);
+
+      const bloquePrincipal = bloquesRojo.find(
+        (b) => b.selector === "[data-tema='rojo']" || b.selector === '[data-tema="rojo"]'
+      );
+      expect(bloquePrincipal).toBeDefined();
+      if (!bloquePrincipal) return;
+
+      for (const token of [
+        '--fondo-app: #000000',
+        '--superficie-lienzo: #000000',
+        '--superficie-panel: #000000',
+        '--superficie-vidrio: #000000',
+        '--superficie-secundaria: #000000',
+        '--dock-fondo: #000000',
+      ]) {
+        expect(bloquePrincipal.cuerpo).toContain(token);
+      }
+    });
+
+    it('no contiene ningún hexadecimal ni rgb/rgba prohibido en las reglas de [data-tema="rojo"] ni .hud-rojo', () => {
+      const infracciones: string[] = [];
+
+      for (const bloque of bloquesRojo) {
+        const hallazgos = detectarColoresProhibidosEnFragmentoRojo(bloque.cuerpo);
+        for (const hallazgo of hallazgos) {
+          infracciones.push(`${bloque.selector}: ${hallazgo}`);
+        }
+      }
+
+      expect(infracciones).toEqual([]);
+    });
+  });
+
+  describe('Componentes críticos de campo y UI — blindaje en tema === "rojo"', () => {
+    for (const rutaRelativa of COMPONENTES_CRITICOS_FILTRO_ROJO) {
+      it(`${rutaRelativa} sella sus ramas de modo rojo sin colores blancos, azules, cianes, verdes ni amarillos`, () => {
+        const rutaAbsoluta = path.join(RAIZ_PROYECTO, rutaRelativa);
+        expect(fs.existsSync(rutaAbsoluta)).toBe(true);
+
+        const contenido = fs.readFileSync(rutaAbsoluta, 'utf8');
+        const bloquesRojo = extraerBloquesModoRojoTsx(contenido);
+
+        // Todos los componentes críticos deben declarar explícitamente estilos de modo rojo
+        expect(bloquesRojo.length).toBeGreaterThan(0);
+
+        const infracciones: string[] = [];
+        for (const bloque of bloquesRojo) {
+          const hallazgos = detectarColoresProhibidosEnFragmentoRojo(bloque);
+          infracciones.push(...hallazgos);
+        }
+
+        expect(infracciones).toEqual([]);
+      });
+    }
+  });
+
+  describe('Reglas globales de gobernanza en src/', () => {
+    const rutaEsteArchivo = path.resolve(fileURLToPath(import.meta.url));
+    const archivosSrc = recolectarArchivosTsEnSrc(DIRECTORIO_SRC).filter(
+      (ruta) => path.resolve(ruta) !== rutaEsteArchivo
+    );
+
+    it('prohíbe diálogos nativos (window.alert, window.confirm, window.prompt) en todo src/', () => {
+      const patronDialogos = /\bwindow\.(?:alert|confirm|prompt)\s*\(/g;
+      const infracciones: string[] = [];
+
+      for (const archivo of archivosSrc) {
+        const sinComentarios = eliminarComentariosCodigo(fs.readFileSync(archivo, 'utf8'));
+        const coincidencias = sinComentarios.match(patronDialogos);
+        if (coincidencias) {
+          infracciones.push(
+            `${path.relative(RAIZ_PROYECTO, archivo)}: ${coincidencias.join(', ')}`
+          );
+        }
+      }
+
+      expect(infracciones).toEqual([]);
+    });
+
+    it('prohíbe any explícito, directivas ts-ignore y eslint-disable en todo src/', () => {
+      const patronAny = /(?::\s*any\b|\bas\s+any\b|<any>|Array<any>)/;
+      const patronDirectivaTs = new RegExp(`@${'ts-ignore'}`);
+      const patronDirectivaEslint = new RegExp(`${'eslint'}-disable`);
+      const infracciones: string[] = [];
+
+      for (const archivo of archivosSrc) {
+        const contenido = fs.readFileSync(archivo, 'utf8');
+        const sinComentarios = eliminarComentariosCodigo(contenido);
+        const rutaRel = path.relative(RAIZ_PROYECTO, archivo);
+
+        if (patronAny.test(sinComentarios)) {
+          infracciones.push(`${rutaRel}: uso de any explícito`);
+        }
+        if (patronDirectivaTs.test(contenido)) {
+          infracciones.push(`${rutaRel}: directiva ts-ignore`);
+        }
+        if (patronDirectivaEslint.test(contenido)) {
+          infracciones.push(`${rutaRel}: directiva eslint-disable`);
+        }
+      }
+
+      expect(infracciones).toEqual([]);
+    });
+
+    it('prohíbe getHours(), setHours() y toLocaleTimeString() sin zona IANA en código de producción', () => {
+      const patronHorasLocales = /\.(?:getHours|setHours|toLocaleTimeString)\s*\(/g;
+      const archivosProduccion = archivosSrc.filter(
+        (ruta) => !ruta.includes(`${path.sep}__tests__${path.sep}`)
+      );
+      const infracciones: string[] = [];
+
+      for (const archivo of archivosProduccion) {
+        const sinComentarios = eliminarComentariosCodigo(fs.readFileSync(archivo, 'utf8'));
+        const coincidencias = sinComentarios.match(patronHorasLocales);
+        if (coincidencias) {
+          infracciones.push(
+            `${path.relative(RAIZ_PROYECTO, archivo)}: ${coincidencias.join(', ')}`
+          );
+        }
+      }
+
+      expect(infracciones).toEqual([]);
+    });
+  });
+});

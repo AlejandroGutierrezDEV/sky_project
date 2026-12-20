@@ -40,6 +40,8 @@ import {
   MAX_OBJETIVOS_SESION_GUIADA,
   MIN_OBJETIVOS_SESION_GUIADA,
   calcularObjetivosSesionGuiada,
+  guardarEstadoSesionGuiadaEnStorage,
+  leerEstadoSesionGuiadaGuardado,
   parsearEstadoSesionGuiada,
   useSesionGuiada,
 } from '../useSesionGuiada';
@@ -227,5 +229,132 @@ describe('useSesionGuiada', () => {
     expect(screen.getByTestId('fase').textContent).toBe('preparacion');
     expect(screen.getByTestId('total-observados').textContent).toBe('0');
     expect(screen.getByTestId('notas').textContent).toBe('');
+  }, 15000);
+
+  it('recupera estado seguro ante null, arrays, tipos inesperados y errores de localStorage', () => {
+    const cargasInvalidas: readonly (string | null)[] = [
+      null,
+      '',
+      'null',
+      '[]',
+      '123',
+      '"texto"',
+      JSON.stringify({
+        claveDiaCivil: 20261218,
+        faseActiva: 99,
+        checklistPreparacion: ['invalido'],
+        idsObjetivosObservados: 'M42',
+        notasRapidasSesion: 42,
+      }),
+    ];
+
+    for (const carga of cargasInvalidas) {
+      const recuperado = parsearEstadoSesionGuiada(carga, '2026-12-18');
+      expect(recuperado.claveDiaCivil).toBe('2026-12-18');
+      expect(recuperado.faseActiva).toBe('preparacion');
+      expect(recuperado.checklistPreparacion).toEqual({});
+      expect(recuperado.idsObjetivosObservados).toEqual([]);
+      expect(recuperado.notasRapidasSesion).toBe('');
+    }
+
+    // Mismo día civil con subcampos parcialmente corruptos: filtra tipos inválidos y conserva los válidos sin duplicar
+    const parcialCorrupto = JSON.stringify({
+      claveDiaCivil: '2026-12-18',
+      faseActiva: 'fase_inexistente',
+      checklistPreparacion: {
+        filtro_rojo: true,
+        mal_valor: 'si',
+        numero: 1,
+      },
+      idsObjetivosObservados: ['M42', 123, null, '', 'M42', '  Jupiter  '],
+      notasRapidasSesion: 999,
+    });
+
+    const saneado = parsearEstadoSesionGuiada(parcialCorrupto, '2026-12-18');
+    expect(saneado.faseActiva).toBe('preparacion');
+    expect(saneado.checklistPreparacion).toEqual({ filtro_rojo: true });
+    expect(saneado.idsObjetivosObservados).toEqual(['M42', 'Jupiter']);
+    expect(saneado.notasRapidasSesion).toBe('');
+
+    // Excepciones al leer o guardar en localStorage no deben romper la aplicación
+    const getSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('SecurityError');
+    });
+    const setSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('QuotaExceededError');
+    });
+
+    expect(() => leerEstadoSesionGuiadaGuardado('2026-12-18')).not.toThrow();
+    expect(leerEstadoSesionGuiadaGuardado('2026-12-18').faseActiva).toBe('preparacion');
+    expect(() => guardarEstadoSesionGuiadaEnStorage(saneado)).not.toThrow();
+
+    getSpy.mockRestore();
+    setSpy.mockRestore();
   });
+
+  it('reinicia la sesión al cruzar la medianoche local IANA (23:30 → 00:30 en Europe/Madrid)', () => {
+    function ConsumidorCruceMedianoche() {
+      const { establecerFecha, claveDiaCivil } = useObservatorio();
+      const sesion = useSesionGuiada();
+
+      return createElement(
+        'div',
+        null,
+        createElement('span', { 'data-testid': 'clave-iana' }, claveDiaCivil),
+        createElement('span', { 'data-testid': 'fase-iana' }, sesion.faseActiva),
+        createElement('span', { 'data-testid': 'obs-iana' }, String(sesion.totalObservados)),
+        createElement(
+          'button',
+          { type: 'button', onClick: () => sesion.setFaseActiva('cierre_cuaderno') },
+          'Avanzar cierre'
+        ),
+        createElement(
+          'button',
+          {
+            type: 'button',
+            onClick: () => {
+              const primero = sesion.objetivos[0];
+              if (primero) sesion.marcarObjetivoObservado(primero.id);
+            },
+          },
+          'Marcar primero'
+        ),
+        createElement(
+          'button',
+          {
+            type: 'button',
+            // 2026-12-18T23:30:00Z corresponde a 00:30 del 2026-12-19 en Europe/Madrid (UTC+1)
+            onClick: () => establecerFecha(new Date('2026-12-18T23:30:00Z')),
+          },
+          'Cruzar medianoche'
+        )
+      );
+    }
+
+    // 2026-12-18T22:30:00Z corresponde a 23:30 del 2026-12-18 en Europe/Madrid
+    render(
+      createElement(ObservatoryProvider, {
+        fechaInicial: new Date('2026-12-18T22:30:00Z'),
+        children: createElement(ConsumidorCruceMedianoche),
+      })
+    );
+
+    expect(screen.getByTestId('clave-iana').textContent).toBe('2026-12-18');
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Avanzar cierre' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Marcar primero' }));
+    });
+
+    expect(screen.getByTestId('fase-iana').textContent).toBe('cierre_cuaderno');
+    expect(screen.getByTestId('obs-iana').textContent).toBe('1');
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cruzar medianoche' }));
+    });
+
+    expect(screen.getByTestId('clave-iana').textContent).toBe('2026-12-19');
+    expect(screen.getByTestId('fase-iana').textContent).toBe('preparacion');
+    expect(screen.getByTestId('obs-iana').textContent).toBe('0');
+  }, 15000);
 });

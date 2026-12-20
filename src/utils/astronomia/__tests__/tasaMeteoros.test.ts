@@ -134,4 +134,83 @@ describe('tasaMeteoros — cálculo científico de tasa horaria observable real'
     );
     expect(cercaGeminidas.lluvia.id).toBe('geminidas');
   });
+
+  it('devuelve tasa 0 con cielo nublado al 100%, respeta el umbral 90% y compara Bortle 1 frente a Bortle 9', () => {
+    const geminidas = obtenerLluviaPorId('geminidas') as LluviaAnual;
+    const fechaMadrugada = new Date('2026-12-14T02:00:00Z');
+
+    // Cielo nublado al 100% -> 0 absoluto
+    const nublado100 = calcularTasaMeteorosObservable(
+      geminidas,
+      fechaMadrugada,
+      OBSERVATORIO_MADRID,
+      6.5,
+      100
+    );
+    expect(nublado100.tasaEstimadaHora).toBe(0);
+    expect(nublado100.factorVisibilidad).toBe(0);
+    expect(Number.isFinite(nublado100.altitudRadianteGrados)).toBe(true);
+
+    // Frontera exacta del 90% vs 90.1%
+    const enUmbral90 = calcularTasaMeteorosObservable(
+      geminidas,
+      fechaMadrugada,
+      OBSERVATORIO_MADRID,
+      6.5,
+      90
+    );
+    const sobreUmbral90 = calcularTasaMeteorosObservable(
+      geminidas,
+      fechaMadrugada,
+      OBSERVATORIO_MADRID,
+      6.5,
+      90.1
+    );
+    expect(enUmbral90.tasaEstimadaHora).toBeGreaterThan(0);
+    expect(sobreUmbral90.tasaEstimadaHora).toBe(0);
+
+    // Comparativa directa Bortle 1 (NELM 7.6) vs Bortle 9 (NELM 4.0) sin Luna ni nubes
+    const cieloBortle1 = calcularCalidadCielo(0, 1, {
+      iluminacion: 0,
+      altitudGrados: -30,
+      faseNombre: 'Luna Nueva',
+    });
+    const cieloBortle9 = calcularCalidadCielo(0, 9, {
+      iluminacion: 0,
+      altitudGrados: -30,
+      faseNombre: 'Luna Nueva',
+    });
+
+    const tasaBortle1 = calcularTasaMeteorosObservable(
+      geminidas,
+      fechaMadrugada,
+      OBSERVATORIO_MADRID,
+      cieloBortle1.magnitudLimiteVisible,
+      0
+    );
+    const tasaBortle9 = calcularTasaMeteorosObservable(
+      geminidas,
+      fechaMadrugada,
+      OBSERVATORIO_MADRID,
+      cieloBortle9.magnitudLimiteVisible,
+      0
+    );
+
+    expect(tasaBortle1.tasaEstimadaHora).toBeGreaterThan(tasaBortle9.tasaEstimadaHora * 8);
+    expect(tasaBortle9.tasaEstimadaHora).toBeGreaterThan(0);
+    expect(tasaBortle1.factorVisibilidad).toBeLessThanOrEqual(1);
+    expect(tasaBortle9.factorVisibilidad).toBeGreaterThan(0);
+
+    // Entradas inválidas -> degradación limpia sin NaN
+    const conFechaInvalida = calcularTasaMeteorosObservable(
+      geminidas,
+      new Date('invalid'),
+      OBSERVATORIO_MADRID,
+      6.5,
+      0
+    );
+    expect(conFechaInvalida.tasaEstimadaHora).toBe(0);
+    expect(conFechaInvalida.factorVisibilidad).toBe(0);
+    expect(Number.isFinite(conFechaInvalida.altitudRadianteGrados)).toBe(true);
+  });
 });

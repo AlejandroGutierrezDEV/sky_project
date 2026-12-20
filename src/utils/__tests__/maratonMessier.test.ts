@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CATALOGO_MESSIER } from '../../data/messier110';
 import {
   ALTITUD_MINIMA_RECOMENDADA_MARATON_DEG,
+  calcularFechaReferenciaNocturnaMaraton,
   calcularResumenMaratonMessier,
+  extraerIdsMessierObservados,
   normalizarIdMessier,
 } from '../astronomia/maratonMessier';
 
@@ -118,5 +120,50 @@ describe('maratonMessier (SSOT)', () => {
     expect(resumenSoloBajos.siguienteRecomendado).toBeNull();
     // Los pendientes restantes deben ordenarse antes que los observados
     expect(resumenSoloBajos.objetivos[0]?.observado).toBe(false);
+  });
+
+  it('normalizarIdMessier y extraerIdsMessierObservados gestionan vacíos, minúsculas, espacios y duplicados', () => {
+    expect(normalizarIdMessier('   ')).toBeNull();
+    expect(normalizarIdMessier('  m 007  ')).toBe('M7');
+    expect(normalizarIdMessier('M_42')).toBe('M42');
+    expect(normalizarIdMessier('MESSIER_001')).toBe('M1');
+    expect(normalizarIdMessier('messier 110')).toBe('M110');
+    expect(normalizarIdMessier('M-5')).toBe('M5');
+    expect(normalizarIdMessier('M31.5')).toBeNull();
+    expect(normalizarIdMessier('M'.repeat(40))).toBeNull();
+
+    expect(extraerIdsMessierObservados([]).size).toBe(0);
+
+    const extraidos = extraerIdsMessierObservados([
+      { astroId: '', categoriaAstro: 'messier' },
+      { astroId: '   ', categoriaAstro: 'messier' },
+      { astroId: 'm31', categoriaAstro: 'messier' },
+      { astroId: '  M 031  ', categoriaAstro: 'messier' },
+      { astroId: 'messier-31', categoriaAstro: 'messier' },
+      { astroId: 'm42', categoriaAstro: 'messier' },
+      { astroId: 'M_42', categoriaAstro: 'messier' },
+      { astroId: 'Jupiter', categoriaAstro: 'planeta' },
+      { astroId: 'M111', categoriaAstro: 'messier' },
+    ]);
+
+    expect(extraidos.size).toBe(2);
+    expect(extraidos.has('M31')).toBe(true);
+    expect(extraidos.has('M42')).toBe(true);
+  });
+
+  it('calcularFechaReferenciaNocturnaMaraton degrada de forma segura con fecha inválida y hemisferio sur', () => {
+    const fechaDesdeInvalida = calcularFechaReferenciaNocturnaMaraton(
+      LATITUD_MADRID,
+      LONGITUD_MADRID,
+      new Date('fecha-invalida')
+    );
+    expect(Number.isFinite(fechaDesdeInvalida.getTime())).toBe(true);
+
+    const fechaSantiago = calcularFechaReferenciaNocturnaMaraton(
+      -33.4489,
+      -70.6693,
+      new Date('2026-06-21T16:00:00Z')
+    );
+    expect(Number.isFinite(fechaSantiago.getTime())).toBe(true);
   });
 });

@@ -171,4 +171,73 @@ describe('calcularIndiceObservacionNocturna', () => {
     });
     expect(sinPrevisionNubes.factorLimitanteTexto).toBe('Sin previsión de nubosidad disponible');
   });
+
+  it('contrasta las fronteras reales extremas (cielo perfecto vs. cielo adverso Bortle 9, 100% nubes, Luna llena)', () => {
+    const cieloPerfecto = calcularIndiceObservacionNocturna({
+      escalaBortle: 1,
+      nubosidadPorcentaje: 0,
+      iluminacionLunarPorcentaje: 0,
+      tieneVentanaAstronomica: true,
+    });
+
+    const cieloAdversoConNoche = calcularIndiceObservacionNocturna({
+      escalaBortle: 9,
+      nubosidadPorcentaje: 100,
+      iluminacionLunarPorcentaje: 100,
+      tieneVentanaAstronomica: true,
+    });
+
+    const cieloAdversoSinNoche = calcularIndiceObservacionNocturna({
+      escalaBortle: 9,
+      nubosidadPorcentaje: 100,
+      iluminacionLunarPorcentaje: 100,
+      tieneVentanaAstronomica: false,
+    });
+
+    for (const res of [cieloPerfecto, cieloAdversoConNoche, cieloAdversoSinNoche]) {
+      expect(Number.isFinite(res.puntuacion)).toBe(true);
+      expect(res.puntuacion).toBeGreaterThanOrEqual(0);
+      expect(res.puntuacion).toBeLessThanOrEqual(100);
+      expect(res.factorLimitanteTexto.trim().length).toBeGreaterThan(0);
+      expect(res.resumenBreve.trim().length).toBeGreaterThan(0);
+    }
+
+    expect(cieloPerfecto.puntuacion).toBe(100);
+    expect(cieloAdversoConNoche.etiqueta).toBe('Comprometida');
+    expect(cieloAdversoSinNoche.etiqueta).toBe('Comprometida');
+    expect(cieloAdversoSinNoche.puntuacion).toBeLessThan(cieloAdversoConNoche.puntuacion);
+    expect(cieloAdversoConNoche.puntuacion).toBeLessThan(25);
+  });
+
+  it('garantiza factorLimitanteTexto no vacío y monotonía decreciente al empeorar Bortle de 1 a 9', () => {
+    let puntuacionAnterior = Number.POSITIVE_INFINITY;
+
+    for (let bortle = 1; bortle <= 9; bortle += 1) {
+      const resultado = calcularIndiceObservacionNocturna({
+        escalaBortle: bortle,
+        nubosidadPorcentaje: 10,
+        iluminacionLunarPorcentaje: 15,
+        tieneVentanaAstronomica: true,
+      });
+
+      expect(Number.isFinite(resultado.puntuacion)).toBe(true);
+      expect(resultado.puntuacion).toBeGreaterThanOrEqual(0);
+      expect(resultado.puntuacion).toBeLessThanOrEqual(100);
+      expect(resultado.puntuacion).toBeLessThanOrEqual(puntuacionAnterior);
+      expect(resultado.factorLimitanteTexto.trim().length).toBeGreaterThan(0);
+      puntuacionAnterior = resultado.puntuacion;
+    }
+
+    // Valores no finitos o fuera de rango tampoco deben dejar factorLimitanteTexto vacío
+    const noFinito = calcularIndiceObservacionNocturna({
+      escalaBortle: Number.NaN,
+      nubosidadPorcentaje: Number.NEGATIVE_INFINITY,
+      iluminacionLunarPorcentaje: Number.POSITIVE_INFINITY,
+      tieneVentanaAstronomica: false,
+    });
+    expect(Number.isFinite(noFinito.puntuacion)).toBe(true);
+    expect(noFinito.puntuacion).toBeGreaterThanOrEqual(0);
+    expect(noFinito.puntuacion).toBeLessThanOrEqual(100);
+    expect(noFinito.factorLimitanteTexto.trim().length).toBeGreaterThan(0);
+  });
 });

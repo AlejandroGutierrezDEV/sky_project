@@ -10,6 +10,7 @@ import {
   evaluarEstadoSateliteEnInstante,
   interpolarPosicionSateliteEnPase,
 } from '../astronomia/pasosSatelites';
+import { formatearHoraEnZona } from '../lunarCalculations';
 import { dibujarPaseSatelite } from '../skyCanvasRenderer';
 
 function crearMockCanvasRegistroColores(): {
@@ -243,6 +244,110 @@ describe('Propagador offline de pasos visibles de satélites (pasosSatelites)', 
         const b = Number.parseInt(normalizado.slice(5, 7), 16);
         expect(g).toBeLessThanOrEqual(70);
         expect(b).toBeLessThanOrEqual(70);
+      }
+    }
+  });
+
+  it('interpolarPosicionSateliteEnPase resuelve bordes exactos, valores no finitos, arco vacío y tramos no uniformes sin NaN', () => {
+    const inicio = Date.UTC(2026, 6, 10, 22, 0, 0);
+    const paseNoUniforme: PasoVisibleSatelite = {
+      idPase: 'iss-no-uniforme',
+      sateliteId: 'iss',
+      nombreSatelite: 'EEI (Estación Espacial Internacional)',
+      categoria: 'estacion_espacial',
+      inicioMs: inicio,
+      culminacionMs: inicio + 15_000,
+      finMs: inicio + 90_000,
+      horaInicioTexto: '00:00',
+      horaCulminacionTexto: '00:00',
+      horaFinTexto: '00:01',
+      azimutInicioDeg: 5,
+      altitudMaximaDeg: 45,
+      azimutCulminacionDeg: 355,
+      azimutFinDeg: 340,
+      magnitudEstimada: -2.8,
+      puntosArco: [
+        { timestampMs: inicio, azimutDeg: 5, altitudDeg: 10, iluminadoPorSol: true },
+        { timestampMs: inicio + 15_000, azimutDeg: 355, altitudDeg: 45, iluminadoPorSol: true },
+        { timestampMs: inicio + 15_000, azimutDeg: 355, altitudDeg: 45, iluminadoPorSol: true },
+        { timestampMs: inicio + 90_000, azimutDeg: 340, altitudDeg: 15, iluminadoPorSol: false },
+      ],
+    };
+
+    // Entradas no finitas y fuera de rango
+    expect(interpolarPosicionSateliteEnPase(paseNoUniforme, Number.NaN)).toBeNull();
+    expect(interpolarPosicionSateliteEnPase(paseNoUniforme, Number.POSITIVE_INFINITY)).toBeNull();
+    expect(interpolarPosicionSateliteEnPase(paseNoUniforme, Number.NEGATIVE_INFINITY)).toBeNull();
+    expect(interpolarPosicionSateliteEnPase(paseNoUniforme, inicio - 1)).toBeNull();
+    expect(interpolarPosicionSateliteEnPase(paseNoUniforme, inicio + 90_001)).toBeNull();
+
+    // Extremos exactos y punto intermedio en tramo no uniforme (cruce 5° -> 355° por 0°)
+    const enInicio = interpolarPosicionSateliteEnPase(paseNoUniforme, inicio);
+    const enCruceNorte = interpolarPosicionSateliteEnPase(paseNoUniforme, inicio + 7_500);
+    const enTramoDuplicado = interpolarPosicionSateliteEnPase(paseNoUniforme, inicio + 15_000);
+    const enFin = interpolarPosicionSateliteEnPase(paseNoUniforme, inicio + 90_000);
+
+    for (const punto of [enInicio, enCruceNorte, enTramoDuplicado, enFin]) {
+      expect(punto).not.toBeNull();
+      expect(Number.isFinite(punto!.azimutDeg)).toBe(true);
+      expect(Number.isFinite(punto!.altitudDeg)).toBe(true);
+      expect(punto!.azimutDeg).toBeGreaterThanOrEqual(0);
+      expect(punto!.azimutDeg).toBeLessThan(360);
+    }
+
+    expect(enInicio!.azimutDeg).toBe(5);
+    expect(enCruceNorte!.azimutDeg).toBeCloseTo(0, 1);
+    expect(enFin!.azimutDeg).toBe(340);
+
+    // Arco vacío y arco de un solo punto
+    const paseVacio: PasoVisibleSatelite = { ...paseNoUniforme, puntosArco: [] };
+    expect(interpolarPosicionSateliteEnPase(paseVacio, inicio)).toBeNull();
+
+    const paseUnico: PasoVisibleSatelite = {
+      ...paseNoUniforme,
+      finMs: inicio,
+      puntosArco: [{ timestampMs: inicio, azimutDeg: 120, altitudDeg: 35, iluminadoPorSol: true }],
+    };
+    const puntoUnico = interpolarPosicionSateliteEnPase(paseUnico, inicio);
+    expect(puntoUnico).toEqual({
+      timestampMs: inicio,
+      azimutDeg: 120,
+      altitudDeg: 35,
+      iluminadoPorSol: true,
+    });
+    expect(interpolarPosicionSateliteEnPase(paseUnico, inicio + 1)).toBeNull();
+  });
+
+  it('valida culminación >= 15°, formato horario en zona IANA explícita y estabilidad en múltiples observatorios', () => {
+    const observatorios = [
+      { latitud: 40.4168, longitud: -3.7038, altitudMetros: 650, timezone: 'Europe/Madrid' },
+      { latitud: 40.7128, longitud: -74.006, altitudMetros: 10, timezone: 'America/New_York' },
+      { latitud: -33.4489, longitud: -70.6693, altitudMetros: 570, timezone: 'America/Santiago' },
+    ] as const;
+
+    for (const obs of observatorios) {
+      const pasos = calcularProximosPasosSatelites({
+        ...obs,
+        claveDiaCivil: '2026-09-20',
+        catalogo: CATALOGO_SATELITES_BRILLANTES,
+      });
+
+      for (const pase of pasos) {
+        expect(pase.altitudMaximaDeg).toBeGreaterThanOrEqual(ALTITUD_MINIMA_PASE_SATELITE_DEG);
+        expect(Number.isFinite(pase.altitudMaximaDeg)).toBe(true);
+        expect(Number.isFinite(pase.magnitudEstimada)).toBe(true);
+        expect(pase.horaInicioTexto).toBe(
+          formatearHoraEnZona(new Date(pase.inicioMs), obs.timezone)
+        );
+        expect(pase.horaCulminacionTexto).toBe(
+          formatearHoraEnZona(new Date(pase.culminacionMs), obs.timezone)
+        );
+        expect(pase.horaFinTexto).toBe(formatearHoraEnZona(new Date(pase.finMs), obs.timezone));
+
+        for (const p of pase.puntosArco) {
+          expect(Number.isFinite(p.azimutDeg)).toBe(true);
+          expect(Number.isFinite(p.altitudDeg)).toBe(true);
+        }
       }
     }
   });

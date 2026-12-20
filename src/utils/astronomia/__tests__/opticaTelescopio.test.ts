@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { CONFIGURACION_TELESCOPIO_POR_DEFECTO } from '../../../data/presetsTelescopio';
 import type { ConfiguracionTelescopio, CuerpoCeleste } from '../../../types/astronomy';
 import {
+  PUPILA_SALIDA_MAX_RECOMENDADA_MM,
+  PUPILA_SALIDA_MIN_RECOMENDADA_MM,
   RADIO_MINIMO_OBJETO_SVG_PX,
+  calcularComparativaOcular,
   calcularEscalaObjetoVisor,
   calcularMetricasOpticas,
   esConfiguracionTelescopioValida,
+  evaluarAlertasOpticasOcular,
   normalizarConfiguracionTelescopio,
   parsearDiametroMessierArcmin,
   resolverObjetivoVisor,
@@ -263,6 +267,94 @@ describe('opticaTelescopio', () => {
       expect(escalaUrano.esPuntual).toBe(true);
       expect(escalaUrano.desbordaCampo).toBe(false);
       expect(escalaUrano.radioPx).toBe(RADIO_MINIMO_OBJETO_SVG_PX);
+    });
+  });
+
+  describe('evaluarAlertasOpticasOcular y calcularComparativaOcular en umbrales exactos', () => {
+    it('evalúa los umbrales exactos de pupila de salida (< 0.5 mm y > 7 mm) y aumento máximo útil', () => {
+      expect(PUPILA_SALIDA_MIN_RECOMENDADA_MM).toBe(0.5);
+      expect(PUPILA_SALIDA_MAX_RECOMENDADA_MM).toBe(7);
+
+      // Umbral inferior exacto: 100 mm apertura, 1000 mm focal, 5 mm ocular -> 200x (= 2 * D), pupila = 0.5 mm exactos -> sin alertas
+      const enUmbralInferior = calcularMetricasOpticas({
+        aperturaMm: 100,
+        focalTuboMm: 1000,
+        focalOcularMm: 5,
+        fovAparenteGrados: 52,
+        barlow: 1,
+      });
+      expect(enUmbralInferior.aumentos).toBeCloseTo(200, 6);
+      expect(enUmbralInferior.pupilaSalidaMm).toBeCloseTo(0.5, 6);
+      expect(enUmbralInferior.excedeLimiteOptico).toBe(false);
+      expect(evaluarAlertasOpticasOcular(enUmbralInferior)).toEqual([]);
+
+      // Por debajo de 0.5 mm y por encima del aumento máximo útil: 4 mm ocular -> 250x (> 200x), pupila = 0.4 mm
+      const bajoUmbralInferior = calcularMetricasOpticas({
+        aperturaMm: 100,
+        focalTuboMm: 1000,
+        focalOcularMm: 4,
+        fovAparenteGrados: 52,
+        barlow: 1,
+      });
+      const alertasBajo = evaluarAlertasOpticasOcular(bajoUmbralInferior);
+      expect(bajoUmbralInferior.pupilaSalidaMm).toBeLessThan(0.5);
+      expect(alertasBajo.map((a) => a.codigo)).toEqual(['aumento_excesivo', 'pupila_pequena']);
+
+      // Umbral superior exacto: 140 mm apertura, 700 mm focal, 35 mm ocular -> 20x, pupila = 7.0 mm exactos -> sin alertas
+      const enUmbralSuperior = calcularMetricasOpticas({
+        aperturaMm: 140,
+        focalTuboMm: 700,
+        focalOcularMm: 35,
+        fovAparenteGrados: 52,
+        barlow: 1,
+      });
+      expect(enUmbralSuperior.pupilaSalidaMm).toBeCloseTo(7.0, 6);
+      expect(evaluarAlertasOpticasOcular(enUmbralSuperior)).toEqual([]);
+
+      // Por encima de 7 mm: 150 mm apertura, 600 mm focal, 32 mm ocular -> 18.75x, pupila = 8.0 mm
+      const sobreUmbralSuperior = calcularMetricasOpticas({
+        aperturaMm: 150,
+        focalTuboMm: 600,
+        focalOcularMm: 32,
+        fovAparenteGrados: 52,
+        barlow: 1,
+      });
+      const alertasSobre = evaluarAlertasOpticasOcular(sobreUmbralSuperior);
+      expect(sobreUmbralSuperior.pupilaSalidaMm).toBeGreaterThan(7);
+      expect(alertasSobre.map((a) => a.codigo)).toEqual(['pupila_grande']);
+    });
+
+    it('calcula comparativas entre oculares y protege contra diámetros inválidos o no finitos', () => {
+      const configA: ConfiguracionTelescopio = {
+        aperturaMm: 130,
+        focalTuboMm: 650,
+        focalOcularMm: 25,
+        fovAparenteGrados: 52,
+        barlow: 1,
+      };
+      const configB: ConfiguracionTelescopio = {
+        ...configA,
+        focalOcularMm: 10,
+      };
+
+      const compA = calcularComparativaOcular(configA, 31, '  Ocular A  ');
+      const compB = calcularComparativaOcular(configB, 31);
+
+      expect(compA.etiquetaOcular).toBe('Ocular A');
+      expect(compB.etiquetaOcular).toBe('10 mm · 52°');
+      expect(compB.aumento).toBeGreaterThan(compA.aumento);
+      expect(compA.campoRealArcmin).toBeGreaterThan(compB.campoRealArcmin);
+      expect(compA.pupilaSalidaMm).toBeGreaterThan(compB.pupilaSalidaMm);
+      expect(compB.coberturaAstroPct).toBeGreaterThan(compA.coberturaAstroPct);
+      expect(compA.coberturaAstroPct).toBeCloseTo((31 / 120) * 100, 4);
+
+      // Diámetros nulos, negativos o no finitos -> cobertura 0 sin NaN
+      for (const diametroInvalido of [0, -10, Number.NaN, Number.POSITIVE_INFINITY]) {
+        const res = calcularComparativaOcular(configA, diametroInvalido);
+        expect(res.coberturaAstroPct).toBe(0);
+        expect(Number.isFinite(res.aumento)).toBe(true);
+        expect(Number.isFinite(res.campoRealGrados)).toBe(true);
+      }
     });
   });
 });
