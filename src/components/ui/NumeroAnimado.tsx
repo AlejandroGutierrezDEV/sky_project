@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { detectarMovimientoReducido } from '../../utils/movimientoCinetico';
 
 export interface NumeroAnimadoProps {
   /** Valor numérico objetivo. */
@@ -11,14 +12,6 @@ export interface NumeroAnimadoProps {
   sufijo?: string;
   /** Clases adicionales (incluye .dato-tabular por defecto). */
   className?: string;
-}
-
-function prefiereMovimientoReducido(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
 }
 
 function formatearNumero(valor: number, decimales: number, sufijo: string): string {
@@ -38,7 +31,7 @@ export function NumeroAnimado({
   className = '',
 }: Readonly<NumeroAnimadoProps>) {
   const esFinito = Number.isFinite(valor);
-  const reducirMovimiento = prefiereMovimientoReducido();
+  const reducirMovimiento = detectarMovimientoReducido();
 
   const [valorMostrado, setValorMostrado] = useState<number>(() => (esFinito ? valor : 0));
   const valorActualRef = useRef<number>(esFinito ? valor : 0);

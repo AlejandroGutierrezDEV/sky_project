@@ -876,8 +876,9 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
                 cronológicamente según su <strong>ventana óptima nocturna</strong> (
                 <span className="font-mono">HH:mm–HH:mm</span> en zona IANA) con mini-línea de tiempo
                 visual (<span className="font-mono">18:00–08:00</span>), culminación, altitud máxima
-                y badge de <strong>riesgo lunar</strong>, además de la curva interactiva completa con
-                crepúsculos.
+                y badge de <strong>riesgo lunar</strong>, además de la curva SVG interactiva con
+                trazado progresivo de crepúsculos, trayectoria lunar y marcador horario en tiempo
+                real (respetando <em>movimiento reducido</em>).
               </span>
             </li>
             <li className="flex gap-3">
@@ -1029,7 +1030,7 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
               <span>
                 <strong>Desafío Maratón Messier (/110):</strong> dentro del{' '}
                 <strong>Cuaderno de Campo</strong> cambia a la pestaña <em>«Maratón Messier»</em>{' '}
-                para seguir en tiempo real tu progreso sobre los{' '}
+                para seguir en tiempo real tu progreso con anillo radial SVG y barra sobre los{' '}
                 <span className="font-mono">110</span> objetos del catálogo usando tus propios
                 registros del cuaderno (sin datos duplicados). Muestra el{' '}
                 <strong>siguiente objeto recomendado</strong> por encima de{' '}

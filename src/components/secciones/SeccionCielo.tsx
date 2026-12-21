@@ -18,6 +18,7 @@ import {
   calcularEfemeridesSolaresDia,
   formatearHoraEnZona,
 } from '../../utils/lunarCalculations';
+import { detectarMovimientoReducido } from '../../utils/movimientoCinetico';
 import { BarraControlTiempoCapas } from '../BarraControlTiempoCapas';
 import { EventsPanel } from '../EventsPanel';
 import { PanelSistemaSolar } from '../PanelSistemaSolar';
@@ -274,10 +275,7 @@ export function SeccionCielo() {
   const desplazarAlMapaEnMovil = useCallback(() => {
     const contenedor = mapaContainerRef.current;
     if (!contenedor || typeof contenedor.scrollIntoView !== 'function') return;
-    const reducido =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducido = detectarMovimientoReducido();
     contenedor.scrollIntoView({
       behavior: reducido ? 'auto' : 'smooth',
       block: 'start',
