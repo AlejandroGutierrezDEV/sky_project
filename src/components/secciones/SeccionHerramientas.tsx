@@ -1,6 +1,7 @@
 import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import {
   BookText,
+  CalendarRange,
   ClipboardList,
   Compass,
   Download,
@@ -32,6 +33,11 @@ const SesionGuiadaPanel = lazy(() =>
 );
 const SimuladorTelescopio = lazy(() =>
   import('../SimuladorTelescopio').then((modulo) => ({ default: modulo.SimuladorTelescopio }))
+);
+const EfemeridesAnualesPanel = lazy(() =>
+  import('../EfemeridesAnualesPanel').then((modulo) => ({
+    default: modulo.EfemeridesAnualesPanel,
+  }))
 );
 
 export interface SeccionHerramientasProps {
@@ -92,6 +98,7 @@ export function SeccionHerramientas({
     () => [
       { id: 'sesion_guiada', etiqueta: 'Sesión guiada', Icono: MoonStar },
       { id: 'telescopio', etiqueta: 'Telescopio', Icono: Telescope },
+      { id: 'efemerides', etiqueta: 'Efemérides', Icono: CalendarRange },
       {
         id: 'meteoros',
         etiqueta: 'Meteoros',
@@ -126,6 +133,15 @@ export function SeccionHerramientas({
       activa: subpanelHerramientas === 'telescopio',
       estadoEtiqueta: subpanelHerramientas === 'telescopio' ? 'Abierto' : 'Abrir',
       onAccion: () => setSubpanelHerramientas('telescopio'),
+    },
+    {
+      id: 'efemerides',
+      titulo: 'Efemérides y Eclipses',
+      descripcion: 'Calendario 12 meses, simulador y exportación .ics',
+      Icono: CalendarRange,
+      activa: subpanelHerramientas === 'efemerides',
+      estadoEtiqueta: subpanelHerramientas === 'efemerides' ? 'Abierto' : 'Abrir',
+      onAccion: () => setSubpanelHerramientas('efemerides'),
     },
     {
       id: 'planificador',
@@ -181,7 +197,7 @@ export function SeccionHerramientas({
 
       {/* Cabecera fija con selector de herramienta y utilidades de campo */}
       <div className="panel-observatorio borde-fino rounded-2xl p-2.5 sm:p-3 shrink-0 flex flex-wrap items-center justify-between gap-3">
-        <div className="w-full sm:w-auto sm:min-w-[340px]">
+        <div className="w-full xl:w-auto min-w-0 max-w-full">
           <SelectorSubpanel
             etiquetaAria="Herramientas de equipo y campo"
             opciones={opcionesSubpanel}
@@ -228,7 +244,7 @@ export function SeccionHerramientas({
         maximoMs={280}
         inmediata
         aria-label="Accesos rápidos de herramientas de campo"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 shrink-0"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2.5 shrink-0"
       >
         {tarjetasHerramientas.map(({ id, titulo, descripcion, Icono, activa, estadoEtiqueta, onAccion }) => (
           <button
@@ -301,9 +317,11 @@ export function SeccionHerramientas({
             ? 'Sesión nocturna guiada paso a paso'
             : subpanelHerramientas === 'telescopio'
               ? 'Simulador de telescopio y oculares'
-              : subpanelHerramientas === 'meteoros'
-                ? 'Contador de meteoros en vivo y adaptación ocular'
-                : 'Cuaderno de campo astronómico'
+              : subpanelHerramientas === 'efemerides'
+                ? 'Motor anual de efemérides, simulador de eclipses y calendario .ics'
+                : subpanelHerramientas === 'meteoros'
+                  ? 'Contador de meteoros en vivo y adaptación ocular'
+                  : 'Cuaderno de campo astronómico'
         }
         className="flex-1 min-h-0 flex flex-col"
       >
@@ -318,6 +336,8 @@ export function SeccionHerramientas({
               />
             </div>
           )}
+
+          {subpanelHerramientas === 'efemerides' && <EfemeridesAnualesPanel />}
 
           {subpanelHerramientas === 'meteoros' && <ContadorMeteorosModal embebido />}
 
