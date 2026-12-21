@@ -1,0 +1,199 @@
+// @vitest-environment jsdom
+
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  TIEMPO_AUTO_OCULTAR_HUD_MS,
+  useOverlaysBoveda,
+  type OpcionesOverlaysBoveda,
+} from '../useOverlaysBoveda';
+
+function crearOpcionesBase(
+  parciales: Partial<OpcionesOverlaysBoveda> = {}
+): OpcionesOverlaysBoveda {
+  return {
+    estaExpandido: true,
+    tieneSateliteActivo: false,
+    tieneAstroSeleccionado: false,
+    tieneConstelacionSeleccionada: false,
+    tourActivo: false,
+    ...parciales,
+  };
+}
+
+describe('useOverlaysBoveda', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('respeta la prioridad estricta de exclusividad mutua: satelite > astro > constelacion > tour > ninguno', () => {
+    const { result, rerender } = renderHook(
+      (props: OpcionesOverlaysBoveda) => useOverlaysBoveda(props),
+      {
+        initialProps: crearOpcionesBase({
+          tieneSateliteActivo: true,
+          tieneAstroSeleccionado: true,
+          tieneConstelacionSeleccionada: true,
+          tourActivo: true,
+        }),
+      }
+    );
+
+    expect(result.current.overlayInferiorActivo).toBe('satelite');
+
+    rerender(
+      crearOpcionesBase({
+        tieneSateliteActivo: false,
+        tieneAstroSeleccionado: true,
+        tieneConstelacionSeleccionada: true,
+        tourActivo: true,
+      })
+    );
+    expect(result.current.overlayInferiorActivo).toBe('astro');
+
+    rerender(
+      crearOpcionesBase({
+        tieneSateliteActivo: false,
+        tieneAstroSeleccionado: false,
+        tieneConstelacionSeleccionada: true,
+        tourActivo: true,
+      })
+    );
+    expect(result.current.overlayInferiorActivo).toBe('constelacion');
+
+    rerender(
+      crearOpcionesBase({
+        tieneSateliteActivo: false,
+        tieneAstroSeleccionado: false,
+        tieneConstelacionSeleccionada: false,
+        tourActivo: true,
+      })
+    );
+    expect(result.current.overlayInferiorActivo).toBe('tour');
+
+    rerender(crearOpcionesBase());
+    expect(result.current.overlayInferiorActivo).toBe('ninguno');
+
+    rerender(
+      crearOpcionesBase({
+        tieneSateliteActivo: true,
+        fichaAbierta: true,
+      })
+    );
+    expect(result.current.overlayInferiorActivo).toBe('ninguno');
+  });
+
+  it('auto-oculta el HUD tras 3500 ms en modo expandido y lo recupera con registrarInteraccionHud y mostrarHudPersistente', () => {
+    vi.useFakeTimers();
+
+    const { result } = renderHook(() => useOverlaysBoveda(crearOpcionesBase()));
+
+    expect(result.current.hudVisible).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(TIEMPO_AUTO_OCULTAR_HUD_MS - 100);
+    });
+    expect(result.current.hudVisible).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(result.current.hudVisible).toBe(false);
+
+    // Recuperación mediante botón persistente "Controles HUD"
+    act(() => {
+      result.current.mostrarHudPersistente();
+    });
+    expect(result.current.hudVisible).toBe(true);
+
+    // La interacción posterior reinicia la cuenta regresiva antes de llegar a 3500 ms
+    act(() => {
+      vi.advanceTimersByTime(2500);
+      result.current.registrarInteraccionHud();
+    });
+    act(() => {
+      vi.advanceTimersByTime(2500);
+    });
+    expect(result.current.hudVisible).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.hudVisible).toBe(false);
+  });
+
+  it('pausa el auto-ocultado mientras panelCapasAbierto es true y lo reanuda limpiamente al cerrarlo', () => {
+    vi.useFakeTimers();
+    const alAbrirCapas = vi.fn();
+
+    const { result } = renderHook(() =>
+      useOverlaysBoveda(crearOpcionesBase({ onAbrirPanelCapas: alAbrirCapas }))
+    );
+
+    act(() => {
+      result.current.alternarPanelCapas();
+    });
+    expect(result.current.panelCapasAbierto).toBe(true);
+    expect(alAbrirCapas).toHaveBeenCalledTimes(1);
+
+    // Aunque pasen más de 3.5 s, el HUD sigue visible mientras el panel de capas está abierto
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(result.current.hudVisible).toBe(true);
+
+    // Al cerrar el panel de capas, se reanuda el temporizador completo de 3500 ms
+    act(() => {
+      result.current.setPanelCapasAbierto(false);
+    });
+    expect(result.current.panelCapasAbierto).toBe(false);
+    expect(result.current.hudVisible).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(3400);
+    });
+    expect(result.current.hudVisible).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+    expect(result.current.hudVisible).toBe(false);
+  });
+
+  it('mantiene el HUD visible en vista compacta o cuando hay un overlay activo', () => {
+    vi.useFakeTimers();
+
+    const { result, rerender } = renderHook(
+      (props: OpcionesOverlaysBoveda) => useOverlaysBoveda(props),
+      {
+        initialProps: crearOpcionesBase({ estaExpandido: false }),
+      }
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(result.current.hudVisible).toBe(true);
+
+    rerender(crearOpcionesBase({ estaExpandido: true, tourActivo: true }));
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(result.current.hudVisible).toBe(true);
+  });
+
+  it('limpia el temporizador de auto-ocultado con clearTimeout al desmontar', () => {
+    vi.useFakeTimers();
+    const espiaClearTimeout = vi.spyOn(window, 'clearTimeout');
+
+    const { unmount } = renderHook(() => useOverlaysBoveda(crearOpcionesBase()));
+
+    expect(vi.getTimerCount()).toBe(1);
+
+    unmount();
+
+    expect(espiaClearTimeout).toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

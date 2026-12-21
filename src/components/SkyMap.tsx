@@ -7,7 +7,6 @@ import {
   type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
-  type PointerEvent,
 } from 'react';
 import {
   Bookmark,
@@ -33,7 +32,6 @@ import {
 } from 'lucide-react';
 import type {
   AstroSeleccionado,
-  CategoriaAstro,
   ConstelacionCalculada,
   ConstelacionInteractivaMapa,
   ControlBovedaExpandidaProps,
@@ -44,7 +42,6 @@ import type {
   InstrumentoObservacion,
   MessierCalculado,
   ModoMapa,
-  OverlayInferiorBoveda,
   ParametrosProyeccionBoveda,
   PasoVisibleSatelite,
   PuntoTrayectoria,
@@ -63,6 +60,18 @@ import {
   resolverPrioridadCierreCapa,
   useBotonAtrasAndroid,
 } from '../hooks/useBotonAtrasAndroid';
+import {
+  CAMARA_BOVEDA_INICIAL,
+  ESTADO_ZOOM_INICIAL,
+  PASO_ZOOM_BOVEDA,
+  diferenciaAngularCorta,
+  useGestosBoveda,
+} from '../hooks/boveda/useGestosBoveda';
+import { useOverlaysBoveda } from '../hooks/boveda/useOverlaysBoveda';
+import {
+  esEntornoMovilOTactil,
+  useSeleccionBoveda,
+} from '../hooks/boveda/useSeleccionBoveda';
 import { useOrientacionCielo } from '../hooks/useOrientacionCielo';
 import type { EntradaObjetivoSesion } from '../hooks/usePlanificadorSesion';
 import {
@@ -82,7 +91,6 @@ import { formatearHoraEnZona } from '../utils/lunarCalculations';
 import {
   ETIQUETA_INSTRUMENTO,
   ETIQUETA_TIPO_MESSIER,
-  RETARDO_ESTABILIZACION_HOVER_MS,
   adaptarPuntoProyectado,
   calcularEscalaFuenteZoom,
   calcularNodosViaLacteaHorizontales,
@@ -102,8 +110,6 @@ import {
   dibujarRutaStarHopping,
   dibujarTrayectoria,
   dibujarViaLacteaSutil,
-  distanciaPuntoASegmento,
-  resolverAstroHoverConHisteresis,
   type CajaEtiqueta,
   type ConstelacionInteractiva,
   type EstadoCrepusculoBoveda,
@@ -114,12 +120,7 @@ import {
 import {
   ZOOM_MAXIMO_BOVEDA,
   ZOOM_MINIMO_BOVEDA,
-  calcularRadiosCapturaCanvas,
-  calcularZoomFocalBoveda,
-  convertirPunteroACoordenadasLogicas,
-  normalizeDegrees,
   proyectarCoordenadasHorizontalesBase,
-  resolverOverlayInferiorBoveda,
   type EstadoZoomBoveda,
 } from '../utils/skyProjection';
 
@@ -155,11 +156,6 @@ interface SkyMapProps extends ControlBovedaExpandidaProps {
   onToggleObjetivo?: (astro: EntradaObjetivoSesion) => void;
 }
 
-interface Camara3D {
-  rotAz: number;
-  tilt: number;
-}
-
 interface CacheEscenaCanvas {
   canvas: HTMLCanvasElement;
   ancho: number;
@@ -188,31 +184,8 @@ const TAMANO_LOGICO_MINIMO = 640;
 const TAMANO_LOGICO_MINIMO_EXPANDIDO = 840;
 const BUFFER_MAXIMO_PX = 4096;
 const DPR_MAXIMO = 3;
-const PASO_ZOOM = 0.25;
-const UMBRAL_ARRASTRE_PX = 6;
-const ESTADO_ZOOM_INICIAL: EstadoZoomBoveda = {
-  nivelZoom: ZOOM_MINIMO_BOVEDA,
-  desplazamientoX: 0,
-  desplazamientoY: 0,
-};
-const CAMARA_INICIAL: Camara3D = { rotAz: 0, tilt: 32 };
-const DURACION_TRANSICION_CAMARA_MS = 420;
-const BREAKPOINT_MOVIL_PX = 768;
 const VENTANA_DOBLE_TOQUE_MS = 320;
 const DISTANCIA_MAX_DOBLE_TOQUE_PX = 36;
-const UMBRAL_BLOQUEO_CLIC_TRAS_ARRASTRE_MS = 400;
-const TIEMPO_AUTO_OCULTAR_CONTROLES_MS = 3500;
-const RADIO_MINIMO_GIRO_CIRCULAR_PX = 24;
-
-function esEntornoMovilOTactil(pointerType?: string): boolean {
-  if (pointerType === 'touch' || pointerType === 'pen') return true;
-  if (typeof window === 'undefined') return false;
-  if (window.innerWidth > 0 && window.innerWidth < BREAKPOINT_MOVIL_PX) return true;
-  if (typeof window.matchMedia === 'function') {
-    return window.matchMedia('(pointer: coarse)').matches;
-  }
-  return false;
-}
 
 function obtenerInfoPildoraCalibracionAR(
   estadoCalibracion: EstadoCalibracionSensorAR,
@@ -307,27 +280,6 @@ interface DetalleTarjetaConstelacion {
   acimut: number;
   sobreHorizonte: boolean;
   objetosMessierVisibles: ReadonlyArray<{ id: string; nombre: string; magnitud: number }>;
-}
-
-function acotarEstadoZoom(
-  estado: EstadoZoomBoveda,
-  anchoLogico: number,
-  altoLogico: number
-): EstadoZoomBoveda {
-  const nivelAcotado = Math.max(
-    ZOOM_MINIMO_BOVEDA,
-    Math.min(ZOOM_MAXIMO_BOVEDA, Math.round(estado.nivelZoom * 100) / 100)
-  );
-  if (nivelAcotado <= ZOOM_MINIMO_BOVEDA + 0.001) {
-    return ESTADO_ZOOM_INICIAL;
-  }
-  const limitePanX = (anchoLogico * (nivelAcotado - 1)) / 2;
-  const limitePanY = (altoLogico * (nivelAcotado - 1)) / 2;
-  return {
-    nivelZoom: nivelAcotado,
-    desplazamientoX: Math.max(-limitePanX, Math.min(limitePanX, estado.desplazamientoX)),
-    desplazamientoY: Math.max(-limitePanY, Math.min(limitePanY, estado.desplazamientoY)),
-  };
 }
 
 function esElementoEditable(target: EventTarget | null): boolean {
@@ -494,14 +446,6 @@ function obtenerConstelacionEstrellaMapa(idEstrella: string): string | null {
   return null;
 }
 
-function diferenciaAngularCorta(origen: number, destino: number): number {
-  return ((destino - origen + 540) % 360) - 180;
-}
-
-function calcularTiltParaAltitud(altitud: number): number {
-  return Math.max(12, Math.min(85, 16 + altitud * 0.72));
-}
-
 function buscarPosicionAstroVisible(
   astro: AstroSeleccionado,
   cuerpos: CuerpoCeleste[],
@@ -608,11 +552,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const contenedorCanvasRef = useRef<HTMLDivElement | null>(null);
   const escenaBaseRef = useRef<CacheEscenaCanvas | null>(null);
-  const [camara, setCamara] = useState<Camara3D>(CAMARA_INICIAL);
-  const [hoverInfo, setHoverInfo] = useState<ObjetoHover | null>(null);
   const [bovedaExpandidaInterna, setBovedaExpandidaInterna] = useState(false);
-  const [estadoZoom, setEstadoZoom] = useState<EstadoZoomBoveda>(ESTADO_ZOOM_INICIAL);
-  const [controlesInmersivosOcultos, setControlesInmersivosOcultos] = useState(false);
   const [controlInmersivoEnfocado, setControlInmersivoEnfocado] = useState(false);
   const [idSeleccionadoDesdeMapa, setIdSeleccionadoDesdeMapa] = useState<string | null>(null);
   const [constelacionPreviaId, setConstelacionPreviaId] = useState<string | null>(null);
@@ -630,7 +570,6 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       setMostrarGuiaStarHopping(true);
     }
   }
-  const [panelCapasAbierto, setPanelCapasAbierto] = useState(false);
   const [selectorSatelitesAbierto, setSelectorSatelitesAbierto] = useState(false);
   const [idPaseSateliteSeleccionado, setIdPaseSateliteSeleccionado] = useState<string | null>(null);
   const [simulandoPaseId, setSimulandoPaseId] = useState<string | null>(null);
@@ -682,12 +621,13 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     [paseSateliteRenderizado, timestampActualMs]
   );
 
+  const establecerOrientacionARRef = useRef<
+    (azimutDeg: number, altitudCamaraDeg: number) => void
+  >(() => undefined);
+
   const manejarActualizacionOrientacionAR = useCallback(
     (azimutDeg: number, altitudCamaraDeg: number) => {
-      setCamara({
-        rotAz: normalizeDegrees(azimutDeg),
-        tilt: Math.max(12, Math.min(85, altitudCamaraDeg)),
-      });
+      establecerOrientacionARRef.current(azimutDeg, altitudCamaraDeg);
     },
     []
   );
@@ -724,42 +664,13 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     : bovedaExpandidaInterna;
 
   const alAlternarBovedaExpandidaProp = props.alAlternarBovedaExpandida;
-  const alternarBovedaExpandida = useCallback(
-    (expandida: boolean) => {
-      setPanelCapasAbierto(false);
-      if (!expandida) {
-        setEstadoZoom(ESTADO_ZOOM_INICIAL);
-        setControlesInmersivosOcultos(false);
-        setControlInmersivoEnfocado(false);
-      } else {
-        setControlesInmersivosOcultos(false);
-      }
-      if (!esExpandidaControlada) {
-        setBovedaExpandidaInterna(expandida);
-      }
-      alAlternarBovedaExpandidaProp?.(expandida);
-    },
-    [esExpandidaControlada, alAlternarBovedaExpandidaProp]
-  );
 
   const [tamanoLienzo, setTamanoLienzo] = useState<TamanoVisualLienzo>(TAMANO_CANVAS_DEFECTO);
   const dimensionesLienzo = useMemo(
     () => calcularDimensionesLienzo(tamanoLienzo, bovedaExpandida),
     [tamanoLienzo, bovedaExpandida]
   );
-  const zoomActivo = useMemo(
-    () =>
-      acotarEstadoZoom(
-        estadoZoom,
-        dimensionesLienzo.anchoLogicoDibujo,
-        dimensionesLienzo.altoLogicoDibujo
-      ),
-    [estadoZoom, dimensionesLienzo.anchoLogicoDibujo, dimensionesLienzo.altoLogicoDibujo]
-  );
   const bovedaExpandidaAnteriorRef = useRef(bovedaExpandida);
-  const ultimoArrastreTimestampRef = useRef<number>(-10_000);
-  const ultimoAperturaPointerUpRef = useRef<number>(-10_000);
-  const multipunteroActivoRef = useRef<boolean>(false);
 
   const listaEstrellasFoco = estrellasCompletas ?? estrellas;
   const listaMessierFoco = messierCompletos ?? messier;
@@ -774,30 +685,20 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     [obs.ubicacion.latitud, obs.ubicacion.longitud, obs.fechaSeleccionada]
   );
 
-  const camaraRef = useRef<Camara3D>(CAMARA_INICIAL);
-  const animacionCamaraRef = useRef<number>(0);
-  const rafArrastreRef = useRef<number>(0);
-  const deltaArrastrePendienteRef = useRef<{ dx: number; dy: number; dRot2d: number }>({
-    dx: 0,
-    dy: 0,
-    dRot2d: 0,
-  });
-  const hoverCanvasRef = useRef<ObjetoHover | null>(null);
-  const timerHoverRef = useRef<number>(0);
-  const rafHoverRef = useRef<number>(0);
   const fasePulsoActualRef = useRef<number>(0.5);
-  const timerAutoOcultarRef = useRef<number>(0);
-  const controlesOcultosRef = useRef<boolean>(false);
-  const autoOcultarBloqueadoRef = useRef<boolean>(true);
-  const punterosActivosRef = useRef<Map<number, { x: number; y: number }>>(new Map());
-  const pellizcoRef = useRef<{
-    activo: boolean;
-    distanciaInicial: number;
-    zoomInicial: number;
-    desplInicialX: number;
-    desplInicialY: number;
-  } | null>(null);
-  const estadoZoomRef = useRef<EstadoZoomBoveda>(zoomActivo);
+  const componerCanvasVisibleRef = useRef<(fasePulso: number) => void>(() => undefined);
+  const manejarTapEnLienzoRef = useRef<
+    (xLogico: number, yLogico: number, esTactil: boolean) => void
+  >(() => undefined);
+  const datosAstrosRef = useRef({
+    cuerpos,
+    estrellas: listaEstrellasFoco,
+    messier: listaMessierFoco,
+    constelaciones: listaConstelacionesFoco,
+  });
+  const puntosInteractivosRef = useRef<ObjetoHover[]>([]);
+  const constelacionesInteractivasRef = useRef<ConstelacionInteractiva[]>([]);
+  const constelacionesMapaInteractivasRef = useRef<ConstelacionInteractivaMapa[]>([]);
   const parametrosProyeccionIniciales: ParametrosProyeccionBoveda = {
     modo: modoMapa === '2D' ? '2d' : '3d',
     tamanoLogico: dimensionesLienzo.tamanoLogicoBase,
@@ -808,11 +709,11 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     radioHorizonte:
       dimensionesLienzo.tamanoLogicoBase / 2 -
       calcularMargenRadio2D(dimensionesLienzo.tamanoLogicoBase),
-    azimutCamaraDeg: camara.rotAz,
-    altitudCamaraDeg: camara.tilt,
-    nivelZoom: zoomActivo.nivelZoom,
-    desplazamientoX: zoomActivo.desplazamientoX,
-    desplazamientoY: zoomActivo.desplazamientoY,
+    azimutCamaraDeg: CAMARA_BOVEDA_INICIAL.rotAz,
+    altitudCamaraDeg: CAMARA_BOVEDA_INICIAL.tilt,
+    nivelZoom: ESTADO_ZOOM_INICIAL.nivelZoom,
+    desplazamientoX: ESTADO_ZOOM_INICIAL.desplazamientoX,
+    desplazamientoY: ESTADO_ZOOM_INICIAL.desplazamientoY,
     incluirBajoHorizonte: !soloPorEncimaHorizonte,
   };
   const estadoComposicionRef = useRef<{
@@ -827,46 +728,11 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     tema,
     modoMapa,
     dimensiones: dimensionesLienzo,
-    zoom: zoomActivo,
+    zoom: ESTADO_ZOOM_INICIAL,
     parametrosProyeccion: parametrosProyeccionIniciales,
   });
-  const datosAstrosRef = useRef({
-    cuerpos,
-    estrellas: listaEstrellasFoco,
-    messier: listaMessierFoco,
-    constelaciones: listaConstelacionesFoco,
-  });
-  const puntosInteractivosRef = useRef<ObjetoHover[]>([]);
-  const constelacionesInteractivasRef = useRef<ConstelacionInteractiva[]>([]);
-  const constelacionesMapaInteractivasRef = useRef<ConstelacionInteractivaMapa[]>([]);
-  const arrastreRef = useRef<{
-    activo: boolean;
-    modo: 'orbita3d' | 'rotar2d' | 'pan2d';
-    pointerId: number;
-    inicioX: number;
-    inicioY: number;
-    ultimoX: number;
-    ultimoY: number;
-    movido: boolean;
-    multipuntero: boolean;
-  } | null>(null);
 
   const hayAstroSeleccionado = astroSeleccionado !== null;
-  const autoOcultarBloqueado =
-    !bovedaExpandida ||
-    panelCapasAbierto ||
-    obs.timeLapseActivo ||
-    hayAstroSeleccionado ||
-    tourConstelaciones.activo ||
-    selectorSatelitesAbierto ||
-    paseSateliteSeleccionado !== null ||
-    Boolean(orientacionCielo.mensajeAviso) ||
-    controlInmersivoEnfocado ||
-    isSheetOpen ||
-    obs.brujulaAbierta ||
-    obs.cuadernoAbierto ||
-    obs.contadorMeteorosAbierto ||
-    obs.planificadorAbierto;
 
   const estadoCrepusculo = useMemo<EstadoCrepusculoBoveda | undefined>(() => {
     if (!obs.estadoSolar) return undefined;
@@ -946,14 +812,6 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       objetosMessierVisibles: messierPorConstelacion.get(constelacion.codigo) ?? [],
     };
   }, [constelacionSeleccionadaId, listaConstelacionesFoco, messierPorConstelacion]);
-
-  useEffect(() => {
-    autoOcultarBloqueadoRef.current = autoOcultarBloqueado;
-  }, [autoOcultarBloqueado]);
-
-  useEffect(() => {
-    controlesOcultosRef.current = controlesInmersivosOcultos;
-  }, [controlesInmersivosOcultos]);
 
   const detalleAstroSeleccionado = useMemo<DetalleTarjetaAstro | null>(() => {
     if (!astroSeleccionado) return null;
@@ -1049,62 +907,149 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     obs.contextoSeleccionado.fallbackSubtitle,
   ]);
 
-  useEffect(() => {
-    estadoZoomRef.current = zoomActivo;
-  }, [zoomActivo]);
+  const esConstelacionPropiaDelTour =
+    tourConstelaciones.activo &&
+    constelacionSeleccionadaId !== null &&
+    constelacionSeleccionadaId === tourConstelaciones.constelacionActual?.codigo;
 
-  const restablecerZoom = useCallback(() => {
-    setEstadoZoom(ESTADO_ZOOM_INICIAL);
+  const cerrarSelectorSatelitesAlAbrirCapas = useCallback(() => {
+    setSelectorSatelitesAbierto(false);
   }, []);
 
-  const ajustarZoomDelta = useCallback(
-    (delta: number, focoLogico?: { x: number; y: number }) => {
-      const ancho = dimensionesLienzo.anchoLogicoDibujo;
-      const alto = dimensionesLienzo.altoLogicoDibujo;
-      const cx = ancho / 2;
-      const cy = alto / 2;
+  const {
+    overlayInferiorActivo,
+    hudVisible,
+    panelCapasAbierto,
+    setPanelCapasAbierto,
+    alternarPanelCapas: manejarAlternarPanelCapas,
+    registrarInteraccionHud,
+    mostrarHudPersistente,
+  } = useOverlaysBoveda({
+    estaExpandido: bovedaExpandida,
+    tieneSateliteActivo: paseSateliteSeleccionado !== null,
+    tieneAstroSeleccionado: detalleAstroSeleccionado !== null && constelacionSeleccionadaId === null,
+    tieneConstelacionSeleccionada:
+      detalleConstelacionSeleccionada !== null && !esConstelacionPropiaDelTour,
+    tourActivo: tourConstelaciones.activo,
+    fichaAbierta: isSheetOpen,
+    bloquearAutoOcultado:
+      obs.timeLapseActivo ||
+      hayAstroSeleccionado ||
+      selectorSatelitesAbierto ||
+      Boolean(orientacionCielo.mensajeAviso) ||
+      controlInmersivoEnfocado ||
+      obs.brujulaAbierta ||
+      obs.cuadernoAbierto ||
+      obs.contadorMeteorosAbierto ||
+      obs.planificadorAbierto,
+    onAbrirPanelCapas: cerrarSelectorSatelitesAlAbrirCapas,
+  });
 
-      setEstadoZoom((prev) => {
-        let focoX = cx;
-        let focoY = cy;
+  const obtenerFocoZoomDefecto = useCallback(() => {
+    if (!astroSeleccionado) return null;
+    const encontrado = puntosInteractivosRef.current.find(
+      (item) =>
+        item.id === astroSeleccionado.id && item.categoria === astroSeleccionado.categoria
+    );
+    const constelacion =
+      !encontrado && astroSeleccionado.categoria === 'constelacion'
+        ? constelacionesInteractivasRef.current.find((c) => c.codigo === astroSeleccionado.id)
+        : undefined;
+    const xBase = encontrado?.x ?? constelacion?.xCentro;
+    const yBase = encontrado?.y ?? constelacion?.yCentro;
+    return xBase !== undefined && yBase !== undefined ? { xBase, yBase } : null;
+  }, [astroSeleccionado]);
 
-        if (focoLogico) {
-          focoX = focoLogico.x;
-          focoY = focoLogico.y;
-        } else if (astroSeleccionado) {
-          const encontrado = puntosInteractivosRef.current.find(
-            (item) =>
-              item.id === astroSeleccionado.id &&
-              item.categoria === astroSeleccionado.categoria
-          );
-          const constelacion =
-            !encontrado && astroSeleccionado.categoria === 'constelacion'
-              ? constelacionesInteractivasRef.current.find(
-                  (c) => c.codigo === astroSeleccionado.id
-                )
-              : undefined;
-          const xBase = encontrado?.x ?? constelacion?.xCentro;
-          const yBase = encontrado?.y ?? constelacion?.yCentro;
-
-          if (xBase !== undefined && yBase !== undefined) {
-            focoX = cx + prev.desplazamientoX + (xBase - cx) * prev.nivelZoom;
-            focoY = cy + prev.desplazamientoY + (yBase - cy) * prev.nivelZoom;
-          }
-        }
-
-        return calcularZoomFocalBoveda(prev, prev.nivelZoom + delta, focoX, focoY, ancho, alto);
-      });
-    },
-    [
-      dimensionesLienzo.anchoLogicoDibujo,
-      dimensionesLienzo.altoLogicoDibujo,
-      astroSeleccionado,
-    ]
+  const obtenerContextoProyeccionSeleccion = useCallback(
+    () => ({
+      zoom: estadoComposicionRef.current.zoom,
+      parametrosProyeccion: estadoComposicionRef.current.parametrosProyeccion,
+    }),
+    []
   );
 
+  const solicitarRecomposicionHover = useCallback(() => {
+    componerCanvasVisibleRef.current(fasePulsoActualRef.current);
+  }, []);
+
+  const {
+    hoverInfo,
+    hoverCanvasRef,
+    buscarAstroEnCoordenadasLogicas,
+    buscarAstroEnCliente,
+    inspeccionarPuntero,
+    limpiarHover,
+  } = useSeleccionBoveda({
+    canvasRef,
+    obtenerContextoProyeccion: obtenerContextoProyeccionSeleccion,
+    puntosInteractivosRef,
+    constelacionesInteractivasRef,
+    constelacionesMapaInteractivasRef,
+    onSolicitarRecomposicionHover: solicitarRecomposicionHover,
+  });
+
+  const despacharTapEnLienzo = useCallback(
+    (xLogico: number, yLogico: number, esTactil: boolean) => {
+      manejarTapEnLienzoRef.current(xLogico, yLogico, esTactil);
+    },
+    []
+  );
+
+  const {
+    estadoZoom: zoomActivo,
+    azimutCamaraDeg,
+    altitudCamaraDeg,
+    estaArrastrando,
+    reiniciarVista: centrarVista,
+    restablecerZoom,
+    aplicarZoomDesdeBoton: ajustarZoomDelta,
+    orientarACardinal,
+    volarCamaraHacia,
+    establecerOrientacionDesdeAR,
+    ajustarCamaraPorTeclado,
+    cancelarAnimacionesCamara,
+    esClicBloqueadoTrasGesto,
+    manejadoresPuntero,
+  } = useGestosBoveda({
+    canvasRef,
+    modoProyeccion: modoMapa === '2D' ? '2d' : '3d',
+    orientacionARActiva: orientacionCielo.activo,
+    estaExpandido: bovedaExpandida,
+    anchoLogico: dimensionesLienzo.anchoLogicoDibujo,
+    altoLogico: dimensionesLienzo.altoLogicoDibujo,
+    onTapEnLienzo: despacharTapEnLienzo,
+    onInteraccionUsuario: registrarInteraccionHud,
+    desactivarOrientacionAR: orientacionCielo.desactivar,
+    obtenerFocoZoomDefecto,
+    onHoverPuntero: inspeccionarPuntero,
+  });
+
   useEffect(() => {
-    camaraRef.current = camara;
-  }, [camara]);
+    establecerOrientacionARRef.current = establecerOrientacionDesdeAR;
+  }, [establecerOrientacionDesdeAR]);
+
+  const alternarBovedaExpandida = useCallback(
+    (expandida: boolean) => {
+      setPanelCapasAbierto(false);
+      if (!expandida) {
+        restablecerZoom();
+        setControlInmersivoEnfocado(false);
+      } else {
+        registrarInteraccionHud();
+      }
+      if (!esExpandidaControlada) {
+        setBovedaExpandidaInterna(expandida);
+      }
+      alAlternarBovedaExpandidaProp?.(expandida);
+    },
+    [
+      setPanelCapasAbierto,
+      restablecerZoom,
+      registrarInteraccionHud,
+      esExpandidaControlada,
+      alAlternarBovedaExpandidaProp,
+    ]
+  );
 
   useEffect(() => {
     datosAstrosRef.current = {
@@ -1171,131 +1116,6 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     listaEstrellasFoco,
   ]);
 
-  const cancelarAnimacionCamara = useCallback(() => {
-    if (animacionCamaraRef.current !== 0) {
-      window.cancelAnimationFrame(animacionCamaraRef.current);
-      animacionCamaraRef.current = 0;
-    }
-  }, []);
-
-  const cancelarRafArrastre = useCallback(() => {
-    if (rafArrastreRef.current !== 0) {
-      window.cancelAnimationFrame(rafArrastreRef.current);
-      rafArrastreRef.current = 0;
-    }
-    deltaArrastrePendienteRef.current.dx = 0;
-    deltaArrastrePendienteRef.current.dy = 0;
-    deltaArrastrePendienteRef.current.dRot2d = 0;
-  }, []);
-
-  const animarCamaraHacia = useCallback(
-    (destino: Camara3D) => {
-      cancelarAnimacionCamara();
-
-      const origen = camaraRef.current;
-      const deltaAz = diferenciaAngularCorta(origen.rotAz, destino.rotAz);
-      const deltaTilt = destino.tilt - origen.tilt;
-
-      if (Math.abs(deltaAz) < 0.1 && Math.abs(deltaTilt) < 0.1) {
-        camaraRef.current = destino;
-        setCamara(destino);
-        return;
-      }
-
-      if (prefiereMovimientoReducido()) {
-        camaraRef.current = destino;
-        setCamara(destino);
-        return;
-      }
-
-      let inicio = 0;
-      const paso = (tiempo: number) => {
-        if (inicio === 0) inicio = tiempo;
-        const progreso = Math.min(1, (tiempo - inicio) / DURACION_TRANSICION_CAMARA_MS);
-        const suavizado = 1 - Math.pow(1 - progreso, 3);
-        const siguiente: Camara3D = {
-          rotAz: normalizeDegrees(origen.rotAz + deltaAz * suavizado),
-          tilt: origen.tilt + deltaTilt * suavizado,
-        };
-        camaraRef.current = siguiente;
-        setCamara(siguiente);
-
-        if (progreso < 1) {
-          animacionCamaraRef.current = window.requestAnimationFrame(paso);
-        } else {
-          animacionCamaraRef.current = 0;
-        }
-      };
-
-      animacionCamaraRef.current = window.requestAnimationFrame(paso);
-    },
-    [cancelarAnimacionCamara]
-  );
-
-  const orientarACardinal = useCallback(
-    (azimutDestino: number) => {
-      if (orientacionCielo.activo) {
-        orientacionCielo.desactivar();
-      }
-      cancelarRafArrastre();
-      if (
-        estadoZoomRef.current.desplazamientoX !== 0 ||
-        estadoZoomRef.current.desplazamientoY !== 0
-      ) {
-        setEstadoZoom((prev) => ({
-          ...prev,
-          desplazamientoX: 0,
-          desplazamientoY: 0,
-        }));
-      }
-      animarCamaraHacia({
-        rotAz: normalizeDegrees(azimutDestino),
-        tilt: camaraRef.current.tilt,
-      });
-    },
-    [orientacionCielo, cancelarRafArrastre, animarCamaraHacia]
-  );
-
-  const volarCamaraHacia = useCallback(
-    (azimutDestinoDeg: number, altitudDestinoDeg: number) => {
-      if (orientacionCielo.activo) {
-        orientacionCielo.desactivar();
-      }
-      cancelarRafArrastre();
-      if (
-        estadoZoomRef.current.desplazamientoX !== 0 ||
-        estadoZoomRef.current.desplazamientoY !== 0
-      ) {
-        setEstadoZoom((prev) => ({
-          ...prev,
-          desplazamientoX: 0,
-          desplazamientoY: 0,
-        }));
-      }
-      const destino: Camara3D =
-        modoMapa === '3D'
-          ? {
-              rotAz: normalizeDegrees(azimutDestinoDeg),
-              tilt: calcularTiltParaAltitud(altitudDestinoDeg),
-            }
-          : {
-              rotAz: normalizeDegrees(azimutDestinoDeg),
-              tilt: camaraRef.current.tilt,
-            };
-      animarCamaraHacia(destino);
-    },
-    [orientacionCielo, cancelarRafArrastre, modoMapa, animarCamaraHacia]
-  );
-
-  const centrarVista = useCallback(() => {
-    if (orientacionCielo.activo) {
-      orientacionCielo.desactivar();
-    }
-    cancelarRafArrastre();
-    restablecerZoom();
-    animarCamaraHacia(CAMARA_INICIAL);
-  }, [orientacionCielo, cancelarRafArrastre, restablecerZoom, animarCamaraHacia]);
-
   const manejarCambiarModoMapa = useCallback(
     (nuevoModo: ModoMapa) => {
       if (nuevoModo === '2D' && orientacionCielo.activo) {
@@ -1311,8 +1131,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       orientacionCielo.desactivar(true);
       return;
     }
-    cancelarAnimacionCamara();
-    cancelarRafArrastre();
+    cancelarAnimacionesCamara();
     const iniciado = await orientacionCielo.activar();
     if (iniciado) {
       restablecerZoom();
@@ -1322,8 +1141,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     }
   }, [
     orientacionCielo,
-    cancelarAnimacionCamara,
-    cancelarRafArrastre,
+    cancelarAnimacionesCamara,
     restablecerZoom,
     modoMapa,
     onCambiarModoMapa,
@@ -1337,82 +1155,14 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     setSimulandoPaseId(null);
   }, []);
 
-  const reiniciarTemporizadorAutoOcultar = useCallback(() => {
-    if (timerAutoOcultarRef.current !== 0) {
-      window.clearTimeout(timerAutoOcultarRef.current);
-      timerAutoOcultarRef.current = 0;
-    }
-    if (controlesOcultosRef.current) {
-      controlesOcultosRef.current = false;
-      setControlesInmersivosOcultos(false);
-    }
-    if (autoOcultarBloqueadoRef.current) return;
-
-    timerAutoOcultarRef.current = window.setTimeout(() => {
-      timerAutoOcultarRef.current = 0;
-      if (!autoOcultarBloqueadoRef.current) {
-        controlesOcultosRef.current = true;
-        setControlesInmersivosOcultos(true);
-      }
-    }, TIEMPO_AUTO_OCULTAR_CONTROLES_MS);
-  }, []);
-
-  useEffect(() => {
-    if (autoOcultarBloqueado) {
-      if (timerAutoOcultarRef.current !== 0) {
-        window.clearTimeout(timerAutoOcultarRef.current);
-        timerAutoOcultarRef.current = 0;
-      }
-      if (controlesOcultosRef.current) {
-        controlesOcultosRef.current = false;
-        setControlesInmersivosOcultos(false);
-      }
-      return;
-    }
-
-    timerAutoOcultarRef.current = window.setTimeout(() => {
-      timerAutoOcultarRef.current = 0;
-      if (!autoOcultarBloqueadoRef.current) {
-        controlesOcultosRef.current = true;
-        setControlesInmersivosOcultos(true);
-      }
-    }, TIEMPO_AUTO_OCULTAR_CONTROLES_MS);
-
-    return () => {
-      if (timerAutoOcultarRef.current !== 0) {
-        window.clearTimeout(timerAutoOcultarRef.current);
-        timerAutoOcultarRef.current = 0;
-      }
-    };
-  }, [autoOcultarBloqueado]);
-
-  useEffect(() => {
-    cancelarRafArrastre();
-    arrastreRef.current = null;
-  }, [modoMapa, cancelarRafArrastre]);
-
   useEffect(() => {
     return () => {
-      cancelarRafArrastre();
-      cancelarAnimacionCamara();
-      if (timerHoverRef.current !== 0) {
-        window.clearTimeout(timerHoverRef.current);
-        timerHoverRef.current = 0;
-      }
-      if (rafHoverRef.current !== 0) {
-        window.cancelAnimationFrame(rafHoverRef.current);
-        rafHoverRef.current = 0;
-      }
-      if (timerAutoOcultarRef.current !== 0) {
-        window.clearTimeout(timerAutoOcultarRef.current);
-        timerAutoOcultarRef.current = 0;
-      }
       if (timerSimulacionPaseRef.current !== 0) {
         window.clearInterval(timerSimulacionPaseRef.current);
         timerSimulacionPaseRef.current = 0;
       }
     };
-  }, [cancelarRafArrastre, cancelarAnimacionCamara]);
+  }, []);
 
   // Observa el espacio real disponible del contenedor del lienzo (ancho y alto panorámicos sin bandas vacías)
   useEffect(() => {
@@ -1482,7 +1232,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     document.body.style.overflow = 'hidden';
 
     const manejarTecladoExpandida = (evento: globalThis.KeyboardEvent) => {
-      reiniciarTemporizadorAutoOcultar();
+      registrarInteraccionHud();
 
       if (evento.key === 'Escape') {
         const hayDialogoSuperior = Boolean(
@@ -1541,10 +1291,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
       if (evento.key === '+' || evento.key === '=') {
         evento.preventDefault();
-        ajustarZoomDelta(PASO_ZOOM);
+        ajustarZoomDelta(PASO_ZOOM_BOVEDA);
       } else if (evento.key === '-' || evento.key === '_') {
         evento.preventDefault();
-        ajustarZoomDelta(-PASO_ZOOM);
+        ajustarZoomDelta(-PASO_ZOOM_BOVEDA);
       } else if (evento.key === '0') {
         evento.preventDefault();
         restablecerZoom();
@@ -1565,6 +1315,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     obs.contadorMeteorosAbierto,
     obs.planificadorAbierto,
     panelCapasAbierto,
+    setPanelCapasAbierto,
     selectorSatelitesAbierto,
     paseSateliteSeleccionado,
     detenerSimulacionPase,
@@ -1575,7 +1326,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     alternarBovedaExpandida,
     ajustarZoomDelta,
     restablecerZoom,
-    reiniciarTemporizadorAutoOcultar,
+    registrarInteraccionHud,
   ]);
 
   // Cierre accesible por Escape del tour, selector/tarjeta de satélites, hoja de capas o tarjeta flotante en vista compacta (respetando modales z-[60])
@@ -1640,6 +1391,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   }, [
     bovedaExpandida,
     panelCapasAbierto,
+    setPanelCapasAbierto,
     tourConstelaciones,
     hayAstroSeleccionado,
     selectorSatelitesAbierto,
@@ -1653,44 +1405,6 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     onClearFocus,
     onSeleccionarAstro,
   ]);
-
-  // Zoom focal con rueda del ratón tanto en vista normal como en Modo Bóveda Expandida
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const manejarWheel = (evento: globalThis.WheelEvent) => {
-      if (evento.deltaY === 0) return;
-      evento.preventDefault();
-      const delta = evento.deltaY < 0 ? PASO_ZOOM : -PASO_ZOOM;
-      const rect = canvas.getBoundingClientRect();
-      const { anchoLogicoDibujo, altoLogicoDibujo } = estadoComposicionRef.current.dimensiones;
-      const focoX =
-        rect.width > 0
-          ? ((evento.clientX - rect.left) * anchoLogicoDibujo) / rect.width
-          : anchoLogicoDibujo / 2;
-      const focoY =
-        rect.height > 0
-          ? ((evento.clientY - rect.top) * altoLogicoDibujo) / rect.height
-          : altoLogicoDibujo / 2;
-
-      setEstadoZoom((prev) =>
-        calcularZoomFocalBoveda(
-          prev,
-          prev.nivelZoom + delta,
-          focoX,
-          focoY,
-          anchoLogicoDibujo,
-          altoLogicoDibujo
-        )
-      );
-    };
-
-    canvas.addEventListener('wheel', manejarWheel, { passive: false });
-    return () => {
-      canvas.removeEventListener('wheel', manejarWheel);
-    };
-  }, [bovedaExpandida]);
 
   // Devuelve el foco al lienzo de la bóveda tras cerrar la vista inmersiva
   useEffect(() => {
@@ -1720,70 +1434,15 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     );
     if (!posicion) return;
 
-    const destino: Camara3D =
-      modoMapa === '3D'
-        ? {
-            rotAz: normalizeDegrees(posicion.acimut),
-            tilt: calcularTiltParaAltitud(posicion.altitud),
-          }
-        : {
-            rotAz: normalizeDegrees(posicion.acimut),
-            tilt: camaraRef.current.tilt,
-          };
-
-    if (animacionCamaraRef.current !== 0) {
-      window.cancelAnimationFrame(animacionCamaraRef.current);
-      animacionCamaraRef.current = 0;
-    }
-
-    const origen = camaraRef.current;
-    const deltaAz = diferenciaAngularCorta(origen.rotAz, destino.rotAz);
-    const deltaTilt = destino.tilt - origen.tilt;
-
-    if (Math.abs(deltaAz) < 0.2 && Math.abs(deltaTilt) < 0.2) return;
-
-    if (prefiereMovimientoReducido()) {
-      animacionCamaraRef.current = window.requestAnimationFrame(() => {
-        animacionCamaraRef.current = 0;
-        camaraRef.current = destino;
-        setCamara(destino);
-      });
-      return () => {
-        if (animacionCamaraRef.current !== 0) {
-          window.cancelAnimationFrame(animacionCamaraRef.current);
-          animacionCamaraRef.current = 0;
-        }
-      };
-    }
-
-    let inicio = 0;
-    const paso = (tiempo: number) => {
-      if (inicio === 0) inicio = tiempo;
-      const progreso = Math.min(1, (tiempo - inicio) / DURACION_TRANSICION_CAMARA_MS);
-      const suavizado = 1 - Math.pow(1 - progreso, 3);
-      const siguiente: Camara3D = {
-        rotAz: normalizeDegrees(origen.rotAz + deltaAz * suavizado),
-        tilt: origen.tilt + deltaTilt * suavizado,
-      };
-      camaraRef.current = siguiente;
-      setCamara(siguiente);
-
-      if (progreso < 1) {
-        animacionCamaraRef.current = window.requestAnimationFrame(paso);
-      } else {
-        animacionCamaraRef.current = 0;
-      }
-    };
-
-    animacionCamaraRef.current = window.requestAnimationFrame(paso);
-
-    return () => {
-      if (animacionCamaraRef.current !== 0) {
-        window.cancelAnimationFrame(animacionCamaraRef.current);
-        animacionCamaraRef.current = 0;
-      }
-    };
-  }, [astroSeleccionado, orientacionCielo.activo, modoMapa, contadorFoco, soloPorEncimaHorizonte]);
+    volarCamaraHacia(posicion.acimut, posicion.altitud);
+  }, [
+    astroSeleccionado,
+    orientacionCielo.activo,
+    modoMapa,
+    contadorFoco,
+    soloPorEncimaHorizonte,
+    volarCamaraHacia,
+  ]);
 
   const componerCanvasVisible = useCallback((fasePulso: number) => {
     fasePulsoActualRef.current = fasePulso;
@@ -1857,7 +1516,11 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       }
       ctx.restore();
     }
-  }, []);
+  }, [hoverCanvasRef]);
+
+  useEffect(() => {
+    componerCanvasVisibleRef.current = componerCanvasVisible;
+  }, [componerCanvasVisible]);
 
   // Effect 1: Renderizado de la escena celeste base en el canvas secundario y composición inmediata
   useEffect(() => {
@@ -1909,8 +1572,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       centroX: cx,
       centroY: cy,
       radioHorizonte: radio,
-      azimutCamaraDeg: camara.rotAz,
-      altitudCamaraDeg: camara.tilt,
+      azimutCamaraDeg,
+      altitudCamaraDeg,
       nivelZoom,
       desplazamientoX,
       desplazamientoY,
@@ -1940,7 +1603,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     const posicionObservador =
       modoMapa === '2D'
         ? { x: cx, y: cy }
-        : proyectarCoordenadasHorizontalesBase(0, camara.rotAz, {
+        : proyectarCoordenadasHorizontalesBase(0, azimutCamaraDeg, {
             ...parametrosProyeccion,
             factorRadio: 0,
           });
@@ -2323,7 +1986,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     listaConstelacionesFoco,
     tema,
     modoMapa,
-    camara,
+    azimutCamaraDeg,
+    altitudCamaraDeg,
     dimensionesLienzo,
     zoomActivo,
     bovedaExpandida,
@@ -2367,215 +2031,6 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     };
   }, [hayAstroSeleccionado, componerCanvasVisible]);
 
-  const buscarAstroEnCoordenadas = (
-    clientX: number,
-    clientY: number,
-    esTactil: boolean
-  ): ObjetoHover | null => {
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return null;
-
-    const { zoom, parametrosProyeccion } = estadoComposicionRef.current;
-    const coordenadas = convertirPunteroACoordenadasLogicas(
-      clientX,
-      clientY,
-      rect,
-      parametrosProyeccion
-    );
-    if (!coordenadas) return null;
-
-    const { xBase: posX, yBase: posY, escalaCssX, escalaCssY } = coordenadas;
-    const escalaMedia = (escalaCssX + escalaCssY) / 2;
-    const esMovilOTactil = esTactil || esEntornoMovilOTactil();
-    const { radioAstroPx, radioConstelacionPx } = calcularRadiosCapturaCanvas(
-      esMovilOTactil,
-      zoom.nivelZoom
-    );
-    // Prioridad 1: toque directo sobre un astro puntual (<= 14 px escritorio, <= 22 px móvil/táctil con zoom < 1.5)
-    const umbralAstroBase = radioAstroPx / zoom.nivelZoom;
-    const candidatos: { obj: ObjetoHover; dist: number }[] = [];
-    let distMin = umbralAstroBase;
-
-    for (const obj of puntosInteractivosRef.current) {
-      if (obj.categoria === 'constelacion') continue;
-      const dist = Math.hypot(obj.x - posX, obj.y - posY);
-      if (dist <= umbralAstroBase) {
-        candidatos.push({ obj, dist });
-        if (dist < distMin) distMin = dist;
-      }
-    }
-
-    if (candidatos.length > 0) {
-      const prioridadCategoria: Record<CategoriaAstro, number> = {
-        cuerpo: 4,
-        messier: 3,
-        estrella: 2,
-        constelacion: 1,
-      };
-
-      const margenCercano = (5 * escalaMedia) / zoom.nivelZoom;
-      const margenDesempate = (1.5 * escalaMedia) / zoom.nivelZoom;
-      const cercanos = candidatos.filter((c) => c.dist <= distMin + margenCercano);
-      cercanos.sort((a, b) => {
-        const diffPrio =
-          prioridadCategoria[b.obj.categoria] - prioridadCategoria[a.obj.categoria];
-        if (diffPrio !== 0) return diffPrio;
-        const diffDist = a.dist - b.dist;
-        if (Math.abs(diffDist) > margenDesempate) return diffDist;
-        return (a.obj.magnitud ?? 99) - (b.obj.magnitud ?? 99);
-      });
-
-      return cercanos[0].obj;
-    }
-
-    // Prioridad 2: toque sobre la etiqueta/centroide proyectado de una constelación visible (<= 26 px escritorio, <= 32 px móvil/táctil con zoom < 1.5)
-    const umbralEtiquetaConstBase = radioConstelacionPx / zoom.nivelZoom;
-    let mejorEtiquetaConst: ConstelacionInteractivaMapa | null = null;
-    let distEtiquetaMin = umbralEtiquetaConstBase;
-
-    for (const c of constelacionesMapaInteractivasRef.current) {
-      const distEtiqueta = Math.hypot(c.xEtiqueta - posX, c.yEtiqueta - posY);
-      if (distEtiqueta <= distEtiquetaMin) {
-        distEtiquetaMin = distEtiqueta;
-        mejorEtiquetaConst = c;
-      }
-    }
-
-    if (mejorEtiquetaConst) {
-      const constInfo = constelacionesInteractivasRef.current.find(
-        (item) => item.codigo === mejorEtiquetaConst.codigoIAU
-      );
-      return {
-        id: mejorEtiquetaConst.codigoIAU,
-        categoria: 'constelacion',
-        nombreCorto: mejorEtiquetaConst.nombre,
-        nombre: mejorEtiquetaConst.nombre,
-        subtitulo: constInfo
-          ? `Constelación · ${constInfo.nombreLatin}`
-          : `Constelación · ${mejorEtiquetaConst.codigoIAU}`,
-        altitud: mejorEtiquetaConst.altitudCentroDeg,
-        acimut: mejorEtiquetaConst.azimutCentroDeg,
-        magnitud: null,
-        x: mejorEtiquetaConst.xEtiqueta,
-        y: mejorEtiquetaConst.yEtiqueta,
-      };
-    }
-
-    // Prioridad 3: respaldo sobre trazos de constelaciones visibles
-    const umbralConst = ((esTactil ? 20 : 12) * escalaMedia) / zoom.nivelZoom;
-    let mejorConst: ConstelacionInteractiva | null = null;
-    let distConstMin = umbralConst;
-
-    for (const c of constelacionesInteractivasRef.current) {
-      const distCentro = Math.hypot(c.xCentro - posX, c.yCentro - posY);
-      if (distCentro < distConstMin) {
-        distConstMin = distCentro;
-        mejorConst = c;
-      }
-      for (const seg of c.segmentos2D) {
-        const dSeg = distanciaPuntoASegmento(posX, posY, seg.x1, seg.y1, seg.x2, seg.y2);
-        if (dSeg < distConstMin) {
-          distConstMin = dSeg;
-          mejorConst = c;
-        }
-      }
-    }
-
-    if (!mejorConst) return null;
-
-    return {
-      id: mejorConst.codigo,
-      categoria: 'constelacion',
-      nombreCorto: mejorConst.nombreEs,
-      nombre: mejorConst.nombreEs,
-      subtitulo: `Constelación · ${mejorConst.nombreLatin}`,
-      altitud: mejorConst.centroAltitud,
-      acimut: mejorConst.centroAcimut,
-      magnitud: null,
-      x: mejorConst.xCentro,
-      y: mejorConst.yCentro,
-    };
-  };
-
-  const buscarAstroEnPuntero = (e: PointerEvent<HTMLCanvasElement>): ObjetoHover | null =>
-    buscarAstroEnCoordenadas(e.clientX, e.clientY, e.pointerType === 'touch');
-
-  const programarComposicionHover = useCallback(() => {
-    if (rafHoverRef.current !== 0) return;
-    rafHoverRef.current = window.requestAnimationFrame(() => {
-      rafHoverRef.current = 0;
-      componerCanvasVisible(fasePulsoActualRef.current);
-    });
-  }, [componerCanvasVisible]);
-
-  const limpiarHover = useCallback(() => {
-    if (timerHoverRef.current !== 0) {
-      window.clearTimeout(timerHoverRef.current);
-      timerHoverRef.current = 0;
-    }
-    if (hoverCanvasRef.current !== null) {
-      hoverCanvasRef.current = null;
-      programarComposicionHover();
-    }
-    setHoverInfo((prev) => (prev === null ? prev : null));
-  }, [programarComposicionHover]);
-
-  const inspeccionarPuntero = useCallback(
-    (clientX: number, clientY: number) => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
-
-      const { zoom, parametrosProyeccion } = estadoComposicionRef.current;
-      const coordenadas = convertirPunteroACoordenadasLogicas(
-        clientX,
-        clientY,
-        rect,
-        parametrosProyeccion
-      );
-      if (!coordenadas) return;
-
-      const anterior = hoverCanvasRef.current;
-      const siguiente = resolverAstroHoverConHisteresis(
-        coordenadas.xBase,
-        coordenadas.yBase,
-        zoom.nivelZoom,
-        anterior,
-        puntosInteractivosRef.current,
-        constelacionesInteractivasRef.current
-      );
-
-      hoverCanvasRef.current = siguiente;
-      const cambioObjetivo =
-        anterior?.id !== siguiente?.id || anterior?.categoria !== siguiente?.categoria;
-
-      if (!cambioObjetivo) return;
-
-      programarComposicionHover();
-
-      if (timerHoverRef.current !== 0) {
-        window.clearTimeout(timerHoverRef.current);
-      }
-      timerHoverRef.current = window.setTimeout(() => {
-        timerHoverRef.current = 0;
-        const objetivoEstable = hoverCanvasRef.current;
-        setHoverInfo((prev) => {
-          if (
-            prev?.id === objetivoEstable?.id &&
-            prev?.categoria === objetivoEstable?.categoria
-          ) {
-            return prev;
-          }
-          return objetivoEstable;
-        });
-      }, RETARDO_ESTABILIZACION_HOVER_MS);
-    },
-    [programarComposicionHover]
-  );
-
   const seleccionarAstroDesdeMapa = useCallback(
     (encontrado: ObjetoHover) => {
       setPanelCapasAbierto(false);
@@ -2600,6 +2055,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       volarCamaraHacia(encontrado.acimut, encontrado.altitud);
     },
     [
+      setPanelCapasAbierto,
       constelacionSeleccionadaId,
       tourConstelaciones.activo,
       onSeleccionarAstroProp,
@@ -2789,319 +2245,63 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     [obs, tema]
   );
 
-  const calcularDeltaRotacion2D = (
-    xAnterior: number,
-    yAnterior: number,
-    xActual: number,
-    yActual: number
-  ): number => {
-    const dx = xActual - xAnterior;
-    const canvas = canvasRef.current;
-    const rect = canvas?.getBoundingClientRect();
-    if (!rect || rect.width <= 0 || rect.height <= 0) {
-      return dx * 0.45;
-    }
+  const manejarTapEnLienzo = useCallback(
+    (xLogico: number, yLogico: number, esTactil: boolean) => {
+      const encontrado = buscarAstroEnCoordenadasLogicas(xLogico, yLogico, esTactil);
+      const esInteraccionMovil = esTactil || esEntornoMovilOTactil();
 
-    const cxCss = rect.left + rect.width / 2;
-    const cyCss = rect.top + rect.height / 2;
-    const radioAnterior = Math.hypot(xAnterior - cxCss, yAnterior - cyCss);
-    const radioActual = Math.hypot(xActual - cxCss, yActual - cyCss);
-
-    if (
-      radioAnterior < RADIO_MINIMO_GIRO_CIRCULAR_PX ||
-      radioActual < RADIO_MINIMO_GIRO_CIRCULAR_PX
-    ) {
-      return dx * 0.45;
-    }
-
-    const anguloAnterior = Math.atan2(yAnterior - cyCss, xAnterior - cxCss);
-    const anguloActual = Math.atan2(yActual - cyCss, xActual - cxCss);
-    const deltaRad = Math.atan2(
-      Math.sin(anguloActual - anguloAnterior),
-      Math.cos(anguloActual - anguloAnterior)
-    );
-    return (deltaRad * 180) / Math.PI;
-  };
-
-  const aplicarPanLogico = (dxCss: number, dyCss: number) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
-
-    const { anchoLogicoDibujo, altoLogicoDibujo } = estadoComposicionRef.current.dimensiones;
-    const escalaX = anchoLogicoDibujo / rect.width;
-    const escalaY = altoLogicoDibujo / rect.height;
-
-    setEstadoZoom((prev) =>
-      acotarEstadoZoom(
-        {
-          ...prev,
-          desplazamientoX: prev.desplazamientoX + dxCss * escalaX,
-          desplazamientoY: prev.desplazamientoY + dyCss * escalaY,
-        },
-        anchoLogicoDibujo,
-        altoLogicoDibujo
-      )
-    );
-  };
-
-  const manejarPointerDown = (e: PointerEvent<HTMLCanvasElement>) => {
-    if (bovedaExpandida) {
-      reiniciarTemporizadorAutoOcultar();
-    }
-    punterosActivosRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-    if (punterosActivosRef.current.size >= 2) {
-      multipunteroActivoRef.current = true;
-      if (arrastreRef.current) {
-        arrastreRef.current.multipuntero = true;
-        arrastreRef.current.movido = true;
-      }
-
-      if (punterosActivosRef.current.size === 2) {
-        const [p1, p2] = Array.from(punterosActivosRef.current.values());
-        cancelarAnimacionCamara();
-        cancelarRafArrastre();
-        arrastreRef.current = null;
-        pellizcoRef.current = {
-          activo: true,
-          distanciaInicial: Math.max(1, Math.hypot(p2.x - p1.x, p2.y - p1.y)),
-          zoomInicial: estadoZoomRef.current.nivelZoom,
-          desplInicialX: estadoZoomRef.current.desplazamientoX,
-          desplInicialY: estadoZoomRef.current.desplazamientoY,
-        };
-        if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }
-      }
-      return;
-    }
-
-    const puedePan = estadoZoomRef.current.nivelZoom > ZOOM_MINIMO_BOVEDA;
-    const modoGesto: 'orbita3d' | 'rotar2d' | 'pan2d' = puedePan
-      ? 'pan2d'
-      : modoMapa === '3D'
-        ? 'orbita3d'
-        : 'rotar2d';
-
-    cancelarAnimacionCamara();
-    cancelarRafArrastre();
-    if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    }
-
-    arrastreRef.current = {
-      activo: true,
-      modo: modoGesto,
-      pointerId: e.pointerId,
-      inicioX: e.clientX,
-      inicioY: e.clientY,
-      ultimoX: e.clientX,
-      ultimoY: e.clientY,
-      movido: false,
-      multipuntero: false,
-    };
-  };
-
-  const manejarPointerMove = (e: PointerEvent<HTMLCanvasElement>) => {
-    if (bovedaExpandida) {
-      reiniciarTemporizadorAutoOcultar();
-    }
-
-    if (punterosActivosRef.current.has(e.pointerId)) {
-      punterosActivosRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const pellizco = pellizcoRef.current;
-      if (pellizco?.activo && punterosActivosRef.current.size >= 2) {
-        const [p1, p2] = Array.from(punterosActivosRef.current.values());
-        const distanciaActual = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-        const factor = distanciaActual / Math.max(1, pellizco.distanciaInicial);
-        const nuevoZoom = Math.round(pellizco.zoomInicial * factor * 20) / 20;
-        const canvas = canvasRef.current;
-        const rect = canvas?.getBoundingClientRect();
-        const { anchoLogicoDibujo, altoLogicoDibujo } = estadoComposicionRef.current.dimensiones;
-        const centroActualCssX = (p1.x + p2.x) / 2;
-        const centroActualCssY = (p1.y + p2.y) / 2;
-        const focoActualX =
-          rect && rect.width > 0
-            ? ((centroActualCssX - rect.left) * anchoLogicoDibujo) / rect.width
-            : anchoLogicoDibujo / 2;
-        const focoActualY =
-          rect && rect.height > 0
-            ? ((centroActualCssY - rect.top) * altoLogicoDibujo) / rect.height
-            : altoLogicoDibujo / 2;
-
-        setEstadoZoom(
-          calcularZoomFocalBoveda(
-            {
-              nivelZoom: pellizco.zoomInicial,
-              desplazamientoX: pellizco.desplInicialX,
-              desplazamientoY: pellizco.desplInicialY,
-            },
-            nuevoZoom,
-            focoActualX,
-            focoActualY,
-            anchoLogicoDibujo,
-            altoLogicoDibujo
-          )
-        );
-        return;
-      }
-      if (pellizco?.activo) {
-        return;
-      }
-    }
-
-    const arrastre = arrastreRef.current;
-    if (arrastre && arrastre.activo && arrastre.pointerId === e.pointerId) {
-      const dx = e.clientX - arrastre.ultimoX;
-      const dy = e.clientY - arrastre.ultimoY;
-      const dRot2d =
-        arrastre.modo === 'rotar2d'
-          ? calcularDeltaRotacion2D(arrastre.ultimoX, arrastre.ultimoY, e.clientX, e.clientY)
-          : 0;
-      if (Math.hypot(e.clientX - arrastre.inicioX, e.clientY - arrastre.inicioY) >= UMBRAL_ARRASTRE_PX) {
-        arrastre.movido = true;
-        if (orientacionCielo.activo) {
-          orientacionCielo.desactivar();
-        }
-      }
-      arrastre.ultimoX = e.clientX;
-      arrastre.ultimoY = e.clientY;
-
-      deltaArrastrePendienteRef.current.dx += dx;
-      deltaArrastrePendienteRef.current.dy += dy;
-      deltaArrastrePendienteRef.current.dRot2d += dRot2d;
-
-      if (rafArrastreRef.current === 0) {
-        const modoArrastre = arrastre.modo;
-        rafArrastreRef.current = window.requestAnimationFrame(() => {
-          rafArrastreRef.current = 0;
-          const {
-            dx: dxAcum,
-            dy: dyAcum,
-            dRot2d: dRotAcum,
-          } = deltaArrastrePendienteRef.current;
-          deltaArrastrePendienteRef.current.dx = 0;
-          deltaArrastrePendienteRef.current.dy = 0;
-          deltaArrastrePendienteRef.current.dRot2d = 0;
-          if (dxAcum === 0 && dyAcum === 0 && dRotAcum === 0) return;
-
-          if (modoArrastre === 'orbita3d') {
-            setCamara((prev) => {
-              const siguiente: Camara3D = {
-                rotAz: normalizeDegrees(prev.rotAz - dxAcum * 0.45),
-                tilt: Math.max(12, Math.min(85, prev.tilt + dyAcum * 0.35)),
-              };
-              camaraRef.current = siguiente;
-              return siguiente;
-            });
-          } else if (modoArrastre === 'rotar2d') {
-            setCamara((prev) => {
-              const siguiente: Camara3D = {
-                ...prev,
-                rotAz: normalizeDegrees(prev.rotAz + dRotAcum),
-              };
-              camaraRef.current = siguiente;
-              return siguiente;
-            });
-          } else {
-            aplicarPanLogico(dxAcum, dyAcum);
+      // Vista normal (compacta): si se pulsa un astro se fija en tarjeta flotante;
+      // en móvil/táctil un toque simple al vacío NO abre la vista inmersiva (requiere doble toque o botón explícito).
+      if (!bovedaExpandida) {
+        if (encontrado) {
+          ultimoToqueVacioRef.current = null;
+          if (
+            astroSeleccionado &&
+            astroSeleccionado.id === encontrado.id &&
+            onToggleSheet &&
+            !isSheetOpen
+          ) {
+            onToggleSheet(true);
+            return;
           }
-        });
-      }
-      return;
-    }
-
-    inspeccionarPuntero(e.clientX, e.clientY);
-  };
-
-  const manejarPointerUp = (e: PointerEvent<HTMLCanvasElement>) => {
-    const estabaEnPellizco = Boolean(pellizcoRef.current?.activo);
-    const habiaMultiPuntero =
-      multipunteroActivoRef.current || punterosActivosRef.current.size > 1;
-
-    if (punterosActivosRef.current.has(e.pointerId)) {
-      punterosActivosRef.current.delete(e.pointerId);
-    }
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-
-    if (punterosActivosRef.current.size === 0) {
-      multipunteroActivoRef.current = false;
-    }
-
-    if (estabaEnPellizco || habiaMultiPuntero) {
-      ultimoArrastreTimestampRef.current = performance.now();
-      if (punterosActivosRef.current.size === 0) {
-        pellizcoRef.current = null;
-      }
-      arrastreRef.current = null;
-      return;
-    }
-
-    const arrastre = arrastreRef.current;
-    const distanciaTotal =
-      arrastre && arrastre.pointerId === e.pointerId
-        ? Math.hypot(e.clientX - arrastre.inicioX, e.clientY - arrastre.inicioY)
-        : 0;
-    const fueArrastre = Boolean(
-      arrastre &&
-        arrastre.pointerId === e.pointerId &&
-        (arrastre.movido || arrastre.multipuntero || distanciaTotal >= UMBRAL_ARRASTRE_PX)
-    );
-
-    if (arrastre && arrastre.pointerId === e.pointerId) {
-      if (rafArrastreRef.current !== 0) {
-        const {
-          dx: dxPendiente,
-          dy: dyPendiente,
-          dRot2d: dRotPendiente,
-        } = deltaArrastrePendienteRef.current;
-        const modoArrastre = arrastre.modo;
-        cancelarRafArrastre();
-        if (dxPendiente !== 0 || dyPendiente !== 0 || dRotPendiente !== 0) {
-          if (modoArrastre === 'orbita3d') {
-            setCamara((prev) => {
-              const siguiente: Camara3D = {
-                rotAz: normalizeDegrees(prev.rotAz - dxPendiente * 0.45),
-                tilt: Math.max(12, Math.min(85, prev.tilt + dyPendiente * 0.35)),
-              };
-              camaraRef.current = siguiente;
-              return siguiente;
-            });
-          } else if (modoArrastre === 'rotar2d') {
-            setCamara((prev) => {
-              const siguiente: Camara3D = {
-                ...prev,
-                rotAz: normalizeDegrees(prev.rotAz + dRotPendiente),
-              };
-              camaraRef.current = siguiente;
-              return siguiente;
-            });
-          } else if (modoArrastre === 'pan2d') {
-            aplicarPanLogico(dxPendiente, dyPendiente);
-          }
+          seleccionarAstroDesdeMapa(encontrado);
+          return;
         }
-      }
-      arrastreRef.current = null;
-    }
 
-    if (fueArrastre) {
-      ultimoArrastreTimestampRef.current = performance.now();
-      return;
-    }
+        if (esInteraccionMovil) {
+          if (astroSeleccionado) {
+            ultimoToqueVacioRef.current = null;
+            deseleccionarAstro();
+            return;
+          }
+          const ahora = performance.now();
+          const previo = ultimoToqueVacioRef.current;
+          const rect = canvasRef.current?.getBoundingClientRect();
+          const escalaDobleToque =
+            rect && rect.width > 0
+              ? Math.max(1, dimensionesLienzo.anchoLogicoDibujo / rect.width)
+              : 1;
+          if (
+            previo &&
+            ahora - previo.timestamp <= VENTANA_DOBLE_TOQUE_MS &&
+            Math.hypot(xLogico - previo.x, yLogico - previo.y) <=
+              DISTANCIA_MAX_DOBLE_TOQUE_PX * escalaDobleToque
+          ) {
+            ultimoToqueVacioRef.current = null;
+            alternarBovedaExpandida(true);
+            return;
+          }
+          ultimoToqueVacioRef.current = { timestamp: ahora, x: xLogico, y: yLogico };
+          return;
+        }
 
-    const encontrado = buscarAstroEnPuntero(e);
-    const esInteraccionMovil = esEntornoMovilOTactil(e.pointerType);
-
-    // Vista normal (compacta): si se pulsa un astro se fija en tarjeta flotante;
-    // en móvil/táctil un toque simple al vacío NO abre la vista inmersiva (requiere doble toque o botón explícito).
-    if (!bovedaExpandida) {
-      ultimoAperturaPointerUpRef.current = performance.now();
-      if (encontrado) {
         ultimoToqueVacioRef.current = null;
+        alternarBovedaExpandida(true);
+        return;
+      }
+
+      // Bóveda Inmersiva: fijar astro en tarjeta flotante discreta antes de abrir la ficha completa
+      if (encontrado) {
         if (
           astroSeleccionado &&
           astroSeleccionado.id === encontrado.id &&
@@ -3112,60 +2312,32 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           return;
         }
         seleccionarAstroDesdeMapa(encontrado);
-        return;
+      } else if (astroSeleccionado) {
+        deseleccionarAstro();
       }
+    },
+    [
+      buscarAstroEnCoordenadasLogicas,
+      bovedaExpandida,
+      astroSeleccionado,
+      onToggleSheet,
+      isSheetOpen,
+      seleccionarAstroDesdeMapa,
+      deseleccionarAstro,
+      dimensionesLienzo.anchoLogicoDibujo,
+      alternarBovedaExpandida,
+    ]
+  );
 
-      if (esInteraccionMovil) {
-        if (astroSeleccionado) {
-          ultimoToqueVacioRef.current = null;
-          deseleccionarAstro();
-          return;
-        }
-        const ahora = performance.now();
-        const previo = ultimoToqueVacioRef.current;
-        if (
-          previo &&
-          ahora - previo.timestamp <= VENTANA_DOBLE_TOQUE_MS &&
-          Math.hypot(e.clientX - previo.x, e.clientY - previo.y) <= DISTANCIA_MAX_DOBLE_TOQUE_PX
-        ) {
-          ultimoToqueVacioRef.current = null;
-          alternarBovedaExpandida(true);
-          return;
-        }
-        ultimoToqueVacioRef.current = { timestamp: ahora, x: e.clientX, y: e.clientY };
-        return;
-      }
-
-      ultimoToqueVacioRef.current = null;
-      alternarBovedaExpandida(true);
-      return;
-    }
-
-    // Bóveda Inmersiva: fijar astro en tarjeta flotante discreta antes de abrir la ficha completa
-    if (encontrado) {
-      if (
-        astroSeleccionado &&
-        astroSeleccionado.id === encontrado.id &&
-        onToggleSheet &&
-        !isSheetOpen
-      ) {
-        onToggleSheet(true);
-        return;
-      }
-      seleccionarAstroDesdeMapa(encontrado);
-    } else if (astroSeleccionado) {
-      deseleccionarAstro();
-    }
-  };
+  useEffect(() => {
+    manejarTapEnLienzoRef.current = manejarTapEnLienzo;
+  }, [manejarTapEnLienzo]);
 
   const manejarClickCanvas = (e: MouseEvent<HTMLCanvasElement>) => {
-    const ahora = performance.now();
-    if (arrastreRef.current?.movido || multipunteroActivoRef.current) return;
-    if (ahora - ultimoArrastreTimestampRef.current < UMBRAL_BLOQUEO_CLIC_TRAS_ARRASTRE_MS) return;
-    if (ahora - ultimoAperturaPointerUpRef.current < UMBRAL_BLOQUEO_CLIC_TRAS_ARRASTRE_MS) return;
+    if (esClicBloqueadoTrasGesto()) return;
 
     const esInteraccionMovil = esEntornoMovilOTactil();
-    const encontrado = buscarAstroEnCoordenadas(e.clientX, e.clientY, esInteraccionMovil);
+    const encontrado = buscarAstroEnCliente(e.clientX, e.clientY, esInteraccionMovil);
     if (encontrado) {
       if (
         astroSeleccionado &&
@@ -3185,24 +2357,6 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     }
   };
 
-  const manejarPointerCancel = (e: PointerEvent<HTMLCanvasElement>) => {
-    if (punterosActivosRef.current.has(e.pointerId)) {
-      punterosActivosRef.current.delete(e.pointerId);
-    }
-    if (punterosActivosRef.current.size === 0) {
-      pellizcoRef.current = null;
-      multipunteroActivoRef.current = false;
-    }
-    const arrastre = arrastreRef.current;
-    if (arrastre && arrastre.pointerId === e.pointerId) {
-      cancelarRafArrastre();
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
-      arrastreRef.current = null;
-    }
-  };
-
   const manejarKeyDown = (e: KeyboardEvent<HTMLCanvasElement>) => {
     if (!bovedaExpandida && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
@@ -3213,12 +2367,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     if (!bovedaExpandida && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (e.key === '+' || e.key === '=') {
         e.preventDefault();
-        ajustarZoomDelta(PASO_ZOOM);
+        ajustarZoomDelta(PASO_ZOOM_BOVEDA);
         return;
       }
       if (e.key === '-' || e.key === '_') {
         e.preventDefault();
-        ajustarZoomDelta(-PASO_ZOOM);
+        ajustarZoomDelta(-PASO_ZOOM_BOVEDA);
         return;
       }
       if (e.key === '0') {
@@ -3230,28 +2384,16 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
-      if (orientacionCielo.activo) orientacionCielo.desactivar();
-      cancelarAnimacionCamara();
-      cancelarRafArrastre();
-      setCamara((prev) => ({ ...prev, rotAz: normalizeDegrees(prev.rotAz - 10) }));
+      ajustarCamaraPorTeclado(-10, 0);
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
-      if (orientacionCielo.activo) orientacionCielo.desactivar();
-      cancelarAnimacionCamara();
-      cancelarRafArrastre();
-      setCamara((prev) => ({ ...prev, rotAz: normalizeDegrees(prev.rotAz + 10) }));
+      ajustarCamaraPorTeclado(10, 0);
     } else if (modoMapa === '3D' && e.key === 'ArrowUp') {
       e.preventDefault();
-      if (orientacionCielo.activo) orientacionCielo.desactivar();
-      cancelarAnimacionCamara();
-      cancelarRafArrastre();
-      setCamara((prev) => ({ ...prev, tilt: Math.min(85, prev.tilt + 5) }));
+      ajustarCamaraPorTeclado(0, 5);
     } else if (modoMapa === '3D' && e.key === 'ArrowDown') {
       e.preventDefault();
-      if (orientacionCielo.activo) orientacionCielo.desactivar();
-      cancelarAnimacionCamara();
-      cancelarRafArrastre();
-      setCamara((prev) => ({ ...prev, tilt: Math.max(12, prev.tilt - 5) }));
+      ajustarCamaraPorTeclado(0, -5);
     } else if (e.key === 'r' || e.key === 'R' || e.key === 'Home') {
       e.preventDefault();
       centrarVista();
@@ -3260,7 +2402,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
   const manejarFocusControlesInmersivos = () => {
     setControlInmersivoEnfocado(true);
-    reiniciarTemporizadorAutoOcultar();
+    registrarInteraccionHud();
   };
 
   const manejarBlurControlesInmersivos = (e: FocusEvent<HTMLDivElement>) => {
@@ -3308,19 +2450,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           }`
       : null;
 
-  const manejarAlternarPanelCapas = useCallback(() => {
-    setPanelCapasAbierto((prev) => {
-      const siguiente = !prev;
-      if (siguiente) {
-        setSelectorSatelitesAbierto(false);
-      }
-      return siguiente;
-    });
-  }, []);
-
   const manejarCerrarPanelCapas = useCallback(() => {
     setPanelCapasAbierto(false);
-  }, []);
+  }, [setPanelCapasAbierto]);
 
   const manejarCambiarProyeccionDock = useCallback(
     (modo: '2d' | '3d') => {
@@ -3332,16 +2464,16 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const manejarAlternarSatelitesDesdeDock = useCallback(() => {
     setPanelCapasAbierto(false);
     setSelectorSatelitesAbierto((prev) => !prev);
-  }, []);
+  }, [setPanelCapasAbierto]);
 
   const manejarAlternarTourDesdeDock = useCallback(() => {
     setPanelCapasAbierto(false);
     manejarAlternarTour();
-  }, [manejarAlternarTour]);
+  }, [setPanelCapasAbierto, manejarAlternarTour]);
 
   const claseCheckboxCapa = tema === 'rojo' ? 'accent-red-600' : undefined;
   const horaSimulada = formatearHoraEnZona(obs.fechaSeleccionada, obs.coordinates.timezone);
-  const controlesOcultosActivos = bovedaExpandida && controlesInmersivosOcultos && !autoOcultarBloqueado;
+  const controlesOcultosActivos = bovedaExpandida && !hudVisible;
   const claseVisibilidadFlotante = controlesOcultosActivos
     ? 'opacity-0 pointer-events-none'
     : 'opacity-100 pointer-events-auto';
@@ -4004,20 +3136,6 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     </span>
   ) : null;
 
-  const esConstelacionPropiaDelTour =
-    tourConstelaciones.activo &&
-    constelacionSeleccionadaId !== null &&
-    constelacionSeleccionadaId === tourConstelaciones.constelacionActual?.codigo;
-
-  const overlayInferiorActivo: OverlayInferiorBoveda = resolverOverlayInferiorBoveda({
-    hayPaseSatelite: paseSateliteSeleccionado !== null,
-    hayAstroPuntual: detalleAstroSeleccionado !== null && constelacionSeleccionadaId === null,
-    hayConstelacionSeleccionada:
-      detalleConstelacionSeleccionada !== null && !esConstelacionPropiaDelTour,
-    tourActivo: tourConstelaciones.activo,
-    fichaAbierta: isSheetOpen,
-  });
-
   const capaSuperiorBoveda = resolverPrioridadCierreCapa({
     hojaCapasAbierta: panelCapasAbierto,
     selectorSatelitesAbierto,
@@ -4091,7 +3209,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       }`}
     >
       {PUNTOS_CARDINALES_RAPIDOS.map((punto) => {
-        const activo = Math.abs(diferenciaAngularCorta(camara.rotAz, punto.azimut)) <= 22.5;
+        const activo = Math.abs(diferenciaAngularCorta(azimutCamaraDeg, punto.azimut)) <= 22.5;
         return (
           <button
             key={punto.clave}
@@ -4132,12 +3250,13 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       }
       onClick={manejarClickCanvas}
       onKeyDown={manejarKeyDown}
-      onPointerDown={manejarPointerDown}
-      onPointerMove={manejarPointerMove}
-      onPointerUp={manejarPointerUp}
-      onPointerCancel={manejarPointerCancel}
+      onPointerDown={manejadoresPuntero.onPointerDown}
+      onPointerMove={manejadoresPuntero.onPointerMove}
+      onPointerUp={manejadoresPuntero.onPointerUp}
+      onPointerCancel={manejadoresPuntero.onPointerCancel}
+      onWheel={manejadoresPuntero.onWheel}
       onPointerLeave={() => {
-        if (!arrastreRef.current?.activo) {
+        if (!estaArrastrando) {
           limpiarHover();
         }
       }}
@@ -4165,8 +3284,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         className={`fixed inset-0 z-50 w-screen h-[100dvh] overflow-hidden ${obtenerClaseFondoInmersivo(
           tema
         )}`}
-        onPointerMove={reiniciarTemporizadorAutoOcultar}
-        onPointerDown={reiniciarTemporizadorAutoOcultar}
+        onPointerMove={registrarInteraccionHud}
+        onPointerDown={registrarInteraccionHud}
       >
         {/* Lienzo celeste a pantalla completa real (100vw × 100dvh) sin marcos */}
         <div
@@ -4183,7 +3302,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                reiniciarTemporizadorAutoOcultar();
+                mostrarHudPersistente();
               }}
               aria-label="Mostrar controles HUD de la bóveda"
               className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium opacity-75 hover:opacity-100 focus-visible:opacity-100 cursor-pointer transition-opacity duration-200 motion-reduce:transition-none ${
@@ -4321,7 +3440,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                   type="button"
                   aria-label="Alejar zoom"
                   disabled={zoomActivo.nivelZoom <= ZOOM_MINIMO_BOVEDA}
-                  onClick={() => ajustarZoomDelta(-PASO_ZOOM)}
+                  onClick={() => ajustarZoomDelta(-PASO_ZOOM_BOVEDA)}
                   className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-current/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
                 >
                   −
@@ -4339,7 +3458,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                   type="button"
                   aria-label="Acercar zoom"
                   disabled={zoomActivo.nivelZoom >= ZOOM_MAXIMO_BOVEDA}
-                  onClick={() => ajustarZoomDelta(PASO_ZOOM)}
+                  onClick={() => ajustarZoomDelta(PASO_ZOOM_BOVEDA)}
                   className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-current/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
                 >
                   +
@@ -4733,7 +3852,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                 type="button"
                 aria-label="Alejar zoom"
                 disabled={zoomActivo.nivelZoom <= ZOOM_MINIMO_BOVEDA}
-                onClick={() => ajustarZoomDelta(-PASO_ZOOM)}
+                onClick={() => ajustarZoomDelta(-PASO_ZOOM_BOVEDA)}
                 className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-[var(--superficie-elevada)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
               >
                 −
@@ -4751,7 +3870,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                 type="button"
                 aria-label="Acercar zoom"
                 disabled={zoomActivo.nivelZoom >= ZOOM_MAXIMO_BOVEDA}
-                onClick={() => ajustarZoomDelta(PASO_ZOOM)}
+                onClick={() => ajustarZoomDelta(PASO_ZOOM_BOVEDA)}
                 className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 inline-flex items-center justify-center rounded-lg font-mono text-sm font-semibold hover:bg-[var(--superficie-elevada)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors motion-reduce:transition-none"
               >
                 +
