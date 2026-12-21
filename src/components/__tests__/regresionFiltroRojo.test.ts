@@ -21,6 +21,14 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/SesionGuiadaPanel.tsx',
   'src/components/secciones/SeccionCielo.tsx',
   'src/components/AstronomyGuide.tsx',
+  'src/components/ui/DialTelemetriaHero.tsx',
+] as const;
+
+const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
+  'src/utils/movimientoCinetico.ts',
+  'src/components/ui/TrazadoSvgAnimado.tsx',
+  'src/components/ui/RejillaEscalonada.tsx',
+  'src/components/ui/DialTelemetriaHero.tsx',
 ] as const;
 
 const PATRON_CLASE_TAILWIND_PROHIBIDA =
@@ -336,6 +344,30 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         }
 
         expect(infracciones).toEqual([]);
+      });
+    }
+  });
+
+  describe('Motor cinético y primitivos UI — sin fugas de color fuera del espectro rojo', () => {
+    for (const rutaRelativa of MODULOS_CINETICOS_SIN_FUGAS_COLOR) {
+      it(`${rutaRelativa} no filtra colores prohibidos ni viola el blindaje del Filtro Rojo`, () => {
+        const rutaAbsoluta = path.join(RAIZ_PROYECTO, rutaRelativa);
+        expect(fs.existsSync(rutaAbsoluta)).toBe(true);
+
+        const contenido = fs.readFileSync(rutaAbsoluta, 'utf8');
+        const bloquesRojo = extraerBloquesModoRojoTsx(contenido);
+
+        if (bloquesRojo.length > 0) {
+          const infracciones: string[] = [];
+          for (const bloque of bloquesRojo) {
+            infracciones.push(...detectarColoresProhibidosEnFragmentoRojo(bloque));
+          }
+          expect(infracciones).toEqual([]);
+        } else {
+          // Los módulos agnósticos de tema (utilidades o primitivos por tokens) no deben hardcodear colores prohibidos
+          const sinComentarios = eliminarComentariosCodigo(contenido);
+          expect(detectarColoresProhibidosEnFragmentoRojo(sinComentarios)).toEqual([]);
+        }
       });
     }
   });
