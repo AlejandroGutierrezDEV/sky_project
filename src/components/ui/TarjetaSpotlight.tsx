@@ -1,4 +1,9 @@
-import type { ElementType, PointerEvent as EventoPunteroReact, ReactNode } from 'react';
+import type {
+  CSSProperties,
+  ElementType,
+  PointerEvent as EventoPunteroReact,
+  ReactNode,
+} from 'react';
 
 export interface TarjetaSpotlightProps {
   /** Etiqueta semántica del contenedor (por defecto 'div'). */
@@ -7,6 +12,8 @@ export interface TarjetaSpotlightProps {
   children: ReactNode;
   /** Clases adicionales de Tailwind. */
   className?: string;
+  /** Estilos inline opcionales (permite heredar variables cinéticas como `--retraso-cinetico`). */
+  style?: CSSProperties;
   /** Activa el trazo luminoso lento en el borde (solo para 1 elemento destacado por vista). */
   conHazBorde?: boolean;
   /** Desactiva el halo radial al pasar el cursor (útil en tarjetas meramente informativas). */
@@ -15,6 +22,12 @@ export interface TarjetaSpotlightProps {
   'aria-label'?: string;
   /** Referencia al identificador de encabezado accesible opcional. */
   'aria-labelledby'?: string;
+  /** Atributo cinético opcional heredado desde `RejillaEscalonada`. */
+  'data-retraso-cinetico'?: string;
+  /** Atributo cinético opcional para `prefers-reduced-motion: reduce`. */
+  'data-movimiento-reducido'?: string;
+  /** Estado opcional del destello perimetral al completar un hito. */
+  'data-destello-hito'?: 'activo' | 'inactivo';
 }
 
 function prefiereMovimientoReducido(): boolean {
@@ -33,10 +46,14 @@ export function TarjetaSpotlight({
   como = 'div',
   children,
   className = '',
+  style,
   conHazBorde = false,
   desactivarSpotlight = false,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledby,
+  'data-retraso-cinetico': dataRetrasoCinetico,
+  'data-movimiento-reducido': dataMovimientoReducido,
+  'data-destello-hito': dataDestelloHito,
 }: Readonly<TarjetaSpotlightProps>) {
   const Etiqueta = como;
 
@@ -63,9 +80,13 @@ export function TarjetaSpotlight({
   return (
     <Etiqueta
       data-spotlight={desactivarSpotlight ? 'inactivo' : 'activo'}
+      data-retraso-cinetico={dataRetrasoCinetico}
+      data-movimiento-reducido={dataMovimientoReducido}
+      data-destello-hito={dataDestelloHito}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledby}
       onPointerMove={desactivarSpotlight ? undefined : manejarMovimientoPuntero}
+      style={style}
       className={clasesCombinadas}
     >
       {children}

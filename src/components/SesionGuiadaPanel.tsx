@@ -25,6 +25,7 @@ import {
   MAX_LONGITUD_NOTAS_SESION,
   useSesionGuiada,
 } from '../hooks/useSesionGuiada';
+import { useSecuenciaCinetica } from '../hooks/useSecuenciaCinetica';
 import type {
   FaseSesionGuiada,
   ObjetivoSesionGuiada,
@@ -36,6 +37,9 @@ import {
   leerConfiguracionTelescopioGuardada,
 } from '../utils/astronomia/opticaTelescopio';
 import { calcularIndicePestanaDestino } from '../utils/navegacion';
+import { NumeroAnimado } from './ui/NumeroAnimado';
+import { RejillaEscalonada } from './ui/RejillaEscalonada';
+import { TrazadoSvgAnimado } from './ui/TrazadoSvgAnimado';
 
 interface DefinicionFaseUI {
   id: FaseSesionGuiada;
@@ -220,6 +224,59 @@ function obtenerColorBrujulaObjetivo(
   return '#38bdf8';
 }
 
+interface PaletaAnilloFases {
+  pista: string;
+  activo: string;
+  fondoInterior: string;
+}
+
+function obtenerPaletaAnilloFases(tema: TemaVisual): PaletaAnilloFases {
+  if (tema === 'rojo') {
+    return {
+      pista: '#450a0a',
+      activo: '#ef4444',
+      fondoInterior: '#000000',
+    };
+  }
+  if (tema === 'claro') {
+    return {
+      pista: 'rgba(15, 23, 42, 0.14)',
+      activo: '#0284c7',
+      fondoInterior: 'transparent',
+    };
+  }
+  return {
+    pista: 'rgba(148, 163, 184, 0.22)',
+    activo: '#38bdf8',
+    fondoInterior: 'transparent',
+  };
+}
+
+/** Construye un arco circular SVG en sentido horario entre dos ángulos en grados (0° = 3 h, -90° = 12 h). */
+function construirArcoSegmentoFase(
+  cx: number,
+  cy: number,
+  radio: number,
+  anguloInicioDeg: number,
+  anguloFinDeg: number
+): string {
+  const radInicio = (anguloInicioDeg * Math.PI) / 180;
+  const radFin = (anguloFinDeg * Math.PI) / 180;
+  const x1 = cx + radio * Math.cos(radInicio);
+  const y1 = cy + radio * Math.sin(radInicio);
+  const x2 = cx + radio * Math.cos(radFin);
+  const y2 = cy + radio * Math.sin(radFin);
+  const arcoGrande = anguloFinDeg - anguloInicioDeg > 180 ? 1 : 0;
+  return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${radio} ${radio} 0 ${arcoGrande} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+}
+
+const ARCOS_FASES_SESION: readonly string[] = [
+  construirArcoSegmentoFase(22, 22, 17, -84, -6),
+  construirArcoSegmentoFase(22, 22, 17, 6, 84),
+  construirArcoSegmentoFase(22, 22, 17, 96, 174),
+  construirArcoSegmentoFase(22, 22, 17, 186, 264),
+];
+
 function formatearMinutosSegundos(ms: number): string {
   const segundosTotales = Math.max(0, Math.floor(ms / 1000));
   const minutos = Math.floor(segundosTotales / 60);
@@ -282,7 +339,11 @@ export function SesionGuiadaPanel() {
   const idTitulo = useId();
   const idPanelFase = useId();
   const idNotasCierre = useId();
+  const seccionRef = useRef<HTMLElement | null>(null);
   const refsPestanas = useRef<Array<HTMLButtonElement | null>>([]);
+  const { activa: secuenciaActiva, movimientoReducido } = useSecuenciaCinetica(seccionRef, {
+    inmediata: true,
+  });
 
   const [ahoraMs, setAhoraMs] = useState<number>(() => Date.now());
   const [confirmandoReinicio, setConfirmandoReinicio] = useState(false);
@@ -455,9 +516,17 @@ export function SesionGuiadaPanel() {
 
   const claseFoco = CLASE_FOCO[tema];
   const claseTextoSecundario = obtenerClaseTextoSecundario(tema);
+  const indiceFaseActiva = Math.max(
+    0,
+    FASES_SESION.findIndex((fase) => fase.id === faseActiva)
+  );
+  const numeroFaseActiva = indiceFaseActiva + 1;
+  const definicionFaseActiva = FASES_SESION[indiceFaseActiva] ?? FASES_SESION[0];
+  const paletaAnilloFases = obtenerPaletaAnilloFases(tema);
 
   return (
     <section
+      ref={seccionRef}
       aria-labelledby={idTitulo}
       className={`rounded-2xl border p-4 sm:p-5 flex-1 min-h-0 flex flex-col gap-4 overflow-y-auto transition-colors motion-reduce:transition-none ${obtenerClaseContenedorPrincipal(
         tema
@@ -482,14 +551,64 @@ export function SesionGuiadaPanel() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
+          {/* Anillo SVG segmentado de progreso de las 4 fases */}
+          <div
+            role="img"
+            aria-label={`Progreso de fases: fase ${numeroFaseActiva} de ${FASES_SESION.length}, ${definicionFaseActiva.titulo}`}
+            data-indicador-fases-sesion={numeroFaseActiva}
+            className="relative w-11 h-11 shrink-0 flex items-center justify-center"
+          >
+            <svg
+              width="44"
+              height="44"
+              viewBox="0 0 44 44"
+              aria-hidden="true"
+              focusable="false"
+              data-anillo-fases-sesion="svg"
+              className="w-11 h-11"
+            >
+              <circle cx="22" cy="22" r="14" fill={paletaAnilloFases.fondoInterior} />
+              {ARCOS_FASES_SESION.map((rutaArco, indiceSegmento) => (
+                <g key={FASES_SESION[indiceSegmento].id}>
+                  <path
+                    d={rutaArco}
+                    fill="none"
+                    stroke={paletaAnilloFases.pista}
+                    strokeWidth={3.2}
+                    strokeLinecap="round"
+                  />
+                  {indiceSegmento <= indiceFaseActiva && (
+                    <TrazadoSvgAnimado
+                      forma="path"
+                      d={rutaArco}
+                      stroke={paletaAnilloFases.activo}
+                      strokeWidth={3.2}
+                      strokeLinecap="round"
+                      retrasoMs={indiceSegmento * 65}
+                      duracionMs={420}
+                      activo={secuenciaActiva}
+                      movimientoReducido={movimientoReducido}
+                      dataTrazo={`fase-sesion-${indiceSegmento + 1}`}
+                    />
+                  )}
+                </g>
+              ))}
+            </svg>
+            <span className="dato-tabular absolute inset-0 flex items-center justify-center font-mono text-[10px] font-bold">
+              <NumeroAnimado valor={numeroFaseActiva} />
+              <span className="opacity-70">/{FASES_SESION.length}</span>
+            </span>
+          </div>
+
           <span
             className={`dato-tabular font-mono text-xs px-2.5 py-1 rounded-full border ${obtenerClaseInsignia(
               tema,
               totalObservados > 0
             )}`}
           >
-            {totalObservados}/{objetivos.length} observados ({progresoPorcentaje}%)
+            <NumeroAnimado valor={totalObservados} />/{objetivos.length} observados (
+            <NumeroAnimado valor={progresoPorcentaje} sufijo="%" />)
           </span>
         </div>
       </header>
@@ -549,13 +668,19 @@ export function SesionGuiadaPanel() {
         </div>
       )}
 
-      {/* Contenido de la fase activa */}
+      {/* Contenido de la fase activa con transición cinética al cambiar de fase */}
       <div
         id={idPanelFase}
         role="tabpanel"
-        aria-label={FASES_SESION.find((f) => f.id === faseActiva)?.titulo ?? 'Fase activa'}
-        className="flex-1 min-h-0 space-y-4"
+        aria-label={definicionFaseActiva.titulo}
+        className="flex-1 min-h-0"
       >
+        <div
+          key={faseActiva}
+          data-fase-sesion-activa={faseActiva}
+          data-movimiento-reducido={movimientoReducido ? 'true' : undefined}
+          className="entrada-cinetica entrada-cinetica-activa space-y-4"
+        >
         {/* FASE 1: Preparación de campo */}
         {faseActiva === 'preparacion' && (
           <div className="space-y-4">
@@ -805,11 +930,17 @@ export function SesionGuiadaPanel() {
                 ubicación o fecha del observatorio.
               </div>
             ) : (
-              <ul className="space-y-2.5">
+              <RejillaEscalonada
+                como="ul"
+                pasoMs={35}
+                maximoMs={210}
+                inmediata
+                className="space-y-2.5"
+              >
                 {objetivos.map((objetivo, indice) => (
                   <li
                     key={objetivo.id}
-                    className={`rounded-2xl border p-3.5 space-y-3 ${obtenerClaseTarjetaInterna(
+                    className={`rounded-2xl border p-3.5 space-y-3 tarjeta-interactiva-escritorio ${obtenerClaseTarjetaInterna(
                       tema,
                       objetivo.observado
                     )}`}
@@ -913,7 +1044,7 @@ export function SesionGuiadaPanel() {
                     </div>
                   </li>
                 ))}
-              </ul>
+              </RejillaEscalonada>
             )}
           </div>
         )}
@@ -1041,6 +1172,7 @@ export function SesionGuiadaPanel() {
             </div>
           </div>
         )}
+        </div>
       </div>
     </section>
   );

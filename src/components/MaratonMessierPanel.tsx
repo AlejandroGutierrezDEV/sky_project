@@ -15,6 +15,7 @@ import { useObservatorio } from '../context/ObservatoryContext';
 import { CATALOGO_MESSIER } from '../data/messier110';
 import { normalizarTextoBusqueda } from '../hooks/useBuscadorAstros';
 import { useCuadernoObservacion } from '../hooks/useCuadernoObservacion';
+import { useSecuenciaCinetica } from '../hooks/useSecuenciaCinetica';
 import type {
   FiltroEstadoMessier,
   ObjetivoMaratonMessier,
@@ -34,7 +35,9 @@ import {
   PestanaDeslizante,
   type OpcionPestanaDeslizante,
 } from './ui/PestanaDeslizante';
+import { RejillaEscalonada } from './ui/RejillaEscalonada';
 import { TarjetaSpotlight } from './ui/TarjetaSpotlight';
+import { TrazadoSvgAnimado } from './ui/TrazadoSvgAnimado';
 
 export interface MaratonMessierPanelProps {
   /** Callback opcional al pulsar "Ver en Bóveda" / "Ver siguiente en Bóveda". */
@@ -173,6 +176,52 @@ function obtenerClaseAvisoPlanificador(tema: TemaVisual): string {
   return 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200';
 }
 
+interface PaletaAnilloMaraton {
+  pista: string;
+  progreso: string;
+  fondoInterior: string;
+}
+
+function obtenerPaletaAnilloMaraton(tema: TemaVisual): PaletaAnilloMaraton {
+  if (tema === 'rojo') {
+    return {
+      pista: '#450a0a',
+      progreso: '#ef4444',
+      fondoInterior: '#000000',
+    };
+  }
+  if (tema === 'claro') {
+    return {
+      pista: 'rgba(15, 23, 42, 0.14)',
+      progreso: '#0284c7',
+      fondoInterior: 'transparent',
+    };
+  }
+  return {
+    pista: 'rgba(148, 163, 184, 0.22)',
+    progreso: '#22d3ee',
+    fondoInterior: 'transparent',
+  };
+}
+
+/** Construye un arco circular SVG en sentido horario partiendo de las 12 en punto (`-90°`). */
+function construirArcoProgresoRadial(
+  cx: number,
+  cy: number,
+  radio: number,
+  fraccion: number
+): string {
+  const fraccionSegura = Math.max(0, Math.min(0.999, fraccion));
+  const anguloInicioRad = -Math.PI / 2;
+  const anguloFinRad = anguloInicioRad + fraccionSegura * Math.PI * 2;
+  const x1 = cx + radio * Math.cos(anguloInicioRad);
+  const y1 = cy + radio * Math.sin(anguloInicioRad);
+  const x2 = cx + radio * Math.cos(anguloFinRad);
+  const y2 = cy + radio * Math.sin(anguloFinRad);
+  const arcoGrande = fraccionSegura > 0.5 ? 1 : 0;
+  return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${radio} ${radio} 0 ${arcoGrande} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+}
+
 /**
  * Panel interactivo del Desafío Maratón Messier (`/110`):
  * - Lee exclusivamente el progreso desde `useCuadernoObservacion` (SSOT).
@@ -202,7 +251,12 @@ export function MaratonMessierPanel({
   const [consulta, setConsulta] = useState('');
   const [constelacionSeleccionada, setConstelacionSeleccionada] = useState<string>('todas');
   const [avisoPlanificador, setAvisoPlanificador] = useState<string | null>(null);
+  const [destelloHitoActivo, setDestelloHitoActivo] = useState(false);
   const timeoutAvisoPlanificadorRef = useRef<number | null>(null);
+  const seccionRef = useRef<HTMLElement | null>(null);
+  const { activa: secuenciaActiva, movimientoReducido } = useSecuenciaCinetica(seccionRef, {
+    inmediata: true,
+  });
 
   useEffect(() => {
     return () => {
@@ -248,6 +302,28 @@ export function MaratonMessierPanel({
       }),
     [registros, ubicacion.latitud, ubicacion.longitud, fechaReferenciaNocturna]
   );
+
+  const observadosPreviosRef = useRef<number>(resumen.observados);
+
+  useEffect(() => {
+    const observadosPrevios = observadosPreviosRef.current;
+    observadosPreviosRef.current = resumen.observados;
+    if (movimientoReducido || resumen.observados <= observadosPrevios) {
+      return undefined;
+    }
+
+    const idInicio = window.setTimeout(() => {
+      setDestelloHitoActivo(true);
+    }, 0);
+    const idFin = window.setTimeout(() => {
+      setDestelloHitoActivo(false);
+    }, 950);
+
+    return () => {
+      window.clearTimeout(idInicio);
+      window.clearTimeout(idFin);
+    };
+  }, [resumen.observados, movimientoReducido]);
 
   const opcionesFiltro = useMemo<ReadonlyArray<OpcionPestanaDeslizante<FiltroEstadoMessier>>>(
     () => [
@@ -357,16 +433,30 @@ export function MaratonMessierPanel({
   const claseOption = obtenerClaseOptionSelect(tema);
 
   const porcentajeBarra = Math.max(0, Math.min(100, resumen.porcentajeGlobal));
+  const fraccionProgreso = porcentajeBarra / 100;
+  const esMaratonCompleto =
+    resumen.totalCatalogo > 0 && resumen.observados >= resumen.totalCatalogo;
+  const mostrarDestelloHito = !movimientoReducido && (destelloHitoActivo || esMaratonCompleto);
+  const mostrarProgreso = secuenciaActiva || movimientoReducido;
+  const paletaAnillo = obtenerPaletaAnilloMaraton(tema);
+  const rutaArcoRadial =
+    fraccionProgreso > 0 && !esMaratonCompleto
+      ? construirArcoProgresoRadial(28, 28, 22, fraccionProgreso)
+      : '';
 
   return (
     <section
+      ref={seccionRef}
       aria-label="Desafío Maratón Messier"
       className="space-y-4 min-w-0"
     >
-      {/* Cabecera de progreso global */}
+      {/* Cabecera de progreso global con anillo radial SVG + barra horizontal */}
       <TarjetaSpotlight
         como="div"
-        className={`p-4 space-y-3 min-w-0 ${claseSuperficie}`}
+        data-destello-hito={mostrarDestelloHito ? 'activo' : 'inactivo'}
+        className={`p-4 space-y-3 min-w-0 ${claseSuperficie} ${
+          mostrarDestelloHito ? 'destello-hito-messier' : ''
+        }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
@@ -382,19 +472,76 @@ export function MaratonMessierPanel({
             </p>
           </div>
 
-          <div className="flex items-baseline gap-2 shrink-0">
-            <span className="text-2xl sm:text-3xl font-bold font-mono">
-              <NumeroAnimado valor={resumen.observados} />
-              <span className="text-sm font-normal opacity-70"> / {resumen.totalCatalogo}</span>
-            </span>
-            <span
-              className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-full border ${obtenerClaseInsigniaEstado(
-                tema,
-                resumen.observados === resumen.totalCatalogo
-              )}`}
-            >
-              <NumeroAnimado valor={resumen.porcentajeGlobal} decimales={1} sufijo="%" />
-            </span>
+          <div className="flex items-center gap-3 shrink-0">
+            {/* Anillo radial progresivo /110 */}
+            <div className="relative w-14 h-14 shrink-0 flex items-center justify-center">
+              <svg
+                width="56"
+                height="56"
+                viewBox="0 0 56 56"
+                aria-hidden="true"
+                focusable="false"
+                data-anillo-maraton="svg"
+                className="w-14 h-14"
+              >
+                <circle cx="28" cy="28" r="19" fill={paletaAnillo.fondoInterior} />
+                <circle
+                  cx="28"
+                  cy="28"
+                  r="22"
+                  fill="none"
+                  stroke={paletaAnillo.pista}
+                  strokeWidth={4}
+                />
+                {esMaratonCompleto ? (
+                  <TrazadoSvgAnimado
+                    forma="circle"
+                    cx={28}
+                    cy={28}
+                    r={22}
+                    stroke={paletaAnillo.progreso}
+                    strokeWidth={4}
+                    strokeLinecap="round"
+                    duracionMs={720}
+                    activo={secuenciaActiva}
+                    movimientoReducido={movimientoReducido}
+                    dataTrazo="anillo-maraton-progreso"
+                  />
+                ) : (
+                  rutaArcoRadial && (
+                    <TrazadoSvgAnimado
+                      forma="path"
+                      d={rutaArcoRadial}
+                      stroke={paletaAnillo.progreso}
+                      strokeWidth={4}
+                      strokeLinecap="round"
+                      duracionMs={720}
+                      activo={secuenciaActiva}
+                      movimientoReducido={movimientoReducido}
+                      dataTrazo="anillo-maraton-progreso"
+                    />
+                  )
+                )}
+              </svg>
+              <span className="dato-tabular absolute inset-0 flex items-center justify-center font-mono text-[10px] font-bold">
+                <NumeroAnimado valor={Math.round(porcentajeBarra)} sufijo="%" />
+              </span>
+            </div>
+
+            <div className="flex flex-col items-end gap-1">
+              <span className="dato-tabular text-2xl sm:text-3xl font-bold font-mono leading-none">
+                <NumeroAnimado valor={resumen.observados} />
+                <span className="text-sm font-normal opacity-70"> / {resumen.totalCatalogo}</span>
+              </span>
+              <span
+                className={`dato-tabular text-xs font-mono font-semibold px-2 py-0.5 rounded-full border ${obtenerClaseInsigniaEstado(
+                  tema,
+                  resumen.observados === resumen.totalCatalogo
+                )}`}
+              >
+                <NumeroAnimado valor={resumen.porcentajeGlobal} decimales={1} sufijo="%" />
+              </span>
+            </div>
           </div>
         </div>
 
@@ -412,12 +559,16 @@ export function MaratonMessierPanel({
               className={`h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${obtenerClaseRellenoBarra(
                 tema
               )}`}
-              style={{ width: `${porcentajeBarra}%` }}
+              style={{ width: mostrarProgreso ? `${porcentajeBarra}%` : '0%' }}
             />
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] opacity-75 font-mono">
-            <span>{resumen.observados} observados en cuaderno</span>
-            <span>{resumen.pendientes} pendientes</span>
+          <div className="dato-tabular flex flex-wrap items-center justify-between gap-2 text-[11px] opacity-75 font-mono">
+            <span>
+              <NumeroAnimado valor={resumen.observados} /> observados en cuaderno
+            </span>
+            <span>
+              <NumeroAnimado valor={resumen.pendientes} /> pendientes
+            </span>
           </div>
         </div>
       </TarjetaSpotlight>
@@ -634,7 +785,13 @@ export function MaratonMessierPanel({
             No hay objetos Messier que coincidan con el filtro actual.
           </div>
         ) : (
-          <ul className="space-y-2 min-w-0">
+          <RejillaEscalonada
+            como="ul"
+            pasoMs={28}
+            maximoMs={210}
+            moduloIndice={8}
+            className="space-y-2 min-w-0"
+          >
             {objetivosFiltrados.map((objetivo) => {
               const etiquetaAltitud =
                 objetivo.altitudDeg > 0
@@ -644,7 +801,7 @@ export function MaratonMessierPanel({
               return (
                 <li
                   key={objetivo.id}
-                  className={`p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0 ${claseSuperficie}`}
+                  className={`p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0 tarjeta-interactiva-escritorio ${claseSuperficie}`}
                 >
                   <div className="min-w-0 space-y-1 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -728,7 +885,7 @@ export function MaratonMessierPanel({
                 </li>
               );
             })}
-          </ul>
+          </RejillaEscalonada>
         )}
       </div>
     </section>

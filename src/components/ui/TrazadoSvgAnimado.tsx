@@ -21,7 +21,10 @@ interface BaseTrazadoSvgAnimadoProps {
   strokeWidth?: number | string;
   strokeOpacity?: number | string;
   strokeLinecap?: 'butt' | 'round' | 'square' | 'inherit';
+  strokeLinejoin?: 'miter' | 'round' | 'bevel' | 'inherit';
   fill?: string;
+  /** Identificador semántico opcional para depuración y pruebas (`data-trazo`). */
+  dataTrazo?: string;
   style?: CSSProperties;
 }
 
@@ -62,7 +65,9 @@ export function TrazadoSvgAnimado(props: Readonly<TrazadoSvgAnimadoProps>) {
     strokeWidth = 1,
     strokeOpacity,
     strokeLinecap = 'round',
+    strokeLinejoin,
     fill = 'none',
+    dataTrazo,
     style,
   } = props;
 
@@ -95,12 +100,14 @@ export function TrazadoSvgAnimado(props: Readonly<TrazadoSvgAnimadoProps>) {
     strokeWidth,
     strokeOpacity,
     strokeLinecap,
+    strokeLinejoin,
     fill,
     className: clasesCombinadas,
     style: estiloCombinado,
     'aria-hidden': ariaHidden,
     'data-movimiento-reducido': reducirMovimiento ? 'true' : undefined,
     'data-trazo-activo': estaDibujado ? 'true' : 'false',
+    'data-trazo': dataTrazo,
   } as const;
 
   if (props.forma === 'circle') {

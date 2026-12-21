@@ -4,14 +4,18 @@ import { useObservatorio } from '../context/ObservatoryContext';
 import { obtenerUrlFotografiaAstro } from '../data/celestialDetails';
 import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
 import type { EntradaObjetivoSesion } from '../hooks/usePlanificadorSesion';
+import { useSecuenciaCinetica } from '../hooks/useSecuenciaCinetica';
 import type { CuerpoCeleste, TemaVisual } from '../types/astronomy';
 import {
   TEXTO_SIN_OCASO,
   TEXTO_SIN_ORTO,
   formatearHoraEnZona,
 } from '../utils/lunarCalculations';
+import { calcularRetrasoEscalonado } from '../utils/movimientoCinetico';
 import { ID_FILTRO_ROJO_ASTRONOMICO, MATRIZ_FILTRO_ROJO } from './CelestialPreview';
 import { MoonPhase3D } from './MoonPhase3D';
+import { NumeroAnimado } from './ui/NumeroAnimado';
+import { RejillaEscalonada } from './ui/RejillaEscalonada';
 import { TarjetaSpotlight } from './ui/TarjetaSpotlight';
 
 function obtenerEstadoVisibilidadCuerpo(cuerpo: CuerpoCeleste): {
@@ -65,6 +69,30 @@ function obtenerClaseRellenoElevacion(altitud: number, tema: TemaVisual): string
   if (altitud > 10) return '';
   if (altitud > 0) return 'barra-telemetria-relleno-alerta';
   return '';
+}
+
+function obtenerColoresArcoElevacion(
+  altitud: number,
+  tema: TemaVisual
+): { pista: string; arco: string } {
+  if (tema === 'rojo') {
+    return {
+      pista: '#450a0a',
+      arco: altitud >= 20 ? '#ef4444' : '#dc2626',
+    };
+  }
+  if (tema === 'claro') {
+    if (altitud >= 30) return { pista: 'rgba(15, 23, 42, 0.16)', arco: '#059669' };
+    if (altitud > 10) return { pista: 'rgba(15, 23, 42, 0.16)', arco: '#0284c7' };
+    return { pista: 'rgba(15, 23, 42, 0.16)', arco: '#d97706' };
+  }
+  if (altitud >= 30) return { pista: 'rgba(148, 163, 184, 0.24)', arco: '#34d399' };
+  if (altitud > 10) return { pista: 'rgba(148, 163, 184, 0.24)', arco: '#38bdf8' };
+  return { pista: 'rgba(148, 163, 184, 0.24)', arco: '#fbbf24' };
+}
+
+function obtenerDecimalesNumero(valor: number): number {
+  return Number.isInteger(valor) ? 0 : 1;
 }
 
 function construirObjetivoPlaneta(cuerpo: CuerpoCeleste): EntradaObjetivoSesion | null {
@@ -228,8 +256,11 @@ export function PanelSistemaSolar({
     abrirBrujula,
   } = useObservatorio();
 
+  const listaPlanetasRef = useRef<HTMLDivElement | null>(null);
+  const { activa: secuenciaActiva, movimientoReducido } = useSecuenciaCinetica(listaPlanetasRef);
+
   return (
-    <div className="space-y-2.5">
+    <div ref={listaPlanetasRef} className="space-y-2.5">
       {tema === 'rojo' && (
         <svg
           aria-hidden="true"
@@ -259,215 +290,297 @@ export function PanelSistemaSolar({
         </button>
       </div>
 
-      {cuerpos.map((obj) => {
-        const visibilidad = obtenerEstadoVisibilidadCuerpo(obj);
-        const esLunaConFase =
-          obj.tipo === 'luna' &&
-          obj.faseLunar !== undefined &&
-          obj.iluminacion !== undefined;
-        const estaSeleccionado =
-          astroSeleccionado?.categoria === 'cuerpo' && astroSeleccionado.id === obj.id;
-        const claseSeleccion = estaSeleccionado
-          ? obtenerClaseTarjetaSeleccionada(tema)
-          : '';
-        const objetivoPlaneta = construirObjetivoPlaneta(obj);
-        const estaEnPlanificador =
-          objetivoPlaneta !== null && idsEnSesion.has(objetivoPlaneta.id);
-        const porcentajeElevacion = calcularPorcentajeElevacion(obj.altitud);
-        const claseRellenoElevacion = obtenerClaseRellenoElevacion(obj.altitud, tema);
-        const bandaElevacion = describirBandaElevacion(obj.altitud);
-        const altitudAcotada = Math.max(0, Math.min(90, Math.round(obj.altitud)));
+      <RejillaEscalonada pasoMs={40} maximoMs={280} className="space-y-2.5">
+        {cuerpos.map((obj, indice) => {
+          const visibilidad = obtenerEstadoVisibilidadCuerpo(obj);
+          const esLunaConFase =
+            obj.tipo === 'luna' &&
+            obj.faseLunar !== undefined &&
+            obj.iluminacion !== undefined;
+          const estaSeleccionado =
+            astroSeleccionado?.categoria === 'cuerpo' && astroSeleccionado.id === obj.id;
+          const claseSeleccion = estaSeleccionado
+            ? obtenerClaseTarjetaSeleccionada(tema)
+            : '';
+          const objetivoPlaneta = construirObjetivoPlaneta(obj);
+          const estaEnPlanificador =
+            objetivoPlaneta !== null && idsEnSesion.has(objetivoPlaneta.id);
+          const porcentajeElevacion = calcularPorcentajeElevacion(obj.altitud);
+          const fraccionElevacion = porcentajeElevacion / 100;
+          const claseRellenoElevacion = obtenerClaseRellenoElevacion(obj.altitud, tema);
+          const coloresArco = obtenerColoresArcoElevacion(obj.altitud, tema);
+          const bandaElevacion = describirBandaElevacion(obj.altitud);
+          const altitudAcotada = Math.max(0, Math.min(90, Math.round(obj.altitud)));
+          const retrasoIndicadorMs = movimientoReducido
+            ? 0
+            : calcularRetrasoEscalonado({ indice, pasoMs: 35, maximoMs: 240 });
+          const mostrarProgreso = secuenciaActiva || movimientoReducido;
 
-        return (
-          <TarjetaSpotlight
-            key={obj.id}
-            className={`w-full rounded-2xl ${claseTarjeta} ${claseHoverTarjeta} ${claseSeleccion} ${
-              estaSeleccionado ? 'opacity-100' : visibilidad.opacidad
-            }`}
-          >
-            <button
-              type="button"
-              aria-pressed={estaSeleccionado}
-              onClick={() => seleccionarAstro(estaSeleccionado ? null : obj.id)}
-              className="w-full text-left cursor-pointer p-4"
+          return (
+            <TarjetaSpotlight
+              key={obj.id}
+              className={`w-full rounded-2xl tarjeta-interactiva-escritorio ${claseTarjeta} ${claseHoverTarjeta} ${claseSeleccion} ${
+                estaSeleccionado ? 'opacity-100' : visibilidad.opacidad
+              }`}
             >
-              <div className="flex items-center gap-3.5">
-                {esLunaConFase ? (
-                  <div
-                    data-aura-planeta="Moon"
-                    style={obtenerEstiloAuraPlaneta('Moon', tema)}
-                    className="relative rounded-full p-[3px] shrink-0 flex items-center justify-center transition-shadow duration-200 motion-reduce:transition-none"
-                  >
-                    <MoonPhase3D
-                      iluminacion={obj.iluminacion ?? 0}
-                      faseLunar={obj.faseLunar ?? ''}
-                      anguloFase={obj.anguloFase}
-                      latitud={ubicacion.latitud}
-                      tema={tema}
-                    />
-                  </div>
-                ) : (
-                  obj.tipo === 'planeta' && (
-                    <MiniaturaPlaneta
-                      id={obj.id}
-                      nombre={obj.nombre}
-                      color={obj.color}
-                      tema={tema}
-                    />
-                  )
-                )}
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="font-display font-semibold tracking-tight flex items-center gap-2 text-[var(--texto-principal)]">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
-                        style={{
-                          backgroundColor: tema === 'rojo' ? '#ef4444' : obj.color,
-                        }}
-                      />
-                      {obj.nombre}
-                    </span>
-                    <span
-                      className={`font-mono text-[10px] px-2 py-0.5 rounded-full border shrink-0 ${
-                        obj.altitud > 5
-                          ? 'border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)]'
-                          : 'border-[var(--borde-sutil)] text-[var(--texto-secundario)]'
-                      }`}
-                    >
-                      {visibilidad.etiqueta}
-                    </span>
-                  </div>
-
-                  <div className="dato-tabular text-xs flex flex-wrap items-center justify-between gap-2 text-[var(--texto-secundario)] font-mono">
-                    <span className="flex items-center gap-1 text-[var(--texto-principal)]">
-                      <Compass className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
-                      {obj.direccion} ({obj.acimut}°)
-                    </span>
-                    <span>Alt: {obj.altitud}°</span>
-                    <span>Mag: {obj.magnitud}</span>
-                    {obj.faseLunar && (
-                      <span>
-                        {obj.faseLunar} ({obj.iluminacion}%)
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Barra visual HUD de elevación sobre el horizonte (0° a 90°) */}
-                  <div className="mt-2 space-y-1" data-elevacion-planeta={obj.id}>
-                    <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[var(--texto-secundario)]">
-                      <span className="etiqueta-telemetria text-[9px]">Elevación 0°–90°</span>
-                      <span className="dato-tabular text-[var(--texto-principal)] truncate">
-                        {obj.altitud > 0
-                          ? `${obj.altitud}° · ${bandaElevacion}`
-                          : bandaElevacion}
-                      </span>
-                    </div>
+              <button
+                type="button"
+                aria-pressed={estaSeleccionado}
+                onClick={() => seleccionarAstro(estaSeleccionado ? null : obj.id)}
+                className="w-full text-left cursor-pointer p-4"
+              >
+                <div className="flex items-center gap-3.5">
+                  {esLunaConFase ? (
                     <div
-                      role="progressbar"
-                      aria-label={`Elevación de ${obj.nombre} sobre el horizonte`}
-                      aria-valuemin={0}
-                      aria-valuemax={90}
-                      aria-valuenow={altitudAcotada}
-                      className={`barra-telemetria w-full h-1.5 ${
-                        tema === 'rojo' ? 'bg-[#450a0a]/75 border-[#991b1b]' : ''
-                      }`}
+                      data-aura-planeta="Moon"
+                      style={obtenerEstiloAuraPlaneta('Moon', tema)}
+                      className="relative rounded-full p-[3px] shrink-0 flex items-center justify-center transition-shadow duration-200 motion-reduce:transition-none"
                     >
-                      <div
-                        className={`barra-telemetria-relleno ${claseRellenoElevacion}`}
-                        style={{
-                          width: `${porcentajeElevacion}%`,
-                          ...(tema === 'rojo'
-                            ? {
-                                backgroundImage:
-                                  'linear-gradient(90deg, #991b1b 0%, #dc2626 55%, #ef4444 100%)',
-                              }
-                            : {}),
-                        }}
+                      <MoonPhase3D
+                        iluminacion={obj.iluminacion ?? 0}
+                        faseLunar={obj.faseLunar ?? ''}
+                        anguloFase={obj.anguloFase}
+                        latitud={ubicacion.latitud}
+                        tema={tema}
                       />
                     </div>
-                  </div>
+                  ) : (
+                    obj.tipo === 'planeta' && (
+                      <MiniaturaPlaneta
+                        id={obj.id}
+                        nombre={obj.nombre}
+                        color={obj.color}
+                        tema={tema}
+                      />
+                    )
+                  )}
 
-                  {obj.tipo === 'luna' && lunarData && (
-                    <div className="mt-1.5 text-[11px] font-mono opacity-75 flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span>Edad: {lunarData.ageDays.toFixed(1)} d</span>
-                      <span>
-                        Orto:{' '}
-                        {formatearHoraEnZona(
-                          lunarData.moonrise,
-                          coordinates.timezone,
-                          TEXTO_SIN_ORTO
-                        )}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <span className="font-display font-semibold tracking-tight flex items-center gap-2 text-[var(--texto-principal)]">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
+                          style={{
+                            backgroundColor: tema === 'rojo' ? '#ef4444' : obj.color,
+                          }}
+                        />
+                        {obj.nombre}
                       </span>
-                      <span>
-                        Ocaso:{' '}
-                        {formatearHoraEnZona(
-                          lunarData.moonset,
-                          coordinates.timezone,
-                          TEXTO_SIN_OCASO
-                        )}
+                      <span
+                        className={`font-mono text-[10px] px-2 py-0.5 rounded-full border shrink-0 ${
+                          obj.altitud > 5
+                            ? 'border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)]'
+                            : 'border-[var(--borde-sutil)] text-[var(--texto-secundario)]'
+                        }`}
+                      >
+                        {visibilidad.etiqueta}
                       </span>
                     </div>
-                  )}
-                </div>
-              </div>
 
-              {estaSeleccionado && transitoSeleccionado && (
-                <div className="mt-2.5 pt-2 border-t border-current/15 text-xs font-mono flex flex-wrap items-center justify-between gap-2 opacity-90">
-                  <span>
-                    Salida:{' '}
-                    {formatearHoraEnZona(
-                      transitoSeleccionado.salida,
-                      coordinates.timezone,
-                      TEXTO_SIN_ORTO
+                    <div className="dato-tabular text-xs flex flex-wrap items-center justify-between gap-2 text-[var(--texto-secundario)] font-mono">
+                      <span className="flex items-center gap-1 text-[var(--texto-principal)]">
+                        <Compass className="w-3.5 h-3.5 text-[var(--acento-texto)]" aria-hidden="true" />
+                        {obj.direccion} (
+                        <NumeroAnimado
+                          valor={obj.acimut}
+                          decimales={obtenerDecimalesNumero(obj.acimut)}
+                          sufijo="°"
+                        />
+                        )
+                      </span>
+                      <span>
+                        Alt:{' '}
+                        <NumeroAnimado
+                          valor={obj.altitud}
+                          decimales={obtenerDecimalesNumero(obj.altitud)}
+                          sufijo="°"
+                        />
+                      </span>
+                      <span>
+                        Mag: <NumeroAnimado valor={obj.magnitud} decimales={1} />
+                      </span>
+                      {obj.faseLunar && obj.iluminacion !== undefined && (
+                        <span>
+                          {obj.faseLunar} (
+                          <NumeroAnimado valor={obj.iluminacion} decimales={0} sufijo="%" />)
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Arco SVG y barra visual HUD de elevación sobre el horizonte (0° a 90°) */}
+                    <div className="mt-2 space-y-1" data-elevacion-planeta={obj.id}>
+                      <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[var(--texto-secundario)]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <svg
+                            width="22"
+                            height="13"
+                            viewBox="0 0 22 13"
+                            aria-hidden="true"
+                            focusable="false"
+                            data-arco-elevacion={obj.id}
+                            className="shrink-0 overflow-visible"
+                          >
+                            <path
+                              d="M 2 11 A 9 9 0 0 1 20 11"
+                              fill="none"
+                              stroke={coloresArco.pista}
+                              strokeWidth={2}
+                              strokeLinecap="round"
+                            />
+                            {porcentajeElevacion > 0 && (
+                              <path
+                                d="M 2 11 A 9 9 0 0 1 20 11"
+                                fill="none"
+                                stroke={coloresArco.arco}
+                                strokeWidth={2}
+                                strokeLinecap="round"
+                                pathLength={1}
+                                strokeDasharray="1"
+                                strokeDashoffset={
+                                  mostrarProgreso ? Number((1 - fraccionElevacion).toFixed(3)) : 1
+                                }
+                                data-movimiento-reducido={movimientoReducido ? 'true' : undefined}
+                                style={
+                                  movimientoReducido
+                                    ? undefined
+                                    : {
+                                        transition: `stroke-dashoffset 520ms var(--curva-desaceleracion-orbital) ${retrasoIndicadorMs}ms`,
+                                      }
+                                }
+                              />
+                            )}
+                          </svg>
+                          <span className="etiqueta-telemetria text-[9px]">Elevación 0°–90°</span>
+                        </span>
+                        <span className="dato-tabular text-[var(--texto-principal)] truncate">
+                          {obj.altitud > 0 ? (
+                            <>
+                              <NumeroAnimado
+                                valor={obj.altitud}
+                                decimales={obtenerDecimalesNumero(obj.altitud)}
+                                sufijo="°"
+                              />
+                              {' · '}
+                              {bandaElevacion}
+                            </>
+                          ) : (
+                            bandaElevacion
+                          )}
+                        </span>
+                      </div>
+                      <div
+                        role="progressbar"
+                        aria-label={`Elevación de ${obj.nombre} sobre el horizonte`}
+                        aria-valuemin={0}
+                        aria-valuemax={90}
+                        aria-valuenow={altitudAcotada}
+                        className={`barra-telemetria w-full h-1.5 ${
+                          tema === 'rojo' ? 'bg-[#450a0a]/75 border-[#991b1b]' : ''
+                        }`}
+                      >
+                        <div
+                          className={`barra-telemetria-relleno ${claseRellenoElevacion}`}
+                          style={{
+                            width: mostrarProgreso ? `${porcentajeElevacion}%` : '0%',
+                            ...(movimientoReducido
+                              ? { transition: 'none' }
+                              : {
+                                  transitionDelay: `${retrasoIndicadorMs}ms`,
+                                }),
+                            ...(tema === 'rojo'
+                              ? {
+                                  backgroundImage:
+                                    'linear-gradient(90deg, #991b1b 0%, #dc2626 55%, #ef4444 100%)',
+                                }
+                              : {}),
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    {obj.tipo === 'luna' && lunarData && (
+                      <div className="mt-1.5 text-[11px] font-mono opacity-75 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span>
+                          Edad: <NumeroAnimado valor={lunarData.ageDays} decimales={1} sufijo=" d" />
+                        </span>
+                        <span>
+                          Orto:{' '}
+                          {formatearHoraEnZona(
+                            lunarData.moonrise,
+                            coordinates.timezone,
+                            TEXTO_SIN_ORTO
+                          )}
+                        </span>
+                        <span>
+                          Ocaso:{' '}
+                          {formatearHoraEnZona(
+                            lunarData.moonset,
+                            coordinates.timezone,
+                            TEXTO_SIN_OCASO
+                          )}
+                        </span>
+                      </div>
                     )}
-                  </span>
-                  <span>
-                    Culminación:{' '}
-                    {formatearHoraEnZona(
-                      transitoSeleccionado.culminacion,
-                      coordinates.timezone,
-                      '—'
+                  </div>
+                </div>
+
+                {estaSeleccionado && transitoSeleccionado && (
+                  <div className="mt-2.5 pt-2 border-t border-current/15 text-xs font-mono flex flex-wrap items-center justify-between gap-2 opacity-90">
+                    <span>
+                      Salida:{' '}
+                      {formatearHoraEnZona(
+                        transitoSeleccionado.salida,
+                        coordinates.timezone,
+                        TEXTO_SIN_ORTO
+                      )}
+                    </span>
+                    <span>
+                      Culminación:{' '}
+                      {formatearHoraEnZona(
+                        transitoSeleccionado.culminacion,
+                        coordinates.timezone,
+                        '—'
+                      )}
+                      {transitoSeleccionado.alturaMaxima !== null
+                        ? ` (${transitoSeleccionado.alturaMaxima}°)`
+                        : ''}
+                    </span>
+                    <span>
+                      Puesta:{' '}
+                      {formatearHoraEnZona(
+                        transitoSeleccionado.puesta,
+                        coordinates.timezone,
+                        TEXTO_SIN_OCASO
+                      )}
+                    </span>
+                  </div>
+                )}
+              </button>
+
+              {objetivoPlaneta && (
+                <div className="px-4 pb-3.5 pt-0 flex justify-end">
+                  <button
+                    type="button"
+                    aria-pressed={estaEnPlanificador}
+                    onClick={() => toggleObjetivo(objetivoPlaneta)}
+                    className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonObjetivoPlaneta(
+                      tema,
+                      estaEnPlanificador
+                    )}`}
+                  >
+                    {estaEnPlanificador ? (
+                      <BookmarkCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Bookmark className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     )}
-                    {transitoSeleccionado.alturaMaxima !== null
-                      ? ` (${transitoSeleccionado.alturaMaxima}°)`
-                      : ''}
-                  </span>
-                  <span>
-                    Puesta:{' '}
-                    {formatearHoraEnZona(
-                      transitoSeleccionado.puesta,
-                      coordinates.timezone,
-                      TEXTO_SIN_OCASO
-                    )}
-                  </span>
+                    <span>Objetivo esta noche</span>
+                  </button>
                 </div>
               )}
-            </button>
-
-            {objetivoPlaneta && (
-              <div className="px-4 pb-3.5 pt-0 flex justify-end">
-                <button
-                  type="button"
-                  aria-pressed={estaEnPlanificador}
-                  onClick={() => toggleObjetivo(objetivoPlaneta)}
-                  className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonObjetivoPlaneta(
-                    tema,
-                    estaEnPlanificador
-                  )}`}
-                >
-                  {estaEnPlanificador ? (
-                    <BookmarkCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Bookmark className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>Objetivo esta noche</span>
-                </button>
-              </div>
-            )}
-          </TarjetaSpotlight>
-        );
-      })}
+            </TarjetaSpotlight>
+          );
+        })}
+      </RejillaEscalonada>
     </div>
   );
 }
