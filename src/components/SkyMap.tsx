@@ -107,6 +107,7 @@ import {
   dibujarMarcadorObservador,
   dibujarMessier,
   dibujarPaseSatelite,
+  dibujarReticulaEncuadreBoveda,
   dibujarReticulaSeleccion,
   dibujarRutaStarHopping,
   dibujarTrayectoria,
@@ -668,6 +669,65 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const listaEstrellasFoco = estrellasCompletas ?? estrellas;
   const listaMessierFoco = messierCompletos ?? messier;
   const listaConstelacionesFoco = constelacionesCompletas ?? constelaciones;
+  const encuadreBoveda = obs.encuadreBoveda;
+  const posicionEncuadreBoveda = useMemo<{ altitud: number; acimut: number } | null>(() => {
+    if (!encuadreBoveda?.activa || !encuadreBoveda.astroId) return null;
+    const idBuscado = encuadreBoveda.astroId.trim();
+    if (!idBuscado) return null;
+
+    if (idBuscado.toLowerCase() === 'sun' && obs.estadoSolar) {
+      return {
+        altitud: obs.estadoSolar.altitudSol,
+        acimut: obs.estadoSolar.azimutSol ?? 180,
+      };
+    }
+
+    const cuerpo = cuerpos.find((c) => c.id.toLowerCase() === idBuscado.toLowerCase());
+    if (cuerpo && Number.isFinite(cuerpo.altitud) && Number.isFinite(cuerpo.acimut)) {
+      return { altitud: cuerpo.altitud, acimut: cuerpo.acimut };
+    }
+
+    const objMessier = listaMessierFoco.find(
+      (m) => m.id.toUpperCase() === idBuscado.toUpperCase()
+    );
+    if (objMessier && Number.isFinite(objMessier.altitud) && Number.isFinite(objMessier.acimut)) {
+      return { altitud: objMessier.altitud, acimut: objMessier.acimut };
+    }
+
+    const estrella = listaEstrellasFoco.find(
+      (e) =>
+        e.id.toUpperCase() === idBuscado.toUpperCase() ||
+        (e.nombre && e.nombre.toLowerCase() === idBuscado.toLowerCase())
+    );
+    if (estrella && Number.isFinite(estrella.altitud) && Number.isFinite(estrella.acimut)) {
+      return { altitud: estrella.altitud, acimut: estrella.acimut };
+    }
+
+    const constelacion = listaConstelacionesFoco.find(
+      (c) => c.codigo.toUpperCase() === idBuscado.toUpperCase()
+    );
+    if (
+      constelacion &&
+      Number.isFinite(constelacion.centroAltitud) &&
+      Number.isFinite(constelacion.centroAcimut)
+    ) {
+      return { altitud: constelacion.centroAltitud, acimut: constelacion.centroAcimut };
+    }
+
+    return null;
+  }, [
+    encuadreBoveda,
+    obs.estadoSolar,
+    cuerpos,
+    listaMessierFoco,
+    listaEstrellasFoco,
+    listaConstelacionesFoco,
+  ]);
+
+  const encuadreVisibleEnCielo =
+    posicionEncuadreBoveda !== null &&
+    (!soloPorEncimaHorizonte || posicionEncuadreBoveda.altitud >= 0);
+
   const nodosViaLactea = useMemo(
     () =>
       calcularNodosViaLacteaHorizontales(
@@ -1921,6 +1981,19 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       }
     }
 
+    const etiquetasEncuadre: EtiquetaPendiente[] =
+      encuadreBoveda?.activa && posicionEncuadreBoveda && encuadreVisibleEnCielo
+        ? dibujarReticulaEncuadreBoveda(
+            ctxBase,
+            encuadreBoveda,
+            posicionEncuadreBoveda,
+            parametrosProyeccion,
+            tema,
+            soloPorEncimaHorizonte,
+            nivelZoom
+          )
+        : [];
+
     const etiquetasSatelite: EtiquetaPendiente[] = paseSateliteRenderizado
       ? dibujarPaseSatelite(
           ctxBase,
@@ -1935,6 +2008,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     dibujarEtiquetasPrioritarias(
       ctxBase,
       [
+        etiquetasEncuadre,
         etiquetasSatelite,
         etiquetasSeleccionado,
         etiquetasCuerpos,
@@ -2002,6 +2076,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     estadoCrepusculo,
     paseSateliteRenderizado,
     puntoSateliteActual,
+    encuadreBoveda,
+    posicionEncuadreBoveda,
+    encuadreVisibleEnCielo,
     componerCanvasVisible,
   ]);
 
@@ -2501,6 +2578,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       onToggleMessier={(activa) => obs.toggleCapa('messier', activa)}
       onCentrarVista={centrarVista}
       onAbrirBrujula={obs.abrirBrujula}
+      encuadreActivo={Boolean(encuadreBoveda?.activa)}
+      encuadreVisibleEnCielo={encuadreVisibleEnCielo}
+      etiquetaEncuadre={encuadreBoveda?.nombreObjetivo}
+      onDesactivarEncuadre={obs.limpiarEncuadreBoveda}
       posicionHoja="arriba"
     />
   );

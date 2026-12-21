@@ -11,6 +11,7 @@ import type {
   CalidadCieloCalculada,
   CapasMapa,
   CondicionesMeteo,
+  ConfiguracionEncuadreBoveda,
   ConstelacionCalculada,
   ContextoRegistroCuaderno,
   CuerpoCeleste,
@@ -127,7 +128,12 @@ export interface ValorContextoObservatorio extends EstadoObservatorio {
   abrirContadorMeteoros: (lluviaId?: string) => void;
   cerrarContadorMeteoros: () => void;
   irASimuladorTelescopio: () => void;
+  irAEstudioAstrofoto: (astroId?: string) => void;
   irASesionGuiada: () => void;
+  /** Retícula activa de encuadre/mosaico proyectada sobre la Bóveda Celeste (SSOT) */
+  encuadreBoveda: ConfiguracionEncuadreBoveda | null;
+  setEncuadreBoveda: (config: ConfiguracionEncuadreBoveda | null) => void;
+  limpiarEncuadreBoveda: () => void;
   pantallaActiva: boolean;
   pantallaActivaSoportada: boolean;
   errorPantallaActiva: string | null;

@@ -637,3 +637,95 @@ export function resolverOverlayInferiorBoveda(params: {
   if (params.tourActivo) return 'tour';
   return 'ninguno';
 }
+
+const LIMITE_DESPLAZAMIENTO_TANGENTE_DEG = 72;
+
+/**
+ * Desplaza una dirección horizontal `(altCentroDeg, azCentroDeg)` sobre su plano tangente local
+ * aplicando primero la rotación `rotacionGrados` (ángulo de posición en grados) y una proyección
+ * gnomónica exacta sobre la esfera celeste (rectas del sensor → círculos máximos reales).
+ * Complejidad `O(1)` por esquina, sin NaN en el cenit ni el nadir.
+ */
+export function desplazarEnPlanoTangenteHorizontal(
+  altCentroDeg: number,
+  azCentroDeg: number,
+  dxDeg: number,
+  dyDeg: number,
+  rotacionGrados: number
+): PuntoHorizontal {
+  if (
+    !Number.isFinite(altCentroDeg) ||
+    !Number.isFinite(azCentroDeg) ||
+    !Number.isFinite(dxDeg) ||
+    !Number.isFinite(dyDeg)
+  ) {
+    return { altitud: 0, acimut: 0 };
+  }
+
+  const altSegura = clamp(altCentroDeg, -90, 90);
+  const azSeguro = normalizeDegrees(azCentroDeg);
+  const dxAcotado = clamp(dxDeg, -LIMITE_DESPLAZAMIENTO_TANGENTE_DEG, LIMITE_DESPLAZAMIENTO_TANGENTE_DEG);
+  const dyAcotado = clamp(dyDeg, -LIMITE_DESPLAZAMIENTO_TANGENTE_DEG, LIMITE_DESPLAZAMIENTO_TANGENTE_DEG);
+  const rotRad = (Number.isFinite(rotacionGrados) ? rotacionGrados : 0) * DEG_TO_RAD;
+
+  const altRad = altSegura * DEG_TO_RAD;
+  const azRad = azSeguro * DEG_TO_RAD;
+  const cosAlt = Math.cos(altRad);
+  const sinAlt = Math.sin(altRad);
+  const sinAz = Math.sin(azRad);
+  const cosAz = Math.cos(azRad);
+
+  // Vector unitario hacia el astro en marco local (x = Este, y = Norte, z = Cenit)
+  const px = cosAlt * sinAz;
+  const py = cosAlt * cosAz;
+  const pz = sinAlt;
+
+  // Base tangente ortonormal (uEste, uNorte) con respaldo seguro en el cenit/nadir
+  let uEx = cosAz;
+  let uEy = -sinAz;
+  const uEz = 0;
+
+  let uNx = -sinAlt * sinAz;
+  let uNy = -sinAlt * cosAz;
+  let uNz = cosAlt;
+
+  if (Math.abs(cosAlt) < 1e-4) {
+    uEx = 1;
+    uEy = 0;
+    uNx = 0;
+    uNy = sinAlt >= 0 ? -1 : 1;
+    uNz = 0;
+  }
+
+  const cosRot = Math.cos(rotRad);
+  const sinRot = Math.sin(rotRad);
+
+  // Base rotada por el ángulo de cámara
+  const ex = uEx * cosRot + uNx * sinRot;
+  const ey = uEy * cosRot + uNy * sinRot;
+  const ez = uEz * cosRot + uNz * sinRot;
+
+  const fx = -uEx * sinRot + uNx * cosRot;
+  const fy = -uEy * sinRot + uNy * cosRot;
+  const fz = -uEz * sinRot + uNz * cosRot;
+
+  const tx = Math.tan(dxAcotado * DEG_TO_RAD);
+  const ty = Math.tan(dyAcotado * DEG_TO_RAD);
+
+  const vx = px + tx * ex + ty * fx;
+  const vy = py + tx * ey + ty * fy;
+  const vz = pz + tx * ez + ty * fz;
+
+  const norma = Math.hypot(vx, vy, vz);
+  if (!(norma > 0)) {
+    return { altitud: altSegura, acimut: azSeguro };
+  }
+
+  const altitud = Math.asin(clamp(vz / norma, -1, 1)) * (180 / Math.PI);
+  const acimut = normalizeDegrees(Math.atan2(vx / norma, vy / norma) * (180 / Math.PI));
+
+  return {
+    altitud: Number.isFinite(altitud) ? clamp(altitud, -90, 90) : altSegura,
+    acimut: Number.isFinite(acimut) ? acimut : azSeguro,
+  };
+}

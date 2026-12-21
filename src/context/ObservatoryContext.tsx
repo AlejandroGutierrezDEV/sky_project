@@ -36,6 +36,7 @@ import { useTodayHighlights } from '../hooks/useTodayHighlights';
 import type {
   ClaveDiaCivil,
   CondicionesMeteo,
+  ConfiguracionEncuadreBoveda,
   ContextoRegistroCuaderno,
   CuerpoCeleste,
   DatosLunares,
@@ -164,6 +165,7 @@ export function ObservatoryProvider({
     useState<ContextoRegistroCuaderno | null>(null);
   const [contadorMeteorosAbierto, setContadorMeteorosAbierto] = useState(false);
   const [lluviaPreseleccionadaId, setLluviaPreseleccionadaId] = useState<string | null>(null);
+  const [encuadreBoveda, setEncuadreBoveda] = useState<ConfiguracionEncuadreBoveda | null>(null);
   const [filtrosCatalogo, setFiltrosCatalogo] = useState<FiltrosCatalogo>(
     FILTROS_CATALOGO_POR_DEFECTO
   );
@@ -838,6 +840,28 @@ export function ObservatoryProvider({
     setSolicitudDesplazamiento({ idDestino: 'simulador-telescopio' });
   }, [toggleSheet]);
 
+  const irAEstudioAstrofoto = useCallback(
+    (astroId?: string) => {
+      toggleSheet(false);
+      if (astroId && astroId.trim().length > 0) {
+        seleccionarAstro(astroId.trim(), { abrirFicha: false });
+      }
+      setSeccionActivaEstado('herramientas');
+      setSubpanelHerramientas('astrofoto');
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({
+          top: 0,
+          behavior: prefiereMovimientoReducido() ? 'auto' : 'smooth',
+        });
+      }
+    },
+    [toggleSheet, seleccionarAstro]
+  );
+
+  const limpiarEncuadreBoveda = useCallback(() => {
+    setEncuadreBoveda(null);
+  }, []);
+
   const irASesionGuiada = useCallback(() => {
     toggleSheet(false);
     setSeccionActivaEstado('herramientas');
@@ -980,7 +1004,11 @@ export function ObservatoryProvider({
       abrirContadorMeteoros,
       cerrarContadorMeteoros,
       irASimuladorTelescopio,
+      irAEstudioAstrofoto,
       irASesionGuiada,
+      encuadreBoveda,
+      setEncuadreBoveda,
+      limpiarEncuadreBoveda,
       pantallaActiva,
       pantallaActivaSoportada,
       errorPantallaActiva,
@@ -1102,7 +1130,10 @@ export function ObservatoryProvider({
       abrirContadorMeteoros,
       cerrarContadorMeteoros,
       irASimuladorTelescopio,
+      irAEstudioAstrofoto,
       irASesionGuiada,
+      encuadreBoveda,
+      limpiarEncuadreBoveda,
       pantallaActiva,
       pantallaActivaSoportada,
       errorPantallaActiva,

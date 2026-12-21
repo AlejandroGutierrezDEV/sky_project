@@ -2,6 +2,7 @@ import type {
   AstroSeleccionado,
   CategoriaAstro,
   CelestialThemePalette,
+  ConfiguracionEncuadreBoveda,
   ConstelacionCalculada,
   ConstelacionInteractivaMapa,
   CuerpoCeleste,
@@ -24,6 +25,7 @@ import {
   DISTANCIA_CAMARA_BOVEDA_3D,
   FACTOR_RADIO_BOVEDA_3D,
   calcularBaseY3D,
+  desplazarEnPlanoTangenteHorizontal,
   equatorialToHorizontal,
   proyectarCoordenadasHorizontales,
   proyectarCoordenadasHorizontalesBase,
@@ -3225,6 +3227,276 @@ export function dibujarPaseSatelite(
       fuente: `700 ${(11.5 * escalaFuente).toFixed(2)}px ui-monospace, SFMono-Regular, monospace`,
       alineacion: 'left',
       altura: 12 * escalaFuente,
+      sombraContraste: true,
+    });
+  }
+
+  ctx.restore();
+  return etiquetas;
+}
+
+/**
+ * Proyecta y traza la retícula de encuadre/mosaico de astrofotografía directamente
+ * sobre el `<canvas>` de la Bóveda Celeste (`O(1)` por panel: 4 esquinas por panel
+ * proyectadas desde el plano tangente local del objetivo en 2D o 3D).
+ * Recorta segmentos bajo el horizonte y descarta saltos espurios detrás de la cámara.
+ * En `tema === 'rojo'` emplea exclusivamente espectro rojo sobre negro puro.
+ */
+export function dibujarReticulaEncuadreBoveda(
+  ctx: CanvasRenderingContext2D,
+  encuadre: ConfiguracionEncuadreBoveda,
+  posicionCentro: PuntoHorizontal,
+  parametros: ParametrosProyeccionBoveda,
+  tema: TemaVisual,
+  soloPorEncimaHorizonte: boolean,
+  nivelZoom = 1
+): EtiquetaPendiente[] {
+  if (
+    !encuadre.activa ||
+    !Number.isFinite(posicionCentro.altitud) ||
+    !Number.isFinite(posicionCentro.acimut) ||
+    !(encuadre.fovPanelAnchoDeg > 0) ||
+    !(encuadre.fovPanelAltoDeg > 0) ||
+    !(parametros.radioHorizonte > 0)
+  ) {
+    return [];
+  }
+
+  const parametrosEnLienzo: ParametrosProyeccionBoveda = {
+    ...parametros,
+    nivelZoom: 1,
+    desplazamientoX: 0,
+    desplazamientoY: 0,
+    incluirBajoHorizonte: !soloPorEncimaHorizonte,
+  };
+
+  const colores =
+    tema === 'rojo'
+      ? {
+          rellenoPanel: 'rgba(153, 27, 27, 0.14)',
+          bordePanel: '#ef4444',
+          bordeSecundario: 'rgba(220, 38, 38, 0.72)',
+          esquinas: '#ef4444',
+          cruzCentro: 'rgba(220, 38, 38, 0.85)',
+          etiqueta: '#ef4444',
+        }
+      : tema === 'claro'
+        ? {
+            rellenoPanel: 'rgba(2, 132, 199, 0.12)',
+            bordePanel: '#0369a1',
+            bordeSecundario: 'rgba(3, 105, 161, 0.65)',
+            esquinas: '#0c4a6e',
+            cruzCentro: 'rgba(3, 105, 161, 0.8)',
+            etiqueta: '#0c4a6e',
+          }
+        : {
+            rellenoPanel: 'rgba(56, 189, 248, 0.11)',
+            bordePanel: '#38bdf8',
+            bordeSecundario: 'rgba(125, 211, 252, 0.65)',
+            esquinas: '#e0f2fe',
+            cruzCentro: 'rgba(125, 211, 252, 0.85)',
+            etiqueta: '#bae6fd',
+          };
+
+  const factorTrazo = 1 / Math.sqrt(Math.max(1, nivelZoom));
+  const escalaFuente = calcularEscalaFuenteZoom(nivelZoom);
+  const maxSaltoPx = Math.max(parametros.tamanoLogico, parametros.radioHorizonte * 2) * 1.1;
+
+  const panelesX = Math.max(1, Math.min(3, Math.round(encuadre.panelesX)));
+  const panelesY = Math.max(1, Math.min(3, Math.round(encuadre.panelesY)));
+  const solapamientoFrac = Math.max(0, Math.min(50, encuadre.solapamientoPct)) / 100;
+  const anchoDeg = Math.min(120, encuadre.fovPanelAnchoDeg);
+  const altoDeg = Math.min(120, encuadre.fovPanelAltoDeg);
+  const pasoXDeg = anchoDeg * (1 - solapamientoFrac);
+  const pasoYDeg = altoDeg * (1 - solapamientoFrac);
+  const centroColumna = (panelesX - 1) / 2;
+  const centroFila = (panelesY - 1) / 2;
+  const esMosaico = panelesX > 1 || panelesY > 1;
+
+  const etiquetas: EtiquetaPendiente[] = [];
+  let anclaEtiqueta: { x: number; y: number } | null = null;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  for (let fila = 0; fila < panelesY; fila += 1) {
+    for (let columna = 0; columna < panelesX; columna += 1) {
+      const dxCentro = (columna - centroColumna) * pasoXDeg;
+      const dyCentro = (fila - centroFila) * pasoYDeg;
+      const medioAncho = anchoDeg / 2;
+      const medioAlto = altoDeg / 2;
+
+      const esquinasHor: readonly PuntoHorizontal[] = [
+        desplazarEnPlanoTangenteHorizontal(
+          posicionCentro.altitud,
+          posicionCentro.acimut,
+          dxCentro - medioAncho,
+          dyCentro + medioAlto,
+          encuadre.rotacionGrados
+        ),
+        desplazarEnPlanoTangenteHorizontal(
+          posicionCentro.altitud,
+          posicionCentro.acimut,
+          dxCentro + medioAncho,
+          dyCentro + medioAlto,
+          encuadre.rotacionGrados
+        ),
+        desplazarEnPlanoTangenteHorizontal(
+          posicionCentro.altitud,
+          posicionCentro.acimut,
+          dxCentro + medioAncho,
+          dyCentro - medioAlto,
+          encuadre.rotacionGrados
+        ),
+        desplazarEnPlanoTangenteHorizontal(
+          posicionCentro.altitud,
+          posicionCentro.acimut,
+          dxCentro - medioAncho,
+          dyCentro - medioAlto,
+          encuadre.rotacionGrados
+        ),
+      ];
+
+      const esquinasProy = esquinasHor.map((pt) =>
+        proyectarCoordenadasHorizontales(pt.altitud, pt.acimut, parametrosEnLienzo)
+      );
+
+      // Relleno translúcido solo cuando las 4 esquinas son válidas y no hay saltos de proyección
+      const todasVisibles = esquinasProy.every(
+        (p) => p.visible && Number.isFinite(p.x) && Number.isFinite(p.y)
+      );
+      if (todasVisibles) {
+        let sinSaltos = true;
+        for (let i = 0; i < 4; i += 1) {
+          const pA = esquinasProy[i];
+          const pB = esquinasProy[(i + 1) % 4];
+          if (Math.hypot(pB.x - pA.x, pB.y - pA.y) > maxSaltoPx) {
+            sinSaltos = false;
+            break;
+          }
+        }
+        if (sinSaltos) {
+          ctx.beginPath();
+          ctx.moveTo(esquinasProy[0].x, esquinasProy[0].y);
+          ctx.lineTo(esquinasProy[1].x, esquinasProy[1].y);
+          ctx.lineTo(esquinasProy[2].x, esquinasProy[2].y);
+          ctx.lineTo(esquinasProy[3].x, esquinasProy[3].y);
+          ctx.closePath();
+          ctx.fillStyle = colores.rellenoPanel;
+          ctx.fill();
+
+          if (!anclaEtiqueta || esquinasProy[0].y < anclaEtiqueta.y) {
+            anclaEtiqueta = {
+              x: (esquinasProy[0].x + esquinasProy[1].x) / 2,
+              y: Math.min(esquinasProy[0].y, esquinasProy[1].y),
+            };
+          }
+        }
+      }
+
+      // Trazado seguro arista a arista con recorte al horizonte
+      ctx.strokeStyle = esMosaico ? colores.bordeSecundario : colores.bordePanel;
+      ctx.lineWidth = (esMosaico ? 1.2 : 1.55) * factorTrazo;
+      ctx.beginPath();
+      for (let i = 0; i < 4; i += 1) {
+        const aHor = esquinasHor[i];
+        const bHor = esquinasHor[(i + 1) % 4];
+        const segmento = soloPorEncimaHorizonte
+          ? recortarSegmentoAlHorizonte(aHor, bHor)
+          : { desde: aHor, hasta: bHor };
+        if (!segmento) continue;
+
+        const p1 = proyectarCoordenadasHorizontales(
+          segmento.desde.altitud,
+          segmento.desde.acimut,
+          parametrosEnLienzo
+        );
+        const p2 = proyectarCoordenadasHorizontales(
+          segmento.hasta.altitud,
+          segmento.hasta.acimut,
+          parametrosEnLienzo
+        );
+        if (
+          !p1.visible ||
+          !p2.visible ||
+          !Number.isFinite(p1.x) ||
+          !Number.isFinite(p1.y) ||
+          !Number.isFinite(p2.x) ||
+          !Number.isFinite(p2.y)
+        ) {
+          continue;
+        }
+        if (Math.hypot(p2.x - p1.x, p2.y - p1.y) > maxSaltoPx) {
+          continue;
+        }
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+
+        if (!anclaEtiqueta || p1.y < anclaEtiqueta.y) {
+          anclaEtiqueta = { x: (p1.x + p2.x) / 2, y: Math.min(p1.y, p2.y) };
+        }
+      }
+      ctx.stroke();
+
+      // Esquinas destacadas del panel (solo si el panel completo es visible sin saltos)
+      if (todasVisibles) {
+        ctx.strokeStyle = colores.esquinas;
+        ctx.lineWidth = 1.8 * factorTrazo;
+        ctx.beginPath();
+        for (let i = 0; i < 4; i += 1) {
+          const pCur = esquinasProy[i];
+          const pNext = esquinasProy[(i + 1) % 4];
+          const pPrev = esquinasProy[(i + 3) % 4];
+          const dNext = Math.hypot(pNext.x - pCur.x, pNext.y - pCur.y);
+          const dPrev = Math.hypot(pPrev.x - pCur.x, pPrev.y - pCur.y);
+          if (dNext > 4 && dNext <= maxSaltoPx && dPrev > 4 && dPrev <= maxSaltoPx) {
+            const lenNext = Math.min(7 * factorTrazo, dNext * 0.22);
+            const lenPrev = Math.min(7 * factorTrazo, dPrev * 0.22);
+            ctx.moveTo(
+              pCur.x + ((pPrev.x - pCur.x) / dPrev) * lenPrev,
+              pCur.y + ((pPrev.y - pCur.y) / dPrev) * lenPrev
+            );
+            ctx.lineTo(pCur.x, pCur.y);
+            ctx.lineTo(
+              pCur.x + ((pNext.x - pCur.x) / dNext) * lenNext,
+              pCur.y + ((pNext.y - pCur.y) / dNext) * lenNext
+            );
+          }
+        }
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Marca discreta del centro del encuadre
+  const centroProy = proyectarCoordenadasHorizontales(
+    posicionCentro.altitud,
+    posicionCentro.acimut,
+    parametrosEnLienzo
+  );
+  if (centroProy.visible && Number.isFinite(centroProy.x) && Number.isFinite(centroProy.y)) {
+    const rCruz = 4.5 * factorTrazo;
+    ctx.strokeStyle = colores.cruzCentro;
+    ctx.lineWidth = 1.15 * factorTrazo;
+    ctx.beginPath();
+    ctx.moveTo(centroProy.x - rCruz, centroProy.y);
+    ctx.lineTo(centroProy.x + rCruz, centroProy.y);
+    ctx.moveTo(centroProy.x, centroProy.y - rCruz);
+    ctx.lineTo(centroProy.x, centroProy.y + rCruz);
+    ctx.stroke();
+
+    const ancla = anclaEtiqueta ?? { x: centroProy.x, y: centroProy.y - 10 * escalaFuente };
+    const sufijoMosaico = esMosaico ? ` · ${panelesX}×${panelesY}` : '';
+    const etiquetaFinal = `${encuadre.etiquetaOptica}${sufijoMosaico}`.slice(0, 44);
+    etiquetas.push({
+      texto: etiquetaFinal,
+      x: ancla.x,
+      y: ancla.y - 6 * escalaFuente,
+      color: colores.etiqueta,
+      fuente: `600 ${(10 * escalaFuente).toFixed(2)}px ui-monospace, SFMono-Regular, monospace`,
+      alineacion: 'center',
+      altura: 11 * escalaFuente,
       sombraContraste: true,
     });
   }

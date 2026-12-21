@@ -330,6 +330,7 @@ export type SubpanelExplorar = 'destacados' | 'catalogo' | 'planificador';
 export type SubpanelHerramientas =
   | 'sesion_guiada'
   | 'telescopio'
+  | 'astrofoto'
   | 'efemerides'
   | 'meteoros'
   | 'cuaderno';
@@ -1034,6 +1035,123 @@ export interface EstadoSimulacionEclipse {
   altitudDeg: number;
   azimutDeg: number;
   visibleEnObservador: boolean;
+}
+
+export type CategoriaSensorAstrofoto =
+  | 'full_frame'
+  | 'apsc'
+  | 'micro_4_3'
+  | 'astro_cmos'
+  | 'movil';
+
+export type ModoSeguimientoAstrofoto =
+  | 'tripode_sin_seguimiento'
+  | 'montura_ecuatorial';
+
+export type FactorToleranciaNPF = 1 | 2;
+
+export type EvaluacionMuestreoSeeing =
+  | 'submuestreado'
+  | 'optimo'
+  | 'sobremuestreado';
+
+export interface SensorAstrofotoPreset {
+  id: string;
+  nombre: string;
+  categoria: CategoriaSensorAstrofoto;
+  anchoMm: number;
+  altoMm: number;
+  resolucionX: number;
+  resolucionY: number;
+  /** Tamaño de píxel en micrómetros (µm) */
+  tamanoPixelUm: number;
+  /** Factor de recorte respecto a Full Frame (36×24 mm) */
+  factorRecorte: number;
+  esMonocromo: boolean;
+  bitsProfundidad: 12 | 14 | 16;
+  descripcionCorta: string;
+}
+
+export interface ConfiguracionOpticaAstrofoto {
+  id: string;
+  etiqueta: string;
+  sensorId: string;
+  tuboId: string;
+  distanciaFocalMm: number;
+  aperturaMm: number;
+  /** Multiplicador focal: < 1 reductor (ej. 0.8), 1 nativo, > 1 Barlow (ej. 2.0) */
+  factorFocal: number;
+  /** Número f efectivo cuando se usa objetivo/móvil o tubo */
+  numeroFManual?: number;
+}
+
+export interface ParametrosMosaicoAstrofoto {
+  panelesX: 1 | 2 | 3;
+  panelesY: 1 | 2 | 3;
+  /** Porcentaje de solapamiento entre paneles contiguos (0–50) */
+  solapamientoPct: number;
+  /** Rotación de la cámara / ángulo de posición en grados (0–360) */
+  rotacionGrados: number;
+}
+
+export interface PanelMosaicoRect {
+  idPanel: string;
+  fila: number;
+  columna: number;
+  /** Desplazamiento angular del centro del panel respecto al centro del mosaico (grados) */
+  desplazamientoXDeg: number;
+  desplazamientoYDeg: number;
+  anchoDeg: number;
+  altoDeg: number;
+}
+
+export interface ResultadoCalculoAstrofoto {
+  distanciaFocalEfectivaMm: number;
+  relacionFocal: number;
+  fovPanelAnchoDeg: number;
+  fovPanelAltoDeg: number;
+  fovPanelAnchoArcmin: number;
+  fovPanelAltoArcmin: number;
+  fovTotalAnchoDeg: number;
+  fovTotalAltoDeg: number;
+  escalaPlacaArcsecPx: number;
+  resolucionDawesArcsec: number;
+  evaluacionMuestreo: EvaluacionMuestreoSeeing;
+  exposicionNpfSeg: number;
+  exposicionRegla500Seg: number;
+  cercaPoloCeleste: boolean;
+  paneles: ReadonlyArray<PanelMosaicoRect>;
+}
+
+export interface PlanIntegracionAstrofoto {
+  modoSeguimiento: ModoSeguimientoAstrofoto;
+  altitudMinimaDeg: 20 | 30;
+  ventanaUtilMinutos: number;
+  ventanaInicioLocalTexto: string | null;
+  ventanaFinLocalTexto: string | null;
+  subexposicionSeg: number;
+  tomasLightPorPanel: number;
+  tomasLightTotales: number;
+  tomasDark: number;
+  tomasFlat: number;
+  tomasBias: number;
+  integracionTotalMinutos: number;
+  espacioEstimadoMb: number;
+  notaCielo: string;
+}
+
+/** Estado compartido SSOT en ObservatoryContext para proyectar el encuadre sobre SkyMap */
+export interface ConfiguracionEncuadreBoveda {
+  activa: boolean;
+  astroId: string | null;
+  nombreObjetivo: string;
+  etiquetaOptica: string;
+  fovPanelAnchoDeg: number;
+  fovPanelAltoDeg: number;
+  panelesX: 1 | 2 | 3;
+  panelesY: 1 | 2 | 3;
+  solapamientoPct: number;
+  rotacionGrados: number;
 }
 
 export type {
