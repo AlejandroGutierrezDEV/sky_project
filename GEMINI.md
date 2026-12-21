@@ -4,7 +4,7 @@ Este archivo define el mapa técnico, los módulos activos (SSOT) y las restricc
 
 ## 1. Stack Tecnológico y Plataforma Nativa
 - **Stack:** React 19, TypeScript (`strict: true`), Vite, Tailwind CSS v4, `astronomy-engine`, `lucide-react`, `vite-plugin-pwa`, Vitest y Capacitor 8 (`@capacitor/core`, `@capacitor/android`, `@capacitor/geolocation`, `@capacitor/haptics`, `@capacitor-community/keep-awake`).
-- **Enfoque:** Aplicación astronómica *offline-first* (`v1.6.6`) preparada para web con *code-splitting* (`vite.config.ts` + carga diferida `React.lazy`/`Suspense` con `CargadorDiferido`), PWA instalable (`public/icon-192.png`, `public/icon-512.png`, `public/astros/*.jpg`) y plataforma nativa `android/` (`com.skyproject.app`).
+- **Enfoque:** Aplicación astronómica *offline-first* (`v1.6.7`) preparada para web con *code-splitting* (`vite.config.ts` + carga diferida `React.lazy`/`Suspense` con `CargadorDiferido`), PWA instalable (`public/icon-192.png`, `public/icon-512.png`, `public/astros/*.jpg`) y plataforma nativa `android/` (`com.skyproject.app`, con `safe-area-inset` y cierre ordenado por botón físico Atrás vía `useBotonAtrasAndroid`).
 
 ## 2. Única Fuente de Verdad (SSOT — Prohibido Duplicar)
 Antes de crear un archivo nuevo en `src/`, reutiliza obligatoriamente los módulos activos:
@@ -22,6 +22,8 @@ Antes de crear un archivo nuevo en `src/`, reutiliza obligatoriamente los módul
   - `src/hooks/useTourConstelaciones.ts`: gestión única del **Tour nocturno de constelaciones**, memoizado por `claveDiaCivil` + ubicación IANA (con caché LRU acotada de 24 entradas) para seleccionar las 6–8 constelaciones más prominentes sobre `16°` ordenadas de Oeste a Este sin recalcular en cada fotograma ni durante *Time-Lapse*.
   - `src/hooks/useOrientacionCielo.ts`: modo **Apuntar al cielo (sensores AR 1:1)** para la bóveda 3D; reutiliza `calcularDeclinacionMagnetica` (WMM2025) y `calcularOrientacionDesdeSensores` (`Compass3DModal.tsx`), aplica suavizado circular paso-bajo sin saltos en `0°/360°`, evalúa la precisión y calibración del magnetómetro (`EstadoCalibracionSensorAR` y `precisionGrados` vía `evaluarCalibracionEventoOrientacion`), mantiene pantalla encendida vía `usePantallaActiva`, degrada limpiamente en escritorio tras `1200 ms` sin lecturas y libera listeners/retenciones al desactivar o desmontar.
   - `src/hooks/useSesionGuiada.ts`: gestión única de la **Sesión Nocturna Guiada en 4 fases** (`preparacion`, `adaptacion_ocular`, `observacion_objetivos`, `cierre_cuaderno`) persistida en `localStorage` (`skyproject_sesion_guiada_v1`), con reinicio limpio automático al cambiar `claveDiaCivil` (zona IANA) y selección de 5–8 objetivos sobre `15°` adaptados a la escala Bortle y ordenados por culminación meridiana, memoizados únicamente por `fechaMediodiaCivil` (`claveDiaCivil`), ubicación y Bortle (nunca por el reloj de *Time-Lapse*).
+  - `src/hooks/useBotonAtrasAndroid.ts`: gestor único de prioridad de cierre por botón físico Atrás en Android (y `Escape` en escritorio) para modales superiores (`PRIORIDAD_ATRAS_MODAL_SUPERIOR = 100`), ficha de detalle y capas internas de la bóveda (`PRIORIDAD_ATRAS_BOVEDA = 50`).
+  - `src/hooks/boveda/`: despiece cohesivo de la lógica interactiva de `SkyMap.tsx` sin estado paralelo (`useGestosBoveda.ts` para cámara 2D/3D, zoom focal `1.0×–5.0×`, pan, pinch-to-zoom y `prefiereMovimientoReducido`; `useOverlaysBoveda.ts` para exclusividad de tarjetas inferiores, hoja de capas y auto-ocultado HUD `3.5 s`; `useSeleccionBoveda.ts` para *hit-testing* táctil adaptativo e histéresis de *hover*).
 - **Catálogos astronómicos únicos (`src/data/`):**
   - `src/data/estrellasMag4.ts`: catálogo único de estrellas saneado.
   - `src/data/messier110.ts`: catálogo completo de los 110 objetos Messier.
@@ -74,7 +76,7 @@ src/
 ├── context/              # ObservatoryContext.tsx (SSOT global)
 ├── core/                 # skyCalculator, eventsCalculator, weatherService
 ├── data/                 # Catálogos SSOT (estrellasMag4, messier110, constelacionesIAU, meteorShowers, satelitesBrillantes, presetsTelescopio, celestialDetails)
-├── hooks/                # Hooks de dominio y persistencia (useSesionGuiada, useTourConstelaciones, useOrientacionCielo, useCuadernoObservacion, useContadorMeteoros, useBuscadorAstros, useFavoritosUbicacion, etc.)
+├── hooks/                # Hooks de dominio, bóveda (boveda/: useGestosBoveda, useOverlaysBoveda, useSeleccionBoveda) y móvil (useBotonAtrasAndroid, useSesionGuiada, useTourConstelaciones, useOrientacionCielo, useCuadernoObservacion, useContadorMeteoros, useBuscadorAstros, useFavoritosUbicacion, etc.)
 ├── services/             # weatherAlertService.ts
 ├── theme/                # celestialPalettes.ts
 ├── types/                # astronomy.ts, observatorio.ts, celestialDetails.ts, starChart.ts, weatherAlerts.ts

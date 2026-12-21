@@ -11,6 +11,8 @@ const RAIZ_PROYECTO = path.resolve(DIRECTORIO_ACTUAL, '../../..');
 const DIRECTORIO_SRC = path.join(RAIZ_PROYECTO, 'src');
 
 const COMPONENTES_CRITICOS_FILTRO_ROJO = [
+  'src/App.tsx',
+  'src/components/SkyMap.tsx',
   'src/components/boveda/DockBovedaMinimalista.tsx',
   'src/components/GraficaCurvaAltitud.tsx',
   'src/components/MaratonMessierPanel.tsx',
