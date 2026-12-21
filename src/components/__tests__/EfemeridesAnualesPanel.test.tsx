@@ -143,7 +143,7 @@ describe('EfemeridesAnualesPanel e integración en SeccionHerramientas', () => {
     expect(clickAnchor).toHaveBeenCalledTimes(1);
   }, 20_000);
 
-  it('filtra por visibilidad local y despliega/cierra el SimuladorEclipses inline', () => {
+  it('filtra por visibilidad local y despliega/cierra el SimuladorEclipses inline', async () => {
     limpiarCacheEfemeridesAnuales();
     render(
       <ObservatoryProvider fechaInicial={new Date('2026-01-01T12:00:00Z')}>
@@ -166,7 +166,11 @@ describe('EfemeridesAnualesPanel e integración en SeccionHerramientas', () => {
     fireEvent.click(botonesSimular[0]);
 
     expect(
-      screen.getByRole('slider', { name: /Línea de tiempo del eclipse/i })
+      await screen.findByRole(
+        'slider',
+        { name: /Línea de tiempo del eclipse/i },
+        { timeout: 10_000 }
+      )
     ).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Cerrar simulador/i }));

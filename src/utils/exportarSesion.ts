@@ -7,6 +7,7 @@ import type {
   ResumenVentanaPlanObjetivo,
 } from '../types/astronomy';
 import { compararResumenVentanaPlan } from './astronomia/curvaAltitud';
+import { descargarArchivoTextoLocal } from './descargaArchivo';
 import {
   formatearHoraEnZona,
   normalizarZonaHoraria,
@@ -284,33 +285,11 @@ export function descargarSesionMarkdown(
     resumenesVentana,
     sufijoFecha
   );
-  const blob = new Blob([contenido], { type: 'text/markdown;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-
-  let descargaDisparada = false;
-  try {
-    const enlace = document.createElement('a');
-    enlace.href = url;
-    enlace.download = `sesion-observacion-${sufijoFecha}.md`;
-    enlace.rel = 'noopener';
-    document.body.appendChild(enlace);
-    enlace.click();
-    document.body.removeChild(enlace);
-    descargaDisparada = true;
-  } finally {
-    if (descargaDisparada) {
-      const revocar = () => {
-        URL.revokeObjectURL(url);
-      };
-      if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
-        window.setTimeout(revocar, 1500);
-      } else {
-        globalThis.setTimeout(revocar, 1500);
-      }
-    } else {
-      URL.revokeObjectURL(url);
-    }
-  }
+  descargarArchivoTextoLocal(
+    contenido,
+    `sesion-observacion-${sufijoFecha}.md`,
+    'text/markdown;charset=utf-8'
+  );
 }
 
 /**
@@ -438,36 +417,14 @@ export function exportarCuadernoMarkdown(
   registros: readonly RegistroObservacion[]
 ): void {
   const contenido = generarMarkdownCuaderno(registros);
-  const blob = new Blob([contenido], { type: 'text/markdown;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-
   const registroReciente = registros[0];
   const sufijoFecha = registroReciente
     ? registroReciente.claveDiaCivil
     : obtenerClaveDiaCivil(new Date(), 'UTC');
 
-  let descargaDisparada = false;
-  try {
-    const enlace = document.createElement('a');
-    enlace.href = url;
-    enlace.download = `cuaderno-campo-astronomico-${sufijoFecha}.md`;
-    enlace.rel = 'noopener';
-    document.body.appendChild(enlace);
-    enlace.click();
-    document.body.removeChild(enlace);
-    descargaDisparada = true;
-  } finally {
-    if (descargaDisparada) {
-      const revocar = () => {
-        URL.revokeObjectURL(url);
-      };
-      if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
-        window.setTimeout(revocar, 1500);
-      } else {
-        globalThis.setTimeout(revocar, 1500);
-      }
-    } else {
-      URL.revokeObjectURL(url);
-    }
-  }
+  descargarArchivoTextoLocal(
+    contenido,
+    `cuaderno-campo-astronomico-${sufijoFecha}.md`,
+    'text/markdown;charset=utf-8'
+  );
 }

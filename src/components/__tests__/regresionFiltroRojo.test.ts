@@ -14,6 +14,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/App.tsx',
   'src/components/SkyMap.tsx',
   'src/components/boveda/DockBovedaMinimalista.tsx',
+  'src/components/CelestialDetailSheet.tsx',
   'src/components/GraficaCurvaAltitud.tsx',
   'src/components/MaratonMessierPanel.tsx',
   'src/components/PanelSistemaSolar.tsx',
@@ -27,11 +28,13 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/widgets/TodayHighlightsWidget.tsx',
   'src/components/AstronomyGuide.tsx',
   'src/components/ui/DialTelemetriaHero.tsx',
+  'src/utils/skyCanvasRenderer.ts',
 ] as const;
 
 const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
   'src/utils/movimientoCinetico.ts',
   'src/hooks/useSecuenciaCinetica.ts',
+  'src/components/secciones/SelectorSubpanel.tsx',
   'src/components/ui/TrazadoSvgAnimado.tsx',
   'src/components/ui/RejillaEscalonada.tsx',
   'src/components/ui/DialTelemetriaHero.tsx',

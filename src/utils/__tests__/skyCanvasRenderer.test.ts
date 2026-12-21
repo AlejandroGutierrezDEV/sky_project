@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type {
+  ConfiguracionEncuadreBoveda,
   ConstelacionCalculada,
   ConstelacionInteractivaMapa,
   CuerpoCeleste,
@@ -29,6 +30,7 @@ import {
   dibujarIndicadorHover,
   dibujarMarcadorObservador,
   dibujarMessier,
+  dibujarReticulaEncuadreBoveda,
   dibujarReticulaSeleccion,
   dibujarRutaStarHopping,
   dibujarTrayectoria,
@@ -1132,5 +1134,69 @@ describe('skyCanvasRenderer', () => {
     for (const color of regRojo.coloresUsados) {
       expect(esColorValidoEnFiltroRojo(color)).toBe(true);
     }
+  });
+
+  it('proyecta la retícula de encuadre/mosaico en 2D y 3D respetando zoom focal, recorte al horizonte y Filtro Rojo estricto', () => {
+    const encuadreMosaico: ConfiguracionEncuadreBoveda = {
+      activa: true,
+      astroId: 'M31',
+      nombreObjetivo: 'M31 · Galaxia de Andrómeda',
+      etiquetaOptica: '650 mm · APS-C',
+      fovPanelAnchoDeg: 2.07,
+      fovPanelAltoDeg: 1.37,
+      panelesX: 2,
+      panelesY: 2,
+      solapamientoPct: 20,
+      rotacionGrados: 35,
+    };
+
+    for (const parametros of [PARAMETROS_2D, PARAMETROS_3D]) {
+      const regRojo = crearMockContexto2D();
+      const etiquetas = dibujarReticulaEncuadreBoveda(
+        regRojo.ctx,
+        encuadreMosaico,
+        { altitud: 42, acimut: 165 },
+        parametros,
+        'rojo',
+        true,
+        2.5
+      );
+
+      expect(regRojo.llamadasSave).toBe(regRojo.llamadasRestore);
+      expect(etiquetas).toHaveLength(1);
+      expect(etiquetas[0]?.texto).toContain('650 mm · APS-C · 2×2');
+      expect(regRojo.coloresUsados.length).toBeGreaterThan(0);
+      for (const color of regRojo.coloresUsados) {
+        expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+      }
+      expect(esColorValidoEnFiltroRojo(etiquetas[0]?.color ?? '')).toBe(true);
+    }
+
+    // Recorte seguro cerca/bajo del horizonte sin errores y descarte cuando está desactivada
+    const regBajoHorizonte = crearMockContexto2D();
+    const etiqBajo = dibujarReticulaEncuadreBoveda(
+      regBajoHorizonte.ctx,
+      encuadreMosaico,
+      { altitud: -12, acimut: 180 },
+      PARAMETROS_2D,
+      'rojo',
+      true,
+      1
+    );
+    expect(regBajoHorizonte.llamadasSave).toBe(regBajoHorizonte.llamadasRestore);
+    expect(etiqBajo).toEqual([]);
+
+    const regInactiva = crearMockContexto2D();
+    expect(
+      dibujarReticulaEncuadreBoveda(
+        regInactiva.ctx,
+        { ...encuadreMosaico, activa: false },
+        { altitud: 45, acimut: 180 },
+        PARAMETROS_2D,
+        'oscuro',
+        true,
+        1
+      )
+    ).toEqual([]);
   });
 });

@@ -1,4 +1,8 @@
 import type { CategoriaEfemeride, EfemerideAnual } from '../types/astronomy';
+import {
+  descargarArchivoTextoLocal,
+  sanitizarSegmentoNombreArchivo,
+} from './descargaArchivo';
 
 export const LIMITE_OCTETS_LINEA_ICS = 75;
 const CRLF = '\r\n';
@@ -112,13 +116,7 @@ function sanitizarIdentificadorUid(id: string): string {
 }
 
 export function construirNombreArchivoIcs(prefijo: string, sufijoFecha?: string): string {
-  const baseLimpia = prefijo
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  const nombreBase = baseLimpia.length > 0 ? baseLimpia : 'efemerides-skyproject';
+  const nombreBase = sanitizarSegmentoNombreArchivo(prefijo, 'efemerides-skyproject');
   const sufijoLimpio =
     sufijoFecha && /^[0-9]{4}-[0-9]{2}(?:-[0-9]{2})?$/.test(sufijoFecha.trim())
       ? `-${sufijoFecha.trim()}`
@@ -262,46 +260,12 @@ export function generarContenidoIcsLista(
  * Devuelve `false` sin crear descarga si `contenidoIcs` está vacío.
  */
 export function descargarArchivoIcs(contenidoIcs: string, nombreArchivo: string): boolean {
-  if (
-    typeof contenidoIcs !== 'string' ||
-    contenidoIcs.trim().length === 0 ||
-    typeof document === 'undefined' ||
-    typeof URL === 'undefined' ||
-    typeof URL.createObjectURL !== 'function'
-  ) {
-    return false;
-  }
-
   const nombreFinal = nombreArchivo.toLowerCase().endsWith('.ics')
     ? nombreArchivo
     : `${nombreArchivo}.ics`;
-
-  const blob = new Blob([contenidoIcs], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-
-  let descargaDisparada = false;
-  try {
-    const enlace = document.createElement('a');
-    enlace.href = url;
-    enlace.download = nombreFinal;
-    enlace.rel = 'noopener';
-    document.body.appendChild(enlace);
-    enlace.click();
-    document.body.removeChild(enlace);
-    descargaDisparada = true;
-    return true;
-  } finally {
-    if (descargaDisparada) {
-      const revocar = () => {
-        URL.revokeObjectURL(url);
-      };
-      if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
-        window.setTimeout(revocar, 1500);
-      } else {
-        globalThis.setTimeout(revocar, 1500);
-      }
-    } else {
-      URL.revokeObjectURL(url);
-    }
-  }
+  return descargarArchivoTextoLocal(
+    contenidoIcs,
+    nombreFinal,
+    'text/calendar;charset=utf-8'
+  );
 }
