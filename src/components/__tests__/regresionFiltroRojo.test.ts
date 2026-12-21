@@ -28,9 +28,14 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
 
 const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
   'src/utils/movimientoCinetico.ts',
+  'src/hooks/useSecuenciaCinetica.ts',
   'src/components/ui/TrazadoSvgAnimado.tsx',
   'src/components/ui/RejillaEscalonada.tsx',
   'src/components/ui/DialTelemetriaHero.tsx',
+  'src/components/ui/TarjetaSpotlight.tsx',
+  'src/components/ui/NumeroAnimado.tsx',
+  'src/components/ui/PestanaDeslizante.tsx',
+  'src/components/ui/CargadorDiferido.tsx',
 ] as const;
 
 const PATRON_CLASE_TAILWIND_PROHIBIDA =
@@ -339,12 +344,20 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         contenidoCss.indexOf('@media (prefers-reduced-motion: reduce)'),
         contenidoCss.indexOf('@media print')
       );
+      expect(seccionMovimientoReducido).toContain('.entrada-cinetica');
+      expect(seccionMovimientoReducido).toContain('.trazo-svg-animado');
+      expect(seccionMovimientoReducido).toContain('.dial-telemetria-capa');
+      expect(seccionMovimientoReducido).toContain("[data-hoja-capas='abierta']");
       expect(seccionMovimientoReducido).toContain('.curva-capa-sutil');
       expect(seccionMovimientoReducido).toContain('.tarjeta-interactiva-escritorio');
       expect(seccionMovimientoReducido).toContain('.destello-hito-messier');
 
       const seccionPrint = contenidoCss.slice(contenidoCss.indexOf('@media print'));
+      expect(seccionPrint).toContain('.entrada-cinetica');
+      expect(seccionPrint).toContain('.trazo-svg-animado');
+      expect(seccionPrint).toContain('.dial-telemetria-fondo');
       expect(seccionPrint).toContain('.curva-capa-sutil');
+      expect(seccionPrint).toContain('.tarjeta-interactiva-escritorio');
       expect(seccionPrint).toContain('.destello-hito-messier');
     });
   });

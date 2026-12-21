@@ -80,11 +80,6 @@
     --dock-sombra: 0 14px 34px -14px rgb(2 6 23 / 0.88), inset 0 1px 0 0 rgb(148 163 184 / 0.12);
     --curva-resorte-preciso: cubic-bezier(0.16, 1, 0.3, 1);
     --curva-desaceleracion-orbital: cubic-bezier(0.22, 1, 0.36, 1);
-    --curva-lineal-calibrada: cubic-bezier(0.4, 0, 0.2, 1);
-    --dial-trazo-principal: rgb(56 189 248 / 0.24);
-    --dial-trazo-secundario: rgb(148 184 232 / 0.14);
-    --dial-acento: rgb(125 211 252 / 0.36);
-    --dial-fondo-halo: rgb(56 189 248 / 0.08);
     accent-color: #38bdf8;
   }
 
@@ -144,10 +139,6 @@
     --dock-fondo: rgb(255 255 255 / 0.88);
     --dock-borde: rgb(2 132 199 / 0.2);
     --dock-sombra: 0 10px 28px -12px rgb(15 23 42 / 0.18), inset 0 1px 0 0 rgb(255 255 255 / 0.95);
-    --dial-trazo-principal: rgb(2 132 199 / 0.22);
-    --dial-trazo-secundario: rgb(15 23 42 / 0.1);
-    --dial-acento: rgb(2 132 199 / 0.34);
-    --dial-fondo-halo: rgb(2 132 199 / 0.06);
     accent-color: #0284c7;
   }
 
@@ -203,10 +194,6 @@
     --dock-fondo: #000000;
     --dock-borde: rgb(153 27 27 / 0.85);
     --dock-sombra: 0 0 0 1px rgb(69 10 10 / 0.9), 0 0 22px -10px rgb(220 38 38 / 0.42);
-    --dial-trazo-principal: rgb(153 27 27 / 0.55);
-    --dial-trazo-secundario: rgb(69 10 10 / 0.85);
-    --dial-acento: rgb(220 38 38 / 0.65);
-    --dial-fondo-halo: rgb(69 10 10 / 0.22);
     accent-color: #dc2626;
   }
 

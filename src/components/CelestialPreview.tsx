@@ -9,6 +9,7 @@ import {
 import { Focus, RotateCcw } from 'lucide-react';
 import type { TemaVisual } from '../types/astronomy';
 import type { CelestialCategory, CelestialVisualSpec } from '../types/celestialDetails';
+import { detectarMovimientoReducido } from '../utils/movimientoCinetico';
 
 interface CelestialPreviewProps {
   visual: CelestialVisualSpec;
@@ -156,14 +157,6 @@ function ImagenConFallback({
   );
 }
 
-function prefiereMovimientoReducido(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
-
 /**
  * Renderizador visual ligero en gran formato para la columna izquierda
  * de la Ficha Técnica Desplegable (planetas, constelaciones, galaxias, estrellas e imágenes).
@@ -195,7 +188,7 @@ function CelestialPreviewInterno({
   const [desplazamiento, setDesplazamiento] = useState<DesplazamientoVisor>({ x: 0, y: 0 });
   const [arrastrando, setArrastrando] = useState(false);
   const [imagenConError, setImagenConError] = useState(false);
-  const [enfoqueNitido, setEnfoqueNitido] = useState<boolean>(prefiereMovimientoReducido);
+  const [enfoqueNitido, setEnfoqueNitido] = useState<boolean>(detectarMovimientoReducido);
 
   useEffect(() => {
     if (enfoqueNitido) return;

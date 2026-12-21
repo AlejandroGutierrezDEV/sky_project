@@ -4,6 +4,7 @@ import type {
   PointerEvent as EventoPunteroReact,
   ReactNode,
 } from 'react';
+import { detectarMovimientoReducido } from '../../utils/movimientoCinetico';
 
 export interface TarjetaSpotlightProps {
   /** Etiqueta semántica del contenedor (por defecto 'div'). */
@@ -30,14 +31,6 @@ export interface TarjetaSpotlightProps {
   'data-destello-hito'?: 'activo' | 'inactivo';
 }
 
-function prefiereMovimientoReducido(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
-
 /**
  * Contenedor minimalista con halo radial de puntero (actualizado directamente vía
  * variables CSS sin provocar re-renders en React) y haz perimetral opcional.
@@ -58,7 +51,7 @@ export function TarjetaSpotlight({
   const Etiqueta = como;
 
   const manejarMovimientoPuntero = (evento: EventoPunteroReact<HTMLElement>) => {
-    if (desactivarSpotlight || evento.pointerType !== 'mouse' || prefiereMovimientoReducido()) {
+    if (desactivarSpotlight || evento.pointerType !== 'mouse' || detectarMovimientoReducido()) {
       return;
     }
     const elemento = evento.currentTarget;

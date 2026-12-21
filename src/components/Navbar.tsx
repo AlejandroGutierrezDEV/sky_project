@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
 import type { SeccionActiva, TemaVisual } from '../types/astronomy';
+import { detectarMovimientoReducido } from '../utils/movimientoCinetico';
 import {
   CONFIGURACION_NAVEGACION,
   ID_PANEL_SECCION,
@@ -232,9 +233,7 @@ export function Navbar({
       return;
     }
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-      const reducido =
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reducido = detectarMovimientoReducido();
       window.scrollTo({ top: 0, behavior: reducido ? 'auto' : 'smooth' });
     }
   };
