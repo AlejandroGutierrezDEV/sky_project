@@ -26,6 +26,7 @@ import type {
   Ubicacion,
 } from '../../types/astronomy';
 import { DESCRIPCIONES_BORTLE, normalizarEscalaBortle } from './calidadCielo';
+import { descargarArchivoTextoLocal } from '../descargaArchivo';
 
 export const CLAVE_STORAGE_ASTROFOTO = 'skyproject_astrofoto_v1';
 
@@ -853,41 +854,5 @@ export function descargarArchivoAstrofoto(
   nombreArchivo: string,
   tipoMime: 'text/markdown;charset=utf-8' | 'application/json;charset=utf-8'
 ): boolean {
-  if (
-    !contenido ||
-    typeof document === 'undefined' ||
-    typeof URL === 'undefined' ||
-    typeof URL.createObjectURL !== 'function'
-  ) {
-    return false;
-  }
-
-  const blob = new Blob([contenido], { type: tipoMime });
-  const url = URL.createObjectURL(blob);
-
-  let descargaDisparada = false;
-  try {
-    const enlace = document.createElement('a');
-    enlace.href = url;
-    enlace.download = nombreArchivo;
-    enlace.rel = 'noopener';
-    document.body.appendChild(enlace);
-    enlace.click();
-    document.body.removeChild(enlace);
-    descargaDisparada = true;
-    return true;
-  } finally {
-    if (descargaDisparada) {
-      const revocar = () => {
-        URL.revokeObjectURL(url);
-      };
-      if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
-        window.setTimeout(revocar, 1500);
-      } else {
-        globalThis.setTimeout(revocar, 1500);
-      }
-    } else {
-      URL.revokeObjectURL(url);
-    }
-  }
+  return descargarArchivoTextoLocal(contenido, nombreArchivo, tipoMime);
 }

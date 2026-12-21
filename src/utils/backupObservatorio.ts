@@ -27,6 +27,7 @@ import {
   normalizarConfiguracionTelescopio,
   sincronizarConfiguracionTelescopioDesdeStorage,
 } from './astronomia/opticaTelescopio';
+import { descargarArchivoTextoLocal } from './descargaArchivo';
 import { normalizarZonaHoraria, obtenerClaveDiaCivil } from './lunarCalculations';
 
 export type { CopiaSeguridadObservatorio, ResultadoRestauracionBackup };
@@ -108,33 +109,7 @@ export function exportarCopiaSeguridadJson(claveDiaCivil: string, timezone?: str
   const copia = construirCopiaSeguridadObservatorio();
   const contenido = JSON.stringify(copia, null, 2);
   const nombreArchivo = obtenerNombreArchivoBackup(claveDiaCivil, timezone);
-  const blob = new Blob([contenido], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-
-  let descargaDisparada = false;
-  try {
-    const enlace = document.createElement('a');
-    enlace.href = url;
-    enlace.download = nombreArchivo;
-    enlace.rel = 'noopener';
-    document.body.appendChild(enlace);
-    enlace.click();
-    document.body.removeChild(enlace);
-    descargaDisparada = true;
-  } finally {
-    if (descargaDisparada) {
-      const revocar = () => {
-        URL.revokeObjectURL(url);
-      };
-      if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
-        window.setTimeout(revocar, 1500);
-      } else {
-        globalThis.setTimeout(revocar, 1500);
-      }
-    } else {
-      URL.revokeObjectURL(url);
-    }
-  }
+  descargarArchivoTextoLocal(contenido, nombreArchivo, 'application/json;charset=utf-8');
 }
 
 /**

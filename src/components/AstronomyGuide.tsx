@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   BookOpen,
   BookText,
+  CalendarRange,
+  Camera,
   ClipboardList,
   Clock,
   Cloud,
@@ -462,7 +464,9 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
           objetivos), controles ópticos de ocular (retícula de centrado y <em>seeing</em>) y
           anotación directa en cuaderno, escala Bortle e impacto
           lunar, Brújula 3D (WMM2025), planificador exportable, cuaderno de campo con{' '}
-          <strong>Desafío Maratón Messier (/110)</strong>, lluvias con
+          <strong>Desafío Maratón Messier (/110)</strong>,{' '}
+          <strong>Motor Anual de Efemérides y Simulador de Eclipses (.ics)</strong>,{' '}
+          <strong>Estudio de Astrofotografía (NPF, mosaicos e integración) con retícula en Bóveda</strong>, lluvias con
           interferencia lunar, contador de meteoros en vivo, copia de seguridad{' '}
           <span className="font-mono">.json</span> y avisos meteorológicos a 48 h.
         </p>
@@ -479,6 +483,7 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             { href: '#guia-cuaderno', texto: 'Cuaderno de campo' },
             { href: '#guia-meteoros', texto: 'Contador de meteoros' },
             { href: '#guia-tour-satelites', texto: 'Tour, Star-Hopping, AR e ISS' },
+            { href: '#guia-efemerides-astrofoto', texto: 'Efemérides, Eclipses y Astrofoto' },
           ].map(({ href, texto }) => (
             <a
               key={href}
@@ -1214,6 +1219,62 @@ export function AstronomyGuide({ tema, claseTarjeta, onVolver, onAbrirBrujula }:
             <strong>Satélites / ISS</strong> al anochecer para cazar el paso brillante de la EEI
             antes de que entre en el cono de sombra terrestre.
           </LlamadaConsejo>
+        </SeccionGuia>
+
+        {/* 12 · Motor Anual de Efemérides, Simulador de Eclipses y Estudio de Astrofotografía */}
+        <SeccionGuia
+          id="guia-efemerides-astrofoto"
+          numero="12"
+          titulo="Efemérides Anuales, Simulador de Eclipses y Estudio de Astrofotografía"
+          Icono={Camera}
+          claseTarjeta={claseTarjeta}
+          claseAcento={paleta.claseAcento}
+          className="xl:col-span-2"
+        >
+          <p>
+            En <strong>Herramientas</strong> dispones además de dos módulos especializados de
+            planificación a largo plazo y captura fotográfica, 100 % <em>offline</em>, memoizados
+            por día civil en tu zona horaria IANA y blindados para el modo <em>Filtro Rojo</em>:
+          </p>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <Dato etiqueta="Efemérides anuales" valor="8 categorías · 12 meses" />
+            <Dato etiqueta="Simulador eclipses" valor="P1..P4 / C1..C4 · .ics" />
+            <Dato etiqueta="Astrofotografía" valor="NPF, mosaicos 1×1–3×3 y A/B" />
+            <Dato etiqueta="Retícula Bóveda" valor="Proyección 2D/3D en vivo" />
+          </dl>
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+            <li className="flex gap-3">
+              <CalendarRange className={`w-5 h-5 shrink-0 mt-0.5 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Motor Anual de Efemérides, Simulador de Eclipses y calendario .ics:</strong>{' '}
+                explora los próximos 12 meses de eclipses solares y lunares, oposiciones,
+                elongaciones, fases y ápsides lunares, estaciones y lluvias con evaluación real de
+                visibilidad local desde tu observatorio. Abre el{' '}
+                <strong>Simulador Interactivo de Eclipses</strong> para recorrer cada contacto (
+                <span className="font-mono">P1..P4</span> / <span className="font-mono">C1..C4</span>
+                , con aviso de filtro homologado{' '}
+                <span className="font-mono">ISO 12312-2</span> en solares), salta al instante exacto
+                en la Bóveda o exporta cualquier evento o vista filtrada a calendario estándar{' '}
+                <span className="font-mono">.ics</span> (RFC 5545).
+              </span>
+            </li>
+            <li className="flex gap-3">
+              <Camera className={`w-5 h-5 shrink-0 mt-0.5 ${paleta.claseAcento}`} aria-hidden="true" />
+              <span>
+                <strong>Estudio de Astrofotografía y Retícula en Bóveda:</strong> combina sensores
+                Full Frame, APS-C, Micro 4/3, Astro CMOS o móvil con tus tubos ópticos u objetivos
+                para calcular FOV real (<span className="font-mono">arctan</span>), escala de placa,
+                límite de Dawes, muestreo frente al <em>seeing</em>, <strong>Regla NPF</strong> vs.
+                Regla del 500 por declinación real, mosaicos hasta{' '}
+                <span className="font-mono">3×3</span> con comparativa A/B y plan de integración (
+                <em>Lights</em>, <em>Darks</em>, <em>Flats</em> y <em>Bias</em>) basado en tu curva
+                nocturna. Pulsa <em>«Proyectar encuadre en Bóveda»</em> para ver la retícula angular
+                en vivo sobre el cielo 2D/3D y exporta el plan en{' '}
+                <span className="font-mono">.md</span>, <span className="font-mono">.json</span> o
+                al Cuaderno.
+              </span>
+            </li>
+          </ul>
         </SeccionGuia>
       </div>
 

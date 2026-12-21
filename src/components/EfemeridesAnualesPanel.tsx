@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useId, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   CalendarPlus,
@@ -33,7 +33,7 @@ import {
 import { normalizarZonaHoraria } from '../utils/lunarCalculations';
 import { detectarMovimientoReducido } from '../utils/movimientoCinetico';
 import { CONFIGURACION_NAVEGACION } from '../utils/navegacion';
-import { SimuladorEclipses } from './SimuladorEclipses';
+import { CargadorDiferido } from './ui/CargadorDiferido';
 import { NumeroAnimado } from './ui/NumeroAnimado';
 import {
   PestanaDeslizante,
@@ -41,6 +41,10 @@ import {
 } from './ui/PestanaDeslizante';
 import { RejillaEscalonada } from './ui/RejillaEscalonada';
 import { TarjetaSpotlight } from './ui/TarjetaSpotlight';
+
+const SimuladorEclipses = lazy(() =>
+  import('./SimuladorEclipses').then((modulo) => ({ default: modulo.SimuladorEclipses }))
+);
 
 export type FiltroGrupoEfemeride =
   | 'todas'
@@ -696,22 +700,24 @@ export function EfemeridesAnualesPanel() {
         )}
       </div>
 
-      {/* Simulador interactivo de eclipses inline / expandible */}
+      {/* Simulador interactivo de eclipses diferido (React.lazy + Suspense) */}
       {eclipseSimuladoActivo && (
         <div ref={contenedorSimuladorRef}>
-          <SimuladorEclipses
-            evento={eclipseSimuladoActivo}
-            eclipsesDisponibles={eclipsesDelAnio}
-            tema={tema}
-            latitud={coordenadasEstables.latitud}
-            longitud={coordenadasEstables.longitud}
-            elevacionMetros={coordenadasEstables.altitud}
-            zonaHorariaIana={zonaHorariaActiva}
-            onSeleccionarEclipse={(nuevoEclipse) => setEclipseSimuladoId(nuevoEclipse.id)}
-            onViajarABoveda={manejarViajarABoveda}
-            onExportarIcs={manejarExportarEventoIndividualIcs}
-            onCerrar={() => setEclipseSimuladoId(null)}
-          />
+          <Suspense fallback={<CargadorDiferido etiqueta="Cargando simulador de eclipses…" />}>
+            <SimuladorEclipses
+              evento={eclipseSimuladoActivo}
+              eclipsesDisponibles={eclipsesDelAnio}
+              tema={tema}
+              latitud={coordenadasEstables.latitud}
+              longitud={coordenadasEstables.longitud}
+              elevacionMetros={coordenadasEstables.altitud}
+              zonaHorariaIana={zonaHorariaActiva}
+              onSeleccionarEclipse={(nuevoEclipse) => setEclipseSimuladoId(nuevoEclipse.id)}
+              onViajarABoveda={manejarViajarABoveda}
+              onExportarIcs={manejarExportarEventoIndividualIcs}
+              onCerrar={() => setEclipseSimuladoId(null)}
+            />
+          </Suspense>
         </div>
       )}
 

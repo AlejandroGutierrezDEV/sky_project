@@ -61,6 +61,7 @@ import {
   obtenerTamanoAngularObjetivoArcmin,
 } from '../utils/astronomia/astrofotografia';
 import { calcularCurvaAltitudNocturna } from '../utils/astronomia/curvaAltitud';
+import { sanitizarSegmentoNombreArchivo } from '../utils/descargaArchivo';
 import { CONFIGURACION_NAVEGACION } from '../utils/navegacion';
 import { ID_FILTRO_ROJO_ASTRONOMICO, MATRIZ_FILTRO_ROJO } from './CelestialPreview';
 import { NumeroAnimado } from './ui/NumeroAnimado';
@@ -592,7 +593,7 @@ function SelectorTrenOptico({
         </span>
       </div>
 
-      <div className={`grid grid-cols-1 ${compacto ? 'sm:grid-cols-2' : 'sm:grid-cols-2'} gap-2.5`}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <label htmlFor={`${prefijoId}-tubo`} className="block space-y-1 text-xs">
           <span className="text-[11px] text-[var(--texto-secundario)]">Tubo / Objetivo</span>
           <select
@@ -998,9 +999,10 @@ export function EstudioAstrofotografia() {
       resultado: resultadoA,
       plan: planIntegracion,
     });
+    const idArchivo = sanitizarSegmentoNombreArchivo(objetivoActivo.id, 'objetivo');
     const ok = descargarArchivoAstrofoto(
       contenido,
-      `plan-astrofoto-${objetivoActivo.id.toLowerCase()}-${claveDiaCivil}.md`,
+      `plan-astrofoto-${idArchivo}-${claveDiaCivil}.md`,
       'text/markdown;charset=utf-8'
     );
     setAvisoInline(
@@ -1035,9 +1037,10 @@ export function EstudioAstrofotografia() {
       planIntegracion,
       nota: 'Estimaciones orientativas de captura y almacenamiento sin compresión.',
     };
+    const idArchivo = sanitizarSegmentoNombreArchivo(objetivoActivo.id, 'objetivo');
     const ok = descargarArchivoAstrofoto(
       JSON.stringify(carga, null, 2),
-      `plan-astrofoto-${objetivoActivo.id.toLowerCase()}-${claveDiaCivil}.json`,
+      `plan-astrofoto-${idArchivo}-${claveDiaCivil}.json`,
       'application/json;charset=utf-8'
     );
     setAvisoInline(
