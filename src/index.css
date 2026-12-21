@@ -1087,6 +1087,42 @@
     color: inherit;
     opacity: 0.9;
   }
+
+  /* ── Lienzo del Simulador Interactivo de Eclipses y Efemérides ────── */
+  .lienzo-simulador-eclipse {
+    background-color: var(--superficie-panel);
+    background-image: radial-gradient(
+      90% 80% at 46% 50%,
+      color-mix(in srgb, var(--acento-suave) 65%, transparent),
+      transparent 74%
+    );
+    border: 1px solid var(--borde-editorial);
+    border-radius: var(--radio-editorial);
+    transition: border-color 200ms ease, background-color 200ms ease;
+  }
+
+  [data-tema='rojo'] .lienzo-simulador-eclipse {
+    background-color: #000000;
+    background-image: none;
+    border-color: #991b1b;
+  }
+
+  .corona-eclipse-activa {
+    animation: corona-eclipse-respirar 3.6s ease-in-out infinite;
+    transform-origin: center;
+  }
+
+  .banner-seguridad-solar {
+    border-width: 1px;
+    border-style: solid;
+    border-radius: 0.75rem;
+  }
+
+  [data-tema='rojo'] .banner-seguridad-solar {
+    background-color: #450a0a;
+    border-color: #dc2626;
+    color: #ef4444;
+  }
 }
 
 @keyframes haz-borde-deslizar {
@@ -1170,6 +1206,16 @@
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes corona-eclipse-respirar {
+  0%,
+  100% {
+    opacity: 0.88;
+  }
+  50% {
+    opacity: 1;
   }
 }
 
@@ -1270,7 +1316,8 @@
     transition: none;
   }
 
-  .destello-hito-messier {
+  .destello-hito-messier,
+  .corona-eclipse-activa {
     animation: none;
   }
 
@@ -1301,6 +1348,7 @@
   .dock-boveda-flotante,
   .pildora-deslizante,
   .superficie-editorial,
+  .lienzo-simulador-eclipse,
   .rango-hud::-webkit-slider-thumb,
   .rango-hud::-moz-range-thumb {
     transition: none;
@@ -1373,10 +1421,16 @@
   }
 
   .tarjeta-interactiva-escritorio,
-  .destello-hito-messier {
+  .destello-hito-messier,
+  .corona-eclipse-activa {
     animation: none !important;
     transform: none !important;
     transition: none !important;
+  }
+
+  .lienzo-simulador-eclipse {
+    background-image: none !important;
+    box-shadow: none !important;
   }
 
   .dock-boveda-flotante {

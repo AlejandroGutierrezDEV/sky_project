@@ -327,7 +327,12 @@ export type SubpanelCielo = 'meteorologia' | 'sistema-solar' | 'eventos';
 export type SubpanelExplorar = 'destacados' | 'catalogo' | 'planificador';
 
 /** Subpaneles internos de la sección Herramientas de campo. */
-export type SubpanelHerramientas = 'sesion_guiada' | 'telescopio' | 'meteoros' | 'cuaderno';
+export type SubpanelHerramientas =
+  | 'sesion_guiada'
+  | 'telescopio'
+  | 'efemerides'
+  | 'meteoros'
+  | 'cuaderno';
 
 /** Identificadores heredados de la navegación anterior (v1.3.0), migrados al vuelo. */
 export type SeccionHeredada = 'observatorio' | 'carta';
@@ -899,6 +904,136 @@ export interface ResumenVentanaPlanObjetivo {
   /** Porcentaje relativo (0–100) dentro del rango nocturno 18:00–08:00 para la barra visual */
   inicioBarraPct: number | null;
   anchoBarraPct: number | null;
+}
+
+export type CategoriaEfemeride =
+  | 'eclipse_lunar'
+  | 'eclipse_solar'
+  | 'oposicion'
+  | 'elongacion'
+  | 'fase_lunar'
+  | 'apside_lunar'
+  | 'estacion'
+  | 'lluvia_meteoros';
+
+export type EstadoVisibilidadLocal =
+  | 'optima'
+  | 'parcial_horizonte'
+  | 'no_visible';
+
+export type TipoEclipse =
+  | 'lunar_total'
+  | 'lunar_parcial'
+  | 'lunar_penumbral'
+  | 'solar_total'
+  | 'solar_anular'
+  | 'solar_hibrido'
+  | 'solar_parcial';
+
+export type FaseContactoEclipse =
+  | 'P1'
+  | 'U1'
+  | 'U2'
+  | 'MAX'
+  | 'U3'
+  | 'U4'
+  | 'P4'
+  | 'C1'
+  | 'C2'
+  | 'C3'
+  | 'C4';
+
+export interface ContactoEclipse {
+  codigo: FaseContactoEclipse;
+  etiqueta: string;
+  instanteIsoUtc: string;
+  horaLocalTexto: string;
+  altitudDeg: number;
+}
+
+export interface DetalleEclipseEfemeride {
+  tipo: TipoEclipse;
+  magnitud: number;
+  oscurecimientoPct: number;
+  duracionTotalMin: number;
+  duracionFaseMaximaMin: number | null;
+  instanteInicioIsoUtc: string;
+  instanteMaximoIsoUtc: string;
+  instanteFinIsoUtc: string;
+  /** Separación mínima angular relativa normalizada al radio del disco principal para fidelidad visual del simulador */
+  separacionMinimaNorm: number;
+  /** Radio relativo de sombra (umbra para lunar; disco lunar / solar para solar) */
+  radioOcultadorNorm: number;
+  /** Radio relativo de penumbra (solo eclipses lunares; 0 en solares) */
+  radioPenumbraNorm: number;
+  /** Lista ordenada cronológicamente de contactos reales disponibles */
+  contactos: ReadonlyArray<ContactoEclipse>;
+  /** Nota breve de seguridad ocular (obligatoria en eclipses solares) */
+  notaSeguridad: string;
+}
+
+export interface EfemerideAnual {
+  id: string;
+  categoria: CategoriaEfemeride;
+  titulo: string;
+  subtitulo: string;
+  /** Fecha civil YYYY-MM-DD en la zona horaria IANA del observatorio */
+  claveDiaCivil: string;
+  /** Clave mensual YYYY-MM en la zona horaria IANA del observatorio */
+  claveMes: string;
+  instanteInicioIsoUtc: string;
+  instantePicoIsoUtc: string;
+  instanteFinIsoUtc: string;
+  /** Rango legible en zona IANA (ej. "02:14–05:48 CET") */
+  horarioLocalTexto: string;
+  /** Métrica principal compacta para tabla/tarjeta (ej. "Mag 1.36", "Elong. 46.8°", "THZ 100 · Luna 12%") */
+  metricaResumen: string;
+  /** ID del astro en el catálogo de SkyProject si aplica para seleccionarlo en la Bóveda */
+  astroIdBoveda: string | null;
+  visibilidadLocal: EstadoVisibilidadLocal;
+  altitudPicoDeg: number | null;
+  resumenVisibilidad: string;
+  descripcionDetalle: string;
+  eclipse?: DetalleEclipseEfemeride;
+}
+
+export interface ParametrosEfemeridesAnuales {
+  /** Fecha civil inicial YYYY-MM-DD (por defecto hoy en la zona del observatorio) */
+  claveDiaCivilInicio: string;
+  latitud: number;
+  longitud: number;
+  elevacionMetros?: number;
+  zonaHorariaIana: string;
+  /** Número de meses hacia adelante (por defecto 12, acotado entre 1 y 18) */
+  mesesVentana?: number;
+}
+
+export type FaseInstantaneaEclipse =
+  | 'fuera'
+  | 'penumbral_inicio'
+  | 'parcial_inicio'
+  | 'totalidad'
+  | 'anularidad'
+  | 'parcial_fin'
+  | 'penumbral_fin';
+
+export interface EstadoSimulacionEclipse {
+  progresoNorm: number;
+  instanteIsoUtc: string;
+  fechaHoraLocalTexto: string;
+  desfaseRespectoMaxMin: number;
+  /** Coordenadas relativas normalizadas (eje X horizontal, eje Y vertical respecto al centro del disco principal = 0,0) */
+  desplazamientoXNorm: number;
+  desplazamientoYNorm: number;
+  radioOcultadorNorm: number;
+  radioPenumbraNorm: number;
+  fraccionOscurecida: number;
+  magnitudInstantanea: number;
+  faseActiva: FaseInstantaneaEclipse;
+  etiquetaFase: string;
+  altitudDeg: number;
+  azimutDeg: number;
+  visibleEnObservador: boolean;
 }
 
 export type {
