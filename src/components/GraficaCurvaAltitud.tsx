@@ -4,10 +4,12 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent as EventoTecladoReact,
   type PointerEvent as EventoPunteroReact,
 } from 'react';
 import { Clock, EyeOff, Moon, Sparkles } from 'lucide-react';
+import { useSecuenciaCinetica } from '../hooks/useSecuenciaCinetica';
 import type {
   DatosCurvaAltitudNocturna,
   PuntoCurvaAltitud,
@@ -15,7 +17,11 @@ import type {
   VentanaOptimaAstro,
 } from '../types/astronomy';
 import { formatearDuracionVentana } from '../utils/astronomia/curvaAltitud';
+import { calcularRetrasoEscalonado } from '../utils/movimientoCinetico';
 import { TarjetaSpotlight } from './ui/TarjetaSpotlight';
+import { TrazadoSvgAnimado } from './ui/TrazadoSvgAnimado';
+
+type EstiloCapaCurvaCss = CSSProperties & Record<`--${string}`, string>;
 
 export interface GraficaCurvaAltitudProps {
   /** Datos precalculados de la curva nocturna (memoizados por claveDiaCivil + ubicación + astroId) */
@@ -263,9 +269,41 @@ export function GraficaCurvaAltitud({
   const idGradAstro = `grad-astro-${idUnico}`;
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [indiceInspeccion, setIndiceInspeccion] = useState<number | null>(null);
+  const { activa: secuenciaActiva, movimientoReducido } = useSecuenciaCinetica(svgRef, {
+    inmediata: true,
+  });
 
   const paleta = PALETA_CURVA_POR_TEMA[tema];
   const { puntos, ventanaOptima, nombreAstro, esCircumpolar, nuncaCulminaSobreHorizonte } = datos;
+  // Clave estable por astro + día civil IANA: la coreografía se reinicia solo al cambiar
+  // de astro o fecha, nunca cuando avanza el reloj por segundo del Time-Lapse.
+  const claveCoreografia = `${datos.astroId}-${datos.claveDiaCivil}`;
+  const retrasoCurvaAstroMs = calcularRetrasoEscalonado({
+    indice: 0,
+    inicioMs: 120,
+    pasoMs: 160,
+    maximoMs: 360,
+  });
+  const retrasoCurvaLunaMs = calcularRetrasoEscalonado({
+    indice: 1,
+    inicioMs: 120,
+    pasoMs: 160,
+    maximoMs: 360,
+  });
+  const retrasoVentanaOptimaMs = calcularRetrasoEscalonado({
+    indice: 2,
+    inicioMs: 120,
+    pasoMs: 160,
+    maximoMs: 460,
+  });
+  const claseCapaSutil =
+    !movimientoReducido && secuenciaActiva
+      ? 'curva-capa-sutil curva-capa-sutil-activa'
+      : 'curva-capa-sutil';
+  const crearEstiloCapaSutil = (retrasoMs: number, duracionMs: number): EstiloCapaCurvaCss => ({
+    '--retraso-capa': `${movimientoReducido ? 0 : retrasoMs}ms`,
+    '--duracion-capa': `${movimientoReducido ? 0 : duracionMs}ms`,
+  });
   const esLunaPropia =
     datos.astroId.trim().toLowerCase() === 'moon' ||
     datos.astroId.trim().toLowerCase() === 'luna';
@@ -552,132 +590,197 @@ export function GraficaCurvaAltitud({
             </linearGradient>
           </defs>
 
-          {/* Franjas de crepúsculo civil, náutico y noche astronómica */}
-          <g clipPath={`url(#${idClipPlot})`}>
-            {bandasCielo.map((banda, idx) => (
-              <rect
-                key={`${banda.fase}-${idx}`}
-                x={banda.xInicio}
-                y={MARGEN_SUP}
-                width={banda.ancho}
-                height={ALTO_PLOT}
-                fill={colorBanda(banda.fase)}
-              />
-            ))}
-
-            {/* Banda destacada de ventana óptima */}
-            {ventanaOptima && (
-              <g>
+          {/* Coreografía secuencial (solo se reinicia al montar o cambiar de astro/claveDiaCivil) */}
+          <g key={claveCoreografia} data-coreografia-curva={claveCoreografia}>
+            {/* 1. Franjas de crepúsculo civil, náutico y noche astronómica */}
+            <g
+              clipPath={`url(#${idClipPlot})`}
+              className={claseCapaSutil}
+              style={crearEstiloCapaSutil(0, 320)}
+              data-capa-curva="crepusculo"
+              data-movimiento-reducido={movimientoReducido ? 'true' : undefined}
+            >
+              {bandasCielo.map((banda, idx) => (
                 <rect
-                  x={mapearMsAX(ventanaOptima.inicioMs)}
+                  key={`${banda.fase}-${idx}`}
+                  x={banda.xInicio}
                   y={MARGEN_SUP}
-                  width={Math.max(
-                    4,
-                    mapearMsAX(ventanaOptima.finMs) - mapearMsAX(ventanaOptima.inicioMs)
-                  )}
+                  width={banda.ancho}
                   height={ALTO_PLOT}
-                  fill={paleta.bandaOptimaRelleno}
+                  fill={colorBanda(banda.fase)}
                 />
-                <line
-                  x1={mapearMsAX(ventanaOptima.inicioMs)}
-                  y1={MARGEN_SUP + 1}
-                  x2={Math.max(
-                    mapearMsAX(ventanaOptima.inicioMs) + 4,
-                    mapearMsAX(ventanaOptima.finMs)
-                  )}
-                  y2={MARGEN_SUP + 1}
-                  stroke={paleta.bandaOptimaBorde}
-                  strokeWidth={2.5}
-                />
-              </g>
-            )}
-          </g>
+              ))}
+            </g>
 
-          {/* Rejilla horizontal fija 0°, 30°, 60°, 90° */}
-          {MARCAS_ALTITUD.map((altDeg) => {
-            const y = mapearAltitudAY(altDeg);
-            const esHorizonte = altDeg === 0;
-            return (
-              <g key={altDeg}>
+            {/* 1b. Rejilla horizontal 0°–90° dibujada con escalonado sutil */}
+            {MARCAS_ALTITUD.map((altDeg, indiceMarca) => {
+              const y = mapearAltitudAY(altDeg);
+              const esHorizonte = altDeg === 0;
+              const retrasoLinea = calcularRetrasoEscalonado({
+                indice: indiceMarca,
+                inicioMs: 20,
+                pasoMs: 32,
+                maximoMs: 140,
+              });
+              return (
+                <g key={altDeg}>
+                  <TrazadoSvgAnimado
+                    forma="line"
+                    x1={MARGEN_IZQ}
+                    y1={y}
+                    x2={MARGEN_IZQ + ANCHO_PLOT}
+                    y2={y}
+                    stroke={esHorizonte ? paleta.horizonte : paleta.rejilla}
+                    strokeWidth={esHorizonte ? 1.25 : 0.9}
+                    strokeLinecap="butt"
+                    retrasoMs={retrasoLinea}
+                    duracionMs={420}
+                    activo={secuenciaActiva}
+                    movimientoReducido={movimientoReducido}
+                    dataTrazo={`rejilla-${altDeg}`}
+                  />
+                  <text
+                    x={MARGEN_IZQ - 6}
+                    y={y + 3.5}
+                    textAnchor="end"
+                    fontSize="10"
+                    fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                    fill={paleta.etiquetaEje}
+                  >
+                    {altDeg}°
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* Marcas horarias eje X en zona IANA */}
+            {marcasHorarias.map((marca) => (
+              <g key={marca.key}>
                 <line
-                  x1={MARGEN_IZQ}
-                  y1={y}
-                  x2={MARGEN_IZQ + ANCHO_PLOT}
-                  y2={y}
-                  stroke={esHorizonte ? paleta.horizonte : paleta.rejilla}
-                  strokeWidth={esHorizonte ? 1.25 : 0.9}
-                  strokeDasharray={esHorizonte ? undefined : '3 4'}
+                  x1={marca.x}
+                  y1={MARGEN_SUP + ALTO_PLOT}
+                  x2={marca.x}
+                  y2={MARGEN_SUP + ALTO_PLOT + 4}
+                  stroke={paleta.horizonte}
+                  strokeWidth={1}
                 />
                 <text
-                  x={MARGEN_IZQ - 6}
-                  y={y + 3.5}
-                  textAnchor="end"
+                  x={marca.x}
+                  y={MARGEN_SUP + ALTO_PLOT + 17}
+                  textAnchor="middle"
                   fontSize="10"
                   fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                   fill={paleta.etiquetaEje}
                 >
-                  {altDeg}°
+                  {marca.etiqueta}
                 </text>
               </g>
-            );
-          })}
+            ))}
 
-          {/* Marcas horarias eje X en zona IANA */}
-          {marcasHorarias.map((marca) => (
-            <g key={marca.key}>
-              <line
-                x1={marca.x}
-                y1={MARGEN_SUP + ALTO_PLOT}
-                x2={marca.x}
-                y2={MARGEN_SUP + ALTO_PLOT + 4}
-                stroke={paleta.horizonte}
-                strokeWidth={1}
-              />
-              <text
-                x={marca.x}
-                y={MARGEN_SUP + ALTO_PLOT + 17}
-                textAnchor="middle"
-                fontSize="10"
-                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                fill={paleta.etiquetaEje}
-              >
-                {marca.etiqueta}
-              </text>
+            {/* 2, 3 y 4. Curvas recortadas al plano sobre el horizonte (0°–90°) y ventana óptima */}
+            <g clipPath={`url(#${idClipPlot})`}>
+              {/* 4. Resaltado suave de la banda de ventana óptima */}
+              {ventanaOptima && (
+                <g data-capa-curva="ventana-optima">
+                  <rect
+                    x={mapearMsAX(ventanaOptima.inicioMs)}
+                    y={MARGEN_SUP}
+                    width={Math.max(
+                      4,
+                      mapearMsAX(ventanaOptima.finMs) - mapearMsAX(ventanaOptima.inicioMs)
+                    )}
+                    height={ALTO_PLOT}
+                    fill={paleta.bandaOptimaRelleno}
+                    className={claseCapaSutil}
+                    style={crearEstiloCapaSutil(retrasoVentanaOptimaMs, 420)}
+                    data-movimiento-reducido={movimientoReducido ? 'true' : undefined}
+                  />
+                  <TrazadoSvgAnimado
+                    forma="line"
+                    x1={mapearMsAX(ventanaOptima.inicioMs)}
+                    y1={MARGEN_SUP + 1}
+                    x2={Math.max(
+                      mapearMsAX(ventanaOptima.inicioMs) + 4,
+                      mapearMsAX(ventanaOptima.finMs)
+                    )}
+                    y2={MARGEN_SUP + 1}
+                    stroke={paleta.bandaOptimaBorde}
+                    strokeWidth={2.5}
+                    strokeLinecap="butt"
+                    retrasoMs={retrasoVentanaOptimaMs + 20}
+                    duracionMs={460}
+                    activo={secuenciaActiva}
+                    movimientoReducido={movimientoReducido}
+                    dataTrazo="ventana-optima"
+                  />
+                </g>
+              )}
+
+              {/* Relleno suave bajo la curva del astro */}
+              {rutaAreaAstro && !nuncaCulminaSobreHorizonte && (
+                <path
+                  d={rutaAreaAstro}
+                  fill={`url(#${idGradAstro})`}
+                  className={claseCapaSutil}
+                  style={crearEstiloCapaSutil(retrasoCurvaAstroMs + 140, 460)}
+                  data-movimiento-reducido={movimientoReducido ? 'true' : undefined}
+                />
+              )}
+
+              {/* 3. Curva secundaria de la Luna con ligero desfase */}
+              {rutaLuna && (
+                <TrazadoSvgAnimado
+                  forma="path"
+                  d={rutaLuna}
+                  stroke={paleta.curvaLuna}
+                  strokeWidth={1.5}
+                  strokeOpacity={0.85}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  retrasoMs={retrasoCurvaLunaMs}
+                  duracionMs={680}
+                  activo={secuenciaActiva}
+                  movimientoReducido={movimientoReducido}
+                  dataTrazo="curva-luna"
+                />
+              )}
+
+              {/* 2. Curva principal continua del astro dibujada progresivamente (1 -> 0) */}
+              {rutaAstro && (
+                <TrazadoSvgAnimado
+                  forma="path"
+                  d={rutaAstro}
+                  stroke={paleta.curvaAstro}
+                  strokeWidth={2.4}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  retrasoMs={retrasoCurvaAstroMs}
+                  duracionMs={760}
+                  activo={secuenciaActiva}
+                  movimientoReducido={movimientoReducido}
+                  dataTrazo="curva-astro"
+                />
+              )}
+
+              {/* Punto resaltado de culminación (pico) */}
+              {puntoPico && (
+                <circle
+                  cx={mapearMsAX(puntoPico.instanteMs)}
+                  cy={mapearAltitudAY(puntoPico.altitudAstroDeg)}
+                  r={4.2}
+                  fill={paleta.puntoPicoRelleno}
+                  stroke={paleta.puntoPicoBorde}
+                  strokeWidth={1.6}
+                  className={claseCapaSutil}
+                  style={crearEstiloCapaSutil(retrasoCurvaAstroMs + 380, 260)}
+                  data-movimiento-reducido={movimientoReducido ? 'true' : undefined}
+                />
+              )}
             </g>
-          ))}
+          </g>
 
-          {/* Curvas recortadas al plano sobre el horizonte (0°–90°) */}
-          <g clipPath={`url(#${idClipPlot})`}>
-            {/* Relleno suave bajo la curva del astro */}
-            {rutaAreaAstro && !nuncaCulminaSobreHorizonte && (
-              <path d={rutaAreaAstro} fill={`url(#${idGradAstro})`} />
-            )}
-
-            {/* Curva secundaria discontinua de la Luna */}
-            {rutaLuna && (
-              <path
-                d={rutaLuna}
-                fill="none"
-                stroke={paleta.curvaLuna}
-                strokeWidth={1.5}
-                strokeDasharray="5 4"
-                strokeLinecap="round"
-                opacity={0.85}
-              />
-            )}
-
-            {/* Curva principal continua del astro */}
-            {rutaAstro && (
-              <path
-                d={rutaAstro}
-                fill="none"
-                stroke={paleta.curvaAstro}
-                strokeWidth={2.4}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-            )}
-
+          {/* Capa independiente de tiempo real e inspección (nunca reinicia la coreografía) */}
+          <g clipPath={`url(#${idClipPlot})`} data-capa-tiempo-real="true">
             {/* Línea vertical de hora actual / Time-Lapse */}
             {xHoraActual !== null && (
               <line
@@ -688,24 +791,13 @@ export function GraficaCurvaAltitud({
                 stroke={paleta.lineaActual}
                 strokeWidth={1.35}
                 strokeDasharray="3 3"
-              />
-            )}
-
-            {/* Punto resaltado de culminación (pico) */}
-            {puntoPico && (
-              <circle
-                cx={mapearMsAX(puntoPico.instanteMs)}
-                cy={mapearAltitudAY(puntoPico.altitudAstroDeg)}
-                r={4.2}
-                fill={paleta.puntoPicoRelleno}
-                stroke={paleta.puntoPicoBorde}
-                strokeWidth={1.6}
+                data-marcador-hora-actual="true"
               />
             )}
 
             {/* Indicador interactivo de inspección */}
             {indiceValidoInspeccion !== null && puntoActivo && (
-              <g>
+              <g data-indicador-inspeccion="true">
                 <line
                   x1={mapearMsAX(puntoActivo.instanteMs)}
                   y1={MARGEN_SUP}

@@ -788,6 +788,53 @@
     stroke-dashoffset: 0;
   }
 
+  /* Aparición sutil para capas de gráfica SVG (franjas de crepúsculo, rellenos y ventana óptima) */
+  .curva-capa-sutil {
+    opacity: 1;
+  }
+
+  .curva-capa-sutil.curva-capa-sutil-activa {
+    animation: curva-capa-emerger var(--duracion-capa, 360ms)
+      var(--curva-desaceleracion-orbital, cubic-bezier(0.22, 1, 0.36, 1))
+      var(--retraso-capa, 0ms) both;
+  }
+
+  .curva-capa-sutil[data-movimiento-reducido='true'] {
+    opacity: 1;
+    animation: none;
+  }
+
+  /* Micro-reacción limpia en hover exclusivamente en puntero preciso de escritorio */
+  .tarjeta-interactiva-escritorio {
+    transition:
+      transform 220ms var(--curva-resorte-preciso, cubic-bezier(0.16, 1, 0.3, 1)),
+      border-color 180ms ease,
+      box-shadow 220ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .tarjeta-interactiva-escritorio:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px -16px var(--brillo-hud), var(--reflejo-borde);
+    }
+
+    [data-tema='rojo'] .tarjeta-interactiva-escritorio:hover {
+      border-color: #ef4444;
+      box-shadow: 0 0 18px -8px rgb(220 38 38 / 0.45);
+    }
+  }
+
+  /* Destello perimetral sobrio al marcar o completar un hito del Maratón Messier */
+  .destello-hito-messier {
+    animation: destello-hito-perimetral 920ms
+      var(--curva-desaceleracion-orbital, cubic-bezier(0.22, 1, 0.36, 1)) 1;
+  }
+
+  [data-tema='rojo'] .destello-hito-messier {
+    animation: destello-hito-perimetral-rojo 920ms
+      var(--curva-desaceleracion-orbital, cubic-bezier(0.22, 1, 0.36, 1)) 1;
+  }
+
   /* Contenedor decorativo del dial geométrico de telemetría (no bloquea toques ni foco) */
   .dial-telemetria-fondo {
     position: absolute;
@@ -1095,6 +1142,39 @@
   }
 }
 
+@keyframes curva-capa-emerger {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes destello-hito-perimetral {
+  0% {
+    box-shadow: 0 0 0 0 var(--brillo-hud), var(--reflejo-borde);
+  }
+  40% {
+    box-shadow: 0 0 0 2px var(--haz-borde-color), 0 0 22px -6px var(--brillo-hud);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent, var(--reflejo-borde);
+  }
+}
+
+@keyframes destello-hito-perimetral-rojo {
+  0% {
+    box-shadow: 0 0 0 0 rgb(220 38 38 / 0.45);
+  }
+  40% {
+    box-shadow: 0 0 0 2px #ef4444, 0 0 22px -6px rgb(220 38 38 / 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
 @keyframes hoja-capas-emerger {
   from {
     opacity: 0;
@@ -1191,6 +1271,22 @@
     stroke-dashoffset: 0;
   }
 
+  .curva-capa-sutil,
+  .curva-capa-sutil.curva-capa-sutil-activa {
+    opacity: 1;
+    animation: none;
+  }
+
+  .tarjeta-interactiva-escritorio,
+  .tarjeta-interactiva-escritorio:hover {
+    transform: none;
+    transition: none;
+  }
+
+  .destello-hito-messier {
+    animation: none;
+  }
+
   .dial-telemetria-capa {
     transform: none;
     transition: none;
@@ -1281,6 +1377,19 @@
     animation: none !important;
     transition: none !important;
     stroke-dashoffset: 0 !important;
+  }
+
+  .curva-capa-sutil,
+  .curva-capa-sutil.curva-capa-sutil-activa {
+    opacity: 1 !important;
+    animation: none !important;
+  }
+
+  .tarjeta-interactiva-escritorio,
+  .destello-hito-messier {
+    animation: none !important;
+    transform: none !important;
+    transition: none !important;
   }
 
   .dock-boveda-flotante {

@@ -307,4 +307,80 @@ describe('MaratonMessierPanel e integración con CuadernoObservacionModal', () =
       expect(boton.className).toContain('foco-editorial');
     }
   }, 15_000);
+
+  it('dibuja el anillo radial SVG /110, aplica RejillaEscalonada acotada y respeta prefers-reduced-motion en destellos', () => {
+    window.localStorage.setItem(
+      CLAVE_CUADERNO_OBSERVACION,
+      JSON.stringify([
+        crearRegistroMessier('reg-1', 'M31', 'M31 · Galaxia de Andrómeda'),
+        crearRegistroMessier('reg-2', 'M42', 'M42 · Nebulosa de Orión'),
+      ])
+    );
+
+    // En beforeAll de esta suite prefers-reduced-motion está activo: sin destello y trazos en estado final
+    const { container, unmount } = renderizarConTema('oscuro', <MaratonMessierPanel />);
+
+    const anillo = container.querySelector('svg[data-anillo-maraton="svg"]');
+    expect(anillo).toBeTruthy();
+    const trazoAnillo = container.querySelector('[data-trazo="anillo-maraton-progreso"]');
+    expect(trazoAnillo).toBeTruthy();
+    expect(trazoAnillo?.getAttribute('stroke-dashoffset')).toBe('0');
+
+    const listaEscalonada = container.querySelector('ul[data-rejilla-escalonada="lineal"]');
+    expect(listaEscalonada).toBeTruthy();
+    expect(listaEscalonada?.getAttribute('data-cinetica-activa')).toBe('true');
+
+    const primerElemento = listaEscalonada?.querySelector('li');
+    expect(primerElemento?.className).toContain('entrada-cinetica-activa');
+    expect(primerElemento?.className).toContain('tarjeta-interactiva-escritorio');
+
+    const tarjetaProgresoReducida = container.querySelector('[data-destello-hito]');
+    expect(tarjetaProgresoReducida?.getAttribute('data-destello-hito')).toBe('inactivo');
+    expect(tarjetaProgresoReducida?.className).not.toContain('destello-hito-messier');
+    unmount();
+
+    // Con movimiento normal y maratón completo (110/110) en tema rojo: anillo y destello sellados en rojo
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    const registrosCompletos = CATALOGO_MESSIER.map((obj, idx) =>
+      crearRegistroMessier(`reg-full-${idx}`, obj.id, `${obj.id} · ${obj.nombreComun ?? obj.nombreNGC}`)
+    );
+    window.localStorage.setItem(CLAVE_CUADERNO_OBSERVACION, JSON.stringify(registrosCompletos));
+
+    const { container: contenedorCompleto } = renderizarConTema('rojo', <MaratonMessierPanel />);
+    const tarjetaDestello = contenedorCompleto.querySelector('[data-destello-hito="activo"]');
+    expect(tarjetaDestello).toBeTruthy();
+    expect(tarjetaDestello?.className).toContain('destello-hito-messier');
+
+    const trazoRojo = contenedorCompleto.querySelector('[data-trazo="anillo-maraton-progreso"]');
+    expect(trazoRojo?.getAttribute('stroke')).toBe('#ef4444');
+    expect(trazoRojo?.getAttribute('stroke-dashoffset')).toBe('0');
+
+    // Restaurar matchMedia original para no contaminar otras pruebas
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn((query: string) => ({
+        matches: query.includes('prefers-reduced-motion'),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+  }, 15_000);
 });

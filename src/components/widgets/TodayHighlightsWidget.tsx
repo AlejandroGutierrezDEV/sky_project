@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import {
   AlertTriangle,
   Clock,
@@ -9,8 +9,12 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react';
+import { useSecuenciaCinetica } from '../../hooks/useSecuenciaCinetica';
 import type { DailyHighlightItem, TemaVisual } from '../../types/astronomy';
 import { formatearHoraEnZona } from '../../utils/lunarCalculations';
+import { calcularRetrasoEscalonado } from '../../utils/movimientoCinetico';
+import { NumeroAnimado } from '../ui/NumeroAnimado';
+import { RejillaEscalonada } from '../ui/RejillaEscalonada';
 import { TarjetaSpotlight } from '../ui/TarjetaSpotlight';
 
 export interface TodayHighlightsWidgetProps {
@@ -197,6 +201,35 @@ function obtenerClaseSkeleton(tema: TemaVisual): string {
   return 'bg-slate-700/60';
 }
 
+function obtenerPorcentajeRelevancia(priority: DailyHighlightItem['priority']): number {
+  if (priority === 1) return 100;
+  if (priority === 2) return 68;
+  return 40;
+}
+
+function obtenerClaseRellenoPrioridad(
+  tema: TemaVisual,
+  priority: DailyHighlightItem['priority']
+): string {
+  if (tema === 'rojo') {
+    return priority === 1 ? 'bg-[#ef4444]' : 'bg-[#dc2626]';
+  }
+  if (tema === 'claro') {
+    if (priority === 1) return 'bg-sky-600';
+    if (priority === 2) return 'bg-emerald-600';
+    return 'bg-slate-400';
+  }
+  if (priority === 1) return 'bg-cyan-400';
+  if (priority === 2) return 'bg-emerald-400';
+  return 'bg-slate-500';
+}
+
+function obtenerClasePistaPrioridad(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'bg-[#450a0a]';
+  if (tema === 'claro') return 'bg-slate-200/90';
+  return 'bg-slate-800/80';
+}
+
 const SKELETON_SLOTS = [0, 1, 2, 3] as const;
 
 export function TodayHighlightsWidget({
@@ -213,6 +246,8 @@ export function TodayHighlightsWidget({
   compacto = false,
 }: Readonly<TodayHighlightsWidgetProps>) {
   const headingId = useId();
+  const seccionRef = useRef<HTMLElement | null>(null);
+  const { activa: secuenciaActiva, movimientoReducido } = useSecuenciaCinetica(seccionRef);
   const claseSkeleton = obtenerClaseSkeleton(tema);
   const claseRejilla = compacto
     ? 'grid grid-cols-1 sm:grid-cols-2 gap-3.5'
@@ -220,9 +255,11 @@ export function TodayHighlightsWidget({
   const horaActualizacion = lastUpdated
     ? formatearHoraEnZona(lastUpdated, timezone)
     : null;
+  const mostrarProgreso = secuenciaActiva || movimientoReducido;
 
   return (
     <section
+      ref={seccionRef}
       aria-labelledby={headingId}
       className={`p-4 md:p-5 rounded-2xl border space-y-4 ${claseTarjeta}`}
     >
@@ -238,6 +275,16 @@ export function TodayHighlightsWidget({
           >
             Destacados de hoy
           </h2>
+          {!isLoading && !error && items.length > 0 && (
+            <span
+              className={`dato-tabular font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full border ${obtenerClaseBadge(
+                tema,
+                2
+              )}`}
+            >
+              <NumeroAnimado valor={items.length} />
+            </span>
+          )}
           {locationName && (
             <span className="text-xs opacity-65 truncate hidden sm:inline">
               · {locationName}
@@ -361,10 +408,10 @@ export function TodayHighlightsWidget({
         </div>
       )}
 
-      {/* Lista semántica de tarjetas priorizadas */}
+      {/* Lista semántica de tarjetas priorizadas con entrada escalonada */}
       {!isLoading && !error && items.length > 0 && (
-        <ul className={claseRejilla}>
-          {items.map((item) => {
+        <RejillaEscalonada como="ul" pasoMs={45} maximoMs={220} className={claseRejilla}>
+          {items.map((item, indice) => {
             const tieneHoraValida =
               item.timestamp instanceof Date && !Number.isNaN(item.timestamp.getTime());
             const horaFormateada = tieneHoraValida
@@ -372,12 +419,16 @@ export function TodayHighlightsWidget({
               : null;
             const iconoColor = obtenerClaseIconoCategoria(tema, item.category);
             const badgeTexto = item.badgeText ?? ETIQUETA_PRIORIDAD[item.priority];
+            const porcentajeRelevancia = obtenerPorcentajeRelevancia(item.priority);
+            const retrasoBarraMs = movimientoReducido
+              ? 0
+              : calcularRetrasoEscalonado({ indice, inicioMs: 60, pasoMs: 45, maximoMs: 240 });
 
             return (
               <TarjetaSpotlight
                 como="li"
                 key={item.id}
-                className={`min-h-[146px] p-4 sm:p-4.5 rounded-2xl flex flex-col justify-between gap-3.5 ${obtenerClaseBordeItem(
+                className={`min-h-[146px] p-4 sm:p-4.5 rounded-2xl flex flex-col justify-between gap-3.5 tarjeta-interactiva-escritorio ${obtenerClaseBordeItem(
                   tema,
                   item.priority
                 )}`}
@@ -403,6 +454,27 @@ export function TodayHighlightsWidget({
                     >
                       {badgeTexto}
                     </span>
+                  </div>
+
+                  {/* Barra sutil de relevancia diaria ligada a la secuencia cinética */}
+                  <div
+                    aria-hidden="true"
+                    className={`h-1 w-full rounded-full overflow-hidden ${obtenerClasePistaPrioridad(
+                      tema
+                    )}`}
+                  >
+                    <div
+                      className={`h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none ${obtenerClaseRellenoPrioridad(
+                        tema,
+                        item.priority
+                      )}`}
+                      style={{
+                        width: mostrarProgreso ? `${porcentajeRelevancia}%` : '0%',
+                        ...(movimientoReducido
+                          ? { transition: 'none' }
+                          : { transitionDelay: `${retrasoBarraMs}ms` }),
+                      }}
+                    />
                   </div>
 
                   <div className="space-y-1.5">
@@ -442,7 +514,7 @@ export function TodayHighlightsWidget({
               </TarjetaSpotlight>
             );
           })}
-        </ul>
+        </RejillaEscalonada>
       )}
     </section>
   );

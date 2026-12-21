@@ -208,4 +208,41 @@ describe('SesionGuiadaPanel en los 3 temas y flujo de 4 fases', () => {
       expect(screen.getByText(/1\. Preparación de campo/i)).toBeTruthy();
     }
   );
+
+  it('dibuja progresivamente el anillo SVG de 4 fases y aplica entrada-cinetica-activa al cambiar de fase sin bloqueos en jsdom', () => {
+    const { container } = renderizarConTema('rojo', <SesionGuiadaPanel />);
+
+    const anillo = container.querySelector('svg[data-anillo-fases-sesion="svg"]');
+    expect(anillo).toBeTruthy();
+
+    // Fase 1: solo el segmento 1 está dibujado y en espectro rojo puro
+    expect(container.querySelector('[data-trazo="fase-sesion-1"]')?.getAttribute('stroke')).toBe(
+      '#ef4444'
+    );
+    expect(
+      container.querySelector('[data-trazo="fase-sesion-1"]')?.getAttribute('stroke-dashoffset')
+    ).toBe('0');
+    expect(container.querySelector('[data-trazo="fase-sesion-2"]')).toBeNull();
+
+    const contenedorFase1 = container.querySelector('[data-fase-sesion-activa="preparacion"]');
+    expect(contenedorFase1?.className).toContain('entrada-cinetica-activa');
+
+    // Cambiar a Fase 2 dibuja el segundo arco y activa la transición de fase
+    act(() => {
+      fireEvent.click(screen.getByRole('tab', { name: /Adaptación/i }));
+    });
+    expect(container.querySelector('[data-trazo="fase-sesion-2"]')).toBeTruthy();
+    expect(
+      container.querySelector('[data-fase-sesion-activa="adaptacion_ocular"]')?.className
+    ).toContain('entrada-cinetica-activa');
+
+    // Cambiar a Fase 4 dibuja los 4 arcos completos
+    act(() => {
+      fireEvent.click(screen.getByRole('tab', { name: /Cierre/i }));
+    });
+    expect(container.querySelector('[data-trazo="fase-sesion-4"]')).toBeTruthy();
+    expect(
+      container.querySelector('[data-fase-sesion-activa="cierre_cuaderno"]')?.className
+    ).toContain('entrada-cinetica-activa');
+  });
 });

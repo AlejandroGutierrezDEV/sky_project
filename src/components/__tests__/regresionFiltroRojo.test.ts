@@ -16,10 +16,12 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/boveda/DockBovedaMinimalista.tsx',
   'src/components/GraficaCurvaAltitud.tsx',
   'src/components/MaratonMessierPanel.tsx',
+  'src/components/PanelSistemaSolar.tsx',
   'src/components/PlanificadorSesionModal.tsx',
   'src/components/SimuladorTelescopio.tsx',
   'src/components/SesionGuiadaPanel.tsx',
   'src/components/secciones/SeccionCielo.tsx',
+  'src/components/widgets/TodayHighlightsWidget.tsx',
   'src/components/AstronomyGuide.tsx',
   'src/components/ui/DialTelemetriaHero.tsx',
 ] as const;
@@ -322,6 +324,28 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       }
 
       expect(infracciones).toEqual([]);
+    });
+
+    it('sella las nuevas animaciones SVG y destellos (.destello-hito-messier, .curva-capa-sutil, .tarjeta-interactiva-escritorio) en rojo, movimiento reducido e impresión', () => {
+      const bloqueDestelloRojo = contenidoCss.match(
+        /@keyframes\s+destello-hito-perimetral-rojo\s*\{[\s\S]*?\n\}/
+      );
+      expect(bloqueDestelloRojo).toBeTruthy();
+      if (bloqueDestelloRojo) {
+        expect(detectarColoresProhibidosEnFragmentoRojo(bloqueDestelloRojo[0])).toEqual([]);
+      }
+
+      const seccionMovimientoReducido = contenidoCss.slice(
+        contenidoCss.indexOf('@media (prefers-reduced-motion: reduce)'),
+        contenidoCss.indexOf('@media print')
+      );
+      expect(seccionMovimientoReducido).toContain('.curva-capa-sutil');
+      expect(seccionMovimientoReducido).toContain('.tarjeta-interactiva-escritorio');
+      expect(seccionMovimientoReducido).toContain('.destello-hito-messier');
+
+      const seccionPrint = contenidoCss.slice(contenidoCss.indexOf('@media print'));
+      expect(seccionPrint).toContain('.curva-capa-sutil');
+      expect(seccionPrint).toContain('.destello-hito-messier');
     });
   });
 

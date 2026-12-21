@@ -35,6 +35,7 @@ import { ObservatoryProvider } from '../../context/ObservatoryContext';
 import { CelestialDetailSheet } from '../CelestialDetailSheet';
 import { PanelSistemaSolar } from '../PanelSistemaSolar';
 import { SeccionCielo } from '../secciones/SeccionCielo';
+import { TodayHighlightsWidget } from '../widgets/TodayHighlightsWidget';
 
 describe('Indicador radial nocturno en SeccionCielo y acabado instrumental HUD', () => {
   beforeAll(() => {
@@ -188,5 +189,55 @@ describe('Indicador radial nocturno en SeccionCielo y acabado instrumental HUD',
       '.barra-telemetria-relleno'
     ) as HTMLElement | null;
     expect(relleno?.style.backgroundImage).toMatch(/#ef4444|rgb\(239,\s*68,\s*68\)/);
+
+    // Verifica arco SVG 0°–90°, RejillaEscalonada activa y micro-reacción de escritorio
+    expect(container.querySelector('[data-rejilla-escalonada="lineal"]')).toBeTruthy();
+    expect(container.querySelector('svg[data-arco-elevacion]')).toBeTruthy();
+    expect(container.querySelector('.tarjeta-interactiva-escritorio')).toBeTruthy();
+  });
+
+  it('TodayHighlightsWidget aplica RejillaEscalonada, micro-reacción escritorio y sellado rojo en tema="rojo"', () => {
+    const { container } = render(
+      <TodayHighlightsWidget
+        items={[
+          {
+            id: 'h-1',
+            category: 'lunar',
+            title: 'Luna Nueva ideal hoy',
+            subtitle: 'Cielo oscuro toda la noche',
+            priority: 1,
+            badgeText: 'Ilum. 2%',
+            timestamp: new Date('2026-12-01T22:00:00Z'),
+          },
+          {
+            id: 'h-2',
+            category: 'planetary',
+            title: 'Júpiter brillante',
+            subtitle: 'Mag -2.6 · Altitud 54°',
+            priority: 2,
+            badgeText: 'Mag -2.6',
+          },
+        ]}
+        isLoading={false}
+        error={null}
+        lastUpdated={new Date('2026-12-01T21:00:00Z')}
+        timezone="Europe/Madrid"
+        locationName="Madrid"
+        tema="rojo"
+        claseTarjeta=""
+        onRetry={vi.fn()}
+      />
+    );
+
+    const lista = container.querySelector('ul[data-rejilla-escalonada="lineal"]');
+    expect(lista).toBeTruthy();
+    expect(lista?.getAttribute('data-cinetica-activa')).toBe('true');
+
+    const tarjetas = lista?.querySelectorAll('li.tarjeta-interactiva-escritorio') ?? [];
+    expect(tarjetas.length).toBe(2);
+    for (const tarjeta of tarjetas) {
+      expect(tarjeta.className).toContain('entrada-cinetica-activa');
+    }
+    expect(container.innerHTML).not.toMatch(/text-white|bg-white|cyan-|sky-|emerald-|amber-|blue-/);
   });
 });
