@@ -65,6 +65,7 @@ import {
   ESTADO_ZOOM_INICIAL,
   PASO_ZOOM_BOVEDA,
   diferenciaAngularCorta,
+  prefiereMovimientoReducido,
   useGestosBoveda,
 } from '../hooks/boveda/useGestosBoveda';
 import { useOverlaysBoveda } from '../hooks/boveda/useOverlaysBoveda';
@@ -290,14 +291,6 @@ function esElementoEditable(target: EventTarget | null): boolean {
     etiqueta === 'TEXTAREA' ||
     etiqueta === 'SELECT' ||
     target.isContentEditable
-  );
-}
-
-function prefiereMovimientoReducido(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
 }
 

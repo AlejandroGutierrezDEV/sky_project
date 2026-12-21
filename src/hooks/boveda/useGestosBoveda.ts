@@ -165,7 +165,7 @@ export function calcularDeltaRotacion2D(
   return (deltaRad * 180) / Math.PI;
 }
 
-function prefiereMovimientoReducido(): boolean {
+export function prefiereMovimientoReducido(): boolean {
   return (
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
