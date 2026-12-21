@@ -14,6 +14,7 @@ import { useObservatorio } from '../../context/ObservatoryContext';
 import type { SubpanelHerramientas } from '../../types/astronomy';
 import { exportarCopiaSeguridadJson } from '../../utils/backupObservatorio';
 import { CargadorDiferido } from '../ui/CargadorDiferido';
+import { RejillaEscalonada } from '../ui/RejillaEscalonada';
 import { SelectorSubpanel, type OpcionSubpanel } from './SelectorSubpanel';
 
 const ContadorMeteorosModal = lazy(() =>
@@ -222,7 +223,10 @@ export function SeccionHerramientas({
       </div>
 
       {/* Tarjetas de acceso directo a herramientas de campo */}
-      <div
+      <RejillaEscalonada
+        pasoMs={40}
+        maximoMs={280}
+        inmediata
         aria-label="Accesos rápidos de herramientas de campo"
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 shrink-0"
       >
@@ -269,7 +273,7 @@ export function SeccionHerramientas({
             </div>
           </button>
         ))}
-      </div>
+      </RejillaEscalonada>
 
       {avisoBackup && (
         <div

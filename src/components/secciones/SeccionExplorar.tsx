@@ -19,6 +19,7 @@ import { BarraFiltrosCatalogo } from '../BarraFiltrosCatalogo';
 import { BuscadorAstrosCombobox } from '../BuscadorAstrosCombobox';
 import { EventsPanel } from '../EventsPanel';
 import { CargadorDiferido } from '../ui/CargadorDiferido';
+import { RejillaEscalonada } from '../ui/RejillaEscalonada';
 import { TodayHighlightsWidget } from '../widgets/TodayHighlightsWidget';
 import { SelectorSubpanel, type OpcionSubpanel } from './SelectorSubpanel';
 
@@ -352,7 +353,15 @@ export function SeccionExplorar() {
                 )}
               </div>
 
-              <ul className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1">
+              <RejillaEscalonada
+                key={pestanaCatalogo}
+                como="ul"
+                pasoMs={40}
+                maximoMs={280}
+                moduloIndice={12}
+                inmediata
+                className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1"
+              >
                 {pestanaCatalogo === 'messier' &&
                   messierMostrados.map((obj) => {
                     const observado = estaObservado(obj.id);
@@ -535,7 +544,7 @@ export function SeccionExplorar() {
                     </button>
                   </li>
                 )}
-              </ul>
+              </RejillaEscalonada>
             </div>
           )}
 
@@ -580,7 +589,14 @@ export function SeccionExplorar() {
             <h2 className="font-display text-sm font-semibold text-[var(--texto-principal)]">
               Resumen de sesión y catálogos
             </h2>
-            <div className="grid grid-cols-2 gap-2 text-xs">
+            <RejillaEscalonada
+              modo="radial"
+              totalColumnas={2}
+              pasoMs={40}
+              maximoMs={280}
+              inmediata
+              className="grid grid-cols-2 gap-2 text-xs"
+            >
               <div className="superficie-elevada borde-fino rounded-xl p-2.5">
                 <span className="block text-[10px] uppercase tracking-wider text-[var(--texto-secundario)]">
                   Messier visibles
@@ -617,7 +633,7 @@ export function SeccionExplorar() {
                   {totalObjetivosSesion}
                 </span>
               </div>
-            </div>
+            </RejillaEscalonada>
 
             <div className="flex flex-wrap gap-2 pt-1">
               <button

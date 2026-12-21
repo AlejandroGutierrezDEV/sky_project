@@ -22,7 +22,9 @@ import { BarraControlTiempoCapas } from '../BarraControlTiempoCapas';
 import { EventsPanel } from '../EventsPanel';
 import { PanelSistemaSolar } from '../PanelSistemaSolar';
 import { SkyMap } from '../SkyMap';
+import { DialTelemetriaHero } from '../ui/DialTelemetriaHero';
 import { NumeroAnimado } from '../ui/NumeroAnimado';
+import { RejillaEscalonada } from '../ui/RejillaEscalonada';
 import { TarjetaSpotlight } from '../ui/TarjetaSpotlight';
 import { WeatherAlertsPanel } from '../weather/WeatherAlertsPanel';
 import { WeatherPanel } from '../WeatherPanel';
@@ -474,7 +476,8 @@ export function SeccionCielo() {
             tema === 'rojo' ? 'bg-[#000000] border-[#991b1b]/70' : ''
           }`}
         >
-          <div className="flex flex-col gap-5">
+          <DialTelemetriaHero tema={tema} />
+          <div className="relative z-10 flex flex-col gap-5">
             {/* Fila 1: Cabecera de diagnóstico nocturno + Acciones */}
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               {/* Izquierda: Anillo radial SVG (0–100) + diagnóstico completo sin truncados */}
@@ -599,7 +602,10 @@ export function SeccionCielo() {
             </div>
 
             {/* Fila 2: Métricas nocturnas en rejilla limpia sin separadores verticales */}
-            <div
+            <RejillaEscalonada
+              pasoMs={45}
+              maximoMs={180}
+              inmediata
               className={`border-t pt-4 grid grid-cols-1 gap-4 sm:grid-cols-3 ${
                 tema === 'rojo'
                   ? 'border-[#991b1b]/60'
@@ -705,7 +711,7 @@ export function SeccionCielo() {
                   </span>
                 </div>
               </div>
-            </div>
+            </RejillaEscalonada>
           </div>
         </TarjetaSpotlight>
 

@@ -78,6 +78,13 @@
     --dock-fondo: rgb(6 11 22 / 0.78);
     --dock-borde: rgb(125 211 252 / 0.18);
     --dock-sombra: 0 14px 34px -14px rgb(2 6 23 / 0.88), inset 0 1px 0 0 rgb(148 163 184 / 0.12);
+    --curva-resorte-preciso: cubic-bezier(0.16, 1, 0.3, 1);
+    --curva-desaceleracion-orbital: cubic-bezier(0.22, 1, 0.36, 1);
+    --curva-lineal-calibrada: cubic-bezier(0.4, 0, 0.2, 1);
+    --dial-trazo-principal: rgb(56 189 248 / 0.24);
+    --dial-trazo-secundario: rgb(148 184 232 / 0.14);
+    --dial-acento: rgb(125 211 252 / 0.36);
+    --dial-fondo-halo: rgb(56 189 248 / 0.08);
     accent-color: #38bdf8;
   }
 
@@ -137,6 +144,10 @@
     --dock-fondo: rgb(255 255 255 / 0.88);
     --dock-borde: rgb(2 132 199 / 0.2);
     --dock-sombra: 0 10px 28px -12px rgb(15 23 42 / 0.18), inset 0 1px 0 0 rgb(255 255 255 / 0.95);
+    --dial-trazo-principal: rgb(2 132 199 / 0.22);
+    --dial-trazo-secundario: rgb(15 23 42 / 0.1);
+    --dial-acento: rgb(2 132 199 / 0.34);
+    --dial-fondo-halo: rgb(2 132 199 / 0.06);
     accent-color: #0284c7;
   }
 
@@ -192,6 +203,10 @@
     --dock-fondo: #000000;
     --dock-borde: rgb(153 27 27 / 0.85);
     --dock-sombra: 0 0 0 1px rgb(69 10 10 / 0.9), 0 0 22px -10px rgb(220 38 38 / 0.42);
+    --dial-trazo-principal: rgb(153 27 27 / 0.55);
+    --dial-trazo-secundario: rgb(69 10 10 / 0.85);
+    --dial-acento: rgb(220 38 38 / 0.65);
+    --dial-fondo-halo: rgb(69 10 10 / 0.22);
     accent-color: #dc2626;
   }
 
@@ -724,7 +739,78 @@
 
   /* Transición suave de entrada al alternar entre vistas panorámicas */
   .vista-observatorio-activa {
-    animation: entradaVistaObservatorio 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: entradaVistaObservatorio 220ms var(--curva-resorte-preciso, cubic-bezier(0.16, 1, 0.3, 1));
+  }
+
+  /* ── Motor Cinético Nativo y Coreografía Geométrica (0 KB externos) ── */
+  /* Entrada cinética escalonada (solo opacity y transform para 60 FPS en móvil/Capacitor) */
+  .entrada-cinetica {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+    transition:
+      opacity 380ms var(--curva-desaceleracion-orbital, cubic-bezier(0.22, 1, 0.36, 1))
+        var(--retraso-cinetico, 0ms),
+      transform 420ms var(--curva-resorte-preciso, cubic-bezier(0.16, 1, 0.3, 1))
+        var(--retraso-cinetico, 0ms);
+  }
+
+  .entrada-cinetica.entrada-cinetica-activa {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    animation: entrada-cinetica-emerger 420ms
+      var(--curva-resorte-preciso, cubic-bezier(0.16, 1, 0.3, 1))
+      var(--retraso-cinetico, 0ms) both;
+  }
+
+  .entrada-cinetica[data-movimiento-reducido='true'] {
+    opacity: 1;
+    transform: none;
+    animation: none;
+    transition: none;
+  }
+
+  /* Dibujo progresivo de trazos SVG mediante pathLength=1 y stroke-dashoffset */
+  .trazo-svg-animado {
+    transition: stroke-dashoffset var(--duracion-trazo, 760ms)
+      var(--curva-desaceleracion-orbital, cubic-bezier(0.22, 1, 0.36, 1))
+      var(--retraso-trazo, 0ms);
+  }
+
+  .trazo-svg-animado.trazo-svg-animado-activo {
+    animation: trazo-svg-dibujar var(--duracion-trazo, 760ms)
+      var(--curva-desaceleracion-orbital, cubic-bezier(0.22, 1, 0.36, 1))
+      var(--retraso-trazo, 0ms) both;
+  }
+
+  .trazo-svg-animado[data-movimiento-reducido='true'] {
+    animation: none;
+    transition: none;
+    stroke-dashoffset: 0;
+  }
+
+  /* Contenedor decorativo del dial geométrico de telemetría (no bloquea toques ni foco) */
+  .dial-telemetria-fondo {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    border-radius: inherit;
+    z-index: 0;
+  }
+
+  .dial-telemetria-capa {
+    transform: translate3d(var(--dial-x, 0px), var(--dial-y, 0px), 0);
+    transition: transform 320ms
+      var(--curva-desaceleracion-orbital, cubic-bezier(0.22, 1, 0.36, 1));
+  }
+
+  [data-tema='rojo'] .dial-telemetria-fondo {
+    background-color: #000000;
+  }
+
+  /* Apertura precisa de la hoja desplegable de capas sin interferir en su posicionamiento */
+  [data-hoja-capas='abierta'] {
+    animation: hoja-capas-emerger 200ms var(--curva-resorte-preciso, cubic-bezier(0.16, 1, 0.3, 1));
   }
 
   /* ── Micro-interacciones minimalistas nativas (0 KB extra) ────────── */
@@ -758,6 +844,12 @@
   .tarjeta-spotlight > * {
     position: relative;
     z-index: 1;
+  }
+
+  .tarjeta-spotlight > .dial-telemetria-fondo {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -875,8 +967,8 @@
     z-index: 0;
     background-color: var(--acento-suave);
     box-shadow: inset 0 0 0 1px var(--borde-activo), 0 0 14px -6px var(--brillo-hud);
-    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-      width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transition: transform 240ms var(--curva-resorte-preciso, cubic-bezier(0.16, 1, 0.3, 1)),
+      width 240ms var(--curva-resorte-preciso, cubic-bezier(0.16, 1, 0.3, 1)),
       opacity 160ms ease;
   }
 
@@ -983,6 +1075,37 @@
   }
 }
 
+@keyframes entrada-cinetica-emerger {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes trazo-svg-dibujar {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes hoja-capas-emerger {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 @keyframes brujula-oscilar {
   0%,
   100% {
@@ -1046,10 +1169,31 @@
   .alineacion-pulso,
   .hud-pulso-vivo,
   .ocular-seeing-activo,
-  .vista-observatorio-activa {
+  .vista-observatorio-activa,
+  [data-hoja-capas='abierta'] {
     animation: none;
     filter: none;
     transform: none;
+  }
+
+  .entrada-cinetica,
+  .entrada-cinetica.entrada-cinetica-activa {
+    opacity: 1;
+    transform: none;
+    animation: none;
+    transition: none;
+  }
+
+  .trazo-svg-animado,
+  .trazo-svg-animado.trazo-svg-animado-activo {
+    animation: none;
+    transition: none;
+    stroke-dashoffset: 0;
+  }
+
+  .dial-telemetria-capa {
+    transform: none;
+    transition: none;
   }
 
   .tarjeta-spotlight::before {
@@ -1118,9 +1262,25 @@
 
   .tarjeta-spotlight::before,
   .haz-borde-activo::after,
-  .pildora-deslizante {
+  .pildora-deslizante,
+  .dial-telemetria-fondo {
     display: none !important;
     animation: none !important;
+  }
+
+  .entrada-cinetica,
+  .entrada-cinetica.entrada-cinetica-activa {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .trazo-svg-animado,
+  .trazo-svg-animado.trazo-svg-animado-activo {
+    animation: none !important;
+    transition: none !important;
+    stroke-dashoffset: 0 !important;
   }
 
   .dock-boveda-flotante {
