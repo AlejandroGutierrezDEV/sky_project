@@ -2,6 +2,7 @@ import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import {
   BookText,
   CalendarRange,
+  Camera,
   ClipboardList,
   Compass,
   Download,
@@ -33,6 +34,11 @@ const SesionGuiadaPanel = lazy(() =>
 );
 const SimuladorTelescopio = lazy(() =>
   import('../SimuladorTelescopio').then((modulo) => ({ default: modulo.SimuladorTelescopio }))
+);
+const EstudioAstrofotografia = lazy(() =>
+  import('../EstudioAstrofotografia').then((modulo) => ({
+    default: modulo.EstudioAstrofotografia,
+  }))
 );
 const EfemeridesAnualesPanel = lazy(() =>
   import('../EfemeridesAnualesPanel').then((modulo) => ({
@@ -98,6 +104,7 @@ export function SeccionHerramientas({
     () => [
       { id: 'sesion_guiada', etiqueta: 'Sesión guiada', Icono: MoonStar },
       { id: 'telescopio', etiqueta: 'Telescopio', Icono: Telescope },
+      { id: 'astrofoto', etiqueta: 'Astrofoto', Icono: Camera },
       { id: 'efemerides', etiqueta: 'Efemérides', Icono: CalendarRange },
       {
         id: 'meteoros',
@@ -133,6 +140,15 @@ export function SeccionHerramientas({
       activa: subpanelHerramientas === 'telescopio',
       estadoEtiqueta: subpanelHerramientas === 'telescopio' ? 'Abierto' : 'Abrir',
       onAccion: () => setSubpanelHerramientas('telescopio'),
+    },
+    {
+      id: 'astrofoto',
+      titulo: 'Estudio de Astrofotografía',
+      descripcion: 'NPF, mosaicos, integración y encuadre en Bóveda',
+      Icono: Camera,
+      activa: subpanelHerramientas === 'astrofoto',
+      estadoEtiqueta: subpanelHerramientas === 'astrofoto' ? 'Abierto' : 'Abrir',
+      onAccion: () => setSubpanelHerramientas('astrofoto'),
     },
     {
       id: 'efemerides',
@@ -244,7 +260,7 @@ export function SeccionHerramientas({
         maximoMs={280}
         inmediata
         aria-label="Accesos rápidos de herramientas de campo"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2.5 shrink-0"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0"
       >
         {tarjetasHerramientas.map(({ id, titulo, descripcion, Icono, activa, estadoEtiqueta, onAccion }) => (
           <button
@@ -317,11 +333,13 @@ export function SeccionHerramientas({
             ? 'Sesión nocturna guiada paso a paso'
             : subpanelHerramientas === 'telescopio'
               ? 'Simulador de telescopio y oculares'
-              : subpanelHerramientas === 'efemerides'
-                ? 'Motor anual de efemérides, simulador de eclipses y calendario .ics'
-                : subpanelHerramientas === 'meteoros'
-                  ? 'Contador de meteoros en vivo y adaptación ocular'
-                  : 'Cuaderno de campo astronómico'
+              : subpanelHerramientas === 'astrofoto'
+                ? 'Estudio de astrofotografía, NPF, mosaicos y retícula en bóveda'
+                : subpanelHerramientas === 'efemerides'
+                  ? 'Motor anual de efemérides, simulador de eclipses y calendario .ics'
+                  : subpanelHerramientas === 'meteoros'
+                    ? 'Contador de meteoros en vivo y adaptación ocular'
+                    : 'Cuaderno de campo astronómico'
         }
         className="flex-1 min-h-0 flex flex-col"
       >
@@ -336,6 +354,8 @@ export function SeccionHerramientas({
               />
             </div>
           )}
+
+          {subpanelHerramientas === 'astrofoto' && <EstudioAstrofotografia />}
 
           {subpanelHerramientas === 'efemerides' && <EfemeridesAnualesPanel />}
 

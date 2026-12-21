@@ -80,6 +80,7 @@ export function App() {
     contadorMeteorosAbierto,
     cerrarContadorMeteoros,
     irASimuladorTelescopio,
+    irAEstudioAstrofoto,
     errorPantallaActiva,
     errorGPS,
     avisoBortleGPS,
@@ -307,6 +308,11 @@ export function App() {
           onSimularEnTelescopio={
             astroSeleccionado && astroSeleccionado.categoria !== 'constelacion'
               ? irASimuladorTelescopio
+              : undefined
+          }
+          onEncuadrarEnAstrofoto={
+            astroSeleccionado && astroSeleccionado.categoria !== 'constelacion'
+              ? () => irAEstudioAstrofoto(astroSeleccionado.id)
               : undefined
           }
           objetivoSesion={objetivoDetalleSeleccionado}

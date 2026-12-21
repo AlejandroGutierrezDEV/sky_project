@@ -4,6 +4,7 @@ import {
   Bookmark,
   BookmarkCheck,
   BookText,
+  Camera,
   Check,
   Compass,
   Eye,
@@ -41,6 +42,7 @@ export interface CelestialDetailSheetProps {
   onRetry?: () => void;
   onApuntarEnBrujula?: () => void;
   onSimularEnTelescopio?: () => void;
+  onEncuadrarEnAstrofoto?: () => void;
   objetivoSesion?: EntradaObjetivoSesion | null;
   esObjetivoEnSesion?: boolean;
   onToggleObjetivo?: (astro: EntradaObjetivoSesion) => void;
@@ -235,6 +237,7 @@ export function CelestialDetailSheet({
   onRetry,
   onApuntarEnBrujula,
   onSimularEnTelescopio,
+  onEncuadrarEnAstrofoto,
   objetivoSesion = null,
   esObjetivoEnSesion = false,
   onToggleObjetivo,
@@ -376,6 +379,20 @@ export function CelestialDetailSheet({
               >
                 <Telescope className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Ver en telescopio</span>
+              </button>
+            )}
+
+            {onEncuadrarEnAstrofoto && (
+              <button
+                type="button"
+                onClick={onEncuadrarEnAstrofoto}
+                aria-label={`Encuadrar ${tituloVisible} en el Estudio de Astrofotografía`}
+                className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasesBotonSecundario(
+                  tema
+                )}`}
+              >
+                <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Encuadrar en Astrofoto</span>
               </button>
             )}
 

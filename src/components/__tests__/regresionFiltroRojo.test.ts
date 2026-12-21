@@ -19,6 +19,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/PanelSistemaSolar.tsx',
   'src/components/PlanificadorSesionModal.tsx',
   'src/components/SimuladorTelescopio.tsx',
+  'src/components/EstudioAstrofotografia.tsx',
   'src/components/SimuladorEclipses.tsx',
   'src/components/EfemeridesAnualesPanel.tsx',
   'src/components/SesionGuiadaPanel.tsx',
@@ -354,6 +355,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionMovimientoReducido).toContain('.tarjeta-interactiva-escritorio');
       expect(seccionMovimientoReducido).toContain('.destello-hito-messier');
       expect(seccionMovimientoReducido).toContain('.corona-eclipse-activa');
+      expect(seccionMovimientoReducido).toContain('.lienzo-encuadre-astrofoto');
 
       const seccionPrint = contenidoCss.slice(contenidoCss.indexOf('@media print'));
       expect(seccionPrint).toContain('.entrada-cinetica');
@@ -363,6 +365,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionPrint).toContain('.tarjeta-interactiva-escritorio');
       expect(seccionPrint).toContain('.destello-hito-messier');
       expect(seccionPrint).toContain('.corona-eclipse-activa');
+      expect(seccionPrint).toContain('.lienzo-encuadre-astrofoto');
     });
   });
 

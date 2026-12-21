@@ -1123,6 +1123,26 @@
     border-color: #dc2626;
     color: #ef4444;
   }
+
+  /* ── Lienzo del Estudio de Astrofotografía y Encuadre ─────────────── */
+  .lienzo-encuadre-astrofoto {
+    background-color: var(--superficie-panel);
+    background-image: radial-gradient(
+      90% 80% at 50% 45%,
+      color-mix(in srgb, var(--acento-suave) 55%, transparent),
+      transparent 74%
+    );
+    border: 1px solid var(--borde-editorial);
+    border-radius: var(--radio-editorial);
+    transition: border-color 200ms ease, background-color 200ms ease;
+  }
+
+  [data-tema='rojo'] .lienzo-encuadre-astrofoto {
+    background-color: #000000;
+    background-image: none;
+    border-color: #991b1b;
+    color: #ef4444;
+  }
 }
 
 @keyframes haz-borde-deslizar {
@@ -1349,6 +1369,7 @@
   .pildora-deslizante,
   .superficie-editorial,
   .lienzo-simulador-eclipse,
+  .lienzo-encuadre-astrofoto,
   .rango-hud::-webkit-slider-thumb,
   .rango-hud::-moz-range-thumb {
     transition: none;
@@ -1428,7 +1449,8 @@
     transition: none !important;
   }
 
-  .lienzo-simulador-eclipse {
+  .lienzo-simulador-eclipse,
+  .lienzo-encuadre-astrofoto {
     background-image: none !important;
     box-shadow: none !important;
   }

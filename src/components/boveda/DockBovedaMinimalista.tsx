@@ -1,5 +1,6 @@
 import { useEffect, useId } from 'react';
 import {
+  Camera,
   Clock,
   Compass,
   Globe,
@@ -33,6 +34,11 @@ export interface DockBovedaMinimalistaProps extends AccionesDockBovedaProps {
   tourDeshabilitado?: boolean;
   onCentrarVista?: () => void;
   onAbrirBrujula?: () => void;
+  /** Estado opcional de la retícula de encuadre astrofotográfico proyectada sobre la bóveda */
+  encuadreActivo?: boolean;
+  encuadreVisibleEnCielo?: boolean;
+  etiquetaEncuadre?: string;
+  onDesactivarEncuadre?: () => void;
   /** Posición de despliegue de la hoja respecto al dock */
   posicionHoja?: 'arriba' | 'abajo';
   /** Clases adicionales para el contenedor raíz del dock */
@@ -143,6 +149,10 @@ export function DockBovedaMinimalista({
   tourDeshabilitado = false,
   onCentrarVista,
   onAbrirBrujula,
+  encuadreActivo = false,
+  encuadreVisibleEnCielo = true,
+  etiquetaEncuadre,
+  onDesactivarEncuadre,
   posicionHoja = 'arriba',
   className = '',
 }: Readonly<DockBovedaMinimalistaProps>) {
@@ -497,7 +507,7 @@ export function DockBovedaMinimalista({
         </div>
       )}
 
-      {/* Cápsula flotante minimalista con exactamente 3 controles principales */}
+      {/* Cápsula flotante minimalista con los 3 controles principales y toggle de retícula cuando está activa */}
       <div
         role="toolbar"
         aria-label="Controles principales de la bóveda celeste"
@@ -505,6 +515,30 @@ export function DockBovedaMinimalista({
           tema === 'rojo' ? 'bg-[#000000] border-[#991b1b] text-[#ef4444]' : ''
         }`}
       >
+        {encuadreActivo && onDesactivarEncuadre && (
+          <button
+            type="button"
+            onClick={onDesactivarEncuadre}
+            aria-pressed={true}
+            aria-label={
+              encuadreVisibleEnCielo
+                ? `Desactivar retícula de encuadre ${etiquetaEncuadre ?? ''}`.trim()
+                : `Desactivar retícula de encuadre (objetivo bajo el horizonte)`
+            }
+            className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+              tema,
+              true
+            )}`}
+          >
+            <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="truncate max-w-36 sm:max-w-44">
+              {encuadreVisibleEnCielo
+                ? `Retícula${etiquetaEncuadre ? ` · ${etiquetaEncuadre}` : ''}`
+                : 'Retícula · Bajo horiz.'}
+            </span>
+            <X className="w-3.5 h-3.5 shrink-0 opacity-80" aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           onClick={onAlternarExpansion}
