@@ -64,6 +64,7 @@ import { calcularCurvaAltitudNocturna } from '../utils/astronomia/curvaAltitud';
 import { sanitizarSegmentoNombreArchivo } from '../utils/descargaArchivo';
 import { CONFIGURACION_NAVEGACION } from '../utils/navegacion';
 import { ID_FILTRO_ROJO_ASTRONOMICO, MATRIZ_FILTRO_ROJO } from './CelestialPreview';
+import { AyudaGlosario } from './ui/AyudaGlosario';
 import { NumeroAnimado } from './ui/NumeroAnimado';
 import {
   PestanaDeslizante,
@@ -98,6 +99,8 @@ const CATEGORIAS_OBJETIVO: ReadonlyArray<{
 const SUBEXPOSICIONES_ECUATORIALES: readonly (number | null)[] = [null, 30, 60, 120, 180, 300];
 const CONTADORES_PANEL: readonly (1 | 2 | 3)[] = [1, 2, 3];
 const SECCION_CIELO_ID = CONFIGURACION_NAVEGACION[0]?.id ?? 'cielo';
+const SECCION_GUIA_ID =
+  CONFIGURACION_NAVEGACION.find((seccion) => seccion.id === 'guia')?.id ?? 'guia';
 
 function obtenerClaseOptionSelect(tema: TemaVisual): string {
   if (tema === 'rojo') return 'bg-[#000000] text-[#ef4444]';
@@ -1319,6 +1322,11 @@ export function EstudioAstrofotografia() {
                 <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-[var(--texto-secundario)]">
                   Mosaico y rotación de cámara
                 </h3>
+                <AyudaGlosario
+                  terminoId="mosaico-solapamiento"
+                  alineacion="inicio"
+                  onAbrirDiccionario={() => setSeccionActiva(SECCION_GUIA_ID)}
+                />
               </div>
               <span className="dato-tabular font-mono text-[11px] text-[var(--acento-texto)]">
                 {mosaico.panelesX}×{mosaico.panelesY} ({resultadoA.paneles.length}{' '}
@@ -1576,9 +1584,16 @@ export function EstudioAstrofotografia() {
               conHazBorde
               className="panel-observatorio borde-fino rounded-2xl p-3 space-y-1"
             >
-              <span className="etiqueta-telemetria block text-[10px] text-[var(--texto-secundario)]">
-                Regla NPF (k = {factorToleranciaNpf})
-              </span>
+              <div className="flex items-center justify-between gap-1">
+                <span className="etiqueta-telemetria text-[10px] text-[var(--texto-secundario)]">
+                  Regla NPF (k = {factorToleranciaNpf})
+                </span>
+                <AyudaGlosario
+                  terminoId="regla-npf-500"
+                  alineacion="inicio"
+                  onAbrirDiccionario={() => setSeccionActiva(SECCION_GUIA_ID)}
+                />
+              </div>
               <p className="font-mono text-xl font-bold text-[var(--texto-principal)]">
                 <NumeroAnimado valor={resultadoA.exposicionNpfSeg} decimales={1} sufijo=" s" />
               </p>
@@ -1589,9 +1604,16 @@ export function EstudioAstrofotografia() {
             </TarjetaSpotlight>
 
             <TarjetaSpotlight className="panel-observatorio borde-fino rounded-2xl p-3 space-y-1">
-              <span className="etiqueta-telemetria block text-[10px] text-[var(--texto-secundario)]">
-                Escala de placa y Dawes
-              </span>
+              <div className="flex items-center justify-between gap-1">
+                <span className="etiqueta-telemetria text-[10px] text-[var(--texto-secundario)]">
+                  Escala de placa y Dawes
+                </span>
+                <AyudaGlosario
+                  terminoId="escala-de-placa"
+                  alineacion="centro"
+                  onAbrirDiccionario={() => setSeccionActiva(SECCION_GUIA_ID)}
+                />
+              </div>
               <p className="font-mono text-xl font-bold text-[var(--texto-principal)]">
                 <NumeroAnimado valor={resultadoA.escalaPlacaArcsecPx} decimales={2} sufijo='"/px' />
               </p>

@@ -18,6 +18,7 @@ import type {
 } from '../types/astronomy';
 import { formatearDuracionVentana } from '../utils/astronomia/curvaAltitud';
 import { calcularRetrasoEscalonado } from '../utils/movimientoCinetico';
+import { AyudaGlosario } from './ui/AyudaGlosario';
 import { TarjetaSpotlight } from './ui/TarjetaSpotlight';
 import { TrazadoSvgAnimado } from './ui/TrazadoSvgAnimado';
 
@@ -520,21 +521,40 @@ export function GraficaCurvaAltitud({
                   ({formatearDuracionVentana(ventanaOptima.duracionMinutos)})
                 </span>
               </div>
-              <p className={`dato-tabular text-[11px] ${obtenerClasesTextoSecundario(tema)}`}>
-                Pico: <strong className="font-mono">{ventanaOptima.altitudMaximaDeg.toFixed(1)}°</strong> a las{' '}
-                <strong className="font-mono">{ventanaOptima.horaPicoTexto}</strong>
+              <p className={`dato-tabular text-[11px] flex flex-wrap items-center gap-1 ${obtenerClasesTextoSecundario(tema)}`}>
+                <span>
+                  Pico: <strong className="font-mono">{ventanaOptima.altitudMaximaDeg.toFixed(1)}°</strong> a las{' '}
+                  <strong className="font-mono">{ventanaOptima.horaPicoTexto}</strong>
+                </span>
+                <AyudaGlosario
+                  terminoId="culminacion"
+                  alineacion="inicio"
+                  etiquetaAria="Ayuda sobre culminación"
+                />
               </p>
             </>
           ) : (
-            <p className={`text-xs ${obtenerClasesTextoSecundario(tema)}`}>
-              {puntoPico
-                ? `Culmina a ${puntoPico.altitudAstroDeg.toFixed(1)}° (${puntoPico.horaLocalTexto}), sin ventana óptima (≥ 10°) en horas oscuras.`
-                : 'Sin ventana óptima de observación esta noche.'}
+            <p className={`text-xs flex flex-wrap items-center gap-1 ${obtenerClasesTextoSecundario(tema)}`}>
+              <span>
+                {puntoPico
+                  ? `Culmina a ${puntoPico.altitudAstroDeg.toFixed(1)}° (${puntoPico.horaLocalTexto}), sin ventana óptima (≥ 10°) en horas oscuras.`
+                  : 'Sin ventana óptima de observación esta noche.'}
+              </span>
+              <AyudaGlosario
+                terminoId="culminacion"
+                alineacion="inicio"
+                etiquetaAria="Ayuda sobre culminación"
+              />
             </p>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <AyudaGlosario
+            terminoId="crepusculo-y-filtro-rojo"
+            alineacion="fin"
+            etiquetaAria="Ayuda sobre crepúsculo astronómico"
+          />
           {esCircumpolar && (
             <span
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${obtenerClasesInsigniaLuna(

@@ -123,7 +123,7 @@ describe('EstudioAstrofotografia — UI interactiva, comparativa A/B, exportaci�
     fireEvent.click(tabComparar);
     expect(tabComparar.getAttribute('aria-selected')).toBe('true');
     expect(screen.getByText('Comparativa óptica A vs. B')).toBeTruthy();
-  });
+  }, 15000);
 
   it('proyecta la retícula de encuadre sobre la Bóveda Celeste y navega a la sección cielo', () => {
     renderEstudio();

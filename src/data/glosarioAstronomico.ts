@@ -194,6 +194,19 @@ export const GLOSARIO_ASTRONOMICO: ReadonlyArray<TerminoGlosarioAstronomico> = [
 ];
 
 /**
+ * Busca un término exacto por su identificador único dentro del catálogo SSOT `GLOSARIO_ASTRONOMICO`.
+ */
+export function obtenerTerminoGlosario(
+  terminoId: string
+): TerminoGlosarioAstronomico | undefined {
+  const idNormalizado = terminoId.trim();
+  if (!idNormalizado) {
+    return undefined;
+  }
+  return GLOSARIO_ASTRONOMICO.find((item) => item.id === idNormalizado);
+}
+
+/**
  * Normaliza cadenas para búsqueda tolerante: minúsculas, sin tildes/diacríticos y guiones como espacio.
  */
 export function normalizarTextoBusquedaGlosario(texto: string): string {

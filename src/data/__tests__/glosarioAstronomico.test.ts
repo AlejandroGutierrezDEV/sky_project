@@ -5,6 +5,7 @@ import {
   GLOSARIO_ASTRONOMICO,
   filtrarTerminosGlosario,
   normalizarTextoBusquedaGlosario,
+  obtenerTerminoGlosario,
   type CategoriaGlosario,
 } from '../glosarioAstronomico';
 
@@ -64,6 +65,18 @@ describe('glosarioAstronomico — catálogo SSOT y filtrado sin tildes', () => {
       'termino inexistente xyz'
     );
     expect(sinResultados).toHaveLength(0);
+  });
+
+  it('recupera términos exactos mediante obtenerTerminoGlosario y devuelve undefined ante IDs inexistentes', () => {
+    const culminacion = obtenerTerminoGlosario('culminacion');
+    expect(culminacion?.termino).toBe('Culminación');
+
+    const conEspacios = obtenerTerminoGlosario('  regla-npf-500  ');
+    expect(conEspacios?.id).toBe('regla-npf-500');
+
+    expect(obtenerTerminoGlosario('')).toBeUndefined();
+    expect(obtenerTerminoGlosario('   ')).toBeUndefined();
+    expect(obtenerTerminoGlosario('id-que-no-existe')).toBeUndefined();
   });
 
   it('mantiene la configuración SSOT de Comunidad ConSidera_astro válida', () => {

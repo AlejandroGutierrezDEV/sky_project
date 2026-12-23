@@ -47,6 +47,7 @@ import {
   type EscalaObjetoVisorSvg,
 } from '../utils/astronomia/opticaTelescopio';
 import { ID_FILTRO_ROJO_ASTRONOMICO, MATRIZ_FILTRO_ROJO } from './CelestialPreview';
+import { AyudaGlosario } from './ui/AyudaGlosario';
 
 export interface ConfiguracionOpticaOcular {
   mostrarReticula: boolean;
@@ -1977,9 +1978,16 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
             </div>
 
             <div className="space-y-1.5">
-              <span className="block text-[11px] font-medium uppercase tracking-wider opacity-70">
-                Lente Barlow
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-medium uppercase tracking-wider opacity-70">
+                  Lente Barlow
+                </span>
+                <AyudaGlosario
+                  terminoId="barlow-y-dawes"
+                  alineacion="fin"
+                  onAbrirDiccionario={() => obs.setSeccionActiva('guia')}
+                />
+              </div>
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Multiplicador Barlow">
                 {MULTIPLICADORES_BARLOW.map((mult) => {
                   const activo = config.barlow === mult;
@@ -2111,7 +2119,14 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
           </div>
 
           <div className={`p-2.5 rounded-xl border ${obtenerClaseTarjetaMetrica(tema)}`}>
-            <dt className="text-[10px] uppercase tracking-wider opacity-70">Campo real</dt>
+            <dt className="flex items-center justify-between gap-1 text-[10px] uppercase tracking-wider opacity-70">
+              <span>Campo real</span>
+              <AyudaGlosario
+                terminoId="campo-real-fov"
+                alineacion="centro"
+                onAbrirDiccionario={() => obs.setSeccionActiva('guia')}
+              />
+            </dt>
             <dd className="font-mono dato-tabular font-bold text-sm mt-0.5">
               {metricas.campoRealGrados.toFixed(2)}°
             </dd>
@@ -2121,7 +2136,14 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
           </div>
 
           <div className={`p-2.5 rounded-xl border ${obtenerClaseTarjetaMetrica(tema)}`}>
-            <dt className="text-[10px] uppercase tracking-wider opacity-70">Pupila salida</dt>
+            <dt className="flex items-center justify-between gap-1 text-[10px] uppercase tracking-wider opacity-70">
+              <span>Pupila salida</span>
+              <AyudaGlosario
+                terminoId="pupila-de-salida"
+                alineacion="centro"
+                onAbrirDiccionario={() => obs.setSeccionActiva('guia')}
+              />
+            </dt>
             <dd className="font-mono dato-tabular font-bold text-sm mt-0.5">
               {metricas.pupilaSalidaMm.toFixed(1)} mm
             </dd>

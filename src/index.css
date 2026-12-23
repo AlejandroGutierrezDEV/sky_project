@@ -1143,6 +1143,125 @@
     border-color: #991b1b;
     color: #ef4444;
   }
+
+  /* ── Micro-ayudas contextuales del Glosario SSOT ──────────────────── */
+  .tarjeta-spotlight:has(.ayuda-glosario-panel) {
+    overflow: visible;
+    z-index: 30;
+  }
+
+  .ayuda-glosario-boton {
+    color: var(--texto-secundario);
+  }
+
+  .ayuda-glosario-boton:hover,
+  .ayuda-glosario-boton[aria-expanded='true'] {
+    color: var(--acento-texto);
+  }
+
+  .ayuda-glosario-icono {
+    background-color: var(--superficie-secundaria);
+    border-color: var(--borde-editorial);
+    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+  }
+
+  .ayuda-glosario-boton:hover .ayuda-glosario-icono,
+  .ayuda-glosario-boton[aria-expanded='true'] .ayuda-glosario-icono {
+    border-color: var(--borde-activo);
+    background-color: var(--acento-suave);
+  }
+
+  .ayuda-glosario-panel {
+    background-color: var(--superficie-panel);
+    border-color: var(--borde-editorial-fuerte);
+    color: var(--texto-principal);
+    box-shadow: var(--sombra-panel), var(--reflejo-borde);
+    animation: hoja-capas-emerger 160ms
+      var(--curva-resorte-preciso, cubic-bezier(0.16, 1, 0.3, 1));
+  }
+
+  .ayuda-glosario-categoria {
+    background-color: var(--acento-suave);
+    border-color: var(--borde-activo);
+    color: var(--acento-texto);
+  }
+
+  .ayuda-glosario-bloque {
+    background-color: var(--superficie-secundaria);
+    border-color: var(--borde-editorial);
+  }
+
+  .ayuda-glosario-cerrar {
+    color: var(--texto-secundario);
+  }
+
+  .ayuda-glosario-cerrar:hover {
+    color: var(--texto-principal);
+    background-color: var(--acento-suave);
+  }
+
+  .ayuda-glosario-enlace {
+    color: var(--acento-texto);
+  }
+
+  .ayuda-glosario-enlace:hover {
+    background-color: var(--acento-suave);
+  }
+
+  [data-tema='rojo'] .ayuda-glosario-boton {
+    color: #dc2626;
+  }
+
+  [data-tema='rojo'] .ayuda-glosario-boton:hover,
+  [data-tema='rojo'] .ayuda-glosario-boton[aria-expanded='true'] {
+    color: #ef4444;
+  }
+
+  [data-tema='rojo'] .ayuda-glosario-icono {
+    background-color: #000000;
+    border-color: #991b1b;
+  }
+
+  [data-tema='rojo'] .ayuda-glosario-boton:hover .ayuda-glosario-icono,
+  [data-tema='rojo'] .ayuda-glosario-boton[aria-expanded='true'] .ayuda-glosario-icono {
+    border-color: #ef4444;
+    background-color: #450a0a;
+  }
+
+  [data-tema='rojo'] .ayuda-glosario-panel {
+    background-color: #000000;
+    border-color: #991b1b;
+    color: #ef4444;
+    box-shadow: 0 0 0 1px #450a0a;
+  }
+
+  [data-tema='rojo'] .ayuda-glosario-categoria {
+    background-color: #450a0a;
+    border-color: #dc2626;
+    color: #ef4444;
+  }
+
+  [data-tema='rojo'] .ayuda-glosario-bloque {
+    background-color: #000000;
+    border-color: #7f1d1d;
+  }
+
+  [data-tema='rojo'] .ayuda-glosario-cerrar {
+    color: #dc2626;
+  }
+
+  [data-tema='rojo'] .ayuda-glosario-cerrar:hover {
+    color: #ef4444;
+    background-color: #450a0a;
+  }
+
+  [data-tema='rojo'] .ayuda-glosario-enlace {
+    color: #ef4444;
+  }
+
+  [data-tema='rojo'] .ayuda-glosario-enlace:hover {
+    background-color: #450a0a;
+  }
 }
 
 @keyframes haz-borde-deslizar {
@@ -1337,7 +1456,8 @@
   }
 
   .destello-hito-messier,
-  .corona-eclipse-activa {
+  .corona-eclipse-activa,
+  .ayuda-glosario-panel {
     animation: none;
   }
 
@@ -1370,6 +1490,7 @@
   .superficie-editorial,
   .lienzo-simulador-eclipse,
   .lienzo-encuadre-astrofoto,
+  .ayuda-glosario-icono,
   .rango-hud::-webkit-slider-thumb,
   .rango-hud::-moz-range-thumb {
     transition: none;
@@ -1469,7 +1590,9 @@
     box-shadow: none !important;
   }
 
-  .onboarding-cielo {
+  .onboarding-cielo,
+  .ayuda-glosario-contenedor,
+  .ayuda-glosario-panel {
     display: none !important;
   }
 
