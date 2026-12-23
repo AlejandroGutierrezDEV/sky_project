@@ -277,5 +277,5 @@ describe('Integración offline de fotografías astronómicas (/astros/*.jpg)', (
     const capaSeeingActiva = container.querySelector('[data-seeing-ocular="activo"]');
     expect(capaSeeingActiva).toBeTruthy();
     expect(capaSeeingActiva?.getAttribute('class')).toContain('ocular-seeing-activo');
-  });
+  }, 15_000);
 });

@@ -8,6 +8,7 @@ import {
   type RefObject,
   type WheelEvent as ReactWheelEvent,
 } from 'react';
+import { detectarMovimientoReducido } from '../../utils/movimientoCinetico';
 import {
   ZOOM_MAXIMO_BOVEDA,
   ZOOM_MINIMO_BOVEDA,
@@ -163,14 +164,6 @@ export function calcularDeltaRotacion2D(
     Math.cos(anguloActual - anguloAnterior)
   );
   return (deltaRad * 180) / Math.PI;
-}
-
-export function prefiereMovimientoReducido(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
 }
 
 function liberarCapturaPunteroSegura(
@@ -351,7 +344,7 @@ export function useGestosBoveda({
         return;
       }
 
-      if (prefiereMovimientoReducido() || typeof window === 'undefined') {
+      if (detectarMovimientoReducido() || typeof window === 'undefined') {
         camaraRef.current = destino;
         setCamara(destino);
         return;

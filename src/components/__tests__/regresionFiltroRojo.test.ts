@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { GLOSARIO_ASTRONOMICO } from '../../data/glosarioAstronomico';
 
 const DIRECTORIO_ACTUAL = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_PROYECTO = path.resolve(DIRECTORIO_ACTUAL, '../../..');
@@ -371,7 +372,26 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionPrint).toContain('.destello-hito-messier');
       expect(seccionPrint).toContain('.corona-eclipse-activa');
       expect(seccionPrint).toContain('.lienzo-encuadre-astrofoto');
+      expect(seccionPrint).toContain('.ayuda-glosario-contenedor');
       expect(seccionPrint).toContain('.ayuda-glosario-panel');
+    });
+
+    it('sella explícitamente las micro-ayudas del glosario y los buscadores nativos en [data-tema="rojo"]', () => {
+      const selectoresEsperados = [
+        '.ayuda-glosario-boton',
+        '.ayuda-glosario-icono',
+        '.ayuda-glosario-panel',
+        '.ayuda-glosario-categoria',
+        '.ayuda-glosario-bloque',
+        '.ayuda-glosario-cerrar',
+        '.ayuda-glosario-enlace',
+        '::-webkit-search-cancel-button',
+      ];
+
+      for (const fragmentoSelector of selectoresEsperados) {
+        const encontrado = bloquesRojo.some((b) => b.selector.includes(fragmentoSelector));
+        expect(encontrado, `falta regla [data-tema='rojo'] para ${fragmentoSelector}`).toBe(true);
+      }
     });
   });
 
@@ -488,6 +508,45 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       }
 
       expect(infracciones).toEqual([]);
+    });
+
+    it('garantiza que cada terminoId pasado a <AyudaGlosario /> en producción existe en GLOSARIO_ASTRONOMICO', () => {
+      const idsValidos = new Set(GLOSARIO_ASTRONOMICO.map((item) => item.id));
+      const archivosProduccion = archivosSrc.filter(
+        (ruta) =>
+          !ruta.includes(`${path.sep}__tests__${path.sep}`) &&
+          !ruta.endsWith(`${path.sep}AyudaGlosario.tsx`)
+      );
+      const patronAyuda = /<AyudaGlosario\b[\s\S]*?terminoId\s*=\s*['"]([^'"]+)['"]/g;
+      const encontrados: Array<{ archivo: string; id: string }> = [];
+      const invalidos: string[] = [];
+
+      for (const archivo of archivosProduccion) {
+        const sinComentarios = eliminarComentariosCodigo(fs.readFileSync(archivo, 'utf8'));
+        for (const coincidencia of sinComentarios.matchAll(patronAyuda)) {
+          const id = coincidencia[1];
+          const rutaRel = path.relative(RAIZ_PROYECTO, archivo);
+          encontrados.push({ archivo: rutaRel, id });
+          if (!idsValidos.has(id)) {
+            invalidos.push(`${rutaRel}: terminoId inexistente "${id}"`);
+          }
+        }
+      }
+
+      // Verifica que las 4 integraciones esperadas siguen activas y con IDs válidos
+      expect(encontrados.length).toBeGreaterThanOrEqual(11);
+      for (const archivoEsperado of [
+        'EstudioAstrofotografia.tsx',
+        'SimuladorTelescopio.tsx',
+        'GraficaCurvaAltitud.tsx',
+        'PlanificadorSesionModal.tsx',
+      ]) {
+        expect(
+          encontrados.some((e) => e.archivo.endsWith(archivoEsperado)),
+          `se esperaba al menos un <AyudaGlosario /> en ${archivoEsperado}`
+        ).toBe(true);
+      }
+      expect(invalidos).toEqual([]);
     });
   });
 });

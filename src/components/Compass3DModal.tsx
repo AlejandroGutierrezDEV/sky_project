@@ -30,6 +30,7 @@ import {
   evaluarTransicionHapticaAlineacion,
   type EstadoHapticaAlineacion,
 } from '../utils/hapticaBrujula';
+import { detectarMovimientoReducido } from '../utils/movimientoCinetico';
 import { CompassFilter } from './CompassFilter';
 
 interface Compass3DModalProps {
@@ -310,11 +311,6 @@ function detectarEstadoInicial(): EstadoSensorBrujula {
   return typeof constructor.requestPermission === 'function' ? 'inactivo' : 'buscando';
 }
 
-function prefiereMovimientoReducido(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 function etiquetaMarcador(nombre: string): string {
   const token = nombre.split(' ')[0];
   if (/^M\d+$/i.test(token)) return token.slice(0, 3);
@@ -382,7 +378,7 @@ export function Compass3DModal({
     inclinacion: ALTITUD_MANUAL_INICIAL,
     altitudApuntado: ALTITUD_MANUAL_INICIAL,
   });
-  const [movimientoReducido] = useState(prefiereMovimientoReducido);
+  const [movimientoReducido] = useState(detectarMovimientoReducido);
 
   const objetivoRef = useRef<OrientacionBrujula>({
     rumbo: 0,

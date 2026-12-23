@@ -202,6 +202,12 @@
     color: #ef4444;
   }
 
+  /* Evita que el botón nativo × de input[type="search"] filtre píxeles azules o blancos en Filtro Rojo */
+  [data-tema='rojo'] input[type='search']::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
   /* Foco visible preciso y monocromático por tema (en rojo nunca azul ni blanco) */
   [data-tema] :focus-visible {
     outline: 2px solid var(--anillo-foco);
