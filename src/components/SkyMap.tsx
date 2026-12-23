@@ -65,9 +65,9 @@ import {
   ESTADO_ZOOM_INICIAL,
   PASO_ZOOM_BOVEDA,
   diferenciaAngularCorta,
-  prefiereMovimientoReducido,
   useGestosBoveda,
 } from '../hooks/boveda/useGestosBoveda';
+import { detectarMovimientoReducido } from '../utils/movimientoCinetico';
 import { useOverlaysBoveda } from '../hooks/boveda/useOverlaysBoveda';
 import {
   esEntornoMovilOTactil,
@@ -2039,7 +2039,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     };
 
     const faseInicial =
-      astroSeleccionado && !prefiereMovimientoReducido()
+      astroSeleccionado && !detectarMovimientoReducido()
         ? (Math.sin(performance.now() / 320) + 1) / 2
         : 0.5;
     componerCanvasVisible(faseInicial);
@@ -2084,7 +2084,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
   // Effect 2: Bucle independiente de animación de la retícula pulsante (sin reiniciar al mover cámara)
   useEffect(() => {
-    if (!hayAstroSeleccionado || prefiereMovimientoReducido()) {
+    if (!hayAstroSeleccionado || detectarMovimientoReducido()) {
       return;
     }
 
@@ -2275,7 +2275,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       obs.establecerFecha(new Date(pase.inicioMs));
       volarCamaraHacia(pase.azimutCulminacionDeg, pase.altitudMaximaDeg);
 
-      if (prefiereMovimientoReducido()) {
+      if (detectarMovimientoReducido()) {
         return;
       }
 

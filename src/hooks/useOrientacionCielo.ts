@@ -9,6 +9,7 @@ import type {
   EventoOrientacionDispositivo,
 } from '../types/astronomy';
 import { calcularDeclinacionMagnetica } from '../utils/astronomia/declinacionMagnetica';
+import { detectarMovimientoReducido } from '../utils/movimientoCinetico';
 import { normalizeDegrees } from '../utils/skyProjection';
 import { usePantallaActiva } from './usePantallaActiva';
 
@@ -130,11 +131,6 @@ function obtenerAnguloPantalla(): number {
   if (typeof window === 'undefined') return 0;
   const angulo = window.screen?.orientation?.angle;
   return typeof angulo === 'number' && Number.isFinite(angulo) ? normalizeDegrees(angulo) : 0;
-}
-
-function prefiereMovimientoReducido(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 /**
@@ -291,7 +287,7 @@ export function useOrientacionCielo({
       return;
     }
 
-    const factorEfectivo = prefiereMovimientoReducido()
+    const factorEfectivo = detectarMovimientoReducido()
       ? Math.max(0.45, factorSuavizado)
       : factorSuavizado;
 

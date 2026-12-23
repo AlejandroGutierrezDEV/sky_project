@@ -65,6 +65,7 @@ import {
   calcularCalidadCielo,
   normalizarEscalaBortle,
 } from '../utils/astronomia/calidadCielo';
+import { detectarMovimientoReducido } from '../utils/movimientoCinetico';
 import {
   calcularInstanteHoraLocalObservatorio,
   normalizarZonaHoraria,
@@ -100,14 +101,6 @@ function construirObjetivoPlaneta(cuerpo: CuerpoCeleste): EntradaObjetivoSesion 
     raHoras: cuerpo.raHoras,
     decGrados: cuerpo.decGrados,
   };
-}
-
-function prefiereMovimientoReducido(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
 }
 
 export interface ObservatoryProviderProps {
@@ -764,7 +757,7 @@ export function ObservatoryProvider({
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
       window.scrollTo({
         top: 0,
-        behavior: prefiereMovimientoReducido() ? 'auto' : 'smooth',
+        behavior: detectarMovimientoReducido() ? 'auto' : 'smooth',
       });
     }
   }, []);
@@ -776,7 +769,7 @@ export function ObservatoryProvider({
     const destino = document.getElementById(solicitudDesplazamiento.idDestino);
     if (!destino || typeof destino.scrollIntoView !== 'function') return;
     destino.scrollIntoView({
-      behavior: prefiereMovimientoReducido() ? 'auto' : 'smooth',
+      behavior: detectarMovimientoReducido() ? 'auto' : 'smooth',
       block: 'start',
     });
   }, [solicitudDesplazamiento]);
@@ -851,7 +844,7 @@ export function ObservatoryProvider({
       if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
         window.scrollTo({
           top: 0,
-          behavior: prefiereMovimientoReducido() ? 'auto' : 'smooth',
+          behavior: detectarMovimientoReducido() ? 'auto' : 'smooth',
         });
       }
     },
@@ -869,7 +862,7 @@ export function ObservatoryProvider({
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
       window.scrollTo({
         top: 0,
-        behavior: prefiereMovimientoReducido() ? 'auto' : 'smooth',
+        behavior: detectarMovimientoReducido() ? 'auto' : 'smooth',
       });
     }
   }, [toggleSheet]);
