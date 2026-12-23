@@ -45,6 +45,7 @@ import {
   construirResumenVentanaPlan,
 } from '../utils/astronomia/curvaAltitud';
 import { GraficaCurvaAltitud } from './GraficaCurvaAltitud';
+import { AyudaGlosario } from './ui/AyudaGlosario';
 
 interface PlanificadorSesionModalProps {
   tema?: TemaVisual;
@@ -412,15 +413,35 @@ export function PlanificadorSesionModal({
               <ClipboardList className={`w-5 h-5 shrink-0 ${claseAcento}`} aria-hidden="true" />
               Planificador de sesión nocturna
             </h2>
-            <p id={idDescripcion} className="text-xs opacity-75 mt-1">
-              Objetivos ordenados automáticamente por su hora óptima de culminación meridiana.
+            <p id={idDescripcion} className="text-xs opacity-75 mt-1 flex flex-wrap items-center gap-1">
+              <span>
+                Objetivos ordenados automáticamente por su hora óptima de culminación meridiana.
+              </span>
+              <AyudaGlosario
+                terminoId="culminacion"
+                alineacion="inicio"
+                onAbrirDiccionario={() => {
+                  if (!embebido) onCerrar();
+                  obs.setSeccionActiva('guia');
+                }}
+              />
             </p>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] font-mono opacity-80">
               <span>{metadatos.ubicacionNombre}</span>
               <span aria-hidden="true">·</span>
               <span>{formatearFechaEncabezado(metadatos.fecha, metadatos.timezone)}</span>
               <span aria-hidden="true">·</span>
-              <span>Bortle {metadatos.bortle}</span>
+              <span className="inline-flex items-center gap-1">
+                <span>Bortle {metadatos.bortle}</span>
+                <AyudaGlosario
+                  terminoId="escala-bortle"
+                  alineacion="centro"
+                  onAbrirDiccionario={() => {
+                    if (!embebido) onCerrar();
+                    obs.setSeccionActiva('guia');
+                  }}
+                />
+              </span>
               <span aria-hidden="true">·</span>
               <span>{metadatos.faseLunar}</span>
             </div>

@@ -42,6 +42,7 @@ const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
   'src/components/ui/NumeroAnimado.tsx',
   'src/components/ui/PestanaDeslizante.tsx',
   'src/components/ui/CargadorDiferido.tsx',
+  'src/components/ui/AyudaGlosario.tsx',
 ] as const;
 
 const PATRON_CLASE_TAILWIND_PROHIBIDA =
@@ -359,6 +360,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionMovimientoReducido).toContain('.destello-hito-messier');
       expect(seccionMovimientoReducido).toContain('.corona-eclipse-activa');
       expect(seccionMovimientoReducido).toContain('.lienzo-encuadre-astrofoto');
+      expect(seccionMovimientoReducido).toContain('.ayuda-glosario-panel');
 
       const seccionPrint = contenidoCss.slice(contenidoCss.indexOf('@media print'));
       expect(seccionPrint).toContain('.entrada-cinetica');
@@ -369,6 +371,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionPrint).toContain('.destello-hito-messier');
       expect(seccionPrint).toContain('.corona-eclipse-activa');
       expect(seccionPrint).toContain('.lienzo-encuadre-astrofoto');
+      expect(seccionPrint).toContain('.ayuda-glosario-panel');
     });
   });
 
