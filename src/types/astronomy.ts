@@ -1257,6 +1257,54 @@ export interface OpcionesIconoObservador {
   hayInteraccionActiva: boolean;
 }
 
+export type EscalaOrrery = 'comprimida' | 'proporcional';
+
+export type VelocidadOrreryDiasSeg = 1 | 7 | 30 | 180;
+
+export interface EstadoCamaraOrrery {
+  /** Rotación azimutal en radianes alrededor del eje eclíptico */
+  rotacionZRad: number;
+  /** Inclinación polar en radianes (0 = vista cenital, PI/2 = plano eclíptico) */
+  inclinacionRad: number;
+  /** Nivel de zoom interactivo (0.55–4.0) */
+  zoom: number;
+  /** Desplazamiento del punto de interés respecto al Sol (unidades de escena) */
+  objetivoX: number;
+  objetivoY: number;
+  objetivoZ: number;
+}
+
+export interface CuerpoOrreryEstado {
+  id: string;
+  nombre: string;
+  /** Coordenadas heliocéntricas eclípticas en UA (J2000 / fecha) */
+  xUa: number;
+  yUa: number;
+  zUa: number;
+  distanciaSolUa: number;
+  distanciaTierraUa: number;
+  /** Magnitud visual aparente vista desde la Tierra (null para Sol/Tierra) */
+  magnitudAparente: number | null;
+  /** Fracción iluminada 0..1 (null para Sol/Tierra) */
+  faseIluminada: number | null;
+  /** Radio visual de referencia en la escena */
+  radioVisualPx: number;
+  colorBaseOscuro: string;
+  colorBaseClaro: string;
+  colorBaseRojo: string;
+}
+
+export interface TrayectoriaOrbitalOrrery {
+  id: string;
+  puntosUa: ReadonlyArray<{ x: number; y: number; z: number }>;
+}
+
+export interface ResumenAlineacionOrrery {
+  planetaId: string;
+  etiqueta: 'oposicion' | 'conjuncion' | 'cuadratura' | 'ninguna';
+  elongacionDeg: number;
+}
+
 export type {
   EstadoObservatorio,
   ItemResultadoBuscadorAstros,

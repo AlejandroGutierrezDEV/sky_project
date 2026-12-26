@@ -20,6 +20,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/GraficaCurvaAltitud.tsx',
   'src/components/MaratonMessierPanel.tsx',
   'src/components/PanelSistemaSolar.tsx',
+  'src/components/sistema-solar/Orrery3DCanvas.tsx',
   'src/components/PlanificadorSesionModal.tsx',
   'src/components/planificador/ComparadorNochesPanel.tsx',
   'src/components/SimuladorTelescopio.tsx',
@@ -31,6 +32,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/widgets/TodayHighlightsWidget.tsx',
   'src/components/AstronomyGuide.tsx',
   'src/components/ui/DialTelemetriaHero.tsx',
+  'src/utils/astronomia/orrerySistemaSolar.ts',
   'src/utils/skyCanvasRenderer.ts',
 ] as const;
 
