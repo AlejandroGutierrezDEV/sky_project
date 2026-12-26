@@ -48,11 +48,6 @@
       rgb(6 11 22 / 0.78) 55%,
       rgb(11 19 38 / 0.8) 100%
     );
-    --gradiente-elevado: linear-gradient(
-      165deg,
-      rgb(18 31 56 / 0.76) 0%,
-      rgb(10 18 34 / 0.84) 100%
-    );
     --borde-sutil: rgb(148 184 232 / 0.13);
     --borde-activo: rgb(56 189 248 / 0.46);
     --borde-luminoso: rgb(56 189 248 / 0.56);
@@ -114,11 +109,6 @@
       rgb(255 255 255 / 0.98) 0%,
       rgb(244 248 253 / 0.94) 100%
     );
-    --gradiente-elevado: linear-gradient(
-      165deg,
-      rgb(252 254 255 / 0.98) 0%,
-      rgb(240 246 253 / 0.95) 100%
-    );
     --borde-sutil: rgb(15 23 42 / 0.12);
     --borde-activo: rgb(2 132 199 / 0.52);
     --borde-luminoso: rgb(2 132 199 / 0.64);
@@ -174,7 +164,6 @@
     --superficie-panel: #000000;
     --superficie-vidrio: #000000;
     --gradiente-panel: none;
-    --gradiente-elevado: none;
     --borde-sutil: #7f1d1d;
     --borde-activo: rgb(220 38 38 / 0.82);
     --borde-luminoso: rgb(239 68 68 / 0.92);

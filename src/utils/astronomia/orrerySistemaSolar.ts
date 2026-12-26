@@ -181,8 +181,6 @@ export interface PaletaLienzoOrrery {
   fondoInicio: string;
   fondoFin: string;
   ejeEquinoccio: string;
-  orbitaBase: string;
-  orbitaSeleccionada: string;
   orbitaBaseTrazo: string;
   orbitaSeleccionadaTrazo: string;
   marcaNodoOrbital: string;
@@ -210,8 +208,6 @@ export function obtenerPaletaOrrery(tema: TemaVisual): PaletaLienzoOrrery {
       fondoInicio: '#000000',
       fondoFin: '#000000',
       ejeEquinoccio: 'rgba(153, 27, 27, 0.48)',
-      orbitaBase: 'rgba(153, 27, 27, 0.55)',
-      orbitaSeleccionada: 'rgba(239, 68, 68, 0.92)',
       orbitaBaseTrazo: '#dc2626',
       orbitaSeleccionadaTrazo: '#ef4444',
       marcaNodoOrbital: '#dc2626',
@@ -235,8 +231,6 @@ export function obtenerPaletaOrrery(tema: TemaVisual): PaletaLienzoOrrery {
       fondoInicio: '#f8fafc',
       fondoFin: '#e2e8f0',
       ejeEquinoccio: 'rgba(2, 132, 199, 0.24)',
-      orbitaBase: 'rgba(51, 65, 85, 0.28)',
-      orbitaSeleccionada: 'rgba(2, 132, 199, 0.85)',
       orbitaBaseTrazo: '#475569',
       orbitaSeleccionadaTrazo: '#0284c7',
       marcaNodoOrbital: 'rgba(2, 132, 199, 0.72)',
@@ -259,8 +253,6 @@ export function obtenerPaletaOrrery(tema: TemaVisual): PaletaLienzoOrrery {
     fondoInicio: '#040b18',
     fondoFin: '#020617',
     ejeEquinoccio: 'rgba(56, 189, 248, 0.2)',
-    orbitaBase: 'rgba(148, 163, 184, 0.28)',
-    orbitaSeleccionada: 'rgba(56, 189, 248, 0.88)',
     orbitaBaseTrazo: '#94a3b8',
     orbitaSeleccionadaTrazo: '#38bdf8',
     marcaNodoOrbital: 'rgba(125, 211, 252, 0.72)',
