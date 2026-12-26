@@ -117,6 +117,7 @@ import {
   dibujarRutaStarHopping,
   dibujarTrayectoria,
   dibujarViaLacteaSutil,
+  limpiarCacheViaLacteaOffscreen,
   type CajaEtiqueta,
   type ConstelacionInteractiva,
   type EstadoCrepusculoBoveda,
@@ -1232,6 +1233,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         window.clearInterval(timerSimulacionPaseRef.current);
         timerSimulacionPaseRef.current = 0;
       }
+      if (escenaBaseRef.current) {
+        escenaBaseRef.current.canvas.width = 0;
+        escenaBaseRef.current.canvas.height = 0;
+        escenaBaseRef.current = null;
+      }
+      limpiarCacheViaLacteaOffscreen();
     };
   }, []);
 
@@ -3418,7 +3425,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             type="button"
             onClick={reiniciarPuntosReglaAngular}
             aria-label="Reiniciar puntos de la regla angular"
-            className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+            className={`foco-editorial min-h-11 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
               tema
             )}`}
           >
@@ -3430,7 +3437,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           type="button"
           onClick={cerrarReglaAngular}
           aria-label="Cerrar regla de medición angular"
-          className={`min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 inline-flex items-center justify-center rounded-lg border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+          className={`foco-editorial min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
             tema
           )}`}
         >
@@ -3443,12 +3450,13 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const capaSuperiorBoveda = resolverPrioridadCierreCapa({
     hojaCapasAbierta: panelCapasAbierto,
     selectorSatelitesAbierto,
+    reglaAngularActiva: reglaAngular.activa,
     overlayInferiorActivo,
     bovedaExpandida,
   });
 
   useBotonAtrasAndroid({
-    capaActiva: capaSuperiorBoveda ?? (reglaAngular.activa ? 'overlay_inferior' : null),
+    capaActiva: capaSuperiorBoveda,
     prioridad: PRIORIDAD_ATRAS_BOVEDA,
     cerrarCapaSuperior: () => {
       if (panelCapasAbierto) {

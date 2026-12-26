@@ -133,6 +133,7 @@ function crearMockContexto2D(): RegistroContextoCanvas {
     clip: vi.fn(),
     fill: vi.fn(),
     stroke: vi.fn(),
+    clearRect: vi.fn(),
     fillRect: vi.fn(),
     setLineDash: vi.fn(),
     fillText: vi.fn((texto: string) => {
@@ -1309,10 +1310,52 @@ describe('skyCanvasRenderer', () => {
     }
   });
 
-  it('degrada de forma segura el buffer offscreen de Vía Láctea cuando no existe soporte 2D en tests', () => {
+  it('degrada de forma segura y libera dimensiones del buffer offscreen de Vía Láctea al invalidarlo', () => {
     limpiarCacheViaLacteaOffscreen();
     // En entorno Node sin document/canvas 2D debe devolver null sin lanzar error
     expect(obtenerBufferViaLacteaOffscreen('oscuro', 640, 480)).toBeNull();
+
+    // Con soporte de canvas 2D simulado: cachea por (tema, bucket) y libera memoria (width/height = 0) al limpiar
+    const docOriginal = globalThis.document;
+    const canvasesCreados: Array<{ width: number; height: number; getContext: () => CanvasRenderingContext2D }> = [];
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      writable: true,
+      value: {
+        createElement: (etiqueta: string) => {
+          expect(etiqueta).toBe('canvas');
+          const { ctx } = crearMockContexto2D();
+          const lienzo = { width: 0, height: 0, getContext: () => ctx };
+          canvasesCreados.push(lienzo);
+          return lienzo;
+        },
+      },
+    });
+
+    try {
+      const buf1 = obtenerBufferViaLacteaOffscreen('rojo', 300, 300);
+      const buf2 = obtenerBufferViaLacteaOffscreen('rojo', 310, 310);
+      expect(buf1).not.toBeNull();
+      expect(buf1).toBe(buf2);
+      expect(canvasesCreados).toHaveLength(1);
+      expect(canvasesCreados[0].width).toBe(320);
+      expect(canvasesCreados[0].height).toBe(320);
+
+      limpiarCacheViaLacteaOffscreen();
+      expect(canvasesCreados[0].width).toBe(0);
+      expect(canvasesCreados[0].height).toBe(0);
+    } finally {
+      limpiarCacheViaLacteaOffscreen();
+      if (docOriginal === undefined) {
+        Reflect.deleteProperty(globalThis, 'document');
+      } else {
+        Object.defineProperty(globalThis, 'document', {
+          configurable: true,
+          writable: true,
+          value: docOriginal,
+        });
+      }
+    }
   });
 
   it('dibuja la regla de medición angular (arco geodésico, marcadores A/B y badge) sellada en Filtro Rojo', () => {

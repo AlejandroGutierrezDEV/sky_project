@@ -173,7 +173,6 @@ export interface EstadoOrreryCalculado {
 export interface PaletaLienzoOrrery {
   fondoInicio: string;
   fondoFin: string;
-  reticulaEcliptica: string;
   ejeEquinoccio: string;
   orbitaBase: string;
   orbitaSeleccionada: string;
@@ -199,7 +198,6 @@ export function obtenerPaletaOrrery(tema: TemaVisual): PaletaLienzoOrrery {
     return {
       fondoInicio: '#000000',
       fondoFin: '#000000',
-      reticulaEcliptica: 'rgba(127, 29, 29, 0.38)',
       ejeEquinoccio: 'rgba(153, 27, 27, 0.48)',
       orbitaBase: 'rgba(153, 27, 27, 0.55)',
       orbitaSeleccionada: 'rgba(239, 68, 68, 0.92)',
@@ -221,7 +219,6 @@ export function obtenerPaletaOrrery(tema: TemaVisual): PaletaLienzoOrrery {
     return {
       fondoInicio: '#f8fafc',
       fondoFin: '#e2e8f0',
-      reticulaEcliptica: 'rgba(15, 23, 42, 0.08)',
       ejeEquinoccio: 'rgba(2, 132, 199, 0.24)',
       orbitaBase: 'rgba(51, 65, 85, 0.28)',
       orbitaSeleccionada: 'rgba(2, 132, 199, 0.85)',
@@ -242,7 +239,6 @@ export function obtenerPaletaOrrery(tema: TemaVisual): PaletaLienzoOrrery {
   return {
     fondoInicio: '#040b18',
     fondoFin: '#020617',
-    reticulaEcliptica: 'rgba(148, 163, 184, 0.1)',
     ejeEquinoccio: 'rgba(56, 189, 248, 0.2)',
     orbitaBase: 'rgba(148, 163, 184, 0.28)',
     orbitaSeleccionada: 'rgba(56, 189, 248, 0.88)',

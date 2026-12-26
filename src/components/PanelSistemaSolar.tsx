@@ -1122,8 +1122,8 @@ export function PanelSistemaSolar({
                   setOffsetDiasOrrery(acotarOffsetDiasOrrery(Number(evento.target.value)));
                 }}
                 aria-label="Desplazamiento temporal del Orrery en días"
-                className={`foco-editorial w-full min-h-11 cursor-pointer ${
-                  tema === 'rojo' ? 'accent-red-500' : 'accent-[var(--acento-principal)]'
+                className={`rango-hud foco-editorial w-full min-h-11 ${
+                  tema === 'rojo' ? 'text-[#ef4444]' : 'text-[var(--acento-principal)]'
                 }`}
               />
               <div className="dato-tabular flex items-center justify-between font-mono text-[10px] text-[var(--texto-secundario)]">

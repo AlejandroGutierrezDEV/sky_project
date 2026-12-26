@@ -133,10 +133,19 @@ describe('resolverPrioridadCierreCapa', () => {
     expect(
       resolverPrioridadCierreCapa({
         selectorSatelitesAbierto: true,
+        reglaAngularActiva: true,
         overlayInferiorActivo: 'constelacion',
         bovedaExpandida: true,
       })
     ).toBe('selector_satelites');
+
+    expect(
+      resolverPrioridadCierreCapa({
+        reglaAngularActiva: true,
+        overlayInferiorActivo: 'astro',
+        bovedaExpandida: true,
+      })
+    ).toBe('regla_angular');
 
     expect(
       resolverPrioridadCierreCapa({
