@@ -1,9 +1,43 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { OverlayInferiorBoveda } from '../../types/astronomy';
+import type {
+  EstadoCapasActivasDock,
+  OverlayInferiorBoveda,
+  ResumenBadgeCapasDock,
+} from '../../types/astronomy';
 import { resolverOverlayInferiorBoveda } from '../../utils/skyProjection';
 
 /** Retraso por defecto (ms) para auto-ocultar el HUD en Bóveda Inmersiva tras inactividad. */
 export const TIEMPO_AUTO_OCULTAR_HUD_MS = 3500;
+
+/**
+ * Calcula de forma pura el conteo y listado de capas/herramientas activas
+ * del dock para mostrar el badge numérico y el `aria-label` descriptivo.
+ */
+export function calcularResumenBadgeCapasDock(
+  estado: Readonly<EstadoCapasActivasDock>
+): ResumenBadgeCapasDock {
+  const nombresActivos: string[] = [];
+
+  if (estado.tourActivo) nombresActivos.push('Tour nocturno');
+  if (estado.satelitesActivos) nombresActivos.push('Satélites');
+  if (estado.timeLapseActivo) nombresActivos.push('Time-Lapse');
+  if (estado.reglaAngularActiva) nombresActivos.push('Regla angular');
+  if (estado.encuadreAstrofotoActivo) nombresActivos.push('Encuadre astrofoto');
+
+  const totalActivas = nombresActivos.length;
+  const ariaLabelBotonCapas =
+    totalActivas === 0
+      ? 'Capas / Herramientas de la bóveda'
+      : totalActivas === 1
+        ? `Capas y herramientas (1 activa: ${nombresActivos[0]})`
+        : `Capas y herramientas (${totalActivas} activas: ${nombresActivos.join(', ')})`;
+
+  return {
+    totalActivas,
+    nombresActivos,
+    ariaLabelBotonCapas,
+  };
+}
 
 export interface OpcionesOverlaysBoveda {
   estaExpandido: boolean;

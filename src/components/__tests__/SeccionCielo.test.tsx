@@ -124,6 +124,13 @@ describe('Indicador radial nocturno en SeccionCielo y acabado instrumental HUD',
     const factorLimitante = container.querySelector('[data-factor-limitante="true"]');
     expect(factorLimitante?.className).toContain('text-[#ef4444]');
     expect(screen.queryByRole('button', { name: /Activar Filtro Rojo/i })).toBeNull();
+
+    // Un único bloque hero con haz perimetral (conHazBorde) y escala tipográfica de telemetría
+    const bloquesHaz = container.querySelectorAll('.haz-borde-activo');
+    expect(bloquesHaz).toHaveLength(1);
+    expect(bloquesHaz[0].getAttribute('aria-label')).toBe('Resumen accionable de la noche');
+    expect(bloquesHaz[0].className).toContain('superficie-hud');
+    expect(container.querySelectorAll('.dato-telemetria-xl').length).toBeGreaterThanOrEqual(4);
   });
 
   it('CelestialDetailSheet preserva data-modal-superior="true", métricas tabulares y sellado en tema rojo', () => {

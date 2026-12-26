@@ -29,10 +29,18 @@
   :root,
   [data-tema='oscuro'] {
     color-scheme: dark;
-    --fondo-app: #04070f;
-    --superficie-lienzo: #04070f;
+    /* Jerarquía estricta de 3 niveles de superficie (NASA/JPL): base, elevada y HUD focal */
+    --superficie-base: #04070f;
+    --superficie-elevada: #0c1526;
+    --superficie-hud: rgb(8 15 29 / 0.84);
+    --borde-hud: rgb(148 184 232 / 0.16);
+    --reflejo-hud-superior: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+    --sombra-hud: 0 1px 2px rgb(2 6 18 / 0.42), 0 14px 32px -20px rgb(2 6 18 / 0.84);
+    --tracking-telemetria: 0.14em;
+    --tracking-telemetria-xl: -0.03em;
+    --fondo-app: var(--superficie-base);
+    --superficie-lienzo: var(--superficie-base);
     --superficie-panel: #080f1d;
-    --superficie-elevada: #0e192d;
     --superficie-vidrio: rgb(7 13 25 / 0.76);
     --gradiente-panel: linear-gradient(
       158deg,
@@ -91,10 +99,15 @@
   /* Modo Claro: estética Blueprint / carta celeste técnica con contraste WCAG AA (≥ 4.5:1) */
   [data-tema='claro'] {
     color-scheme: light;
-    --fondo-app: #eef3f9;
-    --superficie-lienzo: #eef3f9;
-    --superficie-panel: #ffffff;
+    --superficie-base: #eef3f9;
     --superficie-elevada: #f3f7fd;
+    --superficie-hud: #ffffff;
+    --borde-hud: rgb(15 23 42 / 0.14);
+    --reflejo-hud-superior: inset 0 1px 0 0 rgb(255 255 255 / 0.92);
+    --sombra-hud: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 20px -14px rgb(15 23 42 / 0.14);
+    --fondo-app: var(--superficie-base);
+    --superficie-lienzo: var(--superficie-base);
+    --superficie-panel: #ffffff;
     --superficie-vidrio: rgb(255 255 255 / 0.92);
     --gradiente-panel: linear-gradient(
       158deg,
@@ -150,18 +163,19 @@
   /* Filtro Rojo: negro puro y exclusivamente espectro rojo (cero blancos, azules, cianes, verdes o amarillos) */
   [data-tema='rojo'] {
     color-scheme: dark;
+    --superficie-base: #000000;
+    --superficie-elevada: #000000;
+    --superficie-hud: #000000;
+    --borde-hud: #991b1b;
+    --reflejo-hud-superior: none;
+    --sombra-hud: 0 0 0 1px #450a0a;
     --fondo-app: #000000;
     --superficie-lienzo: #000000;
     --superficie-panel: #000000;
-    --superficie-elevada: #0a0101;
     --superficie-vidrio: #000000;
     --gradiente-panel: none;
-    --gradiente-elevado: linear-gradient(
-      165deg,
-      rgb(24 3 3 / 0.65) 0%,
-      #000000 100%
-    );
-    --borde-sutil: rgb(153 27 27 / 0.6);
+    --gradiente-elevado: none;
+    --borde-sutil: #7f1d1d;
     --borde-activo: rgb(220 38 38 / 0.82);
     --borde-luminoso: rgb(239 68 68 / 0.92);
     --anillo-foco: #ef4444;
@@ -303,28 +317,23 @@
     box-shadow: 0 0 0 3px var(--acento-suave), 0 10px 24px -14px var(--brillo-hud);
   }
 
-  /* ── Estética HUD de observatorio: escuadras técnicas de precisión ───
-     ::before dibuja las 4 escuadras de esquina y ::after las marcas de
-     centro de borde. Gradientes CSS puros, sin nodos DOM adicionales. */
+  /* ── Estética HUD de observatorio: escuadras calibradas de 1px sin ruido ───
+     ::before dibuja únicamente las 4 escuadras de esquina de 1px mediante
+     gradientes CSS puros, sin nodos DOM adicionales ni resplandores pesados. */
   .hud-esquinas {
     position: relative;
   }
 
-  .hud-esquinas::before,
-  .hud-esquinas::after {
+  .hud-esquinas::before {
     content: '';
     position: absolute;
     inset: 6px;
     pointer-events: none;
     z-index: 2;
-    transition: inset 180ms ease, opacity 180ms ease, filter 220ms ease;
-  }
-
-  .hud-esquinas::before {
-    --hud-l: 11px;
-    --hud-g: 2px;
-    opacity: 0.72;
-    filter: drop-shadow(0 0 3px var(--brillo-hud));
+    --hud-l: 10px;
+    --hud-g: 1px;
+    opacity: 0.62;
+    transition: inset 180ms ease, opacity 180ms ease;
     background:
       linear-gradient(var(--hud-color), var(--hud-color)) top left / var(--hud-l) var(--hud-g) no-repeat,
       linear-gradient(var(--hud-color), var(--hud-color)) top left / var(--hud-g) var(--hud-l) no-repeat,
@@ -336,27 +345,11 @@
       linear-gradient(var(--hud-color), var(--hud-color)) bottom right / var(--hud-g) var(--hud-l) no-repeat;
   }
 
-  .hud-esquinas::after {
-    opacity: 0.32;
-    background:
-      linear-gradient(var(--hud-color), var(--hud-color)) top center / 24px 1px no-repeat,
-      linear-gradient(var(--hud-color), var(--hud-color)) bottom center / 24px 1px no-repeat,
-      linear-gradient(var(--hud-color), var(--hud-color)) left center / 1px 24px no-repeat,
-      linear-gradient(var(--hud-color), var(--hud-color)) right center / 1px 24px no-repeat;
-  }
-
-  /* Estados de precisión: las escuadras se expanden y se intensifican */
+  /* Estados de precisión: las escuadras se acentúan ligeramente al interactuar */
   .hud-esquinas:hover::before,
   .hud-esquinas:focus-within::before {
     inset: 4px;
-    opacity: 0.96;
-    filter: drop-shadow(0 0 5px var(--brillo-hud));
-  }
-
-  .hud-esquinas:hover::after,
-  .hud-esquinas:focus-within::after {
-    inset: 4px;
-    opacity: 0.72;
+    opacity: 0.92;
   }
 
   /* Oscuro: acento cian orbital con reflejo interior sutil y profundidad limpia */
@@ -497,20 +490,73 @@
     display: none;
   }
 
-  /* ── Utilidades del sistema visual HUD ───────────────────────────── */
-  /* Panel base del observatorio: vidrio oscuro translúcido (blur 16px), borde luminoso y reflejo superior.
+  /* ── Utilidades del sistema visual NASA/JPL (3 niveles de superficie) ── */
+  /* Nivel 1: superficie base abisal / limpia por tema */
+  .superficie-base {
+    background-color: var(--superficie-base);
+  }
+
+  /* Nivel 2: plano instrumental sobrio sin bordes brillantes ni sombras pesadas */
+  .superficie-elevada {
+    background-color: var(--superficie-elevada);
+    border: 1px solid var(--borde-sutil);
+    transition: border-color 160ms ease, background-color 160ms ease;
+  }
+
+  .superficie-elevada:hover {
+    border-color: var(--borde-editorial-fuerte);
+  }
+
+  [data-tema='rojo'] .superficie-elevada {
+    background-color: #000000;
+    background-image: none;
+    border-color: #7f1d1d;
+    box-shadow: none;
+  }
+
+  [data-tema='rojo'] .superficie-elevada:hover {
+    border-color: #991b1b;
+  }
+
+  /* Nivel 3: contenedor focal HUD con borde hairline 1px y reflejo specular superior solo en oscuro */
+  .superficie-hud {
+    background-color: var(--superficie-hud);
+    -webkit-backdrop-filter: blur(12px) saturate(1.1);
+    backdrop-filter: blur(12px) saturate(1.1);
+    border: 1px solid var(--borde-hud);
+    box-shadow: var(--sombra-hud), var(--reflejo-hud-superior);
+    transition: border-color 200ms ease, background-color 200ms ease, box-shadow 200ms ease;
+  }
+
+  [data-tema='claro'] .superficie-hud {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  [data-tema='rojo'] .superficie-hud {
+    background-color: #000000;
+    border-color: #991b1b;
+    box-shadow: 0 0 0 1px #450a0a;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* Panel base del observatorio: profundidad óptica calibrada (blur moderado) y reflejo superior.
      Con :focus-within sube de capa para que los desplegables internos nunca queden tapados. */
   .panel-observatorio {
     background-color: var(--superficie-vidrio);
     background-image: var(--gradiente-panel);
-    -webkit-backdrop-filter: blur(16px) saturate(1.15);
-    backdrop-filter: blur(16px) saturate(1.15);
+    -webkit-backdrop-filter: blur(12px) saturate(1.12);
+    backdrop-filter: blur(12px) saturate(1.12);
     border-color: var(--borde-sutil);
     box-shadow: var(--sombra-panel), var(--reflejo-borde);
     transition: border-color 200ms ease, background-color 200ms ease, box-shadow 200ms ease;
   }
 
   [data-tema='rojo'] .panel-observatorio {
+    background-color: #000000;
+    background-image: none;
+    border-color: #7f1d1d;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -524,25 +570,75 @@
     border-color: var(--borde-luminoso);
   }
 
-  /* Superficie elevada (tarjetas internas, menús y popovers) */
-  .superficie-elevada {
-    background-color: var(--superficie-elevada);
-    background-image: var(--gradiente-elevado);
-    border-color: var(--borde-sutil);
-    box-shadow: var(--reflejo-borde);
-    transition: border-color 160ms ease, background-color 160ms ease, box-shadow 200ms ease;
-  }
-
-  .superficie-elevada:hover {
-    border-color: color-mix(in srgb, var(--borde-luminoso) 50%, var(--borde-sutil));
-    box-shadow: var(--reflejo-borde), 0 0 16px -8px var(--brillo-hud);
-  }
-
-  /* Etiqueta técnica de telemetría (JetBrains Mono con tracking amplio) */
+  /* Etiqueta técnica HUD micro (JetBrains Mono en mayúsculas con tracking abierto 0.14em) */
   .etiqueta-telemetria {
     font-family: var(--font-mono);
-    letter-spacing: 0.12em;
+    letter-spacing: var(--tracking-telemetria, 0.14em);
     text-transform: uppercase;
+  }
+
+  /* Cifra protagonista de telemetría aeroespacial: tabular y tracking cerrado */
+  .dato-telemetria-xl {
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1, 'zero' 1;
+    letter-spacing: var(--tracking-telemetria-xl, -0.03em);
+    line-height: 1.05;
+    font-weight: 700;
+  }
+
+  /* Máscaras de desvanecimiento lateral para barras horizontales con scroll en pantallas estrechas */
+  .mascara-scroll-der {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      #000 0%,
+      #000 calc(100% - 24px),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      #000 0%,
+      #000 calc(100% - 24px),
+      transparent 100%
+    );
+  }
+
+  .mascara-scroll-izq {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      #000 24px,
+      #000 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      #000 24px,
+      #000 100%
+    );
+  }
+
+  .mascara-scroll-ambos {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      #000 24px,
+      #000 calc(100% - 24px),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      #000 24px,
+      #000 calc(100% - 24px),
+      transparent 100%
+    );
+  }
+
+  /* Giro orbital del micro-indicador de carga diferida */
+  .cargador-orbital-giro {
+    transform-origin: 12px 12px;
+    animation: cargador-orbital-rotar 2.2s linear infinite;
   }
 
   /* Borde ultrafino semántico, compatible con los tres temas */
@@ -578,8 +674,22 @@
     background-color: color-mix(in srgb, var(--superficie-panel) 80%, transparent);
     border-color: var(--borde-sutil);
     box-shadow: var(--reflejo-borde);
-    -webkit-backdrop-filter: blur(12px) saturate(1.2);
-    backdrop-filter: blur(12px) saturate(1.2);
+    -webkit-backdrop-filter: blur(12px) saturate(1.12);
+    backdrop-filter: blur(12px) saturate(1.12);
+  }
+
+  [data-tema='rojo'] .barra-telemetria,
+  [data-tema='rojo'] .barra-movil-hud {
+    background-color: #000000;
+    border-color: #7f1d1d;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  [data-tema='rojo'] .boveda-marco {
+    background-color: #000000;
+    background-image: none;
+    border-color: #991b1b;
   }
 
   /* Variante realzada para chips y avisos sobre el lienzo: borde luminoso del tema */
@@ -981,16 +1091,16 @@
     background-color: var(--dock-fondo);
     border: 1px solid var(--dock-borde);
     box-shadow: var(--dock-sombra);
-    -webkit-backdrop-filter: blur(18px) saturate(1.18);
-    backdrop-filter: blur(18px) saturate(1.18);
+    -webkit-backdrop-filter: blur(12px) saturate(1.12);
+    backdrop-filter: blur(12px) saturate(1.12);
     transition: opacity 260ms ease, border-color 200ms ease, box-shadow 220ms ease;
   }
 
   [data-tema='rojo'] .dock-boveda-flotante {
     background-color: #000000;
-    border-color: rgb(153 27 27 / 0.85);
+    border-color: #991b1b;
     color: #ef4444;
-    box-shadow: 0 0 0 1px rgb(69 10 10 / 0.9), 0 0 22px -10px rgb(220 38 38 / 0.42);
+    box-shadow: 0 0 0 1px #450a0a;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -1411,6 +1521,15 @@
   }
 }
 
+@keyframes cargador-orbital-rotar {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @keyframes ocular-turbulencia-seeing {
   0%,
   100% {
@@ -1442,6 +1561,7 @@
   .alineacion-pulso,
   .hud-pulso-vivo,
   .ocular-seeing-activo,
+  .cargador-orbital-giro,
   .vista-observatorio-activa,
   [data-hoja-capas='abierta'] {
     animation: none;
@@ -1498,9 +1618,9 @@
   }
 
   .hud-esquinas::before,
-  .hud-esquinas::after,
   .panel-observatorio,
   .superficie-elevada,
+  .superficie-hud,
   .boveda-marco,
   .barra-telemetria-relleno,
   .capsula-telemetria,
@@ -1598,10 +1718,22 @@
     box-shadow: none !important;
   }
 
-  .dock-boveda-flotante {
+  .dock-boveda-flotante,
+  .superficie-hud {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
     box-shadow: none !important;
+  }
+
+  .mascara-scroll-izq,
+  .mascara-scroll-der,
+  .mascara-scroll-ambos {
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+
+  .cargador-orbital-giro {
+    animation: none !important;
   }
 
   .reloj-boveda-flotante {

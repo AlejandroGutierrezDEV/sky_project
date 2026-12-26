@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { calcularResumenBadgeCapasDock } from '../../hooks/boveda/useOverlaysBoveda';
 import {
   DockBovedaMinimalista,
   type DockBovedaMinimalistaProps,
@@ -293,5 +294,93 @@ describe('DockBovedaMinimalista', () => {
     const patronProhibido =
       /\b(?:text-white|bg-white|border-white|sky-|blue-|cyan-|emerald-|green-|amber-|yellow-|slate-)\b/;
     expect(botonRegla.className).not.toMatch(patronProhibido);
+  });
+
+  it('oculta el badge con 0 capas activas o cuando la hoja está abierta, y muestra el conteo 1..5 con aria-label descriptivo y min-h-11', () => {
+    // 0 capas activas: sin badge y aria-label base
+    const { container, rerender } = render(<DockBovedaMinimalista {...crearPropsBase()} />);
+    expect(container.querySelector('[data-badge-capas-activas]')).toBeNull();
+    const botonSinActivas = screen.getByRole('button', {
+      name: /Capas \/ Herramientas de la bóveda/i,
+    });
+    expect(botonSinActivas.className).toContain('min-h-11');
+    expect(botonSinActivas.className).toContain('min-w-11');
+
+    // 1 capa activa (singular)
+    rerender(<DockBovedaMinimalista {...crearPropsBase({ tourActivo: true })} />);
+    const badge1 = container.querySelector('[data-badge-capas-activas="1"]');
+    expect(badge1).toBeTruthy();
+    expect(badge1?.textContent).toBe('1');
+    expect(badge1?.className).toContain('dato-tabular');
+    const boton1 = screen.getByRole('button', {
+      name: 'Capas y herramientas (1 activa: Tour nocturno)',
+    });
+    expect(boton1.className).toContain('min-h-11');
+
+    // 2 capas activas (plural exacto: Satélites, Regla angular)
+    rerender(
+      <DockBovedaMinimalista
+        {...crearPropsBase({ satelitesVisibles: true, reglaAngularActiva: true })}
+      />
+    );
+    const badge2 = container.querySelector('[data-badge-capas-activas="2"]');
+    expect(badge2?.textContent).toBe('2');
+    expect(
+      screen.getByRole('button', {
+        name: 'Capas y herramientas (2 activas: Satélites, Regla angular)',
+      })
+    ).toBeTruthy();
+
+    // 5 capas activas simultáneas + sellado en tema="rojo"
+    rerender(
+      <DockBovedaMinimalista
+        {...crearPropsBase({
+          tema: 'rojo',
+          tourActivo: true,
+          satelitesVisibles: true,
+          mostrarTimeLapse: true,
+          reglaAngularActiva: true,
+          encuadreActivo: true,
+        })}
+      />
+    );
+    const badge5 = container.querySelector('[data-badge-capas-activas="5"]');
+    expect(badge5?.textContent).toBe('5');
+    expect(badge5?.className).toContain('border-[#ef4444]');
+    expect(badge5?.className).toContain('bg-[#450a0a]');
+    expect(badge5?.className).toContain('text-[#ef4444]');
+    expect(
+      screen.getByRole('button', {
+        name: 'Capas y herramientas (5 activas: Tour nocturno, Satélites, Time-Lapse, Regla angular, Encuadre astrofoto)',
+      })
+    ).toBeTruthy();
+
+    // Con la hoja desplegada el badge se oculta para evitar ruido redundante
+    rerender(
+      <DockBovedaMinimalista
+        {...crearPropsBase({
+          panelCapasAbierto: true,
+          satelitesVisibles: true,
+          reglaAngularActiva: true,
+        })}
+      />
+    );
+    expect(container.querySelector('[data-badge-capas-activas]')).toBeNull();
+
+    // Verificación directa de la función pura calcularResumenBadgeCapasDock
+    expect(
+      calcularResumenBadgeCapasDock({
+        tourActivo: false,
+        satelitesActivos: true,
+        timeLapseActivo: true,
+        reglaAngularActiva: false,
+        encuadreAstrofotoActivo: true,
+      })
+    ).toEqual({
+      totalActivas: 3,
+      nombresActivos: ['Satélites', 'Time-Lapse', 'Encuadre astrofoto'],
+      ariaLabelBotonCapas:
+        'Capas y herramientas (3 activas: Satélites, Time-Lapse, Encuadre astrofoto)',
+    });
   });
 });

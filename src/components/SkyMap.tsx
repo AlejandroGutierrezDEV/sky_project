@@ -357,12 +357,12 @@ function obtenerClaseFondoInmersivo(tema: TemaVisual): string {
 
 function obtenerClaseTarjetaAstro(tema: TemaVisual): string {
   if (tema === 'rojo') {
-    return 'bg-black/94 backdrop-blur-md border-red-600/90 text-red-500 shadow-[0_0_26px_-10px_rgba(220,38,38,0.52),inset_0_1px_0_rgba(220,38,38,0.26)]';
+    return 'bg-[#000000] border-[#991b1b] text-[#ef4444] shadow-[0_0_0_1px_#450a0a]';
   }
   if (tema === 'claro') {
-    return 'bg-white/95 backdrop-blur-xl border-sky-700/35 text-slate-950 shadow-[0_14px_32px_-14px_rgba(15,23,42,0.28),inset_0_1px_0_rgba(255,255,255,0.96)]';
+    return 'bg-white/95 backdrop-blur-md border-sky-700/35 text-slate-950 shadow-[0_14px_32px_-14px_rgba(15,23,42,0.28),inset_0_1px_0_rgba(255,255,255,0.96)]';
   }
-  return 'bg-slate-950/90 backdrop-blur-xl border-sky-400/40 text-slate-50 shadow-[0_18px_42px_-14px_rgba(2,6,23,0.92),0_0_24px_-10px_rgba(56,189,248,0.34),inset_0_1px_0_rgba(125,211,252,0.18)]';
+  return 'bg-slate-950/88 backdrop-blur-md border-sky-400/35 text-slate-50 shadow-[0_18px_38px_-16px_rgba(2,6,23,0.9),inset_0_1px_0_rgba(255,255,255,0.08)]';
 }
 
 function obtenerClaseMetricaTarjeta(tema: TemaVisual): string {
