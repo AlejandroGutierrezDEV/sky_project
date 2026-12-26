@@ -16,9 +16,12 @@ import {
   OPACIDAD_MAXIMA_VIA_LACTEA,
   RADIO_CAPTURA_HOVER_PX,
   RADIO_RETENCION_HOVER_PX,
+  UMBRAL_ZOOM_OCULTAR_OBSERVADOR,
   adaptarPuntoProyectado,
   calcularEscalaFuenteZoom,
   calcularNodosViaLacteaHorizontales,
+  calcularOpacidadIconoObservador,
+  calcularParametrosCupulaBortle,
   convertirRutaStarHoppingAHorizontal,
   dibujarBaseMapa2D,
   dibujarBaseMapa3D,
@@ -30,11 +33,14 @@ import {
   dibujarIndicadorHover,
   dibujarMarcadorObservador,
   dibujarMessier,
+  dibujarReglaAngularBoveda,
   dibujarReticulaEncuadreBoveda,
   dibujarReticulaSeleccion,
   dibujarRutaStarHopping,
   dibujarTrayectoria,
   dibujarViaLacteaSutil,
+  limpiarCacheViaLacteaOffscreen,
+  obtenerBufferViaLacteaOffscreen,
   obtenerColorEstrellaBV,
   resolverAstroHoverConHisteresis,
   type ConstelacionInteractiva,
@@ -229,26 +235,76 @@ describe('skyCanvasRenderer', () => {
     expect(obtenerColorEstrellaBV(undefined, 'oscuro', '#e2e8f0')).toBe('#e2e8f0');
   });
 
-  it('dibuja el marcador vectorial del observador (3D) y la retícula cenital 90° (2D) sin fugas en Filtro Rojo', () => {
-    const registro3D = crearMockContexto2D();
+  it('oculta el icono de observador en 3D sin AR, con zoom > 1.35x o interacción activa, y lo dibuja discreto en 2D cenital / AR sin fugas en Filtro Rojo', () => {
+    expect(
+      calcularOpacidadIconoObservador({
+        visibleEnContexto: false,
+        zoom: 1,
+        hayInteraccionActiva: false,
+      })
+    ).toBe(0);
+    expect(
+      calcularOpacidadIconoObservador({
+        visibleEnContexto: true,
+        zoom: UMBRAL_ZOOM_OCULTAR_OBSERVADOR + 0.05,
+        hayInteraccionActiva: false,
+      })
+    ).toBe(0);
+    expect(
+      calcularOpacidadIconoObservador({
+        visibleEnContexto: true,
+        zoom: 1,
+        hayInteraccionActiva: true,
+      })
+    ).toBe(0);
 
-    dibujarMarcadorObservador(registro3D.ctx, 320, 320, 'rojo', 1.5, '3d');
+    // En 3D sin AR (modo por defecto) no dibuja nada ni tapa astros centrales
+    const registro3DOculto = crearMockContexto2D();
+    const visible3DOculto = dibujarMarcadorObservador(
+      registro3DOculto.ctx,
+      320,
+      320,
+      'rojo',
+      1,
+      '3d'
+    );
+    expect(visible3DOculto).toBe(false);
+    expect(registro3DOculto.arcosDibujados).toBe(0);
 
-    expect(registro3D.llamadasSave).toBe(registro3D.llamadasRestore);
-    expect(registro3D.arcosDibujados).toBeGreaterThanOrEqual(3);
-    expect(registro3D.textosDibujados).not.toContain('90°');
-    expect(registro3D.coloresUsados.length).toBeGreaterThan(0);
-    for (const color of registro3D.coloresUsados) {
+    // En 3D con AR activo (visibleEnContexto: true) y sin zoom dibuja marca minimalista en espectro rojo
+    const registro3DAR = crearMockContexto2D();
+    const visible3DAR = dibujarMarcadorObservador(
+      registro3DAR.ctx,
+      320,
+      320,
+      'rojo',
+      1,
+      '3d',
+      { visibleEnContexto: true, zoom: 1, hayInteraccionActiva: false }
+    );
+    expect(visible3DAR).toBe(true);
+    expect(registro3DAR.llamadasSave).toBe(registro3DAR.llamadasRestore);
+    expect(registro3DAR.arcosDibujados).toBe(2);
+    expect(registro3DAR.textosDibujados).not.toContain('90°');
+    for (const color of registro3DAR.coloresUsados) {
       expect(esColorValidoEnFiltroRojo(color)).toBe(true);
     }
 
+    // En 2D cenital sin zoom muestra retícula discreta 90° en espectro rojo
     const registro2D = crearMockContexto2D();
-    dibujarMarcadorObservador(registro2D.ctx, 320, 320, 'rojo', 1.25, '2d');
-
+    const visible2D = dibujarMarcadorObservador(
+      registro2D.ctx,
+      320,
+      320,
+      'rojo',
+      1.1,
+      '2d',
+      { visibleEnContexto: true, zoom: 1.1, hayInteraccionActiva: false }
+    );
+    expect(visible2D).toBe(true);
     expect(registro2D.llamadasSave).toBe(registro2D.llamadasRestore);
     expect(registro2D.arcosDibujados).toBe(2);
     expect(registro2D.textosDibujados).toContain('90°');
-    expect(registro2D.coloresUsados.length).toBeGreaterThan(0);
     for (const color of registro2D.coloresUsados) {
       expect(esColorValidoEnFiltroRojo(color)).toBe(true);
     }
@@ -1198,5 +1254,122 @@ describe('skyCanvasRenderer', () => {
         1
       )
     ).toEqual([]);
+  });
+
+  it('modula la atmósfera por escala Bortle (cielo oscuro <= 3 vs cúpula urbana >= 7) y blinda Filtro Rojo', () => {
+    const oscuroB2 = calcularParametrosCupulaBortle(2, -22);
+    const urbanoB8 = calcularParametrosCupulaBortle(8, -22);
+    expect(oscuroB2.esCieloOscuro).toBe(true);
+    expect(urbanoB8.esCupulaUrbana).toBe(true);
+    expect(urbanoB8.intensidadEfectiva).toBeGreaterThan(oscuroB2.intensidadEfectiva);
+
+    const regB2 = crearMockContexto2D();
+    dibujarBaseMapa2D(
+      regB2.ctx,
+      640,
+      640,
+      PARAMETROS_2D,
+      obtenerPaletaCeleste('oscuro'),
+      'oscuro',
+      false,
+      1,
+      { altitudSolDeg: -22, azimutSolDeg: 270 },
+      2
+    );
+    const regB8 = crearMockContexto2D();
+    dibujarBaseMapa2D(
+      regB8.ctx,
+      640,
+      640,
+      PARAMETROS_2D,
+      obtenerPaletaCeleste('oscuro'),
+      'oscuro',
+      false,
+      1,
+      { altitudSolDeg: -22, azimutSolDeg: 270 },
+      8
+    );
+    expect(regB8.coloresUsados).not.toEqual(regB2.coloresUsados);
+
+    // En Filtro Rojo incluso Bortle 9 queda sellado estrictamente en espectro rojo sobre #000000
+    const regB9Rojo = crearMockContexto2D();
+    dibujarBaseMapa3D(
+      regB9Rojo.ctx,
+      640,
+      640,
+      PARAMETROS_3D,
+      obtenerPaletaCeleste('rojo'),
+      'rojo',
+      1,
+      { altitudSolDeg: -22, azimutSolDeg: 270 },
+      9
+    );
+    for (const color of regB9Rojo.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
+  });
+
+  it('degrada de forma segura el buffer offscreen de Vía Láctea cuando no existe soporte 2D en tests', () => {
+    limpiarCacheViaLacteaOffscreen();
+    // En entorno Node sin document/canvas 2D debe devolver null sin lanzar error
+    expect(obtenerBufferViaLacteaOffscreen('oscuro', 640, 480)).toBeNull();
+  });
+
+  it('dibuja la regla de medición angular (arco geodésico, marcadores A/B y badge) sellada en Filtro Rojo', () => {
+    for (const parametros of [PARAMETROS_2D, PARAMETROS_3D]) {
+      const regRojo = crearMockContexto2D();
+      dibujarReglaAngularBoveda(
+        regRojo.ctx,
+        {
+          activa: true,
+          origen: { altitudDeg: 35, azimutDeg: 140, etiqueta: 'Sirio' },
+          destino: { altitudDeg: 55, azimutDeg: 195, etiqueta: 'Betelgeuse' },
+        },
+        parametros,
+        'rojo',
+        true,
+        1
+      );
+
+      expect(regRojo.llamadasSave).toBe(regRojo.llamadasRestore);
+      expect(regRojo.textosDibujados).toContain('A');
+      expect(regRojo.textosDibujados).toContain('B');
+      expect(regRojo.textosDibujados.some((t) => t.includes('°') && t.includes("'"))).toBe(true);
+      for (const color of regRojo.coloresUsados) {
+        expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+      }
+    }
+  });
+
+  it('dibuja el anillo orbital de enfoque y desactiva el pulso continuo cuando movimientoReducido es true', () => {
+    const regReducido = crearMockContexto2D();
+    dibujarReticulaSeleccion(
+      regReducido.ctx,
+      { id: 'Saturn', nombre: 'Saturno', categoria: 'cuerpo' },
+      [
+        {
+          id: 'Saturn',
+          categoria: 'cuerpo',
+          nombreCorto: 'Saturno',
+          nombre: 'Saturno',
+          subtitulo: 'Planeta',
+          altitud: 50,
+          acimut: 140,
+          magnitud: 0.8,
+          x: 200,
+          y: 200,
+        },
+      ],
+      'rojo',
+      obtenerPaletaCeleste('rojo'),
+      0.9,
+      1,
+      true
+    );
+    expect(regReducido.elipsesDibujadas).toBe(1);
+    expect(regReducido.llamadasSave).toBe(regReducido.llamadasRestore);
+    for (const color of regReducido.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
   });
 });

@@ -36,6 +36,8 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
 
 const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
   'src/utils/movimientoCinetico.ts',
+  'src/utils/etiquetasLienzo.ts',
+  'src/utils/medicionAngular.ts',
   'src/hooks/useSecuenciaCinetica.ts',
   'src/components/secciones/SelectorSubpanel.tsx',
   'src/components/ui/TrazadoSvgAnimado.tsx',

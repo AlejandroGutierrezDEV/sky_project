@@ -1042,4 +1042,62 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
   });
+
+  it('activa la Regla angular desde la hoja de capas, mide entre dos puntos en el lienzo, pausa el auto-ocultado y cierra con Escape', () => {
+    vi.useFakeTimers();
+    const ctxMock = crearMockContextoCanvasSkyMap();
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      writable: true,
+      value: vi.fn(() => ctxMock),
+    });
+
+    renderizarSkyMap();
+
+    // Abrir vista inmersiva
+    const canvasInicial = screen.getByRole('img', { name: /celeste interactiv/i });
+    fireEvent.pointerDown(canvasInicial, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerUp(canvasInicial, { pointerId: 1, clientX: 100, clientY: 100 });
+
+    const dialogo = screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i });
+
+    // Abrir hoja de capas y activar la Regla angular
+    fireEvent.click(screen.getByRole('button', { name: /Capas \/ Herramientas/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Activar regla de medición angular/i }));
+
+    const tarjetaRegla = screen.getByRole('region', { name: /Regla de medición angular/i });
+    expect(tarjetaRegla).toBeTruthy();
+
+    // Mientras la regla angular está activa, el auto-ocultado de 3.5 s permanece pausado
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(dialogo.getAttribute('data-controles-ocultos')).toBe('false');
+
+    // Tocar dos puntos distintos dentro del disco del cielo registra la separación angular
+    const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 640,
+      height: 480,
+      right: 640,
+      bottom: 480,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 320, clientY: 240 });
+    fireEvent.pointerUp(canvas, { pointerId: 2, clientX: 320, clientY: 240 });
+    fireEvent.pointerDown(canvas, { pointerId: 3, clientX: 320, clientY: 140 });
+    fireEvent.pointerUp(canvas, { pointerId: 3, clientX: 320, clientY: 140 });
+
+    const lectura = tarjetaRegla.querySelector('[data-lectura-regla="true"]');
+    expect(lectura?.textContent).toMatch(/\d+\.\d+°\s·\s\d+(?:\.\d+)?'/);
+
+    // Escape cierra la regla angular sin cerrar la Bóveda Inmersiva
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: /Regla de medición angular/i })).toBeNull();
+    expect(screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeTruthy();
+  });
 });

@@ -11,6 +11,7 @@ import {
   Play,
   RotateCcw,
   Route,
+  Ruler,
   Satellite,
   SlidersHorizontal,
   Smartphone,
@@ -51,6 +52,7 @@ const MICRO_ETIQUETAS_DOCK = {
   tour: 'Ruta guiada de constelaciones visibles hoy',
   satelites: 'Pasos visibles de la EEI y objetos brillantes',
   timeLapse: 'Simula el avance del cielo por hora',
+  reglaAngular: 'Mide la separación angular entre dos astros o puntos',
 } as const;
 
 /** Foco visible unificado por tokens (`--anillo-foco` / `--anillo-foco-halo`), rojo legible en Filtro Rojo. */
@@ -138,6 +140,8 @@ export function DockBovedaMinimalista({
   onAlternarSatelites,
   mostrarTimeLapse,
   onAlternarTimeLapse,
+  reglaAngularActiva = false,
+  onAlternarReglaAngular,
   tema,
   mostrarConstelaciones,
   onToggleConstelaciones,
@@ -162,6 +166,7 @@ export function DockBovedaMinimalista({
   const idMicroTour = useId();
   const idMicroSatelites = useId();
   const idMicroTimeLapse = useId();
+  const idMicroReglaAngular = useId();
   const claseSeparadorSeccion = obtenerClaseSeparadorSeccion(tema);
 
   useEffect(() => {
@@ -413,6 +418,41 @@ export function DockBovedaMinimalista({
                 </span>
                 <Clock className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
               </button>
+
+              {onAlternarReglaAngular && (
+                <button
+                  type="button"
+                  aria-pressed={reglaAngularActiva}
+                  onClick={onAlternarReglaAngular}
+                  aria-label={
+                    reglaAngularActiva
+                      ? 'Desactivar regla de medición angular'
+                      : 'Activar regla de medición angular'
+                  }
+                  aria-describedby={idMicroReglaAngular}
+                  className={`min-h-11 min-w-11 inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border font-medium text-left cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                    tema,
+                    reglaAngularActiva
+                  )}`}
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <Ruler className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="flex flex-col min-w-0">
+                      <span className="truncate">Regla angular</span>
+                      <span
+                        id={idMicroReglaAngular}
+                        data-micro-etiqueta="regla-angular"
+                        className="micro-etiqueta-editorial"
+                      >
+                        {MICRO_ETIQUETAS_DOCK.reglaAngular}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="font-mono text-[10px] opacity-85 shrink-0">
+                    {reglaAngularActiva ? 'Activa' : 'Off'}
+                  </span>
+                </button>
+              )}
 
               {onCentrarVista && (
                 <button

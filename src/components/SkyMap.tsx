@@ -24,6 +24,7 @@ import {
   Play,
   RotateCcw,
   Route,
+  Ruler,
   Satellite,
   SlidersHorizontal,
   Smartphone,
@@ -38,12 +39,15 @@ import type {
   CuerpoCeleste,
   EscalaBortle,
   EstadoCalibracionSensorAR,
+  EstadoReglaAngularBoveda,
   EstrellaCalculada,
   InstrumentoObservacion,
   MessierCalculado,
   ModoMapa,
+  OpcionesIconoObservador,
   ParametrosProyeccionBoveda,
   PasoVisibleSatelite,
+  PuntoMedicionAngular,
   PuntoTrayectoria,
   TemaVisual,
 } from '../types/astronomy';
@@ -107,6 +111,7 @@ import {
   dibujarMarcadorObservador,
   dibujarMessier,
   dibujarPaseSatelite,
+  dibujarReglaAngularBoveda,
   dibujarReticulaEncuadreBoveda,
   dibujarReticulaSeleccion,
   dibujarRutaStarHopping,
@@ -119,9 +124,18 @@ import {
   type ObjetoHover,
   type PuntoProyectado,
 } from '../utils/skyCanvasRenderer';
+import { PRIORIDAD_ETIQUETA_LIENZO } from '../utils/etiquetasLienzo';
+import {
+  ESTADO_REGLA_ANGULAR_INICIAL,
+  calcularMedicionAngular,
+  formatearLecturaMedicionAngular,
+} from '../utils/medicionAngular';
 import {
   ZOOM_MAXIMO_BOVEDA,
   ZOOM_MINIMO_BOVEDA,
+  convertirPunteroACoordenadasLogicas,
+  desproyectarPuntoBovedaAHorizontal,
+  invertirTransformacionZoomBoveda,
   proyectarCoordenadasHorizontalesBase,
   type EstadoZoomBoveda,
 } from '../utils/skyProjection';
@@ -567,6 +581,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const [selectorSatelitesAbierto, setSelectorSatelitesAbierto] = useState(false);
   const [idPaseSateliteSeleccionado, setIdPaseSateliteSeleccionado] = useState<string | null>(null);
   const [simulandoPaseId, setSimulandoPaseId] = useState<string | null>(null);
+  const [reglaAngular, setReglaAngular] = useState<EstadoReglaAngularBoveda>(
+    ESTADO_REGLA_ANGULAR_INICIAL
+  );
   const timerSimulacionPaseRef = useRef<number>(0);
   const ultimoToqueVacioRef = useRef<{ timestamp: number; x: number; y: number } | null>(null);
   const [horaAnclaTour] = useState<number>(() =>
@@ -988,6 +1005,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     bloquearAutoOcultado:
       obs.timeLapseActivo ||
       hayAstroSeleccionado ||
+      reglaAngular.activa ||
       selectorSatelitesAbierto ||
       Boolean(orientacionCielo.mensajeAviso) ||
       controlInmersivoEnfocado ||
@@ -1311,6 +1329,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           setSelectorSatelitesAbierto(false);
           return;
         }
+        if (reglaAngular.activa) {
+          setReglaAngular(ESTADO_REGLA_ANGULAR_INICIAL);
+          return;
+        }
         if (paseSateliteSeleccionado) {
           detenerSimulacionPase();
           setIdPaseSateliteSeleccionado(null);
@@ -1370,6 +1392,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     panelCapasAbierto,
     setPanelCapasAbierto,
     selectorSatelitesAbierto,
+    reglaAngular.activa,
     paseSateliteSeleccionado,
     detenerSimulacionPase,
     tourConstelaciones,
@@ -1389,6 +1412,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       (!panelCapasAbierto &&
         !tourConstelaciones.activo &&
         !hayAstroSeleccionado &&
+        !reglaAngular.activa &&
         !selectorSatelitesAbierto &&
         !paseSateliteSeleccionado)
     ) {
@@ -1421,6 +1445,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         setSelectorSatelitesAbierto(false);
         return;
       }
+      if (reglaAngular.activa) {
+        setReglaAngular(ESTADO_REGLA_ANGULAR_INICIAL);
+        return;
+      }
       if (paseSateliteSeleccionado) {
         detenerSimulacionPase();
         setIdPaseSateliteSeleccionado(null);
@@ -1447,6 +1475,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     setPanelCapasAbierto,
     tourConstelaciones,
     hayAstroSeleccionado,
+    reglaAngular.activa,
     selectorSatelitesAbierto,
     paseSateliteSeleccionado,
     detenerSimulacionPase,
@@ -1564,7 +1593,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           temaActual,
           obtenerPaletaCeleste(temaActual),
           fasePulso,
-          zoom.nivelZoom
+          zoom.nivelZoom,
+          detectarMovimientoReducido()
         );
       }
       ctx.restore();
@@ -1671,7 +1701,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         tema,
         incluirBajoHorizonte,
         nivelZoom,
-        estadoCrepusculo
+        estadoCrepusculo,
+        bortle
       );
       ctxBase.save();
       ctxBase.beginPath();
@@ -1686,34 +1717,53 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         paleta,
         tema,
         nivelZoom,
-        estadoCrepusculo
+        estadoCrepusculo,
+        bortle
       );
       ctxBase.save();
     }
 
-    // Banda sutil de la Vía Láctea bajo los asterismos y estrellas (recortada al horizonte)
+    // Banda sutil de la Vía Láctea con buffer procedural offscreen bajo asterismos y estrellas
     if (focusedBodyId === null) {
-      dibujarViaLacteaSutil(ctxBase, nodosViaLactea, parametrosProyeccion, tema, nivelZoom);
+      dibujarViaLacteaSutil(
+        ctxBase,
+        nodosViaLactea,
+        parametrosProyeccion,
+        tema,
+        nivelZoom,
+        bortle
+      );
     }
 
-    // Retícula cenital minimalista (2D) o marcador del observador en el centro del plano horizontal (3D)
-    dibujarMarcadorObservador(
+    // Referencia discreta del observador: oculta en 3D sin AR, zoom > 1.35× o con interacción activa
+    const opcionesIconoObservador: OpcionesIconoObservador = {
+      visibleEnContexto: modoMapa === '2D' || orientacionCielo.activo,
+      zoom: nivelZoom,
+      hayInteraccionActiva:
+        hayAstroSeleccionado || Boolean(encuadreBoveda?.activa) || reglaAngular.activa,
+    };
+    const iconoObservadorVisible = dibujarMarcadorObservador(
       ctxBase,
       posicionObservador.x,
       posicionObservador.y,
       tema,
       nivelZoom,
-      modoMapa === '2D' ? '2d' : '3d'
+      modoMapa === '2D' ? '2d' : '3d',
+      opcionesIconoObservador
     );
 
     const margenObservador =
-      (modoMapa === '2D' ? 12 : 15) / Math.sqrt(Math.max(1, nivelZoom));
-    const cajaObservador: CajaEtiqueta = {
-      x1: posicionObservador.x - margenObservador,
-      y1: posicionObservador.y - margenObservador,
-      x2: posicionObservador.x + margenObservador,
-      y2: posicionObservador.y + margenObservador,
-    };
+      (modoMapa === '2D' ? 10 : 12) / Math.sqrt(Math.max(1, nivelZoom));
+    const cajasInicialesEtiquetas: CajaEtiqueta[] = iconoObservadorVisible
+      ? [
+          {
+            x1: posicionObservador.x - margenObservador,
+            y1: posicionObservador.y - margenObservador,
+            x2: posicionObservador.x + margenObservador,
+            y2: posicionObservador.y + margenObservador,
+          },
+        ]
+      : [];
 
     let etiquetasConstelaciones: EtiquetaPendiente[] = [];
     let etiquetasEstrellas: EtiquetaPendiente[] = [];
@@ -1970,6 +2020,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       );
       if (objSeleccionado && objSeleccionado.categoria !== 'cuerpo') {
         etiquetasSeleccionado.push({
+          id: `sel-${objSeleccionado.categoria}-${objSeleccionado.id}`,
           texto: objSeleccionado.nombreCorto,
           x: objSeleccionado.x + 10 * escalaFuenteSeleccion,
           y: objSeleccionado.y + 3 * escalaFuenteSeleccion,
@@ -1977,6 +2028,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           fuente: `bold ${(11 * escalaFuenteSeleccion).toFixed(2)}px system-ui, sans-serif`,
           alineacion: 'left',
           altura: 11 * escalaFuenteSeleccion,
+          prioridad: PRIORIDAD_ETIQUETA_LIENZO.ASTRO_SELECCIONADO,
         });
       }
     }
@@ -2012,17 +2064,28 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         etiquetasSatelite,
         etiquetasSeleccionado,
         etiquetasCuerpos,
-        etiquetasMessier,
         etiquetasEstrellas,
         etiquetasConstelaciones,
+        etiquetasMessier,
       ],
       ancho,
       alto,
       paleta,
       tema,
       nivelZoom,
-      [cajaObservador]
+      cajasInicialesEtiquetas
     );
+
+    if (reglaAngular.activa) {
+      dibujarReglaAngularBoveda(
+        ctxBase,
+        reglaAngular,
+        parametrosProyeccion,
+        tema,
+        soloPorEncimaHorizonte,
+        nivelZoom
+      );
+    }
 
     ctxBase.restore();
     ctxBase.restore();
@@ -2065,7 +2128,11 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     instrumentoActivo,
     trayectoria,
     magnitudLimiteVisible,
+    bortle,
     astroSeleccionado,
+    hayAstroSeleccionado,
+    orientacionCielo.activo,
+    reglaAngular,
     constelacionSeleccionadaId,
     rutaStarHoppingActiva,
     mostrarGuiaStarHopping,
@@ -2315,9 +2382,63 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     [obs, tema]
   );
 
+  const resultadoReglaAngular = useMemo(
+    () =>
+      reglaAngular.activa && reglaAngular.origen && reglaAngular.destino
+        ? calcularMedicionAngular(reglaAngular.origen, reglaAngular.destino)
+        : null,
+    [reglaAngular]
+  );
+
+  const registrarPuntoReglaAngular = useCallback(
+    (xBase: number, yBase: number, encontrado: ObjetoHover | null) => {
+      let punto: PuntoMedicionAngular | null = null;
+      if (encontrado) {
+        punto = {
+          altitudDeg: encontrado.altitud,
+          azimutDeg: encontrado.acimut,
+          etiqueta: encontrado.nombreCorto,
+        };
+      } else {
+        const hor = desproyectarPuntoBovedaAHorizontal(
+          xBase,
+          yBase,
+          estadoComposicionRef.current.parametrosProyeccion
+        );
+        if (hor) {
+          punto = {
+            altitudDeg: hor.altitud,
+            azimutDeg: hor.acimut,
+          };
+        }
+      }
+
+      if (!punto) return;
+
+      setReglaAngular((prev) => {
+        if (!prev.activa) return prev;
+        if (!prev.origen || prev.destino) {
+          return { activa: true, origen: punto, destino: null };
+        }
+        return { activa: true, origen: prev.origen, destino: punto };
+      });
+    },
+    []
+  );
+
   const manejarTapEnLienzo = useCallback(
     (xLogico: number, yLogico: number, esTactil: boolean) => {
       const encontrado = buscarAstroEnCoordenadasLogicas(xLogico, yLogico, esTactil);
+      if (reglaAngular.activa) {
+        const base = invertirTransformacionZoomBoveda(
+          xLogico,
+          yLogico,
+          estadoComposicionRef.current.parametrosProyeccion
+        );
+        registrarPuntoReglaAngular(base.x, base.y, encontrado);
+        return;
+      }
+
       const esInteraccionMovil = esTactil || esEntornoMovilOTactil();
 
       // Vista normal (compacta): si se pulsa un astro se fija en tarjeta flotante;
@@ -2388,6 +2509,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     },
     [
       buscarAstroEnCoordenadasLogicas,
+      reglaAngular.activa,
+      registrarPuntoReglaAngular,
       bovedaExpandida,
       astroSeleccionado,
       onToggleSheet,
@@ -2408,6 +2531,23 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
     const esInteraccionMovil = esEntornoMovilOTactil();
     const encontrado = buscarAstroEnCliente(e.clientX, e.clientY, esInteraccionMovil);
+    if (reglaAngular.activa) {
+      const canvas = canvasRef.current;
+      const rect = canvas?.getBoundingClientRect();
+      if (rect) {
+        const coords = convertirPunteroACoordenadasLogicas(
+          e.clientX,
+          e.clientY,
+          rect,
+          estadoComposicionRef.current.parametrosProyeccion
+        );
+        if (coords) {
+          registrarPuntoReglaAngular(coords.xBase, coords.yBase, encontrado);
+        }
+      }
+      return;
+    }
+
     if (encontrado) {
       if (
         astroSeleccionado &&
@@ -2541,6 +2681,24 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     manejarAlternarTour();
   }, [setPanelCapasAbierto, manejarAlternarTour]);
 
+  const manejarAlternarReglaAngular = useCallback(() => {
+    setPanelCapasAbierto(false);
+    setSelectorSatelitesAbierto(false);
+    setReglaAngular((prev) =>
+      prev.activa
+        ? ESTADO_REGLA_ANGULAR_INICIAL
+        : { activa: true, origen: null, destino: null }
+    );
+  }, [setPanelCapasAbierto]);
+
+  const cerrarReglaAngular = useCallback(() => {
+    setReglaAngular(ESTADO_REGLA_ANGULAR_INICIAL);
+  }, []);
+
+  const reiniciarPuntosReglaAngular = useCallback(() => {
+    setReglaAngular({ activa: true, origen: null, destino: null });
+  }, []);
+
   const claseCheckboxCapa = tema === 'rojo' ? 'accent-red-600' : undefined;
   const horaSimulada = formatearHoraEnZona(obs.fechaSeleccionada, obs.coordinates.timezone);
   const controlesOcultosActivos = bovedaExpandida && !hudVisible;
@@ -2570,6 +2728,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       totalPasosSatelites={pasosSatelitesDia.length}
       mostrarTimeLapse={obs.timeLapseActivo}
       onAlternarTimeLapse={obs.alternarTimeLapse}
+      reglaAngularActiva={reglaAngular.activa}
+      onAlternarReglaAngular={manejarAlternarReglaAngular}
       mostrarConstelaciones={obs.preferencias.capas.constelaciones}
       onToggleConstelaciones={(activa) => obs.toggleCapa('constelaciones', activa)}
       mostrarEstrellas={obs.preferencias.capas.estrellas}
@@ -3210,6 +3370,76 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     </span>
   ) : null;
 
+  const tarjetaReglaAngular = reglaAngular.activa ? (
+    <div
+      role="region"
+      aria-label="Regla de medición angular"
+      data-regla-angular="activa"
+      className={`pointer-events-auto w-full max-w-xl mx-auto px-3.5 py-2.5 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-2.5 transition-[opacity,transform,border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseTarjetaAstro(
+        tema
+      )}`}
+    >
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <Ruler className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span className="font-display font-bold text-xs sm:text-sm tracking-tight">
+            Regla angular
+          </span>
+          {resultadoReglaAngular ? (
+            <span
+              data-lectura-regla="true"
+              className={`dato-tabular px-2 py-0.5 rounded-md border font-mono text-[11px] font-bold ${obtenerClaseMetricaTarjeta(
+                tema
+              )}`}
+            >
+              {formatearLecturaMedicionAngular(resultadoReglaAngular)} · AP{' '}
+              {Math.round(resultadoReglaAngular.anguloPosicionDeg)}°
+            </span>
+          ) : null}
+        </div>
+        <p className="text-[11px] opacity-85 truncate">
+          {!reglaAngular.origen
+            ? 'Toca o haz clic en el primer punto o astro del cielo.'
+            : !reglaAngular.destino
+              ? `Punto A: ${
+                  reglaAngular.origen.etiqueta ??
+                  `Alt ${reglaAngular.origen.altitudDeg.toFixed(1)}° · Az ${reglaAngular.origen.azimutDeg.toFixed(1)}°`
+                } · Selecciona el segundo punto.`
+              : `${reglaAngular.origen.etiqueta ?? `A (${reglaAngular.origen.altitudDeg.toFixed(0)}°, ${reglaAngular.origen.azimutDeg.toFixed(0)}°)`} → ${
+                  reglaAngular.destino.etiqueta ??
+                  `B (${reglaAngular.destino.altitudDeg.toFixed(0)}°, ${reglaAngular.destino.azimutDeg.toFixed(0)}°)`
+                }`}
+        </p>
+      </div>
+
+      <div className="flex items-center gap-1.5 shrink-0">
+        {reglaAngular.origen && (
+          <button
+            type="button"
+            onClick={reiniciarPuntosReglaAngular}
+            aria-label="Reiniciar puntos de la regla angular"
+            className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+              tema
+            )}`}
+          >
+            <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Limpiar</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={cerrarReglaAngular}
+          aria-label="Cerrar regla de medición angular"
+          className={`min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 inline-flex items-center justify-center rounded-lg border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+            tema
+          )}`}
+        >
+          <X className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   const capaSuperiorBoveda = resolverPrioridadCierreCapa({
     hojaCapasAbierta: panelCapasAbierto,
     selectorSatelitesAbierto,
@@ -3218,7 +3448,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   });
 
   useBotonAtrasAndroid({
-    capaActiva: capaSuperiorBoveda,
+    capaActiva: capaSuperiorBoveda ?? (reglaAngular.activa ? 'overlay_inferior' : null),
     prioridad: PRIORIDAD_ATRAS_BOVEDA,
     cerrarCapaSuperior: () => {
       if (panelCapasAbierto) {
@@ -3227,6 +3457,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       }
       if (selectorSatelitesAbierto) {
         setSelectorSatelitesAbierto(false);
+        return true;
+      }
+      if (reglaAngular.activa) {
+        setReglaAngular(ESTADO_REGLA_ANGULAR_INICIAL);
         return true;
       }
       if (paseSateliteSeleccionado) {
@@ -3261,8 +3495,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     },
   });
 
-  const tarjetaFlotanteActiva =
-    overlayInferiorActivo === 'satelite'
+  const tarjetaFlotanteActiva = reglaAngular.activa
+    ? tarjetaReglaAngular
+    : overlayInferiorActivo === 'satelite'
       ? tarjetaFlotanteSatelite
       : overlayInferiorActivo === 'astro'
         ? tarjetaFlotanteAstro
@@ -3336,8 +3571,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       }}
       className={
         bovedaExpandida
-          ? 'w-full h-full block cursor-grab active:cursor-grabbing touch-none'
-          : `w-full h-full max-w-full max-h-full rounded-2xl cursor-grab active:cursor-grabbing touch-none ${
+          ? `w-full h-full block touch-none ${
+              reglaAngular.activa ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
+            }`
+          : `w-full h-full max-w-full max-h-full rounded-2xl touch-none ${
+              reglaAngular.activa ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
+            } ${
               tema === 'rojo'
                 ? 'border border-red-800/70'
                 : tema === 'claro'

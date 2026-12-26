@@ -262,4 +262,36 @@ describe('DockBovedaMinimalista', () => {
     }
     expect(hoja.innerHTML).toContain('border-[#450a0a]');
   });
+
+  it('muestra el botón Regla angular con min-h-11, aria-pressed, micro-etiqueta editorial y sellado en Filtro Rojo', () => {
+    const onAlternarReglaAngular = vi.fn();
+    const { container } = render(
+      <DockBovedaMinimalista
+        {...crearPropsBase({
+          tema: 'rojo',
+          panelCapasAbierto: true,
+          reglaAngularActiva: true,
+          onAlternarReglaAngular,
+        })}
+      />
+    );
+
+    const botonRegla = screen.getByRole('button', {
+      name: /Desactivar regla de medición angular/i,
+    });
+    expect(botonRegla.className).toContain('min-h-11');
+    expect(botonRegla.getAttribute('aria-pressed')).toBe('true');
+
+    const microRegla = container.querySelector('[data-micro-etiqueta="regla-angular"]');
+    expect(microRegla).toBeTruthy();
+    expect(microRegla?.className).toContain('micro-etiqueta-editorial');
+    expect(botonRegla.getAttribute('aria-describedby')).toBe(microRegla?.id ?? '');
+
+    fireEvent.click(botonRegla);
+    expect(onAlternarReglaAngular).toHaveBeenCalledTimes(1);
+
+    const patronProhibido =
+      /\b(?:text-white|bg-white|border-white|sky-|blue-|cyan-|emerald-|green-|amber-|yellow-|slate-)\b/;
+    expect(botonRegla.className).not.toMatch(patronProhibido);
+  });
 });
