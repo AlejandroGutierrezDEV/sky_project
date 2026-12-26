@@ -326,6 +326,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         '--superficie-hud: #000000',
         '--borde-hud: #991b1b',
         '--reflejo-hud-superior: none',
+        '--sombra-hud: 0 0 0 1px #450a0a',
         '--fondo-app: #000000',
         '--superficie-lienzo: #000000',
         '--superficie-panel: #000000',
@@ -374,6 +375,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionMovimientoReducido).toContain('.lienzo-encuadre-astrofoto');
       expect(seccionMovimientoReducido).toContain('.ayuda-glosario-panel');
       expect(seccionMovimientoReducido).toContain('.cargador-orbital-giro');
+      expect(seccionMovimientoReducido).toContain('.superficie-elevada');
       expect(seccionMovimientoReducido).toContain('.superficie-hud');
 
       const seccionPrint = contenidoCss.slice(contenidoCss.indexOf('@media print'));
@@ -390,6 +392,8 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionPrint).toContain('.ayuda-glosario-contenedor');
       expect(seccionPrint).toContain('.ayuda-glosario-panel');
       expect(seccionPrint).toContain('.superficie-hud');
+      expect(seccionPrint).toContain('.mascara-scroll-izq');
+      expect(seccionPrint).toContain('.mascara-scroll-der');
       expect(seccionPrint).toContain('.mascara-scroll-ambos');
       expect(seccionPrint).toContain('.cargador-orbital-giro');
     });
