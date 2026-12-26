@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   BookText,
   Check,
   Download,
+  FileSpreadsheet,
+  Filter,
   MapPin,
   Plus,
+  RotateCcw,
   Search,
   Star,
   Telescope,
@@ -38,9 +42,17 @@ import {
   normalizarConfiguracionTelescopio,
 } from '../utils/astronomia/opticaTelescopio';
 import {
+  exportarCuadernoCsv,
   exportarCuadernoMarkdown,
   formatearFechaHoraRegistroIANA,
 } from '../utils/exportarSesion';
+import {
+  FILTROS_CUADERNO_INICIALES,
+  esRangoFechasInvertido,
+  filtrarRegistrosCuaderno,
+  type CategoriaFiltroCuaderno,
+  type CriteriosFiltroCuaderno,
+} from '../utils/filtrosCuaderno';
 import { MaratonMessierPanel } from './MaratonMessierPanel';
 import {
   PestanaDeslizante,
@@ -48,7 +60,6 @@ import {
 } from './ui/PestanaDeslizante';
 
 type CategoriaRegistro = RegistroObservacion['categoriaAstro'];
-type FiltroCategoriaCuaderno = 'todas' | CategoriaRegistro;
 type VistaCuaderno = 'bitacora' | 'maraton';
 
 interface OpcionAstroCuaderno {
@@ -66,13 +77,21 @@ const ETIQUETA_CATEGORIA: Readonly<Record<CategoriaRegistro, string>> = {
   constelacion: 'Constelación',
 };
 
-const FILTROS_CATEGORIA: readonly { id: FiltroCategoriaCuaderno; etiqueta: string }[] = [
+const FILTROS_CATEGORIA: readonly { id: CategoriaFiltroCuaderno; etiqueta: string }[] = [
   { id: 'todas', etiqueta: 'Todas' },
   { id: 'messier', etiqueta: 'Messier' },
   { id: 'planeta', etiqueta: 'Planetas' },
   { id: 'luna', etiqueta: 'Luna' },
   { id: 'estrella', etiqueta: 'Estrellas' },
   { id: 'constelacion', etiqueta: 'Constelaciones' },
+];
+
+const OPCIONES_SEEING_MINIMO: readonly { valor: string; etiqueta: string }[] = [
+  { valor: '', etiqueta: 'Cualquiera' },
+  { valor: '2', etiqueta: '≥ 2/5 (Malo o mejor)' },
+  { valor: '3', etiqueta: '≥ 3/5 (Aceptable o mejor)' },
+  { valor: '4', etiqueta: '≥ 4/5 (Bueno o excelente)' },
+  { valor: '5', etiqueta: '5/5 (Solo excelente)' },
 ];
 
 const VALORES_SEEING: readonly { valor: ValoracionSeeing; etiqueta: string }[] = [
@@ -192,6 +211,12 @@ function obtenerClaseConfirmacionExito(tema: TemaVisual): string {
   if (tema === 'rojo') return 'border-red-600 bg-red-950/70 text-red-400';
   if (tema === 'claro') return 'border-emerald-300 bg-emerald-50 text-emerald-900';
   return 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200';
+}
+
+function obtenerClaseAvisoAlerta(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'border-red-600 bg-red-950/60 text-red-400';
+  if (tema === 'claro') return 'border-amber-300 bg-amber-50 text-amber-900';
+  return 'border-amber-500/40 bg-amber-500/15 text-amber-200';
 }
 
 function leerEquipoTelescopioGuardado(): string {
@@ -414,12 +439,16 @@ export function CuadernoObservacionModal({
   const idInputEquipo = useId();
   const idInputNotas = useId();
   const idInputBusquedaHistorial = useId();
+  const idSelectSeeingMinimo = useId();
+  const idInputFechaDesde = useId();
+  const idInputFechaHasta = useId();
   const idPanelVistaCuaderno = useId();
 
   const botonCerrarRef = useRef<HTMLButtonElement | null>(null);
   const timeoutLimpiarRef = useRef<number | null>(null);
   const timeoutEliminarRegistroRef = useRef<number | null>(null);
   const timeoutAvisoGuardadoRef = useRef<number | null>(null);
+  const timeoutAvisoExportacionRef = useRef<number | null>(null);
 
   const astroInicial = useMemo(
     () => resolverOpcionDesdeCatalogos(astroSeleccionadoId, cuerpos),
@@ -479,8 +508,10 @@ export function CuadernoObservacionModal({
     }
   }
 
-  const [filtroCategoria, setFiltroCategoria] = useState<FiltroCategoriaCuaderno>('todas');
-  const [busquedaHistorial, setBusquedaHistorial] = useState('');
+  const [criteriosFiltro, setCriteriosFiltro] = useState<CriteriosFiltroCuaderno>(
+    FILTROS_CUADERNO_INICIALES
+  );
+  const [avisoExportacion, setAvisoExportacion] = useState<string | null>(null);
 
   const [confirmandoLimpiar, setConfirmandoLimpiar] = useState(false);
   const [idConfirmandoEliminar, setIdConfirmandoEliminar] = useState<string | null>(null);
@@ -495,6 +526,9 @@ export function CuadernoObservacionModal({
       }
       if (timeoutAvisoGuardadoRef.current !== null) {
         window.clearTimeout(timeoutAvisoGuardadoRef.current);
+      }
+      if (timeoutAvisoExportacionRef.current !== null) {
+        window.clearTimeout(timeoutAvisoExportacionRef.current);
       }
     };
 
@@ -575,19 +609,74 @@ export function CuadernoObservacionModal({
     [cuerpos]
   );
 
-  const registrosFiltrados = useMemo(() => {
-    const consulta = normalizarTextoBusqueda(busquedaHistorial);
-    return registros.filter((registro) => {
-      if (filtroCategoria !== 'todas' && registro.categoriaAstro !== filtroCategoria) {
-        return false;
+  const resultadoFiltro = useMemo(
+    () => filtrarRegistrosCuaderno(registros, criteriosFiltro, ubicacion.timezone),
+    [registros, criteriosFiltro, ubicacion.timezone]
+  );
+
+  const registrosFiltrados = resultadoFiltro.registros;
+  const rangoFechasInvertido = useMemo(
+    () => esRangoFechasInvertido(criteriosFiltro),
+    [criteriosFiltro]
+  );
+
+  const limpiarFiltrosHistorial = useCallback(() => {
+    setCriteriosFiltro(FILTROS_CUADERNO_INICIALES);
+  }, []);
+
+  const mostrarAvisoExportacion = useCallback((mensaje: string) => {
+    setAvisoExportacion(mensaje);
+    if (timeoutAvisoExportacionRef.current !== null) {
+      window.clearTimeout(timeoutAvisoExportacionRef.current);
+    }
+    timeoutAvisoExportacionRef.current = window.setTimeout(() => {
+      setAvisoExportacion(null);
+      timeoutAvisoExportacionRef.current = null;
+    }, 3500);
+  }, []);
+
+  const manejarExportarSeleccion = useCallback(
+    (formato: 'md' | 'csv') => {
+      if (registrosFiltrados.length === 0) {
+        mostrarAvisoExportacion('No hay registros visibles para exportar con el filtro actual.');
+        return;
       }
-      if (!consulta) return true;
-      const texto = normalizarTextoBusqueda(
-        `${registro.nombreAstro} ${registro.astroId} ${registro.notas} ${registro.observatorioNombre} ${registro.equipoUsado ?? ''}`
-      );
-      return texto.includes(consulta);
-    });
-  }, [registros, filtroCategoria, busquedaHistorial]);
+
+      const esSeleccionFiltrada = resultadoFiltro.filtrosActivos > 0;
+      const opciones = {
+        esSeleccionFiltrada,
+        totalSinFiltro: resultadoFiltro.totalOriginal,
+        zonaHorariaIana: ubicacion.timezone,
+      };
+
+      const exito =
+        formato === 'csv'
+          ? exportarCuadernoCsv(registrosFiltrados, opciones)
+          : exportarCuadernoMarkdown(registrosFiltrados, opciones);
+
+      if (exito) {
+        const etiquetaFormato = formato === 'csv' ? 'CSV (.csv)' : 'Markdown (.md)';
+        const esUno = registrosFiltrados.length === 1;
+        const verbo = esUno ? 'Exportado' : 'Exportados';
+        const sustantivo = esUno ? 'registro' : 'registros';
+        const sufijoSeleccion = esSeleccionFiltrada
+          ? esUno
+            ? ' filtrado'
+            : ' filtrados'
+          : '';
+        mostrarAvisoExportacion(
+          `${verbo} ${registrosFiltrados.length} ${sustantivo}${sufijoSeleccion} en formato ${etiquetaFormato}.`
+        );
+      }
+    },
+    [
+      registrosFiltrados,
+      resultadoFiltro.filtrosActivos,
+      resultadoFiltro.totalOriginal,
+      ubicacion.timezone,
+      mostrarAvisoExportacion,
+    ]
+  );
 
   const manejarSeleccionarAstroCatalogo = useCallback((opcion: OpcionAstroCuaderno) => {
     setAstroElegido(opcion);
@@ -774,18 +863,6 @@ export function CuadernoObservacionModal({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => exportarCuadernoMarkdown(registros)}
-                disabled={registros.length === 0}
-                className={`min-h-11 inline-flex items-center gap-1.5 px-3.5 rounded-xl border text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
-                  tema
-                )} ${claseFoco}`}
-              >
-                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Exportar .md</span>
-              </button>
-
               {registros.length > 0 && (
                 <button
                   type="button"
@@ -1073,13 +1150,45 @@ export function CuadernoObservacionModal({
             </div>
           </form>
 
-          {/* Filtros e historial */}
+          {/* Filtros, búsqueda, exportación selectiva e historial */}
           <section aria-label="Historial de observaciones" className="space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold uppercase tracking-wider opacity-85">
-                Historial ({registrosFiltrados.length})
-              </h3>
-              <div className="relative sm:w-72">
+            <div
+              className={`p-3.5 sm:p-4 rounded-2xl border space-y-3 ${obtenerClaseTarjetaInterna(
+                tema
+              )}`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-semibold uppercase tracking-wider opacity-85 flex items-center gap-1.5">
+                    <Filter className={`w-4 h-4 shrink-0 ${claseAcento}`} aria-hidden="true" />
+                    <span>Historial y filtros</span>
+                  </h3>
+                  <span
+                    role="status"
+                    aria-live="polite"
+                    className="dato-tabular text-xs font-mono opacity-80"
+                  >
+                    {registrosFiltrados.length} de {resultadoFiltro.totalOriginal}{' '}
+                    {resultadoFiltro.totalOriginal === 1 ? 'registro' : 'registros'}
+                  </span>
+                </div>
+
+                {resultadoFiltro.filtrosActivos > 0 && (
+                  <button
+                    type="button"
+                    onClick={limpiarFiltrosHistorial}
+                    className={`min-h-11 inline-flex items-center gap-1.5 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                      tema
+                    )} ${claseFoco}`}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Limpiar filtros</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Buscador textual con botón limpiar */}
+              <div className="relative">
                 <Search
                   className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-60 pointer-events-none"
                   aria-hidden="true"
@@ -1087,50 +1196,227 @@ export function CuadernoObservacionModal({
                 <input
                   id={idInputBusquedaHistorial}
                   type="search"
-                  value={busquedaHistorial}
-                  onChange={(e) => setBusquedaHistorial(e.target.value)}
+                  value={criteriosFiltro.texto}
+                  onChange={(e) =>
+                    setCriteriosFiltro((prev) => ({ ...prev, texto: e.target.value }))
+                  }
                   aria-label="Buscar en el historial del cuaderno"
-                  placeholder="Filtrar por astro, notas o lugar..."
-                  className={`w-full min-h-11 pl-9 pr-3 rounded-xl border text-xs sm:text-sm transition-colors motion-reduce:transition-none ${obtenerClaseInput(
+                  placeholder="Buscar por astro, notas, ubicación o equipo..."
+                  className={`w-full min-h-11 pl-9 ${
+                    criteriosFiltro.texto.length > 0 ? 'pr-12' : 'pr-3'
+                  } rounded-xl border text-xs sm:text-sm transition-colors motion-reduce:transition-none ${obtenerClaseInput(
                     tema
                   )} ${claseFoco}`}
                 />
-              </div>
-            </div>
-
-            <div
-              role="group"
-              aria-label="Filtrar historial por categoría"
-              className="flex flex-wrap gap-1.5"
-            >
-              {FILTROS_CATEGORIA.map(({ id, etiqueta }) => {
-                const activo = filtroCategoria === id;
-                return (
+                {criteriosFiltro.texto.length > 0 && (
                   <button
-                    key={id}
                     type="button"
-                    aria-pressed={activo}
-                    onClick={() => setFiltroCategoria(id)}
-                    className={`min-h-11 sm:min-h-9 px-3 rounded-full border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseFiltroChip(
-                      tema,
-                      activo
+                    onClick={() => setCriteriosFiltro((prev) => ({ ...prev, texto: '' }))}
+                    aria-label="Limpiar búsqueda de texto"
+                    className={`absolute right-0 top-1/2 -translate-y-1/2 grid place-items-center min-w-11 min-h-11 rounded-r-xl opacity-80 hover:opacity-100 cursor-pointer transition-opacity motion-reduce:transition-none ${claseFoco}`}
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              {/* Chips de categoría */}
+              <div
+                role="group"
+                aria-label="Filtrar historial por categoría"
+                className="flex flex-wrap gap-1.5"
+              >
+                {FILTROS_CATEGORIA.map(({ id, etiqueta }) => {
+                  const activo = criteriosFiltro.categoria === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={activo}
+                      onClick={() =>
+                        setCriteriosFiltro((prev) => ({ ...prev, categoria: id }))
+                      }
+                      className={`min-h-11 px-3 rounded-full border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseFiltroChip(
+                        tema,
+                        activo
+                      )} ${claseFoco}`}
+                    >
+                      {etiqueta}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Filtros avanzados: seeing mínimo + rango de fechas IANA */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="space-y-1 min-w-0">
+                  <label
+                    htmlFor={idSelectSeeingMinimo}
+                    className="block text-[11px] font-medium opacity-75"
+                  >
+                    Seeing mínimo
+                  </label>
+                  <select
+                    id={idSelectSeeingMinimo}
+                    value={
+                      criteriosFiltro.seeingMinimo === null
+                        ? ''
+                        : String(criteriosFiltro.seeingMinimo)
+                    }
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCriteriosFiltro((prev) => ({
+                        ...prev,
+                        seeingMinimo: val === '' ? null : Number(val),
+                      }));
+                    }}
+                    className={`w-full min-h-11 px-3 rounded-xl border text-xs sm:text-sm transition-colors motion-reduce:transition-none ${obtenerClaseInput(
+                      tema
                     )} ${claseFoco}`}
                   >
-                    {etiqueta}
+                    {OPCIONES_SEEING_MINIMO.map((opcion) => (
+                      <option key={opcion.valor || 'cualquiera'} value={opcion.valor}>
+                        {opcion.etiqueta}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1 min-w-0">
+                  <label
+                    htmlFor={idInputFechaDesde}
+                    className="block text-[11px] font-medium opacity-75"
+                  >
+                    Desde (fecha local)
+                  </label>
+                  <input
+                    id={idInputFechaDesde}
+                    type="date"
+                    value={criteriosFiltro.fechaDesde}
+                    onChange={(e) =>
+                      setCriteriosFiltro((prev) => ({ ...prev, fechaDesde: e.target.value }))
+                    }
+                    className={`w-full min-w-0 min-h-11 px-3 rounded-xl border text-xs sm:text-sm font-mono transition-colors motion-reduce:transition-none ${obtenerClaseInput(
+                      tema
+                    )} ${claseFoco}`}
+                  />
+                </div>
+
+                <div className="space-y-1 min-w-0">
+                  <label
+                    htmlFor={idInputFechaHasta}
+                    className="block text-[11px] font-medium opacity-75"
+                  >
+                    Hasta (fecha local)
+                  </label>
+                  <input
+                    id={idInputFechaHasta}
+                    type="date"
+                    value={criteriosFiltro.fechaHasta}
+                    onChange={(e) =>
+                      setCriteriosFiltro((prev) => ({ ...prev, fechaHasta: e.target.value }))
+                    }
+                    className={`w-full min-w-0 min-h-11 px-3 rounded-xl border text-xs sm:text-sm font-mono transition-colors motion-reduce:transition-none ${obtenerClaseInput(
+                      tema
+                    )} ${claseFoco}`}
+                  />
+                </div>
+              </div>
+
+              {rangoFechasInvertido && (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className={`text-xs px-3 py-2 rounded-xl border flex items-center gap-2 ${obtenerClaseAvisoAlerta(
+                    tema
+                  )}`}
+                >
+                  <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    La fecha «Desde» ({criteriosFiltro.fechaDesde}) es posterior a «Hasta» (
+                    {criteriosFiltro.fechaHasta}). Ajusta el rango para ver resultados.
+                  </span>
+                </p>
+              )}
+
+              {/* Exportación selectiva (.md y .csv) */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-current/10">
+                <p className="text-[11px] opacity-75">
+                  {resultadoFiltro.filtrosActivos > 0
+                    ? `La exportación incluirá solo la selección filtrada (${registrosFiltrados.length}).`
+                    : 'Exporta tu bitácora completa en Markdown o CSV.'}
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => manejarExportarSeleccion('md')}
+                    disabled={registrosFiltrados.length === 0}
+                    className={`min-h-11 inline-flex items-center gap-1.5 px-3.5 rounded-xl border text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                      tema
+                    )} ${claseFoco}`}
+                  >
+                    <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Exportar .md</span>
                   </button>
-                );
-              })}
+
+                  <button
+                    type="button"
+                    onClick={() => manejarExportarSeleccion('csv')}
+                    disabled={registrosFiltrados.length === 0}
+                    className={`min-h-11 inline-flex items-center gap-1.5 px-3.5 rounded-xl border text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                      tema
+                    )} ${claseFoco}`}
+                  >
+                    <FileSpreadsheet className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Exportar .csv</span>
+                  </button>
+                </div>
+              </div>
+
+              {avisoExportacion && (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className={`text-xs px-3 py-2 rounded-xl border flex items-center gap-2 ${obtenerClaseConfirmacionExito(
+                    tema
+                  )}`}
+                >
+                  <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{avisoExportacion}</span>
+                </p>
+              )}
             </div>
 
             {registrosFiltrados.length === 0 ? (
               <div
-                className={`p-6 rounded-2xl border text-center text-xs sm:text-sm opacity-75 ${obtenerClaseTarjetaInterna(
+                role="status"
+                aria-live="polite"
+                className={`p-6 rounded-2xl border text-center space-y-3 text-xs sm:text-sm ${obtenerClaseTarjetaInterna(
                   tema
                 )}`}
               >
-                {registros.length === 0
-                  ? 'Todavía no has registrado ninguna observación. Usa el formulario superior para comenzar tu bitácora.'
-                  : 'No hay registros que coincidan con el filtro seleccionado.'}
+                <p className="opacity-80">
+                  {registros.length === 0
+                    ? 'Todavía no has registrado ninguna observación. Usa el formulario superior para comenzar tu bitácora.'
+                    : rangoFechasInvertido
+                      ? 'El rango de fechas está invertido y no devuelve observaciones.'
+                      : 'No hay registros que coincidan con los filtros seleccionados.'}
+                </p>
+                {registros.length > 0 && resultadoFiltro.filtrosActivos > 0 && (
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={limpiarFiltrosHistorial}
+                      className={`min-h-11 inline-flex items-center gap-1.5 px-4 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                        tema
+                      )} ${claseFoco}`}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Limpiar filtros</span>
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <ul className="space-y-2.5">

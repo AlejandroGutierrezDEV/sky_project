@@ -16,6 +16,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/SkyMap.tsx',
   'src/components/boveda/DockBovedaMinimalista.tsx',
   'src/components/CelestialDetailSheet.tsx',
+  'src/components/CuadernoObservacionModal.tsx',
   'src/components/GraficaCurvaAltitud.tsx',
   'src/components/MaratonMessierPanel.tsx',
   'src/components/PanelSistemaSolar.tsx',
