@@ -3,10 +3,14 @@ import type {
   CuerpoOrreryEstado,
   EscalaOrrery,
   EstadoCamaraOrrery,
+  GeometriaLeaderLineOrrery,
   ResumenAlineacionOrrery,
+  SegmentoOrbitaProfundidad,
   TemaVisual,
   TrayectoriaOrbitalOrrery,
 } from '../../types/astronomy';
+
+export type { GeometriaLeaderLineOrrery, SegmentoOrbitaProfundidad } from '../../types/astronomy';
 
 const MS_POR_DIA = 86_400_000;
 const RAD_A_GRADOS = 180 / Math.PI;
@@ -170,12 +174,19 @@ export interface EstadoOrreryCalculado {
   alineaciones: Readonly<Record<string, ResumenAlineacionOrrery>>;
 }
 
+/** Opacidad base segura de un segmento orbital cuando el rango Z es degenerado o inválido. */
+export const OPACIDAD_ORBITA_BASE_SEGURA = 0.45;
+
 export interface PaletaLienzoOrrery {
   fondoInicio: string;
   fondoFin: string;
   ejeEquinoccio: string;
   orbitaBase: string;
   orbitaSeleccionada: string;
+  orbitaBaseTrazo: string;
+  orbitaSeleccionadaTrazo: string;
+  marcaNodoOrbital: string;
+  leaderLine: string;
   lineaTierraPlaneta: string;
   haloSolCentro: string;
   haloSolMedio: string;
@@ -201,6 +212,10 @@ export function obtenerPaletaOrrery(tema: TemaVisual): PaletaLienzoOrrery {
       ejeEquinoccio: 'rgba(153, 27, 27, 0.48)',
       orbitaBase: 'rgba(153, 27, 27, 0.55)',
       orbitaSeleccionada: 'rgba(239, 68, 68, 0.92)',
+      orbitaBaseTrazo: '#dc2626',
+      orbitaSeleccionadaTrazo: '#ef4444',
+      marcaNodoOrbital: '#dc2626',
+      leaderLine: 'rgba(239, 68, 68, 0.85)',
       lineaTierraPlaneta: 'rgba(220, 38, 38, 0.78)',
       haloSolCentro: 'rgba(239, 68, 68, 0.95)',
       haloSolMedio: 'rgba(220, 38, 38, 0.36)',
@@ -222,6 +237,10 @@ export function obtenerPaletaOrrery(tema: TemaVisual): PaletaLienzoOrrery {
       ejeEquinoccio: 'rgba(2, 132, 199, 0.24)',
       orbitaBase: 'rgba(51, 65, 85, 0.28)',
       orbitaSeleccionada: 'rgba(2, 132, 199, 0.85)',
+      orbitaBaseTrazo: '#475569',
+      orbitaSeleccionadaTrazo: '#0284c7',
+      marcaNodoOrbital: 'rgba(2, 132, 199, 0.72)',
+      leaderLine: 'rgba(2, 132, 199, 0.82)',
       lineaTierraPlaneta: 'rgba(2, 132, 199, 0.65)',
       haloSolCentro: 'rgba(245, 158, 11, 0.95)',
       haloSolMedio: 'rgba(245, 158, 11, 0.32)',
@@ -242,6 +261,10 @@ export function obtenerPaletaOrrery(tema: TemaVisual): PaletaLienzoOrrery {
     ejeEquinoccio: 'rgba(56, 189, 248, 0.2)',
     orbitaBase: 'rgba(148, 163, 184, 0.28)',
     orbitaSeleccionada: 'rgba(56, 189, 248, 0.88)',
+    orbitaBaseTrazo: '#94a3b8',
+    orbitaSeleccionadaTrazo: '#38bdf8',
+    marcaNodoOrbital: 'rgba(125, 211, 252, 0.72)',
+    leaderLine: 'rgba(56, 189, 248, 0.82)',
     lineaTierraPlaneta: 'rgba(56, 189, 248, 0.68)',
     haloSolCentro: 'rgba(253, 224, 71, 0.96)',
     haloSolMedio: 'rgba(251, 191, 36, 0.34)',
@@ -660,4 +683,156 @@ export function formatearEtiquetaAlineacion(
   if (etiqueta === 'conjuncion') return 'Conjunción';
   if (etiqueta === 'cuadratura') return 'Cuadratura';
   return 'Elongación intermedia';
+}
+
+/**
+ * Modula la opacidad de un segmento orbital según su profundidad `z` proyectada
+ * (`zMin` = primer plano cercano a cámara, `zMax` = fondo lejano).
+ * - Órbita estándar: `[0.18, 0.75]`.
+ * - Órbita del planeta seleccionado: `[0.34, 0.95]`.
+ * - Ante `NaN`, `Infinity` o rango degenerado (`zMin >= zMax`), devuelve `0.45`.
+ */
+export function calcularOpacidadProfundidadOrbita(
+  z: number,
+  zMin: number,
+  zMax: number,
+  esSeleccionada: boolean
+): number {
+  if (
+    !Number.isFinite(z) ||
+    !Number.isFinite(zMin) ||
+    !Number.isFinite(zMax) ||
+    zMax <= zMin ||
+    Math.abs(zMax - zMin) < 1e-9
+  ) {
+    return OPACIDAD_ORBITA_BASE_SEGURA;
+  }
+
+  const profundidadNorm = Math.max(0, Math.min(1, (zMax - z) / (zMax - zMin)));
+  const minOpacidad = esSeleccionada ? 0.34 : 0.18;
+  const maxOpacidad = esSeleccionada ? 0.95 : 0.75;
+  return Number((minOpacidad + profundidadNorm * (maxOpacidad - minOpacidad)).toFixed(4));
+}
+
+/**
+ * Construye los segmentos 2D de una órbita ya proyectada con su profundidad normalizada
+ * `[0 = fondo lejano, 1 = primer plano]` y opacidad Z modulada, sin recalcular efemérides.
+ */
+export function construirSegmentosOrbitaProfundidad(
+  puntosProyectados: ReadonlyArray<PuntoProyectadoOrrery3D>,
+  esSeleccionada: boolean
+): SegmentoOrbitaProfundidad[] {
+  if (puntosProyectados.length < 2) return [];
+
+  let zMin = Number.POSITIVE_INFINITY;
+  let zMax = Number.NEGATIVE_INFINITY;
+  for (const p of puntosProyectados) {
+    if (!p.visible || !Number.isFinite(p.profundidad)) continue;
+    if (p.profundidad < zMin) zMin = p.profundidad;
+    if (p.profundidad > zMax) zMax = p.profundidad;
+  }
+
+  const rangoValido = Number.isFinite(zMin) && Number.isFinite(zMax) && zMax - zMin > 1e-9;
+  const segmentos: SegmentoOrbitaProfundidad[] = [];
+
+  for (let i = 0; i < puntosProyectados.length - 1; i += 1) {
+    const p1 = puntosProyectados[i];
+    const p2 = puntosProyectados[i + 1];
+    if (!p1.visible || !p2.visible) continue;
+
+    const zMedio = (p1.profundidad + p2.profundidad) * 0.5;
+    const profundidadNorm = rangoValido
+      ? Math.max(0, Math.min(1, (zMax - zMedio) / (zMax - zMin)))
+      : 0.5;
+    const opacidad = calcularOpacidadProfundidadOrbita(zMedio, zMin, zMax, esSeleccionada);
+
+    segmentos.push({
+      x1: p1.x,
+      y1: p1.y,
+      x2: p2.x,
+      y2: p2.y,
+      profundidadNorm,
+      opacidad,
+    });
+  }
+
+  return segmentos;
+}
+
+/**
+ * Localiza el índice del perihelio (mínima distancia heliocéntrica) dentro de una trayectoria
+ * orbital ya cacheada, evitando cálculos astronómicos adicionales por fotograma.
+ */
+export function encontrarIndicePerihelioTrayectoria(
+  puntosUa: ReadonlyArray<{ x: number; y: number; z: number }>
+): number {
+  if (puntosUa.length === 0) return -1;
+  let indiceMin = -1;
+  let distSqMin = Number.POSITIVE_INFINITY;
+
+  for (let i = 0; i < puntosUa.length; i += 1) {
+    const p = puntosUa[i];
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) continue;
+    const distSq = p.x * p.x + p.y * p.y + p.z * p.z;
+    if (distSq < distSqMin) {
+      distSqMin = distSq;
+      indiceMin = i;
+    }
+  }
+
+  return indiceMin;
+}
+
+/**
+ * Calcula la geometría de la *leader line* quebrada (`origen → codo → ancla`) para el cuerpo
+ * seleccionado en el Orrery 3D. Cuando el planeta cae en la mitad derecha del lienzo, quiebra
+ * automáticamente hacia la izquierda (`alineacion: 'right'`) para evitar recortes en el borde.
+ */
+export function calcularGeometriaLeaderLine(
+  punto: Readonly<{ x: number; y: number }>,
+  anchoLienzo: number,
+  altoLienzo: number,
+  radioCuerpoPx = 6
+): GeometriaLeaderLineOrrery {
+  const anchoSeguro = Number.isFinite(anchoLienzo) && anchoLienzo > 0 ? anchoLienzo : 360;
+  const altoSeguro = Number.isFinite(altoLienzo) && altoLienzo > 0 ? altoLienzo : 320;
+  const origenX = Number.isFinite(punto.x)
+    ? Math.max(0, Math.min(anchoSeguro, punto.x))
+    : anchoSeguro * 0.5;
+  const origenY = Number.isFinite(punto.y)
+    ? Math.max(0, Math.min(altoSeguro, punto.y))
+    : altoSeguro * 0.5;
+  const radioSeguro =
+    Number.isFinite(radioCuerpoPx) && radioCuerpoPx > 0 ? Math.min(28, radioCuerpoPx) : 6;
+
+  const haciaIzquierda = origenX > anchoSeguro * 0.5;
+  const direccionX = haciaIzquierda ? -1 : 1;
+  const direccionY = origenY < 46 ? 1 : -1;
+
+  const margenBorde = 12;
+  const tramoDiag = Math.max(14, radioSeguro + 10);
+  const tramoHorizontal = 22;
+
+  const codoX = Math.max(
+    margenBorde,
+    Math.min(anchoSeguro - margenBorde, origenX + direccionX * tramoDiag)
+  );
+  const codoY = Math.max(
+    margenBorde + 6,
+    Math.min(altoSeguro - margenBorde - 6, origenY + direccionY * tramoDiag)
+  );
+  const anclaX = Math.max(
+    margenBorde,
+    Math.min(anchoSeguro - margenBorde, codoX + direccionX * tramoHorizontal)
+  );
+
+  return {
+    origenX,
+    origenY,
+    codoX,
+    codoY,
+    anclaX,
+    anclaY: codoY,
+    alineacion: haciaIzquierda ? 'right' : 'left',
+  };
 }

@@ -174,6 +174,8 @@ describe('EstudioAstrofotografia — UI interactiva, comparativa A/B, exportaci�
     expect(revokeObjectUrlSpy).not.toThrow();
 
     // Degradación ante fallo de carga de fotografía real -> muestra fallback SVG angular
+    expect(container.querySelector('[data-escala-angular-visor="true"]')).toBeTruthy();
+    expect(container.querySelector('.hud-esquinas')).toBeTruthy();
     const imgFoto = container.querySelector('img');
     expect(imgFoto).toBeTruthy();
     if (imgFoto) {

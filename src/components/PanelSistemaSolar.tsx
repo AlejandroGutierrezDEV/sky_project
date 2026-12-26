@@ -1161,28 +1161,38 @@ export function PanelSistemaSolar({
             </div>
           </TarjetaSpotlight>
 
-          {/* Panel de telemetría sincronizada y saltos directos */}
+          {/* Panel de telemetría sincronizada estilo consola JPL y saltos directos */}
           {cuerpoOrrerySeleccionado && (
-            <TarjetaSpotlight className={`rounded-2xl p-4 space-y-3 ${claseTarjeta}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span
-                    aria-hidden="true"
-                    className="w-3 h-3 rounded-full shrink-0"
-                    style={{
-                      backgroundColor: obtenerColorCuerpoOrrery(cuerpoOrrerySeleccionado, tema),
-                    }}
-                  />
-                  <h3 className="font-display font-semibold text-sm text-[var(--texto-principal)] truncate">
-                    {cuerpoOrrerySeleccionado.nombre}
-                  </h3>
+            <section
+              aria-label={`Telemetría orbital de ${cuerpoOrrerySeleccionado.nombre}`}
+              className={`superficie-hud hud-esquinas ${
+                tema === 'rojo' ? 'hud-rojo' : tema === 'claro' ? 'hud-claro' : 'hud-oscuro'
+              } rounded-2xl p-4 space-y-3.5`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="etiqueta-telemetria text-[9px] text-[var(--acento-texto)]">
+                    Telemetría orbital · JPL
+                  </p>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      aria-hidden="true"
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{
+                        backgroundColor: obtenerColorCuerpoOrrery(cuerpoOrrerySeleccionado, tema),
+                      }}
+                    />
+                    <h3 className="font-display font-semibold text-base text-[var(--texto-principal)] truncate">
+                      {cuerpoOrrerySeleccionado.nombre}
+                    </h3>
+                  </div>
                 </div>
 
                 {alineacionSeleccionada &&
                   cuerpoOrrerySeleccionado.id !== 'Sun' &&
                   cuerpoOrrerySeleccionado.id !== 'Earth' && (
                     <span
-                      className={`dato-tabular font-mono text-[10px] px-2 py-0.5 rounded-full border shrink-0 ${obtenerClaseBadgeAlineacion(
+                      className={`dato-tabular font-mono text-[10px] px-2.5 py-0.5 rounded-full border shrink-0 ${obtenerClaseBadgeAlineacion(
                         tema,
                         alineacionSeleccionada.etiqueta
                       )}`}
@@ -1193,55 +1203,58 @@ export function PanelSistemaSolar({
                   )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 font-mono text-xs">
-                <div className="superficie-elevada borde-fino rounded-xl p-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 pt-3 border-t border-[var(--borde-separador)]">
+                <div className="min-w-0">
                   <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
                     Distancia al Sol
                   </p>
-                  <p className="dato-tabular text-sm font-semibold text-[var(--texto-principal)] mt-0.5">
+                  <p className="dato-telemetria-xl text-xl sm:text-2xl text-[var(--texto-principal)] mt-1">
                     <NumeroAnimado
                       valor={cuerpoOrrerySeleccionado.distanciaSolUa}
                       decimales={2}
-                      sufijo=" UA"
                     />
+                    <span className="font-mono text-[11px] font-medium text-[var(--texto-secundario)] ml-1">
+                      UA
+                    </span>
+                  </p>
+                  <p className="dato-tabular font-mono text-[10px] text-[var(--texto-secundario)] mt-0.5 truncate">
+                    Tierra {cuerpoOrrerySeleccionado.distanciaTierraUa.toFixed(2)} UA
                   </p>
                 </div>
 
-                <div className="superficie-elevada borde-fino rounded-xl p-2.5">
+                <div className="min-w-0">
                   <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
-                    Distancia a la Tierra
+                    Elongación
                   </p>
-                  <p className="dato-tabular text-sm font-semibold text-[var(--texto-principal)] mt-0.5">
-                    <NumeroAnimado
-                      valor={cuerpoOrrerySeleccionado.distanciaTierraUa}
-                      decimales={2}
-                      sufijo=" UA"
-                    />
-                  </p>
-                </div>
-
-                <div className="superficie-elevada borde-fino rounded-xl p-2.5">
-                  <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
-                    Magnitud aparente
-                  </p>
-                  <p className="dato-tabular text-sm font-semibold text-[var(--texto-principal)] mt-0.5">
-                    {cuerpoOrrerySeleccionado.magnitudAparente !== null ? (
+                  <p className="dato-telemetria-xl text-xl sm:text-2xl text-[var(--texto-principal)] mt-1">
+                    {alineacionSeleccionada &&
+                    cuerpoOrrerySeleccionado.id !== 'Sun' &&
+                    cuerpoOrrerySeleccionado.id !== 'Earth' ? (
                       <NumeroAnimado
-                        valor={cuerpoOrrerySeleccionado.magnitudAparente}
+                        valor={alineacionSeleccionada.elongacionDeg}
                         decimales={1}
-                        sufijo=" mag"
+                        sufijo="°"
                       />
                     ) : (
                       '—'
                     )}
                   </p>
+                  <p className="font-mono text-[10px] text-[var(--texto-secundario)] mt-0.5 truncate">
+                    {alineacionSeleccionada &&
+                    cuerpoOrrerySeleccionado.id !== 'Sun' &&
+                    cuerpoOrrerySeleccionado.id !== 'Earth'
+                      ? formatearEtiquetaAlineacion(alineacionSeleccionada.etiqueta)
+                      : cuerpoOrrerySeleccionado.id === 'Sun'
+                        ? 'Origen heliocéntrico'
+                        : 'Punto de observación'}
+                  </p>
                 </div>
 
-                <div className="superficie-elevada borde-fino rounded-xl p-2.5">
+                <div className="min-w-0">
                   <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
-                    Fase iluminada
+                    Fase / Brillo
                   </p>
-                  <p className="dato-tabular text-sm font-semibold text-[var(--texto-principal)] mt-0.5">
+                  <p className="dato-telemetria-xl text-xl sm:text-2xl text-[var(--texto-principal)] mt-1">
                     {cuerpoOrrerySeleccionado.faseIluminada !== null ? (
                       <NumeroAnimado
                         valor={cuerpoOrrerySeleccionado.faseIluminada * 100}
@@ -1252,10 +1265,30 @@ export function PanelSistemaSolar({
                       '—'
                     )}
                   </p>
+                  <p className="dato-tabular font-mono text-[10px] text-[var(--texto-secundario)] mt-0.5 truncate">
+                    {cuerpoOrrerySeleccionado.magnitudAparente !== null
+                      ? `Mag ${cuerpoOrrerySeleccionado.magnitudAparente.toFixed(1)}`
+                      : 'Sin mag. aparente'}
+                  </p>
+                </div>
+
+                <div className="min-w-0">
+                  <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
+                    Ritmo / Época
+                  </p>
+                  <p className="dato-telemetria-xl text-xl sm:text-2xl text-[var(--texto-principal)] mt-1">
+                    {velocidadDiasSeg}
+                    <span className="font-mono text-[11px] font-medium text-[var(--texto-secundario)] ml-1">
+                      d/s
+                    </span>
+                  </p>
+                  <p className="dato-tabular font-mono text-[10px] text-[var(--texto-secundario)] mt-0.5 truncate">
+                    {fechaOrreryFormateada} · {coordinates.timezone}
+                  </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--borde-separador)]">
                 <button
                   type="button"
                   disabled={!puedeAbrirFichaYMapa}
@@ -1287,7 +1320,7 @@ export function PanelSistemaSolar({
                   <span>Ubicar en Bóveda</span>
                 </button>
               </div>
-            </TarjetaSpotlight>
+            </section>
           )}
         </div>
       )}

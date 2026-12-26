@@ -493,11 +493,16 @@ export function SimuladorEclipses({
   const idClipLuna = `${idBase}-clip-luna`;
   const cardinalTexto = azimuthToCardinal(estado.azimutDeg);
   const porcentajeOscurecido = Math.round(estado.fraccionOscurecida * 100);
+  const claseHudTema =
+    tema === 'rojo' ? 'hud-rojo' : tema === 'claro' ? 'hud-claro' : 'hud-oscuro';
+
+  const marcasEjeX = [-180, -140, -100, -60, -20, 20, 60, 100, 140, 180];
+  const marcasEjeY = [-100, -60, -20, 20, 60, 100];
 
   return (
     <section
       aria-labelledby={`${idBase}-titulo`}
-      className="superficie-editorial p-3.5 sm:p-4 space-y-3.5"
+      className="superficie-hud rounded-2xl p-3.5 sm:p-4 space-y-3.5"
     >
       {/* Cabecera del simulador con selector rápido de eclipses y cierre */}
       <div className="flex flex-wrap items-start justify-between gap-2.5">
@@ -575,7 +580,7 @@ export function SimuladorEclipses({
       )}
 
       {/* Lienzo SVG astronómico + indicador lateral de horizonte local */}
-      <div className="lienzo-simulador-eclipse overflow-hidden">
+      <div className={`lienzo-simulador-eclipse hud-esquinas ${claseHudTema} overflow-hidden`}>
         <svg
           viewBox="0 0 560 288"
           role="img"
@@ -602,25 +607,66 @@ export function SimuladorEclipses({
 
           <rect x="0" y="0" width="560" height="288" fill={paleta.fondoLienzo} />
 
-          {/* Ejes celestes centrados en el cono de sombra (lunar) o disco solar (solar) */}
-          <line
-            x1="24"
-            y1={CENTRO_ESCENA_Y}
-            x2="436"
-            y2={CENTRO_ESCENA_Y}
-            stroke={paleta.rejilla}
-            strokeWidth="1"
-            strokeDasharray="3 4"
-          />
-          <line
-            x1={CENTRO_ESCENA_X}
-            y1="20"
-            x2={CENTRO_ESCENA_X}
-            y2="270"
-            stroke={paleta.rejilla}
-            strokeWidth="1"
-            strokeDasharray="3 4"
-          />
+          {/* Retícula y ejes graduados tenues 1px calibrados sobre el plano del eclipse */}
+          <g aria-hidden="true" data-reticula-calibrada="eclipse">
+            <line
+              x1="24"
+              y1={CENTRO_ESCENA_Y}
+              x2="436"
+              y2={CENTRO_ESCENA_Y}
+              stroke={paleta.rejilla}
+              strokeWidth="1"
+              strokeDasharray="3 4"
+            />
+            <line
+              x1={CENTRO_ESCENA_X}
+              y1="20"
+              x2={CENTRO_ESCENA_X}
+              y2="270"
+              stroke={paleta.rejilla}
+              strokeWidth="1"
+              strokeDasharray="3 4"
+            />
+            {marcasEjeX.map((dx) => {
+              const xMarca = CENTRO_ESCENA_X + dx;
+              const esMayor = Math.abs(dx) % 60 === 0;
+              const semialto = esMayor ? 4.5 : 2.5;
+              return (
+                <line
+                  key={`tx-${dx}`}
+                  x1={xMarca}
+                  y1={CENTRO_ESCENA_Y - semialto}
+                  x2={xMarca}
+                  y2={CENTRO_ESCENA_Y + semialto}
+                  stroke={paleta.rejilla}
+                  strokeWidth="1"
+                />
+              );
+            })}
+            {marcasEjeY.map((dy) => {
+              const yMarca = CENTRO_ESCENA_Y + dy;
+              const esMayor = Math.abs(dy) % 60 === 0;
+              const semiancho = esMayor ? 4.5 : 2.5;
+              return (
+                <line
+                  key={`ty-${dy}`}
+                  x1={CENTRO_ESCENA_X - semiancho}
+                  y1={yMarca}
+                  x2={CENTRO_ESCENA_X + semiancho}
+                  y2={yMarca}
+                  stroke={paleta.rejilla}
+                  strokeWidth="1"
+                />
+              );
+            })}
+            {/* Regla perimetral superior e inferior de 1px */}
+            {[72, 152, 232, 312, 392].map((xBorde) => (
+              <g key={`tb-${xBorde}`}>
+                <line x1={xBorde} y1="6" x2={xBorde} y2="11" stroke={paleta.rejilla} strokeWidth="1" />
+                <line x1={xBorde} y1="277" x2={xBorde} y2="282" stroke={paleta.rejilla} strokeWidth="1" />
+              </g>
+            ))}
+          </g>
 
           {esLunar ? (
             <g>
@@ -907,48 +953,63 @@ export function SimuladorEclipses({
         </svg>
       </div>
 
-      {/* Telemetría tabular en tiempo real */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div className="rounded-xl border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/65 px-3 py-2">
+      {/* Consola de telemetría tabular en tiempo real estilo NASA/JPL */}
+      <div className="superficie-elevada rounded-xl px-3.5 py-3 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3">
+        <div className="min-w-0">
           <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
-            Instante ({zonaHorariaIana})
+            {esLunar ? 'Umbra / Fase' : 'Ocultación / Fase'}
           </p>
-          <p className="dato-tabular font-mono text-xs font-semibold text-[var(--texto-principal)] mt-0.5">
-            {estado.fechaHoraLocalTexto}
+          <p className="dato-telemetria-xl text-xl sm:text-2xl text-[var(--texto-principal)] mt-1">
+            {porcentajeOscurecido}
+            <span className="font-mono text-xs font-medium text-[var(--texto-secundario)] ml-0.5">
+              %
+            </span>
+          </p>
+          <p className="font-mono text-[10px] text-[var(--texto-secundario)] mt-0.5 truncate">
+            {estado.etiquetaFase}
           </p>
         </div>
 
-        <div className="rounded-xl border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/65 px-3 py-2">
+        <div className="min-w-0">
           <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
-            {esLunar ? 'Umbra cubierta / Mag.' : 'Ocultación / Mag.'}
+            Magnitud instantánea
           </p>
-          <p className="dato-tabular font-mono text-xs font-semibold text-[var(--texto-principal)] mt-0.5">
-            {porcentajeOscurecido}% · Mag {estado.magnitudInstantanea.toFixed(2)}
+          <p className="dato-telemetria-xl text-xl sm:text-2xl text-[var(--texto-principal)] mt-1">
+            {estado.magnitudInstantanea.toFixed(2)}
+          </p>
+          <p className="dato-tabular font-mono text-[10px] text-[var(--texto-secundario)] mt-0.5 truncate">
+            Máx {detalle.magnitud.toFixed(2)} · {detalle.duracionTotalMin} min
           </p>
         </div>
 
-        <div className="rounded-xl border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/65 px-3 py-2">
+        <div className="min-w-0">
           <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
-            Posición horizontal
+            Altitud local
           </p>
-          <p className="dato-tabular font-mono text-xs font-semibold text-[var(--texto-principal)] mt-0.5 inline-flex items-center gap-1.5">
+          <p className="dato-telemetria-xl text-xl sm:text-2xl text-[var(--texto-principal)] mt-1">
+            {estado.altitudDeg > 0 ? `+${estado.altitudDeg.toFixed(1)}°` : `${estado.altitudDeg.toFixed(1)}°`}
+          </p>
+          <p className="dato-tabular font-mono text-[10px] text-[var(--texto-secundario)] mt-0.5 inline-flex items-center gap-1 max-w-full">
             {estado.visibleEnObservador ? (
-              <Eye className="w-3.5 h-3.5 text-[var(--acento-texto)] shrink-0" aria-hidden="true" />
+              <Eye className="w-3 h-3 text-[var(--acento-texto)] shrink-0" aria-hidden="true" />
             ) : (
-              <EyeOff className="w-3.5 h-3.5 opacity-75 shrink-0" aria-hidden="true" />
+              <EyeOff className="w-3 h-3 opacity-75 shrink-0" aria-hidden="true" />
             )}
-            <span>
-              Alt {estado.altitudDeg.toFixed(1)}° · Az {Math.round(estado.azimutDeg)}° ({cardinalTexto})
+            <span className="truncate">
+              Az {Math.round(estado.azimutDeg)}° ({cardinalTexto})
             </span>
           </p>
         </div>
 
-        <div className="rounded-xl border border-[var(--borde-sutil)] bg-[var(--superficie-panel)]/65 px-3 py-2">
+        <div className="min-w-0">
           <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
-            Máximo previsto
+            Instante ({zonaHorariaIana})
           </p>
-          <p className="dato-tabular font-mono text-xs font-semibold text-[var(--texto-principal)] mt-0.5">
-            Mag {detalle.magnitud.toFixed(2)} · {detalle.duracionTotalMin} min
+          <p className="dato-telemetria-xl text-base sm:text-lg text-[var(--texto-principal)] mt-1.5 truncate">
+            {estado.fechaHoraLocalTexto}
+          </p>
+          <p className="dato-tabular font-mono text-[10px] text-[var(--texto-secundario)] mt-0.5 truncate">
+            {formatearDesfaseMinutos(estado.desfaseRespectoMaxMin)}
           </p>
         </div>
       </div>
