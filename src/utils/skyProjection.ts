@@ -729,3 +729,99 @@ export function desplazarEnPlanoTangenteHorizontal(
     acimut: Number.isFinite(acimut) ? acimut : azSeguro,
   };
 }
+
+/**
+ * Invierte la proyección base de la bóveda (`2d` o `3d`) para convertir un punto lógico base
+ * `(xBase, yBase)` en coordenadas horizontales celestes `(altitud, acimut)`.
+ * Devuelve `null` si el punto cae fuera del disco/hemisferio visible o si los parámetros no son válidos.
+ */
+export function desproyectarPuntoBovedaAHorizontal(
+  xBase: number,
+  yBase: number,
+  parametros: ParametrosProyeccionBoveda
+): PuntoHorizontal | null {
+  if (
+    !Number.isFinite(xBase) ||
+    !Number.isFinite(yBase) ||
+    !Number.isFinite(parametros.radioHorizonte) ||
+    parametros.radioHorizonte <= 0
+  ) {
+    return null;
+  }
+
+  const incluirBajoHorizonte = Boolean(parametros.incluirBajoHorizonte);
+  const azimutCamaraSeguro = Number.isFinite(parametros.azimutCamaraDeg)
+    ? parametros.azimutCamaraDeg
+    : 0;
+
+  if (parametros.modo === '2d') {
+    const dx = xBase - parametros.centroX;
+    const dy = yBase - parametros.centroY;
+    const radioPx = Math.hypot(dx, dy);
+    if (!incluirBajoHorizonte && radioPx > parametros.radioHorizonte * 1.02) {
+      return null;
+    }
+    const radioAcotado = Math.min(radioPx, parametros.radioHorizonte);
+    const divisor = incluirBajoHorizonte ? 180 : 90;
+    const altitud = clamp(
+      90 - (radioAcotado / parametros.radioHorizonte) * divisor,
+      incluirBajoHorizonte ? -90 : 0,
+      90
+    );
+    const azRelDeg = radioPx < 1e-6 ? 0 : Math.atan2(-dx, -dy) * (180 / Math.PI);
+    const acimut = normalizeDegrees(azRelDeg + azimutCamaraSeguro);
+    return { altitud, acimut };
+  }
+
+  const radio3D = parametros.radioHorizonte * FACTOR_RADIO_BOVEDA_3D;
+  if (!(radio3D > 0)) return null;
+
+  const baseY = calcularBaseY3D(
+    parametros.centroY,
+    parametros.radioHorizonte,
+    parametros.altitudCamaraDeg
+  );
+  const u = (xBase - parametros.centroX) / radio3D;
+  const v = (baseY - yBase) / radio3D;
+  const D = DISTANCIA_CAMARA_BOVEDA_3D;
+
+  const aCoef = 1 + (u * u + v * v) / (D * D);
+  const bCoef = -2 * D;
+  const cCoef = D * D - 1;
+  const discriminante = bCoef * bCoef - 4 * aCoef * cCoef;
+  if (discriminante < 0) return null;
+
+  const raiz = Math.sqrt(Math.max(0, discriminante));
+  const kCerca = (2 * D - raiz) / (2 * aCoef);
+  const kLejos = (2 * D + raiz) / (2 * aCoef);
+
+  const tiltRad = parametros.altitudCamaraDeg * DEG_TO_RAD;
+  const cosTilt = Math.cos(tiltRad);
+  const sinTilt = Math.sin(tiltRad);
+
+  const evaluarRaiz = (k: number): PuntoHorizontal | null => {
+    if (!(k > 0.05)) return null;
+    const zRot = D - k;
+    const x3 = (u / D) * k;
+    const yRot = (v / D) * k;
+    const y3 = yRot * cosTilt + zRot * sinTilt;
+    const z3 = -yRot * sinTilt + zRot * cosTilt;
+    const altitud = clamp(Math.asin(clamp(y3, -1, 1)) * (180 / Math.PI), -90, 90);
+    const azRelDeg = Math.atan2(-x3, -z3) * (180 / Math.PI);
+    const acimut = normalizeDegrees(azRelDeg + azimutCamaraSeguro);
+    return { altitud, acimut };
+  };
+
+  const puntoDomoInterior = evaluarRaiz(kLejos);
+  const puntoDomoFrente = evaluarRaiz(kCerca);
+
+  if (!incluirBajoHorizonte) {
+    const interiorValido = puntoDomoInterior !== null && puntoDomoInterior.altitud >= 0;
+    const frenteValido = puntoDomoFrente !== null && puntoDomoFrente.altitud >= 0;
+    if (interiorValido) return puntoDomoInterior;
+    if (frenteValido) return puntoDomoFrente;
+    return null;
+  }
+
+  return puntoDomoInterior ?? puntoDomoFrente;
+}

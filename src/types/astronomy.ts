@@ -506,6 +506,9 @@ export interface AccionesDockBovedaProps {
   onAlternarSatelites: () => void;
   mostrarTimeLapse: boolean;
   onAlternarTimeLapse: () => void;
+  /** Herramienta opcional de regla de medición angular sobre la bóveda */
+  reglaAngularActiva?: boolean;
+  onAlternarReglaAngular?: () => void;
 }
 
 /** Parámetros de proyección unificados entre renderizado de bóveda y hit-testing. */
@@ -1208,6 +1211,50 @@ export interface ConfiguracionEncuadreBoveda {
   panelesY: 1 | 2 | 3;
   solapamientoPct: number;
   rotacionGrados: number;
+}
+
+export interface CajaEtiquetaLienzo {
+  id: string;
+  texto: string;
+  x: number;
+  y: number;
+  ancho: number;
+  alto: number;
+  prioridad: number;
+  alineacion: CanvasTextAlign;
+  lineaBase: CanvasTextBaseline;
+  colorTexto: string;
+  colorHalo: string;
+  fuente: string;
+}
+
+export interface PuntoMedicionAngular {
+  /** Coordenadas horizontales celestes en grados */
+  altitudDeg: number;
+  azimutDeg: number;
+  /** Etiqueta opcional si el punto coincide con un astro */
+  etiqueta?: string;
+}
+
+export interface EstadoReglaAngularBoveda {
+  activa: boolean;
+  origen: PuntoMedicionAngular | null;
+  destino: PuntoMedicionAngular | null;
+}
+
+export interface ResultadoMedicionAngular {
+  separacionGrados: number;
+  separacionArcmin: number;
+  anguloPosicionDeg: number;
+}
+
+export interface OpcionesIconoObservador {
+  /** true cuando se usa modo 2D/cenital o AR activo y aporta referencia espacial */
+  visibleEnContexto: boolean;
+  /** Nivel de zoom actual (1.0–5.0) para atenuar u ocultar al acercar */
+  zoom: number;
+  /** true si existe un astro seleccionado o la regla angular está activa */
+  hayInteraccionActiva: boolean;
 }
 
 export type {
