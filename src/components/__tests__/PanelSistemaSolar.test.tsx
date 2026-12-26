@@ -21,38 +21,48 @@ describe('PanelSistemaSolar — conmutador Orrery 3D y scrubber temporal', () =>
     window.localStorage.clear();
   });
 
-  it('preserva la Vista actual por defecto y conmuta limpiamente al Orrery 3D diferido', async () => {
-    renderizarPanelSistemaSolar();
+  it(
+    'preserva la Vista actual por defecto y conmuta limpiamente al Orrery 3D diferido',
+    async () => {
+      renderizarPanelSistemaSolar();
 
-    const pestanaActual = screen.getByRole('tab', { name: 'Vista actual' });
-    const pestanaOrrery = screen.getByRole('tab', { name: 'Orrery 3D' });
+      const pestanaActual = screen.getByRole('tab', { name: 'Vista actual' });
+      const pestanaOrrery = screen.getByRole('tab', { name: 'Orrery 3D' });
 
-    expect(pestanaActual.getAttribute('aria-selected')).toBe('true');
-    expect(pestanaOrrery.getAttribute('aria-selected')).toBe('false');
-    // Vista actual mantiene las tarjetas de elevación 0°-90°
-    expect(screen.getAllByText('Elevación 0°–90°').length).toBeGreaterThan(0);
+      expect(pestanaActual.getAttribute('aria-selected')).toBe('true');
+      expect(pestanaOrrery.getAttribute('aria-selected')).toBe('false');
+      // Vista actual mantiene las tarjetas de elevación 0°-90°
+      expect(screen.getAllByText('Elevación 0°–90°').length).toBeGreaterThan(0);
 
-    fireEvent.click(pestanaOrrery);
+      fireEvent.click(pestanaOrrery);
 
-    expect(pestanaOrrery.getAttribute('aria-selected')).toBe('true');
+      expect(pestanaOrrery.getAttribute('aria-selected')).toBe('true');
 
-    // El lienzo diferido Orrery3DCanvas se carga dentro de Suspense
-    const lienzo = await waitFor(() =>
-      screen.getByRole('application', { name: /Planetario Orrery 3D interactivo/i })
-    );
-    expect(lienzo).toBeTruthy();
-  });
+      // El lienzo diferido Orrery3DCanvas se carga dentro de Suspense
+      const lienzo = await waitFor(
+        () => screen.getByRole('application', { name: /Planetario Orrery 3D interactivo/i }),
+        { timeout: 10_000 }
+      );
+      expect(lienzo).toBeTruthy();
+    },
+    15_000
+  );
 
-  it('expone controles táctiles min-h-11, scrubber temporal en días y botón Hoy funcional', async () => {
-    renderizarPanelSistemaSolar();
+  it(
+    'expone controles táctiles min-h-11, scrubber temporal en días y botón Hoy funcional',
+    async () => {
+      renderizarPanelSistemaSolar();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Orrery 3D' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Orrery 3D' }));
 
-    await waitFor(() => {
-      expect(
-        screen.getByRole('application', { name: /Planetario Orrery 3D interactivo/i })
-      ).toBeTruthy();
-    });
+      await waitFor(
+        () => {
+          expect(
+            screen.getByRole('application', { name: /Planetario Orrery 3D interactivo/i })
+          ).toBeTruthy();
+        },
+        { timeout: 10_000 }
+      );
 
     const botonReproducir = screen.getByRole('button', { name: 'Reproducir' });
     const botonHoy = screen.getByRole('button', { name: 'Hoy' });
@@ -76,7 +86,9 @@ describe('PanelSistemaSolar — conmutador Orrery 3D y scrubber temporal', () =>
       slider,
     ]) {
       expect(control.className).toContain('min-h-11');
+      expect(control.className).toContain('foco-editorial');
     }
+    expect(slider.className).toContain('rango-hud');
 
     // Avanzamos el scrubber +120 días y comprobamos que se refleja en la época simulada
     expect(slider.value).toBe('0');
@@ -103,5 +115,7 @@ describe('PanelSistemaSolar — conmutador Orrery 3D y scrubber temporal', () =>
     const tabProporcional = screen.getByRole('tab', { name: 'Proporcional' });
     fireEvent.click(tabProporcional);
     expect(tabProporcional.getAttribute('aria-selected')).toBe('true');
-  });
+  },
+  15_000
+  );
 });

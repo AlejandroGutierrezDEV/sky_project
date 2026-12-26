@@ -378,6 +378,8 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionPrint).toContain('.destello-hito-messier');
       expect(seccionPrint).toContain('.corona-eclipse-activa');
       expect(seccionPrint).toContain('.lienzo-encuadre-astrofoto');
+      expect(seccionPrint).toContain("[data-orrery-lienzo='true']");
+      expect(seccionPrint).toContain("[data-regla-angular='activa']");
       expect(seccionPrint).toContain('.ayuda-glosario-contenedor');
       expect(seccionPrint).toContain('.ayuda-glosario-panel');
     });

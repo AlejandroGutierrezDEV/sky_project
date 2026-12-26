@@ -20,6 +20,7 @@ export type CapaCierrePrioritaria =
   | 'ficha_detalle'
   | 'hoja_capas'
   | 'selector_satelites'
+  | 'regla_angular'
   | 'overlay_inferior'
   | 'boveda_inmersiva';
 
@@ -32,6 +33,7 @@ export interface EstadoCapasAtras {
   fichaDetalleAbierta?: boolean;
   hojaCapasAbierta?: boolean;
   selectorSatelitesAbierto?: boolean;
+  reglaAngularActiva?: boolean;
   overlayInferiorActivo?: OverlayInferiorBoveda;
   bovedaExpandida?: boolean;
 }
@@ -39,7 +41,7 @@ export interface EstadoCapasAtras {
 /**
  * Resuelve la capa de mayor prioridad que debe cerrarse al pulsar el botón físico Atrás
  * en Android o la tecla Escape en escritorio:
- * modales superiores (z-[60]) -> ficha de detalle -> hoja de capas -> selector/overlay inferior -> bóveda inmersiva.
+ * modales superiores (z-[60]) -> ficha de detalle -> hoja de capas -> selector satélites -> regla angular -> overlay inferior -> bóveda inmersiva.
  */
 export function resolverPrioridadCierreCapa(
   estado: Readonly<EstadoCapasAtras>
@@ -52,6 +54,7 @@ export function resolverPrioridadCierreCapa(
   if (estado.fichaDetalleAbierta) return 'ficha_detalle';
   if (estado.hojaCapasAbierta) return 'hoja_capas';
   if (estado.selectorSatelitesAbierto) return 'selector_satelites';
+  if (estado.reglaAngularActiva) return 'regla_angular';
   if (estado.overlayInferiorActivo && estado.overlayInferiorActivo !== 'ninguno') {
     return 'overlay_inferior';
   }

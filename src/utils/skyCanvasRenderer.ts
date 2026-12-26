@@ -761,45 +761,6 @@ export function obtenerColorEstrellaBV(
   return '#fb923c';
 }
 
-export function intentarReservarEtiqueta(
-  ctx: CanvasRenderingContext2D,
-  texto: string,
-  x: number,
-  y: number,
-  cajas: CajaEtiqueta[],
-  anchoCanvas: number,
-  altoCanvas: number,
-  alineacion: CanvasTextAlign = 'left',
-  alturaTexto = 11
-): boolean {
-  const ancho = ctx.measureText(texto).width;
-  const margen = 3;
-  const x1 =
-    alineacion === 'center'
-      ? x - ancho / 2
-      : alineacion === 'right'
-        ? x - ancho
-        : x;
-  const x2 = x1 + ancho;
-  const y1 = y - alturaTexto;
-  const y2 = y + 2;
-
-  if (x1 < 10 || x2 > anchoCanvas - 10 || y1 < 10 || y2 > altoCanvas - 10) {
-    return false;
-  }
-
-  for (const caja of cajas) {
-    const separaX = x2 + margen < caja.x1 || x1 - margen > caja.x2;
-    const separaY = y2 + margen < caja.y1 || y1 - margen > caja.y2;
-    if (!separaX && !separaY) {
-      return false;
-    }
-  }
-
-  cajas.push({ x1, y1, x2, y2 });
-  return true;
-}
-
 /** Nivel de zoom a partir del cual se oculta el icono de observador para no tapar astros. */
 export const UMBRAL_ZOOM_OCULTAR_OBSERVADOR = 1.35;
 
@@ -1580,15 +1541,17 @@ export function dibujarBaseMapa3D(
 interface CacheBufferViaLactea {
   clave: string;
   canvas: HTMLCanvasElement;
-  ancho: number;
-  alto: number;
 }
 
 let cacheBufferViaLactea: CacheBufferViaLactea | null = null;
 
-/** Limpia el buffer offscreen cacheado de nebulosidad de la Vía Láctea (útil en pruebas). */
+/** Libera explícitamente la memoria del buffer offscreen cacheado de la Vía Láctea. */
 export function limpiarCacheViaLacteaOffscreen(): void {
-  cacheBufferViaLactea = null;
+  if (cacheBufferViaLactea) {
+    cacheBufferViaLactea.canvas.width = 0;
+    cacheBufferViaLactea.canvas.height = 0;
+    cacheBufferViaLactea = null;
+  }
 }
 
 function cuantizarDimensionBucket(valor: number): number {
@@ -1640,9 +1603,11 @@ export function obtenerBufferViaLacteaOffscreen(
   try {
     ctxOff = canvasOff.getContext('2d');
   } catch {
+    limpiarCacheViaLacteaOffscreen();
     return null;
   }
   if (!ctxOff || typeof ctxOff.createRadialGradient !== 'function') {
+    limpiarCacheViaLacteaOffscreen();
     return null;
   }
 
@@ -1719,8 +1684,6 @@ export function obtenerBufferViaLacteaOffscreen(
   cacheBufferViaLactea = {
     clave,
     canvas: canvasOff,
-    ancho: anchoBucket,
-    alto: altoBucket,
   };
   return canvasOff;
 }

@@ -217,10 +217,37 @@ describe('orrerySistemaSolar — motor orbital 3D SSOT', () => {
     expect(calcularResumenAlineacion(tierra, tierra).etiqueta).toBe('ninguna');
   });
 
-  it('sella la paleta de Filtro Rojo con fondo #000000 puro', () => {
+  it('sella la paleta de Filtro Rojo con fondo #000000 puro y todos los colores en espectro rojo', () => {
     const paletaRoja = obtenerPaletaOrrery('rojo');
     expect(paletaRoja.fondoInicio).toBe('#000000');
     expect(paletaRoja.fondoFin).toBe('#000000');
     expect(paletaRoja.etiquetaHalo).toBe('#000000');
+
+    const esRojoONegro = (valor: string): boolean => {
+      const hex = valor.match(/^#([0-9a-f]{6})$/i);
+      if (hex) {
+        const r = Number.parseInt(hex[1].slice(0, 2), 16);
+        const g = Number.parseInt(hex[1].slice(2, 4), 16);
+        const b = Number.parseInt(hex[1].slice(4, 6), 16);
+        return (r === 0 && g === 0 && b === 0) || (r > g && r > b && g <= 80 && b <= 80);
+      }
+      const rgb = valor.match(/^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)/i);
+      if (rgb) {
+        const r = Number(rgb[1]);
+        const g = Number(rgb[2]);
+        const b = Number(rgb[3]);
+        return (r === 0 && g === 0 && b === 0) || (r > g && r > b && g <= 80 && b <= 80);
+      }
+      return false;
+    };
+
+    for (const color of Object.values(paletaRoja)) {
+      expect(esRojoONegro(color)).toBe(true);
+    }
+
+    const estado = calcularEstadoOrrery(new Date('2026-06-15T12:00:00Z'), 'comprimida');
+    for (const cuerpo of estado.cuerpos) {
+      expect(esRojoONegro(cuerpo.colorBaseRojo)).toBe(true);
+    }
   });
 });

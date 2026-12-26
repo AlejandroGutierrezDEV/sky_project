@@ -1592,7 +1592,8 @@
   }
 
   .lienzo-simulador-eclipse,
-  .lienzo-encuadre-astrofoto {
+  .lienzo-encuadre-astrofoto,
+  [data-orrery-lienzo='true'] {
     background-image: none !important;
     box-shadow: none !important;
   }
@@ -1613,7 +1614,8 @@
 
   .onboarding-cielo,
   .ayuda-glosario-contenedor,
-  .ayuda-glosario-panel {
+  .ayuda-glosario-panel,
+  [data-regla-angular='activa'] {
     display: none !important;
   }
 
