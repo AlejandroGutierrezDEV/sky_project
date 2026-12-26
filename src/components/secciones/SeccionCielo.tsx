@@ -401,13 +401,11 @@ export function SeccionCielo() {
     <div className="flex flex-col gap-4 lg:h-full lg:min-h-0 lg:overflow-y-auto pb-4">
       <h1 className="sr-only">SkyProject · Cielo en Vivo</h1>
 
-      {/* Onboarding contextual de primera visita: píldora serena, descartable y no bloqueante */}
+      {/* Onboarding contextual de primera visita: plano elevado sereno, descartable y no bloqueante */}
       {onboardingVisible && (
-        <TarjetaSpotlight
-          como="section"
-          desactivarSpotlight
+        <section
           aria-labelledby={idTituloOnboarding}
-          className="onboarding-cielo no-imprimir print:hidden superficie-editorial px-4 py-3 shrink-0"
+          className="onboarding-cielo no-imprimir print:hidden superficie-editorial superficie-elevada rounded-2xl px-4 py-3 shrink-0"
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3 min-w-0">
@@ -451,7 +449,7 @@ export function SeccionCielo() {
               </button>
             </div>
           </div>
-        </TarjetaSpotlight>
+        </section>
       )}
 
       {/* Columna principal y lateral en rejilla adaptable de 12 columnas */}
@@ -466,12 +464,13 @@ export function SeccionCielo() {
           <SkyMap />
         </section>
 
-        {/* Franja de resumen accionable de la noche en 2 filas adaptables */}
+        {/* Franja hero única con haz perimetral y telemetría accionable de la noche */}
         <TarjetaSpotlight
           como="section"
+          conHazBorde
           aria-label="Resumen accionable de la noche"
-          className={`panel-observatorio rounded-2xl px-4 py-4 shrink-0 ${
-            tema === 'rojo' ? 'bg-[#000000] border-[#991b1b]/70' : ''
+          className={`superficie-hud rounded-2xl px-4 py-4 shrink-0 ${
+            tema === 'rojo' ? 'bg-[#000000] border-[#991b1b]' : ''
           }`}
         >
           <DialTelemetriaHero tema={tema} />
@@ -527,13 +526,13 @@ export function SeccionCielo() {
                   </svg>
                   <NumeroAnimado
                     valor={indiceNocturno.puntuacion}
-                    className={`absolute font-mono text-xs font-bold leading-none ${coloresAnillo.claseValor}`}
+                    className={`absolute dato-telemetria-xl text-sm leading-none ${coloresAnillo.claseValor}`}
                   />
                 </div>
 
                 <div className="min-w-0 flex-1 flex flex-col justify-center">
                   <span
-                    className={`etiqueta-telemetria text-[11px] uppercase tracking-wider leading-tight ${
+                    className={`etiqueta-telemetria text-[10px] leading-tight ${
                       tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
                     }`}
                   >
@@ -558,28 +557,21 @@ export function SeccionCielo() {
 
               {/* Derecha: Acciones principales */}
               <div className="flex flex-wrap items-center gap-3 shrink-0">
-                <TarjetaSpotlight
-                  como="div"
-                  conHazBorde
-                  desactivarSpotlight
-                  className="inline-flex rounded-xl border-transparent"
+                <button
+                  type="button"
+                  onClick={irASesionGuiada}
+                  aria-label="Iniciar sesión nocturna guiada paso a paso"
+                  className={`min-h-11 min-w-11 shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 ${
+                    tema === 'rojo'
+                      ? 'border-[#ef4444] bg-[#450a0a]/70 text-[#ef4444] hover:bg-[#450a0a] focus-visible:ring-[#ef4444]'
+                      : tema === 'claro'
+                        ? 'border-sky-700/50 bg-sky-50 text-sky-900 hover:bg-sky-100 hover:border-sky-700 focus-visible:ring-sky-600'
+                        : 'border-cyan-400/50 bg-cyan-950/50 text-cyan-200 hover:bg-cyan-900/60 hover:border-cyan-300 focus-visible:ring-cyan-400'
+                  }`}
                 >
-                  <button
-                    type="button"
-                    onClick={irASesionGuiada}
-                    aria-label="Iniciar sesión nocturna guiada paso a paso"
-                    className={`min-h-11 min-w-11 shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 ${
-                      tema === 'rojo'
-                        ? 'border-[#ef4444] bg-[#450a0a]/70 text-[#ef4444] hover:bg-[#450a0a] focus-visible:ring-[#ef4444]'
-                        : tema === 'claro'
-                          ? 'border-sky-700/50 bg-sky-50 text-sky-900 hover:bg-sky-100 hover:border-sky-700 focus-visible:ring-sky-600'
-                          : 'border-cyan-400/50 bg-cyan-950/50 text-cyan-200 hover:bg-cyan-900/60 hover:border-cyan-300 focus-visible:ring-cyan-400'
-                    }`}
-                  >
-                    <MoonStar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Iniciar sesión guiada</span>
-                  </button>
-                </TarjetaSpotlight>
+                  <MoonStar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Iniciar sesión guiada</span>
+                </button>
 
                 {tema !== 'rojo' && (
                   <button
@@ -599,14 +591,14 @@ export function SeccionCielo() {
               </div>
             </div>
 
-            {/* Fila 2: Métricas nocturnas en rejilla limpia sin separadores verticales */}
+            {/* Fila 2: Métricas nocturnas en rejilla limpia sin cajas ni separadores redundantes */}
             <RejillaEscalonada
               pasoMs={45}
               maximoMs={180}
               inmediata
               className={`border-t pt-4 grid grid-cols-1 gap-4 sm:grid-cols-3 ${
                 tema === 'rojo'
-                  ? 'border-[#991b1b]/60'
+                  ? 'border-[#7f1d1d]'
                   : tema === 'claro'
                     ? 'border-slate-200/80'
                     : 'border-slate-800/80'
@@ -622,19 +614,31 @@ export function SeccionCielo() {
                 />
                 <div className="min-w-0 flex-1 flex flex-col">
                   <span
-                    className={`etiqueta-telemetria tracking-wider text-[11px] uppercase leading-snug ${
+                    className={`etiqueta-telemetria text-[10px] leading-snug ${
                       tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
                     }`}
                   >
                     Calidad de cielo
                   </span>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 min-w-0">
+                  <div className="mt-1 flex flex-wrap items-baseline gap-1.5 min-w-0">
                     <span
-                      className={`dato-tabular whitespace-nowrap font-mono text-xs font-semibold ${
+                      className={`dato-telemetria-xl text-base whitespace-nowrap ${
                         tema === 'rojo' ? 'text-[#ef4444]' : 'text-[var(--texto-principal)]'
                       }`}
                     >
-                      B{bortleActual} · {calidadCielo.magnitudLimiteVisible.toFixed(1)}m
+                      B{bortleActual}
+                    </span>
+                    <span
+                      className={`font-mono text-xs ${
+                        tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
+                      }`}
+                    >
+                      ·{' '}
+                      <NumeroAnimado
+                        valor={calidadCielo.magnitudLimiteVisible}
+                        decimales={1}
+                        sufijo="m"
+                      />
                     </span>
                     <span
                       className={`font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded-full border shrink-0 whitespace-nowrap ${obtenerClaseVeredicto(
@@ -658,20 +662,30 @@ export function SeccionCielo() {
                 />
                 <div className="min-w-0 flex-1 flex flex-col">
                   <span
-                    className={`etiqueta-telemetria tracking-wider text-[11px] uppercase leading-snug ${
+                    className={`etiqueta-telemetria text-[10px] leading-snug ${
                       tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
                     }`}
                   >
                     Nubosidad
                   </span>
                   <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0">
-                    <span
-                      className={`dato-tabular whitespace-nowrap font-mono text-xs font-semibold ${
-                        tema === 'rojo' ? 'text-[#ef4444]' : 'text-[var(--texto-principal)]'
-                      }`}
-                    >
-                      {resumenNubosidad.valor}
-                    </span>
+                    {resumenNubosidad.porcentajeNumerico !== null ? (
+                      <NumeroAnimado
+                        valor={resumenNubosidad.porcentajeNumerico}
+                        sufijo="%"
+                        className={`dato-telemetria-xl text-base whitespace-nowrap ${
+                          tema === 'rojo' ? 'text-[#ef4444]' : 'text-[var(--texto-principal)]'
+                        }`}
+                      />
+                    ) : (
+                      <span
+                        className={`dato-telemetria-xl text-base whitespace-nowrap ${
+                          tema === 'rojo' ? 'text-[#ef4444]' : 'text-[var(--texto-principal)]'
+                        }`}
+                      >
+                        {resumenNubosidad.valor}
+                      </span>
+                    )}
                     <span
                       className={`text-xs break-words ${
                         tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
@@ -693,14 +707,14 @@ export function SeccionCielo() {
                 />
                 <div className="min-w-0 flex-1 flex flex-col">
                   <span
-                    className={`etiqueta-telemetria tracking-wider text-[11px] uppercase leading-snug ${
+                    className={`etiqueta-telemetria text-[10px] leading-snug ${
                       tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
                     }`}
                   >
                     Mejor ventana
                   </span>
                   <span
-                    className={`mt-1 dato-tabular whitespace-nowrap font-mono text-xs font-semibold ${
+                    className={`mt-1 dato-telemetria-xl text-sm sm:text-base whitespace-nowrap ${
                       tema === 'rojo' ? 'text-[#ef4444]' : 'text-[var(--texto-principal)]'
                     }`}
                     title={ventanaObservacion.detalle}
@@ -714,7 +728,7 @@ export function SeccionCielo() {
         </TarjetaSpotlight>
 
         <div className="shrink-0">
-          <BarraControlTiempoCapas claseTarjeta="panel-observatorio borde-fino" compacto />
+          <BarraControlTiempoCapas claseTarjeta="superficie-elevada" compacto />
         </div>
       </div>
 
@@ -732,7 +746,7 @@ export function SeccionCielo() {
           idPanelDestino={idPanelLateral}
         />
 
-        {/* Contenedor de subpanel activo con scroll interno independiente */}
+        {/* Contenedor de subpanel activo sobre plano instrumental elevado */}
         <div
           id={idPanelLateral}
           role="tabpanel"
@@ -743,7 +757,7 @@ export function SeccionCielo() {
                 ? 'Sistema Solar y Luna'
                 : 'Próximos eventos celestes'
           }
-          className="panel-observatorio borde-fino rounded-2xl p-3.5 flex-1 min-h-0 lg:overflow-y-auto space-y-3"
+          className="superficie-elevada rounded-2xl p-3.5 flex-1 min-h-0 lg:overflow-y-auto space-y-3"
         >
           {subpanelCielo === 'meteorologia' && (
             <>
@@ -752,7 +766,7 @@ export function SeccionCielo() {
                 cargando={cargandoMeteo}
                 aviso={avisoMeteo}
                 tema={tema}
-                claseTarjeta="superficie-elevada borde-fino"
+                claseTarjeta="superficie-elevada"
                 calidadCielo={calidadCielo}
                 bortle={bortleActual}
                 onSeleccionarHora={establecerFecha}
@@ -760,14 +774,14 @@ export function SeccionCielo() {
               <WeatherAlertsPanel
                 coordinates={coordenadasAvisosMeteo}
                 tema={tema}
-                claseTarjeta="superficie-elevada borde-fino"
+                claseTarjeta="superficie-elevada"
               />
             </>
           )}
 
           {subpanelCielo === 'sistema-solar' && (
             <PanelSistemaSolar
-              claseTarjeta="superficie-elevada borde-fino"
+              claseTarjeta="superficie-elevada"
               claseHoverTarjeta="hover:border-[var(--borde-activo)]"
             />
           )}
@@ -776,7 +790,7 @@ export function SeccionCielo() {
             <EventsPanel
               eventos={eventos}
               tema={tema}
-              claseTarjeta="superficie-elevada borde-fino"
+              claseTarjeta="superficie-elevada"
               timezone={coordinates.timezone}
               sinMarco
               onSeleccionarFecha={(fechaEvento) => {

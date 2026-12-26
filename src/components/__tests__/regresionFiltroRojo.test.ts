@@ -321,6 +321,11 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       if (!bloquePrincipal) return;
 
       for (const token of [
+        '--superficie-base: #000000',
+        '--superficie-elevada: #000000',
+        '--superficie-hud: #000000',
+        '--borde-hud: #991b1b',
+        '--reflejo-hud-superior: none',
         '--fondo-app: #000000',
         '--superficie-lienzo: #000000',
         '--superficie-panel: #000000',
@@ -368,6 +373,8 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionMovimientoReducido).toContain('.corona-eclipse-activa');
       expect(seccionMovimientoReducido).toContain('.lienzo-encuadre-astrofoto');
       expect(seccionMovimientoReducido).toContain('.ayuda-glosario-panel');
+      expect(seccionMovimientoReducido).toContain('.cargador-orbital-giro');
+      expect(seccionMovimientoReducido).toContain('.superficie-hud');
 
       const seccionPrint = contenidoCss.slice(contenidoCss.indexOf('@media print'));
       expect(seccionPrint).toContain('.entrada-cinetica');
@@ -382,10 +389,17 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionPrint).toContain("[data-regla-angular='activa']");
       expect(seccionPrint).toContain('.ayuda-glosario-contenedor');
       expect(seccionPrint).toContain('.ayuda-glosario-panel');
+      expect(seccionPrint).toContain('.superficie-hud');
+      expect(seccionPrint).toContain('.mascara-scroll-ambos');
+      expect(seccionPrint).toContain('.cargador-orbital-giro');
     });
 
     it('sella explícitamente las micro-ayudas del glosario y los controles nativos (search, date, select) en [data-tema="rojo"]', () => {
       const selectoresEsperados = [
+        '.superficie-elevada',
+        '.superficie-hud',
+        '.dock-boveda-flotante',
+        '.barra-telemetria',
         '.ayuda-glosario-boton',
         '.ayuda-glosario-icono',
         '.ayuda-glosario-panel',

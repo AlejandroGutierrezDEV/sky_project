@@ -17,7 +17,15 @@ import {
   Smartphone,
   X,
 } from 'lucide-react';
-import type { AccionesDockBovedaProps, TemaVisual } from '../../types/astronomy';
+import { calcularResumenBadgeCapasDock } from '../../hooks/boveda/useOverlaysBoveda';
+import type {
+  AccionesDockBovedaProps,
+  EstadoCapasActivasDock,
+  ResumenBadgeCapasDock,
+  TemaVisual,
+} from '../../types/astronomy';
+
+export type { EstadoCapasActivasDock, ResumenBadgeCapasDock };
 
 export interface DockBovedaMinimalistaProps extends AccionesDockBovedaProps {
   tema: TemaVisual;
@@ -110,6 +118,16 @@ function obtenerClaseInsignia(tema: TemaVisual): string {
     return 'border-sky-700/30 bg-sky-50 text-sky-900';
   }
   return 'border-sky-400/35 bg-sky-500/15 text-sky-200';
+}
+
+function obtenerClaseBadgeCapas(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'border-[#ef4444] bg-[#450a0a] text-[#ef4444]';
+  }
+  if (tema === 'claro') {
+    return 'border-sky-700 bg-sky-700 text-white shadow-xs';
+  }
+  return 'border-sky-400/80 bg-sky-950 text-sky-200 shadow-[0_0_10px_-2px_rgb(56_189_248/0.6)]';
 }
 
 function obtenerClaseCheckboxCapa(tema: TemaVisual): string {
@@ -213,6 +231,15 @@ export function DockBovedaMinimalista({
 
   const clasePosicionHoja =
     posicionHoja === 'abajo' ? 'top-full mt-2' : 'bottom-full mb-2';
+
+  const resumenCapasActivas = calcularResumenBadgeCapasDock({
+    tourActivo,
+    satelitesActivos: satelitesVisibles,
+    timeLapseActivo: mostrarTimeLapse,
+    reglaAngularActiva,
+    encuadreAstrofotoActivo: encuadreActivo,
+  });
+  const mostrarBadgeCapas = resumenCapasActivas.totalActivas > 0 && !panelCapasAbierto;
 
   return (
     <div
@@ -624,14 +651,25 @@ export function DockBovedaMinimalista({
           onClick={onAlternarPanelCapas}
           aria-expanded={panelCapasAbierto}
           aria-controls={idHojaCapas}
-          aria-label="Capas / Herramientas de la bóveda"
-          className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+          aria-label={resumenCapasActivas.ariaLabelBotonCapas}
+          className={`relative min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
             tema,
             panelCapasAbierto
           )}`}
         >
           <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Capas</span>
+          {mostrarBadgeCapas && (
+            <span
+              aria-hidden="true"
+              data-badge-capas-activas={resumenCapasActivas.totalActivas}
+              className={`dato-tabular pointer-events-none absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full border font-mono text-[10px] font-bold leading-none inline-flex items-center justify-center ${obtenerClaseBadgeCapas(
+                tema
+              )}`}
+            >
+              {resumenCapasActivas.totalActivas}
+            </span>
+          )}
         </button>
       </div>
     </div>

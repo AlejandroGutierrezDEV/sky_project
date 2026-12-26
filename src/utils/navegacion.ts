@@ -69,3 +69,58 @@ export function calcularIndicePestanaDestino(
   if (tecla === 'End') return total - 1;
   return null;
 }
+
+/** Estado del desborde horizontal en un contenedor desplazable (ej. `SelectorSubpanel`). */
+export interface EstadoDesbordeHorizontal {
+  puedeDesplazarIzquierda: boolean;
+  puedeDesplazarDerecha: boolean;
+}
+
+const DESBORDE_HORIZONTAL_INICIAL: EstadoDesbordeHorizontal = {
+  puedeDesplazarIzquierda: false,
+  puedeDesplazarDerecha: false,
+};
+
+/**
+ * Calcula de forma pura si un contenedor horizontal tiene contenido oculto
+ * pendiente de desplazamiento en el extremo izquierdo, derecho o ambos.
+ */
+export function calcularEstadoDesbordeHorizontal(
+  scrollLeft: number,
+  scrollWidth: number,
+  clientWidth: number,
+  toleranciaPx = 2
+): EstadoDesbordeHorizontal {
+  if (
+    !Number.isFinite(scrollLeft) ||
+    !Number.isFinite(scrollWidth) ||
+    !Number.isFinite(clientWidth) ||
+    scrollWidth <= clientWidth + toleranciaPx
+  ) {
+    return DESBORDE_HORIZONTAL_INICIAL;
+  }
+
+  return {
+    puedeDesplazarIzquierda: scrollLeft > toleranciaPx,
+    puedeDesplazarDerecha: scrollLeft + clientWidth < scrollWidth - toleranciaPx,
+  };
+}
+
+/**
+ * Resuelve la clase CSS de máscara lateral correspondiente al desborde detectado,
+ * desvaneciendo únicamente el extremo donde queda contenido oculto.
+ */
+export function resolverClaseMascaraDesborde(
+  desborde: Readonly<EstadoDesbordeHorizontal>
+): string {
+  if (desborde.puedeDesplazarIzquierda && desborde.puedeDesplazarDerecha) {
+    return 'mascara-scroll-ambos';
+  }
+  if (desborde.puedeDesplazarIzquierda) {
+    return 'mascara-scroll-izq';
+  }
+  if (desborde.puedeDesplazarDerecha) {
+    return 'mascara-scroll-der';
+  }
+  return '';
+}

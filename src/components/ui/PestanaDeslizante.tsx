@@ -29,6 +29,12 @@ export interface PestanaDeslizanteProps<T extends string> {
   idPanelDestino?: string;
   /** Mantiene el área táctil de 44 px (`min-h-11`) también en escritorio (sin compactar a `lg:min-h-9`). */
   alturaTactilCompleta?: boolean;
+  /** Callback ref opcional para observar el contenedor desplazable `tablist`. */
+  onRefContenedor?: (nodo: HTMLDivElement | null) => void;
+  /** Indicador opcional de contenido oculto por desplazar a la izquierda. */
+  dataDesbordeIzq?: boolean;
+  /** Indicador opcional de contenido oculto por desplazar a la derecha. */
+  dataDesbordeDer?: boolean;
 }
 
 interface GeometriaPildora {
@@ -56,6 +62,9 @@ export function PestanaDeslizante<T extends string>({
   className = '',
   idPanelDestino,
   alturaTactilCompleta = false,
+  onRefContenedor,
+  dataDesbordeIzq,
+  dataDesbordeDer,
 }: Readonly<PestanaDeslizanteProps<T>>) {
   const prefijoId = useId();
   const contenedorRef = useRef<HTMLDivElement | null>(null);
@@ -132,9 +141,18 @@ export function PestanaDeslizante<T extends string>({
 
   return (
     <div
-      ref={contenedorRef}
+      ref={(nodo) => {
+        contenedorRef.current = nodo;
+        onRefContenedor?.(nodo);
+      }}
       role="tablist"
       aria-label={ariaLabel}
+      data-desborde-izq={
+        dataDesbordeIzq !== undefined ? (dataDesbordeIzq ? 'true' : 'false') : undefined
+      }
+      data-desborde-der={
+        dataDesbordeDer !== undefined ? (dataDesbordeDer ? 'true' : 'false') : undefined
+      }
       className={`control-segmentado-hud relative flex items-center gap-1 p-1 rounded-xl shrink-0 max-w-full overflow-x-auto ocultar-scrollbar ${className}`.trim()}
     >
       <span

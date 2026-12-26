@@ -511,6 +511,25 @@ export interface AccionesDockBovedaProps {
   onAlternarReglaAngular?: () => void;
 }
 
+export interface EstadoCapasActivasDock {
+  /** Tour nocturno en curso */
+  tourActivo: boolean;
+  /** Capa de satélites/EEI activada */
+  satelitesActivos: boolean;
+  /** Reloj Time-Lapse en reproducción */
+  timeLapseActivo: boolean;
+  /** Regla de medición angular activada */
+  reglaAngularActiva: boolean;
+  /** Retícula astrofotográfica encuadreBoveda activa */
+  encuadreAstrofotoActivo: boolean;
+}
+
+export interface ResumenBadgeCapasDock {
+  totalActivas: number;
+  nombresActivos: ReadonlyArray<string>;
+  ariaLabelBotonCapas: string;
+}
+
 /** Parámetros de proyección unificados entre renderizado de bóveda y hit-testing. */
 export interface ParametrosProyeccionBoveda {
   modo: '2d' | '3d';
