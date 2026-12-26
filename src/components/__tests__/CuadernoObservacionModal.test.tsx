@@ -1,0 +1,245 @@
+// @vitest-environment jsdom
+
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@capacitor/core', () => ({
+  Capacitor: {
+    isNativePlatform: () => false,
+    getPlatform: () => 'web',
+  },
+}));
+
+vi.mock('@capacitor/geolocation', () => ({
+  Geolocation: {
+    checkPermissions: vi.fn(),
+    requestPermissions: vi.fn(),
+    getCurrentPosition: vi.fn(),
+  },
+}));
+
+vi.mock('@capacitor/haptics', () => ({
+  ImpactStyle: { Heavy: 'HEAVY', Medium: 'MEDIUM', Light: 'LIGHT' },
+  Haptics: { impact: vi.fn(async () => undefined) },
+}));
+
+vi.mock('@capacitor-community/keep-awake', () => ({
+  KeepAwake: {
+    isSupported: vi.fn(async () => ({ isSupported: false })),
+    keepAwake: vi.fn(async () => undefined),
+    allowSleep: vi.fn(async () => undefined),
+  },
+}));
+
+import { ObservatoryProvider } from '../../context/ObservatoryContext';
+import { CLAVE_CUADERNO_OBSERVACION } from '../../hooks/useCuadernoObservacion';
+import { CLAVE_TEMA_STORAGE } from '../../hooks/useTemaVisual';
+import type { RegistroObservacion, TemaVisual } from '../../types/astronomy';
+import { CuadernoObservacionModal } from '../CuadernoObservacionModal';
+
+const REGISTROS_SEED: RegistroObservacion[] = [
+  {
+    id: 'reg-m31',
+    astroId: 'M31',
+    nombreAstro: 'M31 · Galaxia de Andrómeda',
+    categoriaAstro: 'messier',
+    fechaIso: '2026-10-10T22:00:00.000Z',
+    claveDiaCivil: '2026-10-11',
+    timezone: 'Europe/Madrid',
+    observatorioNombre: 'Sierra de Gredos',
+    latitud: 40.35,
+    longitud: -5.22,
+    bortle: 3,
+    seeing: 5,
+    equipoUsado: 'Newton 200/1000',
+    notas: 'Banda de polvo nítida en visión lateral',
+  },
+  {
+    id: 'reg-jup',
+    astroId: 'Jupiter',
+    nombreAstro: 'Júpiter',
+    categoriaAstro: 'planeta',
+    fechaIso: '2026-10-18T21:30:00.000Z',
+    claveDiaCivil: '2026-10-18',
+    timezone: 'Europe/Madrid',
+    observatorioNombre: 'Teide',
+    latitud: 28.3,
+    longitud: -16.51,
+    bortle: 2,
+    seeing: 3,
+    equipoUsado: 'Maksutov 127',
+    notas: 'Bandas ecuatoriales bien marcadas',
+  },
+  {
+    id: 'reg-luna',
+    astroId: 'Moon',
+    nombreAstro: 'Luna',
+    categoriaAstro: 'luna',
+    fechaIso: '2026-10-24T20:00:00.000Z',
+    claveDiaCivil: '2026-10-24',
+    timezone: 'Europe/Madrid',
+    observatorioNombre: 'Madrid',
+    latitud: 40.42,
+    longitud: -3.7,
+    bortle: 8,
+    seeing: 2,
+    notas: 'Cráter Tycho brillante',
+  },
+];
+
+function renderizarCuaderno(tema: TemaVisual = 'oscuro') {
+  window.localStorage.setItem(CLAVE_TEMA_STORAGE, tema);
+  window.localStorage.setItem(CLAVE_CUADERNO_OBSERVACION, JSON.stringify(REGISTROS_SEED));
+  return render(
+    <ObservatoryProvider fechaInicial={new Date('2026-10-25T21:00:00Z')}>
+      <CuadernoObservacionModal embebido />
+    </ObservatoryProvider>
+  );
+}
+
+describe('CuadernoObservacionModal — filtros, búsqueda y exportación selectiva', () => {
+  beforeAll(() => {
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+  });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({}), { status: 503 }))
+    );
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('filtra interactivamente por texto sin tildes, categoría, seeing y fechas, y permite limpiar filtros desde estado vacío', () => {
+    renderizarCuaderno('oscuro');
+
+    expect(screen.getByText(/3 de 3 registros/i)).toBeTruthy();
+
+    // Búsqueda insensible a tildes
+    const inputBusqueda = screen.getByLabelText(/Buscar en el historial del cuaderno/i);
+    act(() => {
+      fireEvent.change(inputBusqueda, { target: { value: 'andromeda' } });
+    });
+    expect(screen.getByText(/1 de 3 registros/i)).toBeTruthy();
+    expect(screen.getByText('M31 · Galaxia de Andrómeda')).toBeTruthy();
+
+    // Botón limpiar búsqueda de texto
+    const btnLimpiarBusqueda = screen.getByRole('button', {
+      name: /Limpiar búsqueda de texto/i,
+    });
+    act(() => {
+      fireEvent.click(btnLimpiarBusqueda);
+    });
+    expect(screen.getByText(/3 de 3 registros/i)).toBeTruthy();
+
+    // Filtro por seeing mínimo >= 4
+    const selectSeeing = screen.getByLabelText(/Seeing mínimo/i);
+    act(() => {
+      fireEvent.change(selectSeeing, { target: { value: '4' } });
+    });
+    expect(screen.getByText(/1 de 3 registros/i)).toBeTruthy();
+
+    // Combinar con categoría Planetas → 0 resultados y botones de exportación deshabilitados
+    const chipPlanetas = screen.getByRole('button', { name: 'Planetas' });
+    act(() => {
+      fireEvent.click(chipPlanetas);
+    });
+    expect(screen.getByText(/0 de 3 registros/i)).toBeTruthy();
+    expect(
+      screen.getByText(/No hay registros que coincidan con los filtros seleccionados/i)
+    ).toBeTruthy();
+
+    const btnMd = screen.getByRole('button', { name: /Exportar \.md/i }) as HTMLButtonElement;
+    const btnCsv = screen.getByRole('button', { name: /Exportar \.csv/i }) as HTMLButtonElement;
+    expect(btnMd.disabled).toBe(true);
+    expect(btnCsv.disabled).toBe(true);
+
+    // Limpiar filtros restaura todos los registros
+    const botonesLimpiar = screen.getAllByRole('button', { name: /Limpiar filtros/i });
+    expect(botonesLimpiar.length).toBeGreaterThanOrEqual(1);
+    expect(botonesLimpiar[0]?.className).toContain('min-h-11');
+    act(() => {
+      fireEvent.click(botonesLimpiar[0]!);
+    });
+    expect(screen.getByText(/3 de 3 registros/i)).toBeTruthy();
+    expect(btnMd.disabled).toBe(false);
+    expect(btnCsv.disabled).toBe(false);
+  });
+
+  it('muestra aviso inline accesible cuando el rango de fechas está invertido', () => {
+    renderizarCuaderno('oscuro');
+
+    const inputDesde = screen.getByLabelText(/Desde \(fecha local\)/i);
+    const inputHasta = screen.getByLabelText(/Hasta \(fecha local\)/i);
+
+    act(() => {
+      fireEvent.change(inputDesde, { target: { value: '2026-10-24' } });
+      fireEvent.change(inputHasta, { target: { value: '2026-10-10' } });
+    });
+
+    expect(screen.getByText(/es posterior a «Hasta»/i)).toBeTruthy();
+    expect(screen.getByText(/0 de 3 registros/i)).toBeTruthy();
+  });
+
+  it('exporta la selección filtrada en CSV y Markdown mostrando confirmación inline accesible', () => {
+    const createObjectURL = vi.fn(() => 'blob:test-cuaderno');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+
+    renderizarCuaderno('oscuro');
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Messier' }));
+    });
+    expect(screen.getByText(/1 de 3 registros/i)).toBeTruthy();
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: /Exportar \.csv/i }));
+    });
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Exportado 1 registro filtrado en formato CSV/i)).toBeTruthy();
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: /Exportar \.md/i }));
+    });
+    expect(createObjectURL).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(/Exportado 1 registro filtrado en formato Markdown/i)).toBeTruthy();
+  });
+
+  it.each<TemaVisual>(['oscuro', 'claro', 'rojo'])(
+    'renderiza los controles de filtro y exportación con áreas táctiles min-h-11 en tema %s',
+    (tema) => {
+      renderizarCuaderno(tema);
+
+      const inputBusqueda = screen.getByLabelText(/Buscar en el historial del cuaderno/i);
+      const selectSeeing = screen.getByLabelText(/Seeing mínimo/i);
+      const btnCsv = screen.getByRole('button', { name: /Exportar \.csv/i });
+
+      expect(inputBusqueda.className).toContain('min-h-11');
+      expect(selectSeeing.className).toContain('min-h-11');
+      expect(btnCsv.className).toContain('min-h-11');
+    }
+  );
+});

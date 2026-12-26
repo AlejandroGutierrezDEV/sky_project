@@ -347,11 +347,77 @@ export function formatearFechaHoraRegistroIANA(
   }
 }
 
+export interface OpcionesExportacionCuaderno {
+  /** Indica si se está exportando una selección filtrada en lugar de la bitácora completa. */
+  esSeleccionFiltrada?: boolean;
+  /** Total de registros originales antes de aplicar filtros. */
+  totalSinFiltro?: number;
+  /** Resumen legible de los filtros aplicados (opcional). */
+  descripcionFiltro?: string;
+  /** Zona horaria IANA para datar el nombre del archivo si no se usa la del registro más reciente. */
+  zonaHorariaIana?: string;
+  /** Fecha de referencia opcional para el nombre del archivo. */
+  fechaReferencia?: Date;
+}
+
+const BOM_UTF8 = '\uFEFF';
+const PATRON_INICIO_FORMULA_CSV = /^[=+\-@]/;
+
 /**
- * Genera el contenido Markdown (.md) de la bitácora completa del Cuaderno de Campo Astronómico.
+ * Escapa una celda CSV conforme a RFC 4180 y neutraliza inyección de fórmulas
+ * (`=`, `+`, `-`, `@`) en celdas textuales, preservando valores numéricos legítimos
+ * (como latitudes o longitudes negativas).
+ */
+export function escaparCeldaCsv(
+  valor: string | number | null | undefined,
+  esNumerico = false
+): string {
+  if (valor === null || valor === undefined) {
+    return '';
+  }
+
+  if (esNumerico || typeof valor === 'number') {
+    if (typeof valor === 'number') {
+      return Number.isFinite(valor) ? String(valor) : '';
+    }
+    return valor.trim();
+  }
+
+  let texto = valor;
+  if (texto.length > 0 && PATRON_INICIO_FORMULA_CSV.test(texto)) {
+    texto = `'${texto}`;
+  }
+
+  const requiereComillas = /[",;\r\n]/.test(texto);
+  if (!requiereComillas) {
+    return texto;
+  }
+
+  return `"${texto.replace(/"/g, '""')}"`;
+}
+
+function resolverSufijoFechaCuaderno(
+  registros: readonly RegistroObservacion[],
+  opciones?: OpcionesExportacionCuaderno
+): string {
+  if (opciones?.fechaReferencia instanceof Date && !Number.isNaN(opciones.fechaReferencia.getTime())) {
+    const tzSegura = normalizarZonaHoraria(opciones.zonaHorariaIana ?? 'UTC');
+    return obtenerClaveDiaCivil(opciones.fechaReferencia, tzSegura);
+  }
+  const registroReciente = registros[0];
+  if (registroReciente) {
+    return registroReciente.claveDiaCivil;
+  }
+  const tzSegura = normalizarZonaHoraria(opciones?.zonaHorariaIana ?? 'UTC');
+  return obtenerClaveDiaCivil(new Date(), tzSegura);
+}
+
+/**
+ * Genera el contenido Markdown (.md) de la bitácora del Cuaderno de Campo Astronómico.
  */
 export function generarMarkdownCuaderno(
-  registros: readonly RegistroObservacion[]
+  registros: readonly RegistroObservacion[],
+  opciones?: OpcionesExportacionCuaderno
 ): string {
   const unicos = new Set<string>();
   const messierUnicos = new Set<string>();
@@ -369,8 +435,21 @@ export function generarMarkdownCuaderno(
     `- **Total de observaciones:** ${registros.length}`,
     `- **Objetos distintos observados:** ${unicos.size}`,
     `- **Progreso Messier:** ${messierUnicos.size} / 110`,
-    '',
   ];
+
+  if (opciones?.esSeleccionFiltrada) {
+    const total =
+      typeof opciones.totalSinFiltro === 'number' && Number.isFinite(opciones.totalSinFiltro)
+        ? opciones.totalSinFiltro
+        : registros.length;
+    const detalleFiltro =
+      opciones.descripcionFiltro && opciones.descripcionFiltro.trim().length > 0
+        ? ` (${escaparCeldaMarkdown(opciones.descripcionFiltro)})`
+        : '';
+    lineas.push(`- **Selección filtrada:** ${registros.length} de ${total} registros${detalleFiltro}`);
+  }
+
+  lineas.push('');
 
   if (registros.length === 0) {
     lineas.push('_Aún no hay observaciones registradas en el cuaderno._', '');
@@ -412,19 +491,107 @@ export function generarMarkdownCuaderno(
 /**
  * Descarga el Cuaderno de Campo Astronómico como archivo Markdown (.md),
  * difiriendo la revocación de `URL.revokeObjectURL` 1500 ms para WebView/Capacitor.
+ * Devuelve `false` si no hay registros para evitar descargar archivos vacíos.
  */
 export function exportarCuadernoMarkdown(
-  registros: readonly RegistroObservacion[]
-): void {
-  const contenido = generarMarkdownCuaderno(registros);
-  const registroReciente = registros[0];
-  const sufijoFecha = registroReciente
-    ? registroReciente.claveDiaCivil
-    : obtenerClaveDiaCivil(new Date(), 'UTC');
+  registros: readonly RegistroObservacion[],
+  opciones?: OpcionesExportacionCuaderno
+): boolean {
+  if (registros.length === 0) {
+    return false;
+  }
 
-  descargarArchivoTextoLocal(
+  const contenido = generarMarkdownCuaderno(registros, opciones);
+  const sufijoFecha = resolverSufijoFechaCuaderno(registros, opciones);
+  const nombreArchivo = opciones?.esSeleccionFiltrada
+    ? `skyproject-cuaderno-filtrados-${sufijoFecha}.md`
+    : `cuaderno-campo-astronomico-${sufijoFecha}.md`;
+
+  return descargarArchivoTextoLocal(
     contenido,
-    `cuaderno-campo-astronomico-${sufijoFecha}.md`,
+    nombreArchivo,
     'text/markdown;charset=utf-8'
+  );
+}
+
+/**
+ * Genera el contenido CSV (RFC 4180 + BOM UTF-8 + protección frente a fórmulas)
+ * del Cuaderno de Campo Astronómico.
+ */
+export function generarCsvCuaderno(registros: readonly RegistroObservacion[]): string {
+  const encabezados = [
+    'Fecha civil',
+    'Fecha y hora (IANA)',
+    'Zona horaria',
+    'ID Astro',
+    'Astro',
+    'Categoría',
+    'Observatorio',
+    'Latitud',
+    'Longitud',
+    'Bortle',
+    'Seeing',
+    'Equipo',
+    'Notas',
+  ];
+
+  const filas: string[] = [encabezados.map((col) => escaparCeldaCsv(col)).join(',')];
+
+  for (const registro of registros) {
+    const fechaFormateada = formatearFechaHoraRegistroIANA(
+      registro.fechaIso,
+      registro.timezone,
+      registro.latitud,
+      registro.longitud
+    );
+    const categoria = ETIQUETA_CATEGORIA_CUADERNO[registro.categoriaAstro];
+    const equipo = typeof registro.equipoUsado === 'string' ? registro.equipoUsado : '';
+    const notas = typeof registro.notas === 'string' ? registro.notas : '';
+
+    const celdas = [
+      escaparCeldaCsv(registro.claveDiaCivil),
+      escaparCeldaCsv(fechaFormateada),
+      escaparCeldaCsv(registro.timezone),
+      escaparCeldaCsv(registro.astroId),
+      escaparCeldaCsv(registro.nombreAstro),
+      escaparCeldaCsv(categoria),
+      escaparCeldaCsv(registro.observatorioNombre),
+      escaparCeldaCsv(Number(registro.latitud.toFixed(5)), true),
+      escaparCeldaCsv(Number(registro.longitud.toFixed(5)), true),
+      escaparCeldaCsv(Math.round(registro.bortle), true),
+      escaparCeldaCsv(registro.seeing, true),
+      escaparCeldaCsv(equipo),
+      escaparCeldaCsv(notas),
+    ];
+
+    filas.push(celdas.join(','));
+  }
+
+  return `${BOM_UTF8}${filas.join('\r\n')}\r\n`;
+}
+
+/**
+ * Descarga el Cuaderno de Campo Astronómico como archivo CSV (.csv) UTF-8 con BOM
+ * mediante la utilidad SSOT `descargarArchivoTextoLocal`.
+ * Devuelve `false` si la lista de registros está vacía.
+ */
+export function exportarCuadernoCsv(
+  registros: readonly RegistroObservacion[],
+  opciones?: OpcionesExportacionCuaderno
+): boolean {
+  if (registros.length === 0) {
+    return false;
+  }
+
+  const contenido = generarCsvCuaderno(registros);
+  const sufijoFecha = resolverSufijoFechaCuaderno(registros, opciones);
+  const nombreArchivo = opciones?.esSeleccionFiltrada
+    ? `skyproject-cuaderno-filtrados-${sufijoFecha}.csv`
+    : `skyproject-cuaderno-${sufijoFecha}.csv`;
+
+  return descargarArchivoTextoLocal(
+    contenido,
+    nombreArchivo,
+    'text/csv;charset=utf-8'
   );
 }
