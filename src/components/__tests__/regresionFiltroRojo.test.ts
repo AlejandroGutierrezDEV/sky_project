@@ -378,7 +378,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionPrint).toContain('.ayuda-glosario-panel');
     });
 
-    it('sella explícitamente las micro-ayudas del glosario y los buscadores nativos en [data-tema="rojo"]', () => {
+    it('sella explícitamente las micro-ayudas del glosario y los controles nativos (search, date, select) en [data-tema="rojo"]', () => {
       const selectoresEsperados = [
         '.ayuda-glosario-boton',
         '.ayuda-glosario-icono',
@@ -388,6 +388,8 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         '.ayuda-glosario-cerrar',
         '.ayuda-glosario-enlace',
         '::-webkit-search-cancel-button',
+        '::-webkit-calendar-picker-indicator',
+        'select option',
       ];
 
       for (const fragmentoSelector of selectoresEsperados) {

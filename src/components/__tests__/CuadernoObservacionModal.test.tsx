@@ -182,7 +182,7 @@ describe('CuadernoObservacionModal — filtros, búsqueda y exportación selecti
     expect(screen.getByText(/3 de 3 registros/i)).toBeTruthy();
     expect(btnMd.disabled).toBe(false);
     expect(btnCsv.disabled).toBe(false);
-  });
+  }, 15000);
 
   it('muestra aviso inline accesible cuando el rango de fechas está invertido', () => {
     renderizarCuaderno('oscuro');

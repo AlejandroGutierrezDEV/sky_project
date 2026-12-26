@@ -15,7 +15,6 @@ import {
   X,
 } from 'lucide-react';
 import type {
-  CategoriaAstroObjetivo,
   ClaveDiaCivil,
   EstadoVisibilidadObjetivo,
   MetadatosExportacionSesion,
@@ -26,6 +25,7 @@ import type {
   Ubicacion,
 } from '../types/astronomy';
 import {
+  ETIQUETA_CATEGORIA_OBJETIVO,
   descargarSesionMarkdown,
   formatearDec,
   formatearEtiquetaRiesgoLunar,
@@ -75,12 +75,6 @@ interface HojaImpresionSesionProps {
   objetivos?: ObjetivoPlanificado[];
   metadatos?: MetadatosExportacionSesion;
 }
-
-const ETIQUETA_CATEGORIA: Readonly<Record<CategoriaAstroObjetivo, string>> = {
-  messier: 'Messier',
-  estrella: 'Estrella',
-  planeta: 'Planeta',
-};
 
 const CLASE_PANEL_MODAL: Record<TemaVisual, string> = {
   oscuro: 'bg-slate-950/95 border-cyan-400/25 text-slate-100 shadow-2xl shadow-black/80',
@@ -221,7 +215,7 @@ function calcularResumenesVentanasObjetivos(
       construirResumenVentanaPlan({
         id: obj.id,
         nombre: tituloPrincipal,
-        tipoEtiqueta: ETIQUETA_CATEGORIA[obj.categoria],
+        tipoEtiqueta: ETIQUETA_CATEGORIA_OBJETIVO[obj.categoria],
         curva,
         timezone: tzSegura,
         horaCulminacionRespaldo: horaCulmRespaldo,
@@ -706,7 +700,7 @@ export function PlanificadorSesionModal({
                                 {tituloPrincipal}
                               </span>
                               <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full border border-current/25 opacity-80">
-                                {ETIQUETA_CATEGORIA[obj.categoria]}
+                                {ETIQUETA_CATEGORIA_OBJETIVO[obj.categoria]}
                               </span>
                             </div>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono opacity-75 mt-0.5">
@@ -994,7 +988,7 @@ export function HojaImpresionSesion({
                   <td className="col-astro">
                     <div>{tituloPrincipal}</div>
                     <div className="col-mono">
-                      {ETIQUETA_CATEGORIA[obj.categoria]} · Mag {obj.magnitud.toFixed(1)} · AR{' '}
+                      {ETIQUETA_CATEGORIA_OBJETIVO[obj.categoria]} · Mag {obj.magnitud.toFixed(1)} · AR{' '}
                       {formatearRA(obj.raHoras)} / Dec {formatearDec(obj.decGrados)}
                     </div>
                   </td>

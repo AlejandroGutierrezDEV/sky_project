@@ -21,7 +21,6 @@ import { CONSTELACIONES_IAU, obtenerNombreConstelacionIAU } from '../data/conste
 import { CATALOGO_ESTRELLAS } from '../data/estrellasMag4';
 import { CATALOGO_MESSIER } from '../data/messier110';
 import { CLAVE_CONFIGURACION_TELESCOPIO } from '../data/presetsTelescopio';
-import { normalizarTextoBusqueda } from '../hooks/useBuscadorAstros';
 import {
   MAX_LONGITUD_EQUIPO_CUADERNO,
   MAX_LONGITUD_NOTAS_CUADERNO,
@@ -42,6 +41,7 @@ import {
   normalizarConfiguracionTelescopio,
 } from '../utils/astronomia/opticaTelescopio';
 import {
+  ETIQUETA_CATEGORIA_CUADERNO,
   exportarCuadernoCsv,
   exportarCuadernoMarkdown,
   formatearFechaHoraRegistroIANA,
@@ -50,6 +50,7 @@ import {
   FILTROS_CUADERNO_INICIALES,
   esRangoFechasInvertido,
   filtrarRegistrosCuaderno,
+  normalizarTextoBusqueda,
   type CategoriaFiltroCuaderno,
   type CriteriosFiltroCuaderno,
 } from '../utils/filtrosCuaderno';
@@ -68,14 +69,6 @@ interface OpcionAstroCuaderno {
   categoria: CategoriaRegistro;
   subtitulo: string;
 }
-
-const ETIQUETA_CATEGORIA: Readonly<Record<CategoriaRegistro, string>> = {
-  planeta: 'Planeta',
-  luna: 'Luna',
-  estrella: 'Estrella',
-  messier: 'Messier',
-  constelacion: 'Constelación',
-};
 
 const FILTROS_CATEGORIA: readonly { id: CategoriaFiltroCuaderno; etiqueta: string }[] = [
   { id: 'todas', etiqueta: 'Todas' },
@@ -946,7 +939,7 @@ export function CuadernoObservacionModal({
                           tema
                         )}`}
                       >
-                        {ETIQUETA_CATEGORIA[astroElegido.categoria]}
+                        {ETIQUETA_CATEGORIA_CUADERNO[astroElegido.categoria]}
                       </span>
                     </div>
                     <p className="text-xs opacity-70 truncate mt-0.5">{astroElegido.subtitulo}</p>
@@ -1003,7 +996,7 @@ export function CuadernoObservacionModal({
                           <span className="flex items-center justify-between gap-2">
                             <span className="text-xs font-semibold truncate">{opcion.nombre}</span>
                             <span className="text-[10px] opacity-70 shrink-0">
-                              {ETIQUETA_CATEGORIA[opcion.categoria]}
+                              {ETIQUETA_CATEGORIA_CUADERNO[opcion.categoria]}
                             </span>
                           </span>
                           <span className="block text-[11px] opacity-70 truncate">
@@ -1445,7 +1438,7 @@ export function CuadernoObservacionModal({
                                 tema
                               )}`}
                             >
-                              {ETIQUETA_CATEGORIA[registro.categoriaAstro]}
+                              {ETIQUETA_CATEGORIA_CUADERNO[registro.categoriaAstro]}
                             </span>
                             <span
                               className="inline-flex items-center gap-0.5"

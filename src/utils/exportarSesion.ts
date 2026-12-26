@@ -14,13 +14,13 @@ import {
   obtenerClaveDiaCivil,
 } from './lunarCalculations';
 
-const ETIQUETA_CATEGORIA: Readonly<Record<CategoriaAstroObjetivo, string>> = {
+export const ETIQUETA_CATEGORIA_OBJETIVO: Readonly<Record<CategoriaAstroObjetivo, string>> = {
   messier: 'Messier',
   estrella: 'Estrella',
   planeta: 'Planeta',
 };
 
-const ETIQUETA_CATEGORIA_CUADERNO: Readonly<
+export const ETIQUETA_CATEGORIA_CUADERNO: Readonly<
   Record<RegistroObservacion['categoriaAstro'], string>
 > = {
   planeta: 'Planeta',
@@ -105,7 +105,7 @@ export function formatearDec(decGrados: number): string {
   return `${signo}${gStr}° ${mStr}'`;
 }
 
-function escaparCeldaMarkdown(texto: string): string {
+export function escaparCeldaMarkdown(texto: string): string {
   return texto.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').trim();
 }
 
@@ -212,7 +212,7 @@ export function generarMarkdownSesion(
         obj.nombre.toLowerCase() === obj.codigo.toLowerCase()
           ? obj.nombre
           : `${obj.codigo} · ${obj.nombre}`;
-      const categoria = ETIQUETA_CATEGORIA[obj.categoria];
+      const categoria = ETIQUETA_CATEGORIA_OBJETIVO[obj.categoria];
       const ventanaTexto = resumen ? formatearVentanaOptimaPlan(resumen) : 'Sin ventana óptima';
       const culminacionTexto = resumen
         ? resumen.horaCulminacion
@@ -246,7 +246,7 @@ export function generarMarkdownSesion(
       obj.nombre.toLowerCase() === obj.codigo.toLowerCase()
         ? obj.nombre
         : `${obj.codigo} · ${obj.nombre}`;
-    const categoria = ETIQUETA_CATEGORIA[obj.categoria];
+    const categoria = ETIQUETA_CATEGORIA_OBJETIVO[obj.categoria];
     const constelacion = obj.constelacion || '—';
     const mag = Number.isFinite(obj.magnitud) ? obj.magnitud.toFixed(1) : '—';
     const coords = `AR ${formatearRA(obj.raHoras)} / Dec ${formatearDec(obj.decGrados)}`;

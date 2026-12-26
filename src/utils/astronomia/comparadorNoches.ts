@@ -15,6 +15,11 @@ import {
   sanitizarSegmentoNombreArchivo,
 } from '../descargaArchivo';
 import {
+  ETIQUETA_CATEGORIA_OBJETIVO,
+  escaparCeldaMarkdown,
+  formatearEtiquetaRiesgoLunar,
+} from '../exportarSesion';
+import {
   calcularEfemeridesSolaresDia,
   normalizarZonaHoraria,
   obtenerFechaReferenciaDiaCivil,
@@ -64,18 +69,6 @@ const PESO_COBERTURA_VENTANA = 0.35;
 const PESO_OSCURIDAD_LUNAR_PLAN = 0.25;
 const PESO_ALTITUD_MEDIA = 0.2;
 const PESO_INDICE_CIELO = 0.2;
-
-const ETIQUETA_CATEGORIA: Readonly<Record<CategoriaAstroObjetivo, string>> = {
-  messier: 'Messier',
-  estrella: 'Estrella',
-  planeta: 'Planeta',
-};
-
-const ETIQUETA_RIESGO_LUNAR: Readonly<Record<NivelRiesgoLunarPlan, string>> = {
-  bajo: 'Bajo',
-  moderado: 'Moderado',
-  alto: 'Alto',
-};
 
 const PUNTOS_RIESGO_LUNAR: Readonly<Record<NivelRiesgoLunarPlan, number>> = {
   bajo: 100,
@@ -284,7 +277,7 @@ function evaluarEscenario(
     const resumenVentana = construirResumenVentanaPlan({
       id: obj.id,
       nombre: titulo,
-      tipoEtiqueta: ETIQUETA_CATEGORIA[obj.categoria],
+      tipoEtiqueta: ETIQUETA_CATEGORIA_OBJETIVO[obj.categoria],
       curva,
       timezone: zonaNormalizada,
     });
@@ -605,11 +598,7 @@ export function compararEscenariosPlan(
   };
 }
 
-function escaparCeldaMd(texto: string): string {
-  return texto.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').trim();
-}
-
-function formatearDeltaGradosTexto(delta: number): string {
+export function formatearDeltaAltitud(delta: number): string {
   if (!Number.isFinite(delta) || Math.abs(delta) < 0.05) return '0°';
   const redondeado = Number(delta.toFixed(1));
   return redondeado > 0 ? `+${redondeado}°` : `${redondeado}°`;
@@ -643,9 +632,9 @@ export function formatearComparativaMarkdown(
     '',
     '| Métrica | Escenario A | Escenario B |',
     '| --- | --- | --- |',
-    `| Etiqueta | ${escaparCeldaMd(a.etiqueta)} | ${escaparCeldaMd(b.etiqueta)} |`,
+    `| Etiqueta | ${escaparCeldaMarkdown(a.etiqueta)} | ${escaparCeldaMarkdown(b.etiqueta)} |`,
     `| Fecha civil | ${a.claveDiaCivil} (${siglaA}) | ${b.claveDiaCivil} (${siglaB}) |`,
-    `| Zona horaria IANA | ${escaparCeldaMd(a.zonaHorariaIana)} | ${escaparCeldaMd(b.zonaHorariaIana)} |`,
+    `| Zona horaria IANA | ${escaparCeldaMarkdown(a.zonaHorariaIana)} | ${escaparCeldaMarkdown(b.zonaHorariaIana)} |`,
     `| Puntuación del plan | ${a.puntuacionPlan} / 100 | ${b.puntuacionPlan} / 100 |`,
     `| Iluminación lunar | ${a.iluminacionLunarPct}% | ${b.iluminacionLunarPct}% |`,
     `| Objetivos con ventana óptima | ${a.objetivosConVentanaOptima} / ${a.totalObjetivos} | ${b.objetivosConVentanaOptima} / ${b.totalObjetivos} |`,
@@ -681,7 +670,7 @@ export function formatearComparativaMarkdown(
     const ventanaB = obj.ventanaOptimaB ?? 'Sin ventana óptima';
     const ventaja = obj.ganador === 'empate' ? 'Empate' : `Escenario ${obj.ganador}`;
     lineas.push(
-      `| ${escaparCeldaMd(obj.nombre)} | ${escaparCeldaMd(ventanaA)} | ${escaparCeldaMd(ventanaB)} | ${obj.altitudMaximaA.toFixed(1)}° | ${obj.altitudMaximaB.toFixed(1)}° | ${formatearDeltaGradosTexto(obj.deltaAltitudGrados)} | ${ETIQUETA_RIESGO_LUNAR[obj.riesgoLunarA]} / ${ETIQUETA_RIESGO_LUNAR[obj.riesgoLunarB]} | ${ventaja} |`
+      `| ${escaparCeldaMarkdown(obj.nombre)} | ${escaparCeldaMarkdown(ventanaA)} | ${escaparCeldaMarkdown(ventanaB)} | ${obj.altitudMaximaA.toFixed(1)}° | ${obj.altitudMaximaB.toFixed(1)}° | ${formatearDeltaAltitud(obj.deltaAltitudGrados)} | ${formatearEtiquetaRiesgoLunar(obj.riesgoLunarA)} / ${formatearEtiquetaRiesgoLunar(obj.riesgoLunarB)} | ${ventaja} |`
     );
   }
 

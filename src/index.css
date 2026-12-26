@@ -208,6 +208,21 @@
     appearance: none;
   }
 
+  /* Sella el icono de calendario de inputs nativos date/time al espectro rojo en Filtro Rojo */
+  [data-tema='rojo'] input[type='date']::-webkit-calendar-picker-indicator,
+  [data-tema='rojo'] input[type='time']::-webkit-calendar-picker-indicator {
+    filter: brightness(0) saturate(100%) invert(24%) sepia(94%) saturate(4600%)
+      hue-rotate(355deg) brightness(96%) contrast(106%);
+  }
+
+  /* Sella opciones desplegables nativas de <select> sobre #000000 puro en Filtro Rojo */
+  [data-tema='rojo'] select,
+  [data-tema='rojo'] select option,
+  [data-tema='rojo'] select optgroup {
+    background-color: #000000;
+    color: #ef4444;
+  }
+
   /* Foco visible preciso y monocromático por tema (en rojo nunca azul ni blanco) */
   [data-tema] :focus-visible {
     outline: 2px solid var(--anillo-foco);

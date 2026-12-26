@@ -210,11 +210,11 @@ const HERRAMIENTAS_SKYPROJECT: ReadonlyArray<{
   },
   {
     id: 'planificador',
-    nombre: 'Planificador de Campo 2.0 y Carta',
+    nombre: 'Planificador de Campo 2.0, Comparador y Carta',
     donde: 'Explorar → Planificador / Carta',
     cuandoUsarla:
-      'Antes de salir, para ordenar tus objetivos por ventana óptima nocturna (hora local IANA), revisar su curva horaria de altitud (0°–90°), evaluar el riesgo lunar y exportar tu hoja en Markdown (.md) o PDF.',
-    clave: 'Curvas 18:00–08:00 · Riesgo lunar · .md y PDF',
+      'Antes de salir, para ordenar tus objetivos por ventana óptima nocturna (hora local IANA), revisar su curva horaria de altitud (0°–90°), comparar dos noches o dos observatorios favoritos lado a lado y exportar tu hoja en Markdown (.md) o PDF.',
+    clave: 'Curvas 18:00–08:00 · Comparador A/B · .md y PDF',
     Icono: ClipboardList,
   },
   {
@@ -249,8 +249,8 @@ const HERRAMIENTAS_SKYPROJECT: ReadonlyArray<{
     nombre: 'Cuaderno de Campo y Maratón Messier (/110)',
     donde: 'Herramientas → Cuaderno',
     cuandoUsarla:
-      'Para anotar tus observaciones 100 % offline con coordenadas, clase Bortle, valoración de seeing (1–5) y equipo, seguir tu progreso en los 110 objetos Messier y exportar copias de seguridad (.md y .json).',
-    clave: 'Progreso /110 · Seeing 1–5 · Backup .json',
+      'Para anotar tus observaciones 100 % offline con coordenadas, clase Bortle, valoración de seeing (1–5) y equipo, filtrar o buscar en tu historial sin tildes, seguir tu progreso en los 110 Messier y exportar tu selección en .md, .csv o backup .json.',
+    clave: 'Filtros IANA · Progreso /110 · Exportar .md / .csv',
     Icono: BookText,
   },
   {
