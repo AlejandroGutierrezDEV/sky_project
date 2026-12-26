@@ -1,22 +1,149 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Bookmark, BookmarkCheck, Compass } from 'lucide-react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
+import {
+  Bookmark,
+  BookmarkCheck,
+  Compass,
+  Crosshair,
+  FileText,
+  List,
+  Minus,
+  Orbit,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Sun,
+} from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
 import { obtenerUrlFotografiaAstro } from '../data/celestialDetails';
 import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
 import type { EntradaObjetivoSesion } from '../hooks/usePlanificadorSesion';
 import { useSecuenciaCinetica } from '../hooks/useSecuenciaCinetica';
-import type { CuerpoCeleste, TemaVisual } from '../types/astronomy';
+import type {
+  CuerpoCeleste,
+  EscalaOrrery,
+  EstadoCamaraOrrery,
+  TemaVisual,
+  VelocidadOrreryDiasSeg,
+} from '../types/astronomy';
+import {
+  CAMARA_ORRERY_INICIAL,
+  DIAS_MAX_SCRUBBER_ORRERY,
+  IDS_PLANETAS_OBSERVABLES_BOVEDA,
+  ZOOM_MAX_ORRERY,
+  ZOOM_MIN_ORRERY,
+  acotarOffsetDiasOrrery,
+  calcularEstadoOrrery,
+  calcularFechaConOffsetOrrery,
+  calcularTrayectoriasOrbitales,
+  escalarVectorUaAEscena,
+  formatearEtiquetaAlineacion,
+  obtenerColorCuerpoOrrery,
+} from '../utils/astronomia/orrerySistemaSolar';
 import {
   TEXTO_SIN_OCASO,
   TEXTO_SIN_ORTO,
+  formatearFechaCortaEnZona,
   formatearHoraEnZona,
 } from '../utils/lunarCalculations';
-import { calcularRetrasoEscalonado } from '../utils/movimientoCinetico';
+import {
+  calcularRetrasoEscalonado,
+  detectarMovimientoReducido,
+} from '../utils/movimientoCinetico';
 import { ID_FILTRO_ROJO_ASTRONOMICO, MATRIZ_FILTRO_ROJO } from './CelestialPreview';
 import { MoonPhase3D } from './MoonPhase3D';
+import { CargadorDiferido } from './ui/CargadorDiferido';
 import { NumeroAnimado } from './ui/NumeroAnimado';
+import { PestanaDeslizante, type OpcionPestanaDeslizante } from './ui/PestanaDeslizante';
 import { RejillaEscalonada } from './ui/RejillaEscalonada';
 import { TarjetaSpotlight } from './ui/TarjetaSpotlight';
+
+const Orrery3DCanvas = lazy(() =>
+  import('./sistema-solar/Orrery3DCanvas').then((modulo) => ({
+    default: modulo.Orrery3DCanvas,
+  }))
+);
+
+type ModoPanelSistemaSolar = 'actual' | 'orrery';
+
+const VELOCIDADES_ORRERY: ReadonlyArray<VelocidadOrreryDiasSeg> = [1, 7, 30, 180];
+
+const OPCIONES_MODO_SISTEMA_SOLAR: ReadonlyArray<OpcionPestanaDeslizante<ModoPanelSistemaSolar>> = [
+  {
+    id: 'actual',
+    etiqueta: 'Vista actual',
+    icono: <List className="w-3.5 h-3.5" aria-hidden="true" />,
+  },
+  {
+    id: 'orrery',
+    etiqueta: 'Orrery 3D',
+    icono: <Orbit className="w-3.5 h-3.5" aria-hidden="true" />,
+  },
+];
+
+const OPCIONES_ESCALA_ORRERY: ReadonlyArray<OpcionPestanaDeslizante<EscalaOrrery>> = [
+  { id: 'comprimida', etiqueta: 'Comprimida' },
+  { id: 'proporcional', etiqueta: 'Proporcional' },
+];
+
+function formatearDesfaseDias(offsetDias: number): string {
+  const redondeado = Math.round(offsetDias);
+  if (redondeado === 0) return 'Hoy';
+  return redondeado > 0 ? `+${redondeado} d` : `−${Math.abs(redondeado)} d`;
+}
+
+function obtenerClaseChipOrrery(tema: TemaVisual, activo: boolean): string {
+  if (!activo) {
+    if (tema === 'rojo') {
+      return 'border-red-900/80 bg-[#000000] text-[#dc2626] hover:border-red-600';
+    }
+    return 'boton-hud text-[var(--texto-secundario)] hover:text-[var(--texto-principal)]';
+  }
+  if (tema === 'rojo') {
+    return 'border-red-500 bg-red-950/85 text-[#ef4444] shadow-[0_0_12px_-4px_rgb(239_68_68/0.55)]';
+  }
+  if (tema === 'claro') {
+    return 'border-sky-700 bg-sky-700 text-slate-50';
+  }
+  return 'border-sky-400/75 bg-sky-500/20 text-sky-200 shadow-[0_0_12px_-4px_rgb(56_189_248/0.5)]';
+}
+
+function obtenerClaseBadgeAlineacion(
+  tema: TemaVisual,
+  etiqueta: 'oposicion' | 'conjuncion' | 'cuadratura' | 'ninguna'
+): string {
+  if (tema === 'rojo') {
+    return etiqueta === 'ninguna'
+      ? 'border-red-900 bg-[#000000] text-[#dc2626]'
+      : 'border-red-500 bg-red-950/75 text-[#ef4444]';
+  }
+  if (etiqueta === 'oposicion') {
+    return tema === 'claro'
+      ? 'border-emerald-700/45 bg-emerald-50 text-emerald-800'
+      : 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300';
+  }
+  if (etiqueta === 'conjuncion') {
+    return tema === 'claro'
+      ? 'border-amber-700/45 bg-amber-50 text-amber-800'
+      : 'border-amber-400/50 bg-amber-500/15 text-amber-300';
+  }
+  if (etiqueta === 'cuadratura') {
+    return tema === 'claro'
+      ? 'border-sky-700/45 bg-sky-50 text-sky-800'
+      : 'border-sky-400/50 bg-sky-500/15 text-sky-300';
+  }
+  return 'border-[var(--borde-sutil)] bg-[var(--superficie-elevada)] text-[var(--texto-secundario)]';
+}
 
 function obtenerEstadoVisibilidadCuerpo(cuerpo: CuerpoCeleste): {
   etiqueta: string;
@@ -247,17 +374,250 @@ export function PanelSistemaSolar({
     cuerpos,
     ubicacion,
     coordinates,
+    fechaMediodiaCivil,
     lunarData,
     astroSeleccionado,
     seleccionarAstro,
+    irACieloConAstro,
     transitoSeleccionado,
     idsEnSesion,
     toggleObjetivo,
     abrirBrujula,
   } = useObservatorio();
 
+  const idPanelModo = useId();
+  const idSliderOrrery = useId();
   const listaPlanetasRef = useRef<HTMLDivElement | null>(null);
   const { activa: secuenciaActiva, movimientoReducido } = useSecuenciaCinetica(listaPlanetasRef);
+
+  // Conmutador entre Vista actual y Orrery 3D
+  const [modoPanel, setModoPanel] = useState<ModoPanelSistemaSolar>('actual');
+
+  // Estado temporal y de cámara del Orrery completamente aislado del Time-Lapse de la Bóveda
+  const [offsetDiasOrrery, setOffsetDiasOrrery] = useState<number>(0);
+  const [reproduciendoOrrery, setReproduciendoOrrery] = useState<boolean>(false);
+  const [velocidadDiasSeg, setVelocidadDiasSeg] = useState<VelocidadOrreryDiasSeg>(30);
+  const [escalaOrrery, setEscalaOrrery] = useState<EscalaOrrery>('comprimida');
+  const [planetaOrreryId, setPlanetaOrreryId] = useState<string>('Saturn');
+  const [camaraOrrery, setCamaraOrrery] = useState<EstadoCamaraOrrery>(CAMARA_ORRERY_INICIAL);
+
+  const rafVueloCamaraRef = useRef<number | null>(null);
+
+  const cancelarVueloCamara = useCallback(() => {
+    if (rafVueloCamaraRef.current !== null && typeof window !== 'undefined') {
+      window.cancelAnimationFrame(rafVueloCamaraRef.current);
+      rafVueloCamaraRef.current = null;
+    }
+  }, []);
+
+  // Limpieza estricta del rAF de vuelo de cámara al desmontar o al salir del modo Orrery
+  useEffect(() => {
+    if (modoPanel !== 'orrery') {
+      cancelarVueloCamara();
+    }
+    return () => {
+      cancelarVueloCamara();
+    };
+  }, [modoPanel, cancelarVueloCamara]);
+
+  // Bucle de reproducción temporal del Orrery con requestAnimationFrame (limpio al desmontar)
+  useEffect(() => {
+    if (modoPanel !== 'orrery' || !reproduciendoOrrery) return undefined;
+    if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
+      return undefined;
+    }
+
+    let idFrame = 0;
+    let tiempoPrevioMs: number | null = null;
+
+    const avanzar = (marcaMs: number) => {
+      if (tiempoPrevioMs !== null) {
+        const dtSeg = Math.min(0.1, Math.max(0, (marcaMs - tiempoPrevioMs) / 1000));
+        setOffsetDiasOrrery((prev) => {
+          const siguiente = prev + dtSeg * velocidadDiasSeg;
+          if (siguiente >= DIAS_MAX_SCRUBBER_ORRERY) {
+            setReproduciendoOrrery(false);
+            return DIAS_MAX_SCRUBBER_ORRERY;
+          }
+          return acotarOffsetDiasOrrery(siguiente);
+        });
+      }
+      tiempoPrevioMs = marcaMs;
+      idFrame = window.requestAnimationFrame(avanzar);
+    };
+
+    idFrame = window.requestAnimationFrame(avanzar);
+    return () => {
+      window.cancelAnimationFrame(idFrame);
+    };
+  }, [modoPanel, reproduciendoOrrery, velocidadDiasSeg]);
+
+  // Fecha simulada del Orrery anclada a fechaMediodiaCivil (día civil IANA, aislada del Time-Lapse)
+  const fechaOrrery = useMemo(
+    () => calcularFechaConOffsetOrrery(fechaMediodiaCivil, offsetDiasOrrery),
+    [fechaMediodiaCivil, offsetDiasOrrery]
+  );
+
+  const estadoOrrery = useMemo(
+    () =>
+      modoPanel === 'orrery' ? calcularEstadoOrrery(fechaOrrery, escalaOrrery) : null,
+    [modoPanel, fechaOrrery, escalaOrrery]
+  );
+
+  const anioOrreryUtc = fechaOrrery.getUTCFullYear();
+  const trayectoriasOrrery = useMemo(
+    () =>
+      modoPanel === 'orrery'
+        ? calcularTrayectoriasOrbitales(new Date(Date.UTC(anioOrreryUtc, 6, 1)))
+        : [],
+    [modoPanel, anioOrreryUtc]
+  );
+
+  const cuerpoOrrerySeleccionado = useMemo(() => {
+    if (!estadoOrrery) return null;
+    return (
+      estadoOrrery.cuerpos.find((c) => c.id === planetaOrreryId) ??
+      estadoOrrery.cuerpos[0] ??
+      null
+    );
+  }, [estadoOrrery, planetaOrreryId]);
+
+  const alineacionSeleccionada = useMemo(() => {
+    if (!estadoOrrery || !cuerpoOrrerySeleccionado) return null;
+    return estadoOrrery.alineaciones[cuerpoOrrerySeleccionado.id] ?? null;
+  }, [estadoOrrery, cuerpoOrrerySeleccionado]);
+
+  const volarCamaraHaciaObjetivo = useCallback(
+    (destino: { x: number; y: number; z: number; zoomObjetivo?: number }) => {
+      cancelarVueloCamara();
+      const reducir = movimientoReducido || detectarMovimientoReducido();
+
+      if (
+        reducir ||
+        typeof window === 'undefined' ||
+        typeof window.requestAnimationFrame !== 'function'
+      ) {
+        setCamaraOrrery((prev) => ({
+          ...prev,
+          objetivoX: destino.x,
+          objetivoY: destino.y,
+          objetivoZ: destino.z,
+          zoom: destino.zoomObjetivo ?? prev.zoom,
+        }));
+        return;
+      }
+
+      const duracionMs = 460;
+      let inicioMs: number | null = null;
+      let origen: EstadoCamaraOrrery | null = null;
+
+      const animar = (marcaMs: number) => {
+        if (inicioMs === null) inicioMs = marcaMs;
+        const progreso = Math.min(1, (marcaMs - inicioMs) / duracionMs);
+        const factor = 1 - Math.pow(1 - progreso, 3);
+
+        setCamaraOrrery((prev) => {
+          if (origen === null) origen = prev;
+          const base = origen;
+          const zoomFinal = destino.zoomObjetivo ?? base.zoom;
+          return {
+            ...prev,
+            objetivoX: base.objetivoX + (destino.x - base.objetivoX) * factor,
+            objetivoY: base.objetivoY + (destino.y - base.objetivoY) * factor,
+            objetivoZ: base.objetivoZ + (destino.z - base.objetivoZ) * factor,
+            zoom: base.zoom + (zoomFinal - base.zoom) * factor,
+          };
+        });
+
+        if (progreso < 1) {
+          rafVueloCamaraRef.current = window.requestAnimationFrame(animar);
+        } else {
+          rafVueloCamaraRef.current = null;
+        }
+      };
+
+      rafVueloCamaraRef.current = window.requestAnimationFrame(animar);
+    },
+    [cancelarVueloCamara, movimientoReducido]
+  );
+
+  const seleccionarPlanetaOrrery = useCallback(
+    (idCuerpo: string, escalaActiva: EscalaOrrery = escalaOrrery) => {
+      setPlanetaOrreryId(idCuerpo);
+      if (!estadoOrrery) return;
+      const cuerpo = estadoOrrery.cuerpos.find((c) => c.id === idCuerpo);
+      if (!cuerpo) return;
+
+      if (cuerpo.id === 'Sun') {
+        volarCamaraHaciaObjetivo({ x: 0, y: 0, z: 0, zoomObjetivo: 1.0 });
+        return;
+      }
+
+      const posEscena = escalarVectorUaAEscena(cuerpo.xUa, cuerpo.yUa, cuerpo.zUa, escalaActiva);
+      volarCamaraHaciaObjetivo({
+        x: posEscena.x,
+        y: posEscena.y,
+        z: posEscena.z,
+      });
+    },
+    [estadoOrrery, escalaOrrery, volarCamaraHaciaObjetivo]
+  );
+
+  const cambiarEscalaOrrery = useCallback(
+    (nuevaEscala: EscalaOrrery) => {
+      setEscalaOrrery(nuevaEscala);
+      if (!estadoOrrery) return;
+      const cuerpo = estadoOrrery.cuerpos.find((c) => c.id === planetaOrreryId);
+      if (!cuerpo || cuerpo.id === 'Sun') {
+        volarCamaraHaciaObjetivo({ x: 0, y: 0, z: 0 });
+        return;
+      }
+      const posEscena = escalarVectorUaAEscena(cuerpo.xUa, cuerpo.yUa, cuerpo.zUa, nuevaEscala);
+      volarCamaraHaciaObjetivo({ x: posEscena.x, y: posEscena.y, z: posEscena.z });
+    },
+    [estadoOrrery, planetaOrreryId, volarCamaraHaciaObjetivo]
+  );
+
+  const centrarSolOrrery = useCallback(() => {
+    cancelarVueloCamara();
+    setPlanetaOrreryId('Sun');
+    setCamaraOrrery({ ...CAMARA_ORRERY_INICIAL });
+  }, [cancelarVueloCamara]);
+
+  const ajustarZoomOrrery = useCallback(
+    (factor: number) => {
+      cancelarVueloCamara();
+      setCamaraOrrery((prev) => ({
+        ...prev,
+        zoom: Math.max(
+          ZOOM_MIN_ORRERY,
+          Math.min(ZOOM_MAX_ORRERY, Number((prev.zoom * factor).toFixed(3)))
+        ),
+      }));
+    },
+    [cancelarVueloCamara]
+  );
+
+  const volverAHoyOrrery = useCallback(() => {
+    setReproduciendoOrrery(false);
+    setOffsetDiasOrrery(0);
+  }, []);
+
+  const alternarModoPanel = useCallback((nuevoModo: ModoPanelSistemaSolar) => {
+    if (nuevoModo !== 'orrery') {
+      setReproduciendoOrrery(false);
+    }
+    setModoPanel(nuevoModo);
+  }, []);
+
+  const fechaOrreryFormateada = useMemo(
+    () => formatearFechaCortaEnZona(fechaOrrery, coordinates.timezone),
+    [fechaOrrery, coordinates.timezone]
+  );
+
+  const puedeAbrirFichaYMapa =
+    cuerpoOrrerySeleccionado !== null &&
+    IDS_PLANETAS_OBSERVABLES_BOVEDA.has(cuerpoOrrerySeleccionado.id);
 
   return (
     <div ref={listaPlanetasRef} className="space-y-2.5">
@@ -275,7 +635,7 @@ export function PanelSistemaSolar({
           </defs>
         </svg>
       )}
-      <div className="flex items-center justify-between gap-2 px-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <h2 className="etiqueta-telemetria font-semibold text-xs text-[var(--texto-secundario)]">
           Sistema Solar y Luna
         </h2>
@@ -283,14 +643,26 @@ export function PanelSistemaSolar({
           type="button"
           onClick={abrirBrujula}
           aria-haspopup="dialog"
-          className="boton-hud inline-flex items-center gap-1.5 px-3 min-h-11 sm:min-h-10 rounded-lg text-xs font-medium text-[var(--texto-principal)] cursor-pointer motion-reduce:transition-none"
+          className="foco-editorial boton-hud inline-flex items-center gap-1.5 px-3 min-h-11 sm:min-h-10 rounded-lg text-xs font-medium text-[var(--texto-principal)] cursor-pointer motion-reduce:transition-none"
         >
           <Compass className="w-3.5 h-3.5 brujula-icono-animada text-[var(--acento-texto)]" aria-hidden="true" />
           Apuntar con la brújula
         </button>
       </div>
 
-      <RejillaEscalonada pasoMs={40} maximoMs={280} className="space-y-2.5">
+      <PestanaDeslizante
+        opciones={OPCIONES_MODO_SISTEMA_SOLAR}
+        valorActivo={modoPanel}
+        onChange={alternarModoPanel}
+        ariaLabel="Modo de visualización del Sistema Solar"
+        idPanelDestino={idPanelModo}
+        alturaTactilCompleta
+        className="w-full"
+      />
+
+      {modoPanel === 'actual' ? (
+        <div id={idPanelModo} role="tabpanel" aria-label="Vista actual del Sistema Solar y Luna">
+          <RejillaEscalonada pasoMs={40} maximoMs={280} className="space-y-2.5">
         {cuerpos.map((obj, indice) => {
           const visibilidad = obtenerEstadoVisibilidadCuerpo(obj);
           const esLunaConFase =
@@ -580,7 +952,345 @@ export function PanelSistemaSolar({
             </TarjetaSpotlight>
           );
         })}
-      </RejillaEscalonada>
+          </RejillaEscalonada>
+        </div>
+      ) : (
+        <div
+          id={idPanelModo}
+          role="tabpanel"
+          aria-label="Planetario Orrery 3D del Sistema Solar"
+          className="space-y-3"
+        >
+          {/* Barra superior de escena: escala radial y controles de cámara */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <PestanaDeslizante
+              opciones={OPCIONES_ESCALA_ORRERY}
+              valorActivo={escalaOrrery}
+              onChange={cambiarEscalaOrrery}
+              ariaLabel="Escala radial del Orrery 3D"
+              alturaTactilCompleta
+              className="flex-1 min-w-[200px]"
+            />
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={centrarSolOrrery}
+                aria-label="Centrar cámara en el Sol"
+                className={`foco-editorial inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseChipOrrery(
+                  tema,
+                  planetaOrreryId === 'Sun'
+                )}`}
+              >
+                <Sun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Centrar Sol</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => ajustarZoomOrrery(1 / 1.25)}
+                aria-label="Alejar zoom del Orrery 3D"
+                className="foco-editorial boton-hud grid place-items-center min-w-11 min-h-11 rounded-xl text-[var(--texto-principal)] cursor-pointer motion-reduce:transition-none"
+              >
+                <Minus className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => ajustarZoomOrrery(1.25)}
+                aria-label="Acercar zoom del Orrery 3D"
+                className="foco-editorial boton-hud grid place-items-center min-w-11 min-h-11 rounded-xl text-[var(--texto-principal)] cursor-pointer motion-reduce:transition-none"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          {/* Lienzo 3D diferido (chunk independiente) */}
+          {estadoOrrery && (
+            <Suspense fallback={<CargadorDiferido etiqueta="Cargando Orrery 3D…" />}>
+              <Orrery3DCanvas
+                tema={tema}
+                cuerpos={estadoOrrery.cuerpos}
+                trayectorias={trayectoriasOrrery}
+                escala={escalaOrrery}
+                planetaSeleccionadoId={planetaOrreryId}
+                onSeleccionarPlaneta={(id) => seleccionarPlanetaOrrery(id)}
+                camara={camaraOrrery}
+                onCambiarCamara={setCamaraOrrery}
+                onInteraccionManual={cancelarVueloCamara}
+              />
+            </Suspense>
+          )}
+
+          {/* Tira rápida de selección de astros con vuelo suave de cámara */}
+          {estadoOrrery && (
+            <div
+              role="group"
+              aria-label="Selección rápida de planetas en el Orrery"
+              className="flex flex-wrap gap-1.5"
+            >
+              {estadoOrrery.cuerpos.map((cuerpo) => {
+                const activo = cuerpo.id === planetaOrreryId;
+                return (
+                  <button
+                    key={cuerpo.id}
+                    type="button"
+                    aria-pressed={activo}
+                    onClick={() => seleccionarPlanetaOrrery(cuerpo.id)}
+                    className={`foco-editorial inline-flex items-center gap-1.5 px-2.5 min-h-11 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseChipOrrery(
+                      tema,
+                      activo
+                    )}`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: obtenerColorCuerpoOrrery(cuerpo, tema) }}
+                    />
+                    <span>{cuerpo.nombre}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Scrubber temporal cinemático aislado del Time-Lapse de la Bóveda */}
+          <TarjetaSpotlight
+            desactivarSpotlight
+            className={`rounded-2xl p-3.5 space-y-3 ${claseTarjeta}`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="etiqueta-telemetria text-[10px] text-[var(--texto-secundario)]">
+                  Época simulada ({coordinates.timezone})
+                </p>
+                <p
+                  data-orrery-fecha="true"
+                  className="dato-tabular font-mono text-sm font-semibold text-[var(--texto-principal)]"
+                >
+                  {fechaOrreryFormateada}{' '}
+                  <span className="text-xs font-normal text-[var(--texto-secundario)]">
+                    ({formatearDesfaseDias(offsetDiasOrrery)})
+                  </span>
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setReproduciendoOrrery((prev) => !prev)}
+                  aria-pressed={reproduciendoOrrery}
+                  className={`foco-editorial inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseChipOrrery(
+                    tema,
+                    reproduciendoOrrery
+                  )}`}
+                >
+                  {reproduciendoOrrery ? (
+                    <Pause className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{reproduciendoOrrery ? 'Pausar' : 'Reproducir'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={volverAHoyOrrery}
+                  className="foco-editorial boton-hud inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl text-xs font-medium text-[var(--texto-principal)] cursor-pointer motion-reduce:transition-none"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Hoy</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor={idSliderOrrery}
+                className="sr-only"
+              >
+                Desplazamiento temporal del Orrery en días (±10 años)
+              </label>
+              <input
+                id={idSliderOrrery}
+                type="range"
+                min={-DIAS_MAX_SCRUBBER_ORRERY}
+                max={DIAS_MAX_SCRUBBER_ORRERY}
+                step={1}
+                value={Math.round(offsetDiasOrrery)}
+                onChange={(evento) => {
+                  setReproduciendoOrrery(false);
+                  setOffsetDiasOrrery(acotarOffsetDiasOrrery(Number(evento.target.value)));
+                }}
+                aria-label="Desplazamiento temporal del Orrery en días"
+                className={`foco-editorial w-full min-h-11 cursor-pointer ${
+                  tema === 'rojo' ? 'accent-red-500' : 'accent-[var(--acento-principal)]'
+                }`}
+              />
+              <div className="dato-tabular flex items-center justify-between font-mono text-[10px] text-[var(--texto-secundario)]">
+                <span>−10 años</span>
+                <span>Hoy</span>
+                <span>+10 años</span>
+              </div>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Velocidad de simulación orbital"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              <span className="etiqueta-telemetria text-[10px] text-[var(--texto-secundario)] mr-1">
+                Velocidad
+              </span>
+              {VELOCIDADES_ORRERY.map((vel) => {
+                const activa = velocidadDiasSeg === vel;
+                return (
+                  <button
+                    key={vel}
+                    type="button"
+                    aria-pressed={activa}
+                    onClick={() => setVelocidadDiasSeg(vel)}
+                    className={`foco-editorial dato-tabular font-mono px-2.5 min-h-11 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseChipOrrery(
+                      tema,
+                      activa
+                    )}`}
+                  >
+                    {vel}d/s
+                  </button>
+                );
+              })}
+            </div>
+          </TarjetaSpotlight>
+
+          {/* Panel de telemetría sincronizada y saltos directos */}
+          {cuerpoOrrerySeleccionado && (
+            <TarjetaSpotlight className={`rounded-2xl p-4 space-y-3 ${claseTarjeta}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    aria-hidden="true"
+                    className="w-3 h-3 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: obtenerColorCuerpoOrrery(cuerpoOrrerySeleccionado, tema),
+                    }}
+                  />
+                  <h3 className="font-display font-semibold text-sm text-[var(--texto-principal)] truncate">
+                    {cuerpoOrrerySeleccionado.nombre}
+                  </h3>
+                </div>
+
+                {alineacionSeleccionada &&
+                  cuerpoOrrerySeleccionado.id !== 'Sun' &&
+                  cuerpoOrrerySeleccionado.id !== 'Earth' && (
+                    <span
+                      className={`dato-tabular font-mono text-[10px] px-2 py-0.5 rounded-full border shrink-0 ${obtenerClaseBadgeAlineacion(
+                        tema,
+                        alineacionSeleccionada.etiqueta
+                      )}`}
+                    >
+                      {formatearEtiquetaAlineacion(alineacionSeleccionada.etiqueta)} ·{' '}
+                      {alineacionSeleccionada.elongacionDeg.toFixed(1)}°
+                    </span>
+                  )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 font-mono text-xs">
+                <div className="superficie-elevada borde-fino rounded-xl p-2.5">
+                  <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
+                    Distancia al Sol
+                  </p>
+                  <p className="dato-tabular text-sm font-semibold text-[var(--texto-principal)] mt-0.5">
+                    <NumeroAnimado
+                      valor={cuerpoOrrerySeleccionado.distanciaSolUa}
+                      decimales={2}
+                      sufijo=" UA"
+                    />
+                  </p>
+                </div>
+
+                <div className="superficie-elevada borde-fino rounded-xl p-2.5">
+                  <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
+                    Distancia a la Tierra
+                  </p>
+                  <p className="dato-tabular text-sm font-semibold text-[var(--texto-principal)] mt-0.5">
+                    <NumeroAnimado
+                      valor={cuerpoOrrerySeleccionado.distanciaTierraUa}
+                      decimales={2}
+                      sufijo=" UA"
+                    />
+                  </p>
+                </div>
+
+                <div className="superficie-elevada borde-fino rounded-xl p-2.5">
+                  <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
+                    Magnitud aparente
+                  </p>
+                  <p className="dato-tabular text-sm font-semibold text-[var(--texto-principal)] mt-0.5">
+                    {cuerpoOrrerySeleccionado.magnitudAparente !== null ? (
+                      <NumeroAnimado
+                        valor={cuerpoOrrerySeleccionado.magnitudAparente}
+                        decimales={1}
+                        sufijo=" mag"
+                      />
+                    ) : (
+                      '—'
+                    )}
+                  </p>
+                </div>
+
+                <div className="superficie-elevada borde-fino rounded-xl p-2.5">
+                  <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
+                    Fase iluminada
+                  </p>
+                  <p className="dato-tabular text-sm font-semibold text-[var(--texto-principal)] mt-0.5">
+                    {cuerpoOrrerySeleccionado.faseIluminada !== null ? (
+                      <NumeroAnimado
+                        valor={cuerpoOrrerySeleccionado.faseIluminada * 100}
+                        decimales={0}
+                        sufijo="%"
+                      />
+                    ) : (
+                      '—'
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={!puedeAbrirFichaYMapa}
+                  onClick={() => {
+                    if (!puedeAbrirFichaYMapa) return;
+                    seleccionarAstro(cuerpoOrrerySeleccionado.id, { abrirFicha: true });
+                  }}
+                  className="foco-editorial boton-hud flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 px-3 min-h-11 rounded-xl text-xs font-medium text-[var(--texto-principal)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed motion-reduce:transition-none"
+                >
+                  <FileText className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
+                  <span>Ver ficha</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!puedeAbrirFichaYMapa}
+                  onClick={() => {
+                    if (!puedeAbrirFichaYMapa) return;
+                    irACieloConAstro(cuerpoOrrerySeleccionado.id, undefined, {
+                      abrirFicha: false,
+                    });
+                  }}
+                  className={`foco-editorial flex-1 min-w-[140px] inline-flex items-center justify-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-medium cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none ${obtenerClaseChipOrrery(
+                    tema,
+                    puedeAbrirFichaYMapa
+                  )}`}
+                >
+                  <Crosshair className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Ubicar en Bóveda</span>
+                </button>
+              </div>
+            </TarjetaSpotlight>
+          )}
+        </div>
+      )}
     </div>
   );
 }
