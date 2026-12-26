@@ -907,6 +907,62 @@ export interface ResumenVentanaPlanObjetivo {
   anchoBarraPct: number | null;
 }
 
+export type ModoComparacionPlan = 'dos_noches' | 'dos_observatorios';
+
+export interface EscenarioComparacionInput {
+  id: 'A' | 'B';
+  etiqueta: string;
+  /** Clave de día civil YYYY-MM-DD en la zona horaria IANA del escenario */
+  claveDiaCivil: string;
+  latitud: number;
+  longitud: number;
+  zonaHorariaIana: string;
+  altitudMetros?: number;
+  escalaBortle?: EscalaBortle;
+}
+
+export interface ResumenObjetivoComparado {
+  id: string;
+  nombre: string;
+  altitudMaximaA: number;
+  altitudMaximaB: number;
+  /** Diferencia de altitud máxima (B - A) en grados */
+  deltaAltitudGrados: number;
+  ventanaOptimaA: string | null;
+  ventanaOptimaB: string | null;
+  riesgoLunarA: NivelRiesgoLunarPlan;
+  riesgoLunarB: NivelRiesgoLunarPlan;
+  inicioBarraPctA: number | null;
+  anchoBarraPctA: number | null;
+  inicioBarraPctB: number | null;
+  anchoBarraPctB: number | null;
+  ganador: 'A' | 'B' | 'empate';
+}
+
+export interface ResumenEscenarioPlan {
+  id: 'A' | 'B';
+  etiqueta: string;
+  claveDiaCivil: string;
+  zonaHorariaIana: string;
+  iluminacionLunarPct: number;
+  objetivosConVentanaOptima: number;
+  totalObjetivos: number;
+  altitudMediaMaximaGrados: number;
+  /** Puntuación compuesta 0–100 para comparación rápida entre noches/lugares */
+  puntuacionPlan: number;
+  /** Aviso explícito cuando no hay pronóstico meteorológico fiable en la ventana local de 48h */
+  notaMeteorologia: string | null;
+}
+
+export interface ResultadoComparacionNoches {
+  modo: ModoComparacionPlan;
+  escenarioA: ResumenEscenarioPlan;
+  escenarioB: ResumenEscenarioPlan;
+  objetivos: ResumenObjetivoComparado[];
+  recomendado: 'A' | 'B' | 'empate';
+  motivoRecomendacion: string;
+}
+
 export type CategoriaEfemeride =
   | 'eclipse_lunar'
   | 'eclipse_solar'
