@@ -23,6 +23,7 @@ import {
   compararEscenariosPlan,
   descargarComparativaMarkdown,
   desplazarClaveDiaCivil,
+  formatearDeltaAltitud,
   obtenerSiglaZonaHorariaIANA,
 } from '../../utils/astronomia/comparadorNoches';
 import { normalizarEscalaBortle } from '../../utils/astronomia/calidadCielo';
@@ -224,12 +225,6 @@ function obtenerClaseBotonSecundario(tema: TemaVisual): string {
     return 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100';
   }
   return 'border-slate-700 bg-slate-900/80 text-slate-100 hover:bg-slate-800';
-}
-
-function formatearDeltaAltitud(delta: number): string {
-  if (!Number.isFinite(delta) || Math.abs(delta) < 0.05) return '0°';
-  const redondeado = Number(delta.toFixed(1));
-  return redondeado > 0 ? `+${redondeado}°` : `${redondeado}°`;
 }
 
 function encontrarFavoritoInicialA(
