@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  ArrowRightLeft,
   Check,
   ClipboardList,
   Clock,
@@ -37,6 +38,7 @@ import {
   formatearHoraEnZona,
   normalizarZonaHoraria,
   obtenerClaveDiaCivil,
+  obtenerFechaReferenciaDiaCivil,
 } from '../utils/lunarCalculations';
 import { useObservatorio } from '../context/ObservatoryContext';
 import { MAX_LONGITUD_NOTA } from '../hooks/usePlanificadorSesion';
@@ -45,7 +47,15 @@ import {
   construirResumenVentanaPlan,
 } from '../utils/astronomia/curvaAltitud';
 import { GraficaCurvaAltitud } from './GraficaCurvaAltitud';
+import {
+  ComparadorNochesPanel,
+  type EscenarioAplicadoPlan,
+} from './planificador/ComparadorNochesPanel';
 import { AyudaGlosario } from './ui/AyudaGlosario';
+import {
+  PestanaDeslizante,
+  type OpcionPestanaDeslizante,
+} from './ui/PestanaDeslizante';
 
 interface PlanificadorSesionModalProps {
   tema?: TemaVisual;
@@ -263,14 +273,47 @@ export function PlanificadorSesionModal({
   const botonCerrarRef = useRef<HTMLButtonElement | null>(null);
   const [confirmandoLimpiar, setConfirmandoLimpiar] = useState(false);
   const [objetivoCurvaId, setObjetivoCurvaId] = useState<string | null>(null);
+  const [vistaActiva, setVistaActiva] = useState<'hoja' | 'comparador'>('hoja');
+  const idContenidoPlanificador = useId();
   const timeoutConfirmarRef = useRef<number | null>(null);
 
   const total = objetivos.length;
   const observados = objetivos.filter((o) => o.observado).length;
   const porcentaje = total > 0 ? Math.round((observados / total) * 100) : 0;
 
+  const opcionesVistaPlanificador = useMemo<
+    ReadonlyArray<OpcionPestanaDeslizante<'hoja' | 'comparador'>>
+  >(
+    () => [
+      {
+        id: 'hoja',
+        etiqueta: 'Hoja de observación',
+        icono: <ClipboardList className="w-3.5 h-3.5" aria-hidden="true" />,
+        insignia: total > 0 ? total : undefined,
+      },
+      {
+        id: 'comparador',
+        etiqueta: 'Comparar noches / lugares',
+        icono: <ArrowRightLeft className="w-3.5 h-3.5" aria-hidden="true" />,
+      },
+    ],
+    [total]
+  );
+
   const claveDiaPlanificador = obs.claveDiaCivil;
   const ubicacionPlanificador = obs.coordenadasEstables;
+
+  const manejarAplicarEscenarioComparado = (escenario: EscenarioAplicadoPlan) => {
+    if (escenario.ubicacion) {
+      obs.actualizarUbicacion(escenario.ubicacion);
+    }
+    const nuevaFecha = obtenerFechaReferenciaDiaCivil(
+      escenario.claveDiaCivil,
+      escenario.zonaHorariaIana,
+      22
+    );
+    obs.establecerFecha(nuevaFecha);
+  };
 
   // Resúmenes de ventanas óptimas memoizados estrictamente por claveDiaCivil + ubicación + objetivos
   const resumenesPorId = useMemo(
@@ -535,11 +578,34 @@ export function PlanificadorSesionModal({
               )}
             </div>
           </div>
+          {/* Selector entre Hoja de observación y Comparador de noches/lugares */}
+          <PestanaDeslizante
+            opciones={opcionesVistaPlanificador}
+            valorActivo={vistaActiva}
+            onChange={setVistaActiva}
+            ariaLabel="Vistas del planificador de sesión nocturna"
+            idPanelDestino={idContenidoPlanificador}
+            alturaTactilCompleta
+          />
         </div>
 
-        {/* Lista de objetivos o estado vacío */}
-        <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-3">
-          {total === 0 ? (
+        {/* Lista de objetivos, comparador o estado vacío */}
+        <div
+          id={idContenidoPlanificador}
+          role="tabpanel"
+          className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-3"
+        >
+          {vistaActiva === 'comparador' ? (
+            <ComparadorNochesPanel
+              tema={tema}
+              objetivos={objetivosOrdenados}
+              ubicacionActual={obs.ubicacion}
+              claveDiaCivilActual={claveDiaPlanificador}
+              favoritos={obs.favoritos}
+              tieneMeteoActual={obs.meteo !== null}
+              onAplicarEscenario={manejarAplicarEscenarioComparado}
+            />
+          ) : total === 0 ? (
             <div className="py-10 px-4 text-center rounded-2xl border border-dashed border-current/25 bg-current/5 space-y-3">
               <Sparkles className={`w-8 h-8 mx-auto opacity-80 ${claseAcento}`} aria-hidden="true" />
               <div className="space-y-1 max-w-md mx-auto">
