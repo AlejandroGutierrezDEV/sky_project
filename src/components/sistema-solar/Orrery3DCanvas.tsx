@@ -11,6 +11,7 @@ import type {
   CuerpoOrreryEstado,
   EscalaOrrery,
   EstadoCamaraOrrery,
+  GeometriaLeaderLineOrrery,
   TemaVisual,
   TrayectoriaOrbitalOrrery,
 } from '../../types/astronomy';
@@ -20,6 +21,9 @@ import {
   INCLINACION_MIN_ORRERY,
   ZOOM_MAX_ORRERY,
   ZOOM_MIN_ORRERY,
+  calcularGeometriaLeaderLine,
+  construirSegmentosOrbitaProfundidad,
+  encontrarIndicePerihelioTrayectoria,
   escalarVectorUaAEscena,
   obtenerColorCuerpoOrrery,
   obtenerPaletaOrrery,
@@ -142,6 +146,88 @@ function dibujarDiscoPlaneta(
   ctx.arc(x, y, radioPx, 0, Math.PI * 2);
   ctx.fillStyle = grad;
   ctx.fill();
+}
+
+/**
+ * Dibuja una retícula de calibración instrumental (4 corchetes de 1 px) alrededor del disco
+ * del planeta seleccionado, al estilo NASA Eyes / JPL.
+ */
+function dibujarReticulaCorchetesOrrery(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  semiladoPx: number,
+  color: string
+): void {
+  const largoBrazo = Math.max(4, Math.min(8, semiladoPx * 0.45));
+  const xIzq = x - semiladoPx;
+  const xDer = x + semiladoPx;
+  const yArr = y - semiladoPx;
+  const yAba = y + semiladoPx;
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.lineCap = 'square';
+  ctx.beginPath();
+  // Esquina superior izquierda
+  ctx.moveTo(xIzq, yArr + largoBrazo);
+  ctx.lineTo(xIzq, yArr);
+  ctx.lineTo(xIzq + largoBrazo, yArr);
+  // Esquina superior derecha
+  ctx.moveTo(xDer - largoBrazo, yArr);
+  ctx.lineTo(xDer, yArr);
+  ctx.lineTo(xDer, yArr + largoBrazo);
+  // Esquina inferior derecha
+  ctx.moveTo(xDer, yAba - largoBrazo);
+  ctx.lineTo(xDer, yAba);
+  ctx.lineTo(xDer - largoBrazo, yAba);
+  // Esquina inferior izquierda
+  ctx.moveTo(xIzq + largoBrazo, yAba);
+  ctx.lineTo(xIzq, yAba);
+  ctx.lineTo(xIzq, yAba - largoBrazo);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Traza la *leader line* quebrada (`borde de retícula → codo → ancla`) de 1 px hacia la
+ * etiqueta determinista del planeta seleccionado.
+ */
+function dibujarLeaderLineOrrery(
+  ctx: CanvasRenderingContext2D,
+  geometria: Readonly<GeometriaLeaderLineOrrery>,
+  semiladoReticulaPx: number,
+  anclaDestinoX: number,
+  anclaDestinoY: number,
+  color: string
+): void {
+  const dx = geometria.codoX - geometria.origenX;
+  const dy = geometria.codoY - geometria.origenY;
+  const distDiag = Math.hypot(dx, dy);
+  const inicioX =
+    distDiag > semiladoReticulaPx + 1
+      ? geometria.origenX + (dx / distDiag) * (semiladoReticulaPx + 1.5)
+      : geometria.origenX;
+  const inicioY =
+    distDiag > semiladoReticulaPx + 1
+      ? geometria.origenY + (dy / distDiag) * (semiladoReticulaPx + 1.5)
+      : geometria.origenY;
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(inicioX, inicioY);
+  ctx.lineTo(geometria.codoX, geometria.codoY);
+  ctx.lineTo(anclaDestinoX, anclaDestinoY);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(anclaDestinoX, anclaDestinoY, 1.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 /**
@@ -335,30 +421,53 @@ export function Orrery3DCanvas({
       ctx.restore();
     }
 
-    // 3. Elipses orbitales completas (cacheadas por época en orrerySistemaSolar.ts)
+    // 3. Elipses orbitales con atenuación por profundidad Z (sin recalcular trayectorias)
     for (const trayectoria of trayectorias) {
       const esSeleccionada = trayectoria.id === planetaSeleccionadoId;
-      ctx.beginPath();
-      let trazoIniciado = false;
+      const puntosProyectados: PuntoProyectadoOrrery3D[] = [];
 
       for (const puntoUa of trayectoria.puntosUa) {
         const escena = escalarVectorUaAEscena(puntoUa.x, puntoUa.y, puntoUa.z, escala);
-        const proy = proyectarPuntoOrrery3D(escena, camara, ancho, alto);
-        if (!proy.visible) {
-          trazoIniciado = false;
-          continue;
-        }
-        if (!trazoIniciado) {
-          ctx.moveTo(proy.x, proy.y);
-          trazoIniciado = true;
-        } else {
-          ctx.lineTo(proy.x, proy.y);
-        }
+        puntosProyectados.push(proyectarPuntoOrrery3D(escena, camara, ancho, alto));
       }
 
-      ctx.strokeStyle = esSeleccionada ? paleta.orbitaSeleccionada : paleta.orbitaBase;
-      ctx.lineWidth = esSeleccionada ? 1.65 : 0.95;
-      ctx.stroke();
+      const segmentos = construirSegmentosOrbitaProfundidad(puntosProyectados, esSeleccionada);
+      if (segmentos.length > 0) {
+        ctx.save();
+        ctx.strokeStyle = esSeleccionada
+          ? paleta.orbitaSeleccionadaTrazo
+          : paleta.orbitaBaseTrazo;
+        ctx.lineWidth = esSeleccionada ? 1.65 : 1;
+        ctx.lineCap = 'round';
+
+        for (const segmento of segmentos) {
+          ctx.globalAlpha = segmento.opacidad;
+          ctx.beginPath();
+          ctx.moveTo(segmento.x1, segmento.y1);
+          ctx.lineTo(segmento.x2, segmento.y2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Marca sutil de perihelio reutilizando la trayectoria cacheada
+      const indicePerihelio = encontrarIndicePerihelioTrayectoria(trayectoria.puntosUa);
+      const puntoPerihelio = indicePerihelio >= 0 ? puntosProyectados[indicePerihelio] : null;
+      if (puntoPerihelio?.visible) {
+        const tamanoMarca = esSeleccionada ? 3 : 2;
+        ctx.save();
+        ctx.globalAlpha = esSeleccionada ? 0.85 : 0.42;
+        ctx.strokeStyle = paleta.marcaNodoOrbital;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(puntoPerihelio.x, puntoPerihelio.y - tamanoMarca);
+        ctx.lineTo(puntoPerihelio.x + tamanoMarca, puntoPerihelio.y);
+        ctx.lineTo(puntoPerihelio.x, puntoPerihelio.y + tamanoMarca);
+        ctx.lineTo(puntoPerihelio.x - tamanoMarca, puntoPerihelio.y);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // 4. Proyectar todos los cuerpos y preparar depth sorting (del más lejano al más cercano)
@@ -469,31 +578,39 @@ export function Orrery3DCanvas({
         }
       }
 
-      // Retícula HUD sobre el cuerpo seleccionado
+      // Retícula de calibración instrumental (4 corchetes de 1 px) sobre el cuerpo seleccionado
       if (esSeleccionado) {
-        const radioReticula = radioPx + (cuerpo.id === 'Saturn' ? 8 : 5.5);
-        ctx.save();
-        ctx.strokeStyle = paleta.reticulaSeleccion;
-        ctx.lineWidth = 1.35;
-        ctx.beginPath();
-        ctx.arc(proy.x, proy.y, radioReticula, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        const semiladoReticula = radioPx + (cuerpo.id === 'Saturn' ? 9 : 6);
+        dibujarReticulaCorchetesOrrery(
+          ctx,
+          proy.x,
+          proy.y,
+          semiladoReticula,
+          paleta.reticulaSeleccion
+        );
       }
     }
 
-    // 6. Etiquetas planetarias con resolución anticolisión SSOT (etiquetasLienzo.ts)
+    // 6. Etiquetas planetarias con resolución anticolisión SSOT (etiquetasLienzo.ts) y leader line
     const candidatasEtiquetas: CajaEtiquetaLienzo[] = [];
+    let geometriaLeaderSeleccionado: GeometriaLeaderLineOrrery | null = null;
+    let semiladoReticulaSeleccionado = 12;
+
     for (const { cuerpo, proy, radioPx } of proyectados) {
       const esSeleccionado = cuerpo.id === planetaSeleccionadoId;
+      const textoEtiqueta =
+        esSeleccionado && cuerpo.id !== 'Sun' && ancho >= 320
+          ? `${cuerpo.nombre} · ${cuerpo.distanciaSolUa.toFixed(1)} UA`
+          : cuerpo.nombre;
       const fuente = esSeleccionado
         ? '600 11px ui-monospace, SFMono-Regular, Menlo, monospace'
         : '500 10px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.font = fuente;
-      const medicion = ctx.measureText(cuerpo.nombre);
-      const anchoTexto = Number.isFinite(medicion.width) && medicion.width > 0
-        ? medicion.width
-        : cuerpo.nombre.length * 6.5;
+      const medicion = ctx.measureText(textoEtiqueta);
+      const anchoTexto =
+        Number.isFinite(medicion.width) && medicion.width > 0
+          ? medicion.width
+          : textoEtiqueta.length * 6.5;
 
       let prioridad: number = PRIORIDAD_ETIQUETA_LIENZO.PLANETA_SOL_LUNA;
       if (esSeleccionado) {
@@ -502,20 +619,47 @@ export function Orrery3DCanvas({
         prioridad = PRIORIDAD_ETIQUETA_LIENZO.PLANETA_SOL_LUNA + 4;
       }
 
-      candidatasEtiquetas.push({
-        id: `orrery-${cuerpo.id}`,
-        texto: cuerpo.nombre,
-        x: proy.x,
-        y: proy.y - radioPx - 7,
-        ancho: anchoTexto + 4,
-        alto: 12,
-        prioridad,
-        alineacion: 'center',
-        lineaBase: 'bottom',
-        colorTexto: esSeleccionado ? paleta.etiquetaTextoSeleccionado : paleta.etiquetaTexto,
-        colorHalo: paleta.etiquetaHalo,
-        fuente,
-      });
+      if (esSeleccionado) {
+        const geometria = calcularGeometriaLeaderLine(
+          { x: proy.x, y: proy.y },
+          ancho,
+          alto,
+          radioPx
+        );
+        geometriaLeaderSeleccionado = geometria;
+        semiladoReticulaSeleccionado = radioPx + (cuerpo.id === 'Saturn' ? 9 : 6);
+        const offsetTexto = geometria.alineacion === 'left' ? 5 : -5;
+
+        candidatasEtiquetas.push({
+          id: `orrery-${cuerpo.id}`,
+          texto: textoEtiqueta,
+          x: geometria.anclaX + offsetTexto,
+          y: geometria.anclaY,
+          ancho: anchoTexto + 4,
+          alto: 12,
+          prioridad,
+          alineacion: geometria.alineacion,
+          lineaBase: 'middle',
+          colorTexto: paleta.etiquetaTextoSeleccionado,
+          colorHalo: paleta.etiquetaHalo,
+          fuente,
+        });
+      } else {
+        candidatasEtiquetas.push({
+          id: `orrery-${cuerpo.id}`,
+          texto: textoEtiqueta,
+          x: proy.x,
+          y: proy.y - radioPx - 7,
+          ancho: anchoTexto + 4,
+          alto: 12,
+          prioridad,
+          alineacion: 'center',
+          lineaBase: 'bottom',
+          colorTexto: paleta.etiquetaTexto,
+          colorHalo: paleta.etiquetaHalo,
+          fuente,
+        });
+      }
     }
 
     const etiquetasResueltas = resolverColisionesEtiquetas(
@@ -523,6 +667,29 @@ export function Orrery3DCanvas({
       { ancho, alto },
       { padPx: 4, margenBordePx: 8, permitirReubicacion: true, desplazamientoCandidatoPx: 10 }
     );
+
+    const etiquetaSeleccionada = etiquetasResueltas.find(
+      (item) => item.id === `orrery-${planetaSeleccionadoId}`
+    );
+    if (etiquetaSeleccionada && geometriaLeaderSeleccionado) {
+      const esOriginal = etiquetaSeleccionada.cuadrante === 'original';
+      const anclaX = esOriginal
+        ? geometriaLeaderSeleccionado.anclaX
+        : etiquetaSeleccionada.xFinal +
+          (etiquetaSeleccionada.alineacionFinal === 'right' ? 4 : -4);
+      const anclaY = esOriginal
+        ? geometriaLeaderSeleccionado.anclaY
+        : etiquetaSeleccionada.yFinal;
+
+      dibujarLeaderLineOrrery(
+        ctx,
+        geometriaLeaderSeleccionado,
+        semiladoReticulaSeleccionado,
+        anclaX,
+        anclaY,
+        paleta.leaderLine
+      );
+    }
 
     ctx.lineJoin = 'round';
     for (const etiqueta of etiquetasResueltas) {
@@ -716,16 +883,16 @@ export function Orrery3DCanvas({
 
   const claseBordeLienzo =
     tema === 'rojo'
-      ? 'border-red-900 bg-[#000000]'
+      ? 'border-red-900 bg-[#000000] hud-rojo'
       : tema === 'claro'
-        ? 'border-slate-300 bg-slate-100'
-        : 'border-[var(--borde-sutil)] bg-[#020617]';
+        ? 'border-slate-300 bg-slate-100 hud-claro'
+        : 'border-[var(--borde-hud)] bg-[#020617] hud-oscuro';
 
   return (
     <div
       ref={contenedorRef}
       data-orrery-lienzo="true"
-      className={`relative w-full h-[300px] sm:h-[340px] rounded-2xl overflow-hidden border ${claseBordeLienzo}`}
+      className={`hud-esquinas relative w-full h-[300px] sm:h-[340px] rounded-2xl overflow-hidden border ${claseBordeLienzo}`}
     >
       <canvas
         ref={canvasRef}

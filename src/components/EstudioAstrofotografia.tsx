@@ -305,11 +305,23 @@ function VisorEncuadreAstrofoto({
   const barraEscalaPx = barraEscalaDeg * pxPorGrado;
   const esMosaico = mosaico.panelesX > 1 || mosaico.panelesY > 1;
   const esTemaRojo = tema === 'rojo';
+  const claseHudTema =
+    tema === 'rojo' ? 'hud-rojo' : tema === 'claro' ? 'hud-claro' : 'hud-oscuro';
+
+  // Escala angular graduada para los bordes superior (horizontal) e izquierdo (vertical)
+  const pasoAngularDeg = campoVisorDeg * 0.25;
+  const pasoAngularPx = pasoAngularDeg * pxPorGrado;
+  const fraccionesEscala = [-1.5, -1, -0.5, 0, 0.5, 1, 1.5];
 
   return (
-    <div className="lienzo-encuadre-astrofoto p-3 flex flex-col gap-2.5">
+    <div
+      className={`lienzo-encuadre-astrofoto superficie-hud hud-esquinas ${claseHudTema} p-3 flex flex-col gap-2.5`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="min-w-0">
+          <p className="etiqueta-telemetria text-[9px] text-[var(--acento-texto)]">
+            Visor de encuadre · Escala angular
+          </p>
           <p className="font-display font-semibold text-[var(--texto-principal)] truncate">
             {titulo}
           </p>
@@ -327,7 +339,7 @@ function VisorEncuadreAstrofoto({
         className="relative w-full aspect-square max-w-[360px] mx-auto rounded-xl overflow-hidden border"
         style={{
           backgroundColor: paleta.fondo,
-          borderColor: esTemaRojo ? '#991b1b' : 'var(--borde-editorial)',
+          borderColor: esTemaRojo ? '#991b1b' : 'var(--borde-hud)',
         }}
       >
         {/* Fotografía local real offline escalada al tamaño angular del astro */}
@@ -354,12 +366,114 @@ function VisorEncuadreAstrofoto({
           )} grados`}
           className="relative z-10 w-full h-full block"
         >
-          {/* Cuadrícula angular de referencia */}
-          <g stroke={paleta.rejilla} strokeWidth="0.8">
-            <line x1={CENTRO_SVG_VISOR} y1={14} x2={CENTRO_SVG_VISOR} y2={TAMANO_SVG_VISOR - 14} strokeDasharray="3 4" />
-            <line x1={14} y1={CENTRO_SVG_VISOR} x2={TAMANO_SVG_VISOR - 14} y2={CENTRO_SVG_VISOR} strokeDasharray="3 4" />
-            <circle cx={CENTRO_SVG_VISOR} cy={CENTRO_SVG_VISOR} r={TAMANO_SVG_VISOR * 0.22} fill="none" />
-            <circle cx={CENTRO_SVG_VISOR} cy={CENTRO_SVG_VISOR} r={TAMANO_SVG_VISOR * 0.42} fill="none" />
+          {/* Cuadrícula angular de referencia y reglas graduadas 1px en los bordes */}
+          <g aria-hidden="true" data-escala-angular-visor="true">
+            <g stroke={paleta.rejilla} strokeWidth="0.8">
+              <line
+                x1={CENTRO_SVG_VISOR}
+                y1={18}
+                x2={CENTRO_SVG_VISOR}
+                y2={TAMANO_SVG_VISOR - 22}
+                strokeDasharray="3 4"
+              />
+              <line
+                x1={18}
+                y1={CENTRO_SVG_VISOR}
+                x2={TAMANO_SVG_VISOR - 14}
+                y2={CENTRO_SVG_VISOR}
+                strokeDasharray="3 4"
+              />
+              <circle cx={CENTRO_SVG_VISOR} cy={CENTRO_SVG_VISOR} r={TAMANO_SVG_VISOR * 0.22} fill="none" />
+              <circle cx={CENTRO_SVG_VISOR} cy={CENTRO_SVG_VISOR} r={TAMANO_SVG_VISOR * 0.42} fill="none" />
+            </g>
+
+            {/* Regla angular superior (eje horizontal en arcmin / °) */}
+            <line
+              x1={18}
+              y1={6}
+              x2={TAMANO_SVG_VISOR - 14}
+              y2={6}
+              stroke={paleta.rejilla}
+              strokeWidth="1"
+            />
+            {fraccionesEscala.map((fraccion) => {
+              const xMarca = CENTRO_SVG_VISOR + fraccion * pasoAngularPx;
+              if (xMarca < 20 || xMarca > TAMANO_SVG_VISOR - 16) return null;
+              const esMayor = Number.isInteger(fraccion);
+              const valorAbsDeg = Math.abs(fraccion * pasoAngularDeg);
+              const textoMarca =
+                fraccion === 0
+                  ? '0'
+                  : `${fraccion > 0 ? '+' : '−'}${formatearCampoCompacto(valorAbsDeg)}`;
+              return (
+                <g key={`escala-h-${fraccion}`}>
+                  <line
+                    x1={xMarca}
+                    y1={6}
+                    x2={xMarca}
+                    y2={esMayor ? 12 : 9.5}
+                    stroke={esMayor ? paleta.ejes : paleta.rejilla}
+                    strokeWidth="1"
+                  />
+                  {esMayor && (
+                    <text
+                      x={xMarca}
+                      y={21}
+                      textAnchor="middle"
+                      fill={paleta.etiquetaSecundaria}
+                      fontSize="7.5"
+                      fontFamily="var(--font-mono)"
+                    >
+                      {textoMarca}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+
+            {/* Regla angular lateral izquierda (eje vertical en arcmin / °) */}
+            <line
+              x1={6}
+              y1={18}
+              x2={6}
+              y2={TAMANO_SVG_VISOR - 26}
+              stroke={paleta.rejilla}
+              strokeWidth="1"
+            />
+            {fraccionesEscala.map((fraccion) => {
+              const yMarca = CENTRO_SVG_VISOR + fraccion * pasoAngularPx;
+              if (yMarca < 22 || yMarca > TAMANO_SVG_VISOR - 30) return null;
+              const esMayor = Number.isInteger(fraccion);
+              const valorAbsDeg = Math.abs(fraccion * pasoAngularDeg);
+              const textoMarca =
+                fraccion === 0
+                  ? '0'
+                  : `${fraccion < 0 ? '+' : '−'}${formatearCampoCompacto(valorAbsDeg)}`;
+              return (
+                <g key={`escala-v-${fraccion}`}>
+                  <line
+                    x1={6}
+                    y1={yMarca}
+                    x2={esMayor ? 12 : 9.5}
+                    y2={yMarca}
+                    stroke={esMayor ? paleta.ejes : paleta.rejilla}
+                    strokeWidth="1"
+                  />
+                  {esMayor && fraccion !== 0 && (
+                    <text
+                      x={14}
+                      y={yMarca + 2.5}
+                      textAnchor="start"
+                      fill={paleta.etiquetaSecundaria}
+                      fontSize="7.5"
+                      fontFamily="var(--font-mono)"
+                    >
+                      {textoMarca}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
           </g>
 
           {/* Respaldo vectorial angular calibrado cuando el objeto carece de foto o falla carga */}
@@ -1055,6 +1169,8 @@ export function EstudioAstrofotografia() {
 
   const claseInput = obtenerClaseInput(tema);
   const claseOption = obtenerClaseOptionSelect(tema);
+  const claseHudTema =
+    tema === 'rojo' ? 'hud-rojo' : tema === 'claro' ? 'hud-claro' : 'hud-oscuro';
 
   return (
     <section
@@ -1070,10 +1186,13 @@ export function EstudioAstrofotografia() {
         </defs>
       </svg>
 
-      {/* Cabecera editorial y acciones rápidas */}
-      <div className="panel-observatorio borde-fino rounded-2xl p-3.5 sm:p-4 space-y-3">
+      {/* Cabecera instrumental NASA/JPL y acciones rápidas alineadas en móvil (360–390 px) */}
+      <div className="superficie-hud rounded-2xl p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
+            <p className="etiqueta-telemetria text-[9px] text-[var(--acento-texto)]">
+              Instrumentación óptica · Encuadre y NPF
+            </p>
             <div className="inline-flex items-center gap-2">
               <Camera className="w-4 h-4 text-[var(--acento-texto)] shrink-0" aria-hidden="true" />
               <h2 className="font-display text-base sm:text-lg font-bold tracking-tight text-[var(--texto-principal)]">
@@ -1092,16 +1211,17 @@ export function EstudioAstrofotografia() {
               valorActivo={modoVista}
               onChange={setModoVista}
               ariaLabel="Modo del Estudio de Astrofotografía"
+              alturaTactilCompleta
             />
           </div>
         </div>
 
-        {/* Barra de acciones principales */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Barra de acciones principales con objetivos táctiles min-h-11 alineados en móvil */}
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
           <button
             type="button"
             onClick={manejarProyectarEnBoveda}
-            className={`foco-editorial min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonAccionPrimaria(
+            className={`foco-editorial min-h-11 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonAccionPrimaria(
               tema
             )}`}
           >
@@ -1113,52 +1233,54 @@ export function EstudioAstrofotografia() {
             </span>
           </button>
 
-          {encuadreBoveda?.activa && (
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2">
+            {encuadreBoveda?.activa && (
+              <button
+                type="button"
+                onClick={limpiarEncuadreBoveda}
+                className={`foco-editorial min-h-11 col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonAccionSecundaria(
+                  tema
+                )}`}
+              >
+                <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Quitar retícula activa</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={limpiarEncuadreBoveda}
-              className={`foco-editorial min-h-11 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonAccionSecundaria(
+              onClick={manejarAnotarEnCuaderno}
+              aria-haspopup="dialog"
+              className={`foco-editorial min-h-11 col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonAccionSecundaria(
                 tema
               )}`}
             >
-              <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Quitar retícula activa</span>
+              <BookText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Anotar en Cuaderno</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={manejarAnotarEnCuaderno}
-            aria-haspopup="dialog"
-            className={`foco-editorial min-h-11 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonAccionSecundaria(
-              tema
-            )}`}
-          >
-            <BookText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Anotar en Cuaderno</span>
-          </button>
+            <button
+              type="button"
+              onClick={manejarExportarMarkdown}
+              className={`foco-editorial min-h-11 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonAccionSecundaria(
+                tema
+              )}`}
+            >
+              <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Exportar .md</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={manejarExportarMarkdown}
-            className={`foco-editorial min-h-11 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonAccionSecundaria(
-              tema
-            )}`}
-          >
-            <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Exportar .md</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={manejarExportarJson}
-            className={`foco-editorial min-h-11 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonAccionSecundaria(
-              tema
-            )}`}
-          >
-            <FileJson className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Exportar .json</span>
-          </button>
+            <button
+              type="button"
+              onClick={manejarExportarJson}
+              className={`foco-editorial min-h-11 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonAccionSecundaria(
+                tema
+              )}`}
+            >
+              <FileJson className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Exportar .json</span>
+            </button>
+          </div>
         </div>
 
         {avisoInline && (
@@ -1189,9 +1311,9 @@ export function EstudioAstrofotografia() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5">
         <div className="xl:col-span-5 space-y-3.5">
           {/* Bloque objetivo */}
-          <div className="panel-observatorio borde-fino rounded-2xl p-3.5 space-y-3">
+          <div className="superficie-elevada rounded-2xl p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-[var(--texto-secundario)]">
+              <h3 className="etiqueta-telemetria text-[10px] font-semibold text-[var(--texto-secundario)]">
                 Objetivo astronómico
               </h3>
               <span className="dato-tabular font-mono text-[11px] text-[var(--acento-texto)]">
@@ -1259,7 +1381,7 @@ export function EstudioAstrofotografia() {
           </div>
 
           {/* Tren óptico A */}
-          <div className="panel-observatorio borde-fino rounded-2xl p-3.5 space-y-3.5">
+          <div className="superficie-elevada rounded-2xl p-3.5 space-y-3.5">
             <SelectorTrenOptico
               prefijoId={`${prefijoId}-equipo-a`}
               titulo="Tren óptico principal (Equipo A)"
@@ -1315,11 +1437,11 @@ export function EstudioAstrofotografia() {
           </div>
 
           {/* Controles de Mosaico y Rotación */}
-          <div className="panel-observatorio borde-fino rounded-2xl p-3.5 space-y-3">
+          <div className="superficie-elevada rounded-2xl p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="inline-flex items-center gap-1.5">
                 <Grid2x2 className="w-4 h-4 text-[var(--acento-texto)] shrink-0" aria-hidden="true" />
-                <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-[var(--texto-secundario)]">
+                <h3 className="etiqueta-telemetria text-[10px] font-semibold text-[var(--texto-secundario)]">
                   Mosaico y rotación de cámara
                 </h3>
                 <AyudaGlosario
@@ -1453,7 +1575,7 @@ export function EstudioAstrofotografia() {
             />
           ) : (
             <div className="space-y-3.5">
-              <div className="panel-observatorio borde-fino rounded-2xl p-3.5">
+              <div className="superficie-elevada rounded-2xl p-3.5">
                 <SelectorTrenOptico
                   prefijoId={`${prefijoId}-equipo-b`}
                   titulo="Equipo B (Comparativa lado a lado)"
@@ -1490,7 +1612,7 @@ export function EstudioAstrofotografia() {
               </div>
 
               {/* Tabla comparativa A vs. B */}
-              <div className="panel-observatorio borde-fino rounded-2xl p-3.5 overflow-x-auto">
+              <div className="superficie-elevada rounded-2xl p-3.5 overflow-x-auto">
                 <table className="w-full text-xs border-collapse">
                   <caption className="text-left font-display text-xs font-semibold uppercase tracking-wider text-[var(--texto-secundario)] pb-2">
                     Comparativa óptica A vs. B
@@ -1572,7 +1694,7 @@ export function EstudioAstrofotografia() {
             </div>
           )}
 
-          {/* Telemetría óptica principal (1 tarjeta destacada con haz de borde) */}
+          {/* Telemetría óptica principal (Regla NPF protagonista vs. Regla 500 de referencia) */}
           <RejillaEscalonada
             pasoMs={45}
             maximoMs={220}
@@ -1582,10 +1704,10 @@ export function EstudioAstrofotografia() {
           >
             <TarjetaSpotlight
               conHazBorde
-              className="panel-observatorio borde-fino rounded-2xl p-3 space-y-1"
+              className={`superficie-hud hud-esquinas ${claseHudTema} rounded-2xl p-3.5 space-y-2`}
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="etiqueta-telemetria text-[10px] text-[var(--texto-secundario)]">
+                <span className="etiqueta-telemetria text-[9px] text-[var(--acento-texto)]">
                   Regla NPF (k = {factorToleranciaNpf})
                 </span>
                 <AyudaGlosario
@@ -1594,18 +1716,25 @@ export function EstudioAstrofotografia() {
                   onAbrirDiccionario={() => setSeccionActiva(SECCION_GUIA_ID)}
                 />
               </div>
-              <p className="font-mono text-xl font-bold text-[var(--texto-principal)]">
-                <NumeroAnimado valor={resultadoA.exposicionNpfSeg} decimales={1} sufijo=" s" />
-              </p>
-              <p className="dato-tabular text-[11px] text-[var(--texto-secundario)]">
-                Regla 500: {resultadoA.exposicionRegla500Seg.toFixed(1)} s
-                {resultadoA.cercaPoloCeleste ? ' · Polo celeste (acotado)' : ''}
-              </p>
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="dato-telemetria-xl text-2xl sm:text-[1.7rem] text-[var(--texto-principal)]">
+                  <NumeroAnimado valor={resultadoA.exposicionNpfSeg} decimales={1} sufijo=" s" />
+                </p>
+                <span className="etiqueta-telemetria text-[9px] text-[var(--acento-texto)]">
+                  Precisión NPF
+                </span>
+              </div>
+              <div className="pt-1.5 border-t border-[var(--borde-separador)] flex flex-wrap items-baseline justify-between gap-1.5 dato-tabular font-mono text-[11px] text-[var(--texto-secundario)]">
+                <span>Regla 500: {resultadoA.exposicionRegla500Seg.toFixed(1)} s</span>
+                <span className="text-[10px]">
+                  {resultadoA.cercaPoloCeleste ? 'Polo celeste (acotado)' : 'Ref. clásica'}
+                </span>
+              </div>
             </TarjetaSpotlight>
 
-            <TarjetaSpotlight className="panel-observatorio borde-fino rounded-2xl p-3 space-y-1">
+            <TarjetaSpotlight className="superficie-elevada rounded-2xl p-3.5 space-y-1.5">
               <div className="flex items-center justify-between gap-1">
-                <span className="etiqueta-telemetria text-[10px] text-[var(--texto-secundario)]">
+                <span className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
                   Escala de placa y Dawes
                 </span>
                 <AyudaGlosario
@@ -1614,7 +1743,7 @@ export function EstudioAstrofotografia() {
                   onAbrirDiccionario={() => setSeccionActiva(SECCION_GUIA_ID)}
                 />
               </div>
-              <p className="font-mono text-xl font-bold text-[var(--texto-principal)]">
+              <p className="dato-telemetria-xl text-xl sm:text-2xl text-[var(--texto-principal)]">
                 <NumeroAnimado valor={resultadoA.escalaPlacaArcsecPx} decimales={2} sufijo='"/px' />
               </p>
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -1632,11 +1761,11 @@ export function EstudioAstrofotografia() {
               </div>
             </TarjetaSpotlight>
 
-            <TarjetaSpotlight className="panel-observatorio borde-fino rounded-2xl p-3 space-y-1">
-              <span className="etiqueta-telemetria block text-[10px] text-[var(--texto-secundario)]">
+            <TarjetaSpotlight className="superficie-elevada rounded-2xl p-3.5 space-y-1.5">
+              <span className="etiqueta-telemetria block text-[9px] text-[var(--texto-secundario)]">
                 Campo visual (panel / total)
               </span>
-              <p className="dato-tabular font-mono text-base font-bold text-[var(--texto-principal)]">
+              <p className="dato-telemetria-xl text-lg sm:text-xl text-[var(--texto-principal)]">
                 {resultadoA.fovPanelAnchoDeg.toFixed(2)}° × {resultadoA.fovPanelAltoDeg.toFixed(2)}°
               </p>
               <p className="dato-tabular font-mono text-[11px] text-[var(--texto-secundario)]">
@@ -1648,7 +1777,7 @@ export function EstudioAstrofotografia() {
           </RejillaEscalonada>
 
           {/* Plan de Integración Nocturna */}
-          <div className="panel-observatorio borde-fino rounded-2xl p-3.5 sm:p-4 space-y-3">
+          <div className="superficie-elevada rounded-2xl p-3.5 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="inline-flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-[var(--acento-texto)] shrink-0" aria-hidden="true" />
@@ -1727,53 +1856,53 @@ export function EstudioAstrofotografia() {
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                  <div className="superficie-elevada borde-fino rounded-xl p-2.5">
-                    <span className="block text-[10px] uppercase tracking-wider text-[var(--texto-secundario)]">
+                <div className="pt-3 border-t border-[var(--borde-separador)] grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 text-xs">
+                  <div className="min-w-0">
+                    <span className="etiqueta-telemetria block text-[9px] text-[var(--texto-secundario)]">
                       Ventana útil ({timezoneActiva})
                     </span>
-                    <p className="dato-tabular font-mono text-sm font-bold text-[var(--texto-principal)] mt-0.5">
+                    <p className="dato-telemetria-xl text-base sm:text-lg text-[var(--texto-principal)] mt-1">
                       {planIntegracion.ventanaInicioLocalTexto}–{planIntegracion.ventanaFinLocalTexto}
                     </p>
-                    <span className="dato-tabular font-mono text-[11px] text-[var(--texto-secundario)]">
+                    <span className="dato-tabular font-mono text-[10px] text-[var(--texto-secundario)]">
                       {planIntegracion.ventanaUtilMinutos} min (≥ {altitudMinimaDeg}°)
                     </span>
                   </div>
 
-                  <div className="superficie-elevada borde-fino rounded-xl p-2.5">
-                    <span className="block text-[10px] uppercase tracking-wider text-[var(--texto-secundario)]">
+                  <div className="min-w-0">
+                    <span className="etiqueta-telemetria block text-[9px] text-[var(--texto-secundario)]">
                       Tomas Light
                     </span>
-                    <p className="dato-tabular font-mono text-sm font-bold text-[var(--texto-principal)] mt-0.5">
+                    <p className="dato-telemetria-xl text-base sm:text-lg text-[var(--texto-principal)] mt-1">
                       {planIntegracion.tomasLightTotales} × {planIntegracion.subexposicionSeg} s
                     </p>
-                    <span className="dato-tabular font-mono text-[11px] text-[var(--texto-secundario)]">
+                    <span className="dato-tabular font-mono text-[10px] text-[var(--texto-secundario)]">
                       {planIntegracion.tomasLightPorPanel} por panel
                     </span>
                   </div>
 
-                  <div className="superficie-elevada borde-fino rounded-xl p-2.5">
-                    <span className="block text-[10px] uppercase tracking-wider text-[var(--texto-secundario)]">
+                  <div className="min-w-0">
+                    <span className="etiqueta-telemetria block text-[9px] text-[var(--texto-secundario)]">
                       Integración total
                     </span>
-                    <p className="dato-tabular font-mono text-sm font-bold text-[var(--texto-principal)] mt-0.5">
+                    <p className="dato-telemetria-xl text-base sm:text-lg text-[var(--texto-principal)] mt-1">
                       <NumeroAnimado
                         valor={planIntegracion.integracionTotalMinutos}
                         decimales={1}
                         sufijo=" min"
                       />
                     </p>
-                    <span className="dato-tabular font-mono text-[11px] text-[var(--texto-secundario)]">
+                    <span className="dato-tabular font-mono text-[10px] text-[var(--texto-secundario)]">
                       {planIntegracion.tomasDark}D · {planIntegracion.tomasFlat}F ·{' '}
                       {planIntegracion.tomasBias}B
                     </span>
                   </div>
 
-                  <div className="superficie-elevada borde-fino rounded-xl p-2.5">
-                    <span className="block text-[10px] uppercase tracking-wider text-[var(--texto-secundario)]">
+                  <div className="min-w-0">
+                    <span className="etiqueta-telemetria block text-[9px] text-[var(--texto-secundario)]">
                       Disco orientativo
                     </span>
-                    <p className="dato-tabular font-mono text-sm font-bold text-[var(--texto-principal)] mt-0.5">
+                    <p className="dato-telemetria-xl text-base sm:text-lg text-[var(--texto-principal)] mt-1">
                       {formatearEspacioDisco(planIntegracion.espacioEstimadoMb)}
                     </p>
                     <span className="text-[10px] text-[var(--texto-secundario)]">

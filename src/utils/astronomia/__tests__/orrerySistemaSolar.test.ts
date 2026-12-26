@@ -3,12 +3,17 @@ import type { CuerpoOrreryEstado, EstadoCamaraOrrery } from '../../../types/astr
 import {
   CAMARA_ORRERY_INICIAL,
   DIAS_MAX_SCRUBBER_ORRERY,
+  OPACIDAD_ORBITA_BASE_SEGURA,
   acotarOffsetDiasOrrery,
   calcularEscalaRadialUa,
   calcularEstadoOrrery,
   calcularFechaConOffsetOrrery,
+  calcularGeometriaLeaderLine,
+  calcularOpacidadProfundidadOrbita,
   calcularResumenAlineacion,
   calcularTrayectoriasOrbitales,
+  construirSegmentosOrbitaProfundidad,
+  encontrarIndicePerihelioTrayectoria,
   escalarVectorUaAEscena,
   formatearEtiquetaAlineacion,
   limpiarCacheTrayectoriasOrrery,
@@ -249,5 +254,89 @@ describe('orrerySistemaSolar — motor orbital 3D SSOT', () => {
     for (const cuerpo of estado.cuerpos) {
       expect(esRojoONegro(cuerpo.colorBaseRojo)).toBe(true);
     }
+  });
+
+  it('modula calcularOpacidadProfundidadOrbita en extremos Z, realza órbita seleccionada y protege NaN/zMin===zMax', () => {
+    // Órbita estándar: zMin (primer plano) -> 0.75, zMax (fondo lejano) -> 0.18
+    expect(calcularOpacidadProfundidadOrbita(2.0, 2.0, 5.0, false)).toBeCloseTo(0.75, 4);
+    expect(calcularOpacidadProfundidadOrbita(5.0, 2.0, 5.0, false)).toBeCloseTo(0.18, 4);
+
+    // Punto intermedio: estrictamente entre 0.18 y 0.75
+    const opacidadMedia = calcularOpacidadProfundidadOrbita(3.5, 2.0, 5.0, false);
+    expect(opacidadMedia).toBeGreaterThan(0.18);
+    expect(opacidadMedia).toBeLessThan(0.75);
+
+    // Órbita seleccionada: realzada hasta 0.95 en primer plano y superior a la estándar en todo el rango
+    const selFrente = calcularOpacidadProfundidadOrbita(2.0, 2.0, 5.0, true);
+    const selFondo = calcularOpacidadProfundidadOrbita(5.0, 2.0, 5.0, true);
+    expect(selFrente).toBeCloseTo(0.95, 4);
+    expect(selFondo).toBeGreaterThan(0.18);
+    expect(selFrente).toBeGreaterThan(selFondo);
+
+    // Rangos degenerados o valores no finitos devuelven la opacidad base segura 0.45
+    expect(calcularOpacidadProfundidadOrbita(3.0, 3.0, 3.0, false)).toBe(
+      OPACIDAD_ORBITA_BASE_SEGURA
+    );
+    expect(calcularOpacidadProfundidadOrbita(3.0, 3.0, 3.0, true)).toBe(
+      OPACIDAD_ORBITA_BASE_SEGURA
+    );
+    expect(calcularOpacidadProfundidadOrbita(Number.NaN, 2.0, 5.0, false)).toBe(
+      OPACIDAD_ORBITA_BASE_SEGURA
+    );
+    expect(calcularOpacidadProfundidadOrbita(3.0, Number.NEGATIVE_INFINITY, 5.0, true)).toBe(
+      OPACIDAD_ORBITA_BASE_SEGURA
+    );
+
+    // Construcción de segmentos orbitales con profundidad normalizada y perihelio cacheado
+    const camInclinada: EstadoCamaraOrrery = { ...CAMARA_ORRERY_INICIAL, inclinacionRad: 1.1 };
+    const trayectorias = calcularTrayectoriasOrbitales(new Date('2026-06-15T00:00:00Z'));
+    const orbitaMarte = trayectorias.find((t) => t.id === 'Mars');
+    expect(orbitaMarte).toBeDefined();
+    if (!orbitaMarte) return;
+
+    const puntosProy = orbitaMarte.puntosUa.map((p) =>
+      proyectarPuntoOrrery3D(escalarVectorUaAEscena(p.x, p.y, p.z, 'comprimida'), camInclinada, 400, 320)
+    );
+    const segmentos = construirSegmentosOrbitaProfundidad(puntosProy, true);
+    expect(segmentos.length).toBeGreaterThan(60);
+    for (const seg of segmentos) {
+      expect(seg.profundidadNorm).toBeGreaterThanOrEqual(0);
+      expect(seg.profundidadNorm).toBeLessThanOrEqual(1);
+      expect(seg.opacidad).toBeGreaterThanOrEqual(0.34);
+      expect(seg.opacidad).toBeLessThanOrEqual(0.95);
+    }
+
+    const idxPerihelio = encontrarIndicePerihelioTrayectoria(orbitaMarte.puntosUa);
+    expect(idxPerihelio).toBeGreaterThanOrEqual(0);
+    expect(idxPerihelio).toBeLessThan(orbitaMarte.puntosUa.length);
+  });
+
+  it('calcula calcularGeometriaLeaderLine en centro, borde derecho (quiebre izquierda) y borde izquierdo (quiebre derecha)', () => {
+    // Centro del lienzo (<= mitad): quiebra hacia la derecha con alineación 'left'
+    const centro = calcularGeometriaLeaderLine({ x: 200, y: 160 }, 400, 320);
+    expect(centro.alineacion).toBe('left');
+    expect(centro.codoX).toBeGreaterThan(centro.origenX);
+    expect(centro.anclaX).toBeGreaterThan(centro.codoX);
+    expect(centro.codoY).toBeLessThan(centro.origenY);
+    expect(centro.anclaY).toBe(centro.codoY);
+
+    // Borde derecho (> mitad): quiebra automáticamente hacia la izquierda con alineación 'right'
+    const derecha = calcularGeometriaLeaderLine({ x: 365, y: 160 }, 400, 320);
+    expect(derecha.alineacion).toBe('right');
+    expect(derecha.codoX).toBeLessThan(derecha.origenX);
+    expect(derecha.anclaX).toBeLessThan(derecha.codoX);
+    expect(derecha.anclaX).toBeGreaterThanOrEqual(12);
+
+    // Borde izquierdo (< mitad): quiebra hacia la derecha con alineación 'left'
+    const izquierda = calcularGeometriaLeaderLine({ x: 24, y: 160 }, 400, 320);
+    expect(izquierda.alineacion).toBe('left');
+    expect(izquierda.codoX).toBeGreaterThan(izquierda.origenX);
+    expect(izquierda.anclaX).toBeGreaterThan(izquierda.codoX);
+    expect(izquierda.anclaX).toBeLessThanOrEqual(388);
+
+    // Borde superior: quiebra hacia abajo para no recortar la etiqueta fuera del canvas
+    const superior = calcularGeometriaLeaderLine({ x: 180, y: 18 }, 400, 320);
+    expect(superior.codoY).toBeGreaterThan(superior.origenY);
+    expect(superior.anclaY).toBe(superior.codoY);
   });
 });

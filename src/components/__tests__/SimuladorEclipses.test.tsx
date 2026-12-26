@@ -51,7 +51,7 @@ describe('SimuladorEclipses — geometría SVG, teclado, seguridad solar y movim
   });
 
   it('muestra la advertencia obligatoria ISO 12312-2 en eclipses solares y la omite en eclipses lunares', () => {
-    const { rerender } = render(
+    const { container, rerender } = render(
       <SimuladorEclipses
         evento={eclipseSolar}
         tema="oscuro"
@@ -65,6 +65,8 @@ describe('SimuladorEclipses — geometría SVG, teclado, seguridad solar y movim
       name: /Advertencia de seguridad ocular solar ISO 12312-2/i,
     });
     expect(avisoSolar.textContent).toContain('ISO 12312-2');
+    expect(container.querySelector('.hud-esquinas')).toBeTruthy();
+    expect(container.querySelector('[data-reticula-calibrada="eclipse"]')).toBeTruthy();
 
     rerender(
       <SimuladorEclipses
@@ -82,6 +84,7 @@ describe('SimuladorEclipses — geometría SVG, teclado, seguridad solar y movim
       })
     ).toBeNull();
     expect(screen.getByText(/UMBRA TERRESTRE/i)).toBeTruthy();
+    expect(container.querySelector('.hud-rojo')).toBeTruthy();
   });
 
   it('permite scrubbing por teclado (Home, ArrowRight, End), salto a contactos y permanece detenido bajo prefers-reduced-motion', () => {

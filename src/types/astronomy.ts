@@ -1324,6 +1324,30 @@ export interface ResumenAlineacionOrrery {
   elongacionDeg: number;
 }
 
+export interface SegmentoOrbitaProfundidad {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  /** Profundidad normalizada [0 = fondo lejano, 1 = primer plano] */
+  profundidadNorm: number;
+  /** Opacidad calculada en función de profundidad Z */
+  opacidad: number;
+}
+
+export interface GeometriaLeaderLineOrrery {
+  /** Centro proyectado del planeta seleccionado */
+  origenX: number;
+  origenY: number;
+  /** Punto de quiebre diagonal */
+  codoX: number;
+  codoY: number;
+  /** Extremo horizontal donde ancla la etiqueta/telemetría */
+  anclaX: number;
+  anclaY: number;
+  alineacion: 'left' | 'right';
+}
+
 export type {
   EstadoObservatorio,
   ItemResultadoBuscadorAstros,

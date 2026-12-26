@@ -1676,6 +1676,7 @@
 
   .tarjeta-spotlight::before,
   .haz-borde-activo::after,
+  .hud-esquinas::before,
   .pildora-deslizante,
   .dial-telemetria-fondo {
     display: none !important;
