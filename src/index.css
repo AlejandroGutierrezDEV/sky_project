@@ -1703,7 +1703,8 @@
 
   .lienzo-simulador-eclipse,
   .lienzo-encuadre-astrofoto,
-  [data-orrery-lienzo='true'] {
+  [data-orrery-lienzo='true'],
+  [data-fenomenos-visor='true'] {
     background-image: none !important;
     box-shadow: none !important;
   }

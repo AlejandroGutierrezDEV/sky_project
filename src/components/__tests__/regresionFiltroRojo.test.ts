@@ -20,6 +20,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/GraficaCurvaAltitud.tsx',
   'src/components/MaratonMessierPanel.tsx',
   'src/components/PanelSistemaSolar.tsx',
+  'src/components/PanelFenomenosPlanetarios.tsx',
   'src/components/sistema-solar/Orrery3DCanvas.tsx',
   'src/components/PlanificadorSesionModal.tsx',
   'src/components/planificador/ComparadorNochesPanel.tsx',
@@ -389,6 +390,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionPrint).toContain('.corona-eclipse-activa');
       expect(seccionPrint).toContain('.lienzo-encuadre-astrofoto');
       expect(seccionPrint).toContain("[data-orrery-lienzo='true']");
+      expect(seccionPrint).toContain("[data-fenomenos-visor='true']");
       expect(seccionPrint).toContain("[data-regla-angular='activa']");
       expect(seccionPrint).toContain('.ayuda-glosario-contenedor');
       expect(seccionPrint).toContain('.ayuda-glosario-panel');

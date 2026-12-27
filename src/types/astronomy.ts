@@ -1414,6 +1414,56 @@ export interface ResultadoOptimizacionSesion {
   aviso: string | null;
 }
 
+export type NombreLunaGalileana = 'Io' | 'Europa' | 'Ganímedes' | 'Calisto';
+
+export type EstadoVisualLunaJupiter =
+  | 'visible'
+  | 'transito_disco'
+  | 'ocultacion_detras'
+  | 'eclipse_sombra';
+
+export interface EstadoLunaGalileana {
+  nombre: NombreLunaGalileana;
+  /** Coordenadas proyectadas en radios jovianos respecto al centro del disco (+X = Este/Oeste celestial) */
+  xRadios: number;
+  yRadios: number;
+  /** Posición Z en radios jovianos (> 0 delante hacia la Tierra, < 0 detrás) */
+  zRadios: number;
+  estado: EstadoVisualLunaJupiter;
+  enTransito: boolean;
+  /** Ángulo aproximado de elongación visible */
+  distanciaAparenteRadios: number;
+}
+
+export interface SnapshotJupiterSaturno {
+  instanteIsoUtc: string;
+  horaLocalTexto: string;
+  jupiter: {
+    lunas: ReadonlyArray<EstadoLunaGalileana>;
+    /** Longitud estimada del meridiano central Sistema II (0..360°) para orientación de la Gran Mancha Roja */
+    meridianoCentralSysIIDeg: number;
+    granManchaRojaVisible: boolean;
+    diametroAngularArcsec: number;
+  };
+  saturno: {
+    /** Ángulo de apertura/inclinación de los anillos visto desde la Tierra (-27°..+27°) */
+    inclinacionAnillosDeg: number;
+    hemisferioVisible: 'norte' | 'sur' | 'canto';
+    diametroAngularArcsec: number;
+    /** Proporción visual del semieje menor respecto al mayor (|sin(inclinacion)|) */
+    razonAspectoAnillo: number;
+  };
+}
+
+export interface EventoGalileanoDia {
+  id: string;
+  luna: NombreLunaGalileana;
+  tipo: 'inicio_transito' | 'fin_transito' | 'inicio_ocultacion' | 'fin_ocultacion';
+  instanteIsoUtc: string;
+  horaLocalTexto: string;
+  descripcion: string;
+}
+
 export type {
   EstadoObservatorio,
   ItemResultadoBuscadorAstros,
