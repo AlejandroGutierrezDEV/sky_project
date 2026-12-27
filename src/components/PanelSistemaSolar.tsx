@@ -14,6 +14,7 @@ import {
   BookmarkCheck,
   Compass,
   Crosshair,
+  Disc3,
   FileText,
   List,
   Minus,
@@ -74,7 +75,13 @@ const Orrery3DCanvas = lazy(() =>
   }))
 );
 
-type ModoPanelSistemaSolar = 'actual' | 'orrery';
+const PanelFenomenosPlanetarios = lazy(() =>
+  import('./PanelFenomenosPlanetarios').then((modulo) => ({
+    default: modulo.PanelFenomenosPlanetarios,
+  }))
+);
+
+type ModoPanelSistemaSolar = 'actual' | 'orrery' | 'fenomenos';
 
 const VELOCIDADES_ORRERY: ReadonlyArray<VelocidadOrreryDiasSeg> = [1, 7, 30, 180];
 
@@ -88,6 +95,11 @@ const OPCIONES_MODO_SISTEMA_SOLAR: ReadonlyArray<OpcionPestanaDeslizante<ModoPan
     id: 'orrery',
     etiqueta: 'Orrery 3D',
     icono: <Orbit className="w-3.5 h-3.5" aria-hidden="true" />,
+  },
+  {
+    id: 'fenomenos',
+    etiqueta: 'Fenómenos',
+    icono: <Disc3 className="w-3.5 h-3.5" aria-hidden="true" />,
   },
 ];
 
@@ -953,6 +965,16 @@ export function PanelSistemaSolar({
           );
         })}
           </RejillaEscalonada>
+        </div>
+      ) : modoPanel === 'fenomenos' ? (
+        <div
+          id={idPanelModo}
+          role="tabpanel"
+          aria-label="Fenómenos planetarios de Júpiter y Saturno"
+        >
+          <Suspense fallback={<CargadorDiferido etiqueta="Cargando fenómenos planetarios…" />}>
+            <PanelFenomenosPlanetarios />
+          </Suspense>
         </div>
       ) : (
         <div
