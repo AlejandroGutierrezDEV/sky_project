@@ -247,6 +247,36 @@ describe('CuadernoObservacionModal — filtros, búsqueda y exportación selecti
     }
   );
 
+  it('sella completamente estadísticas, barras de categoría, filtros e importación en negro y rojo cuando tema="rojo"', async () => {
+    const { container } = renderizarCuaderno('rojo');
+
+    const patronColorNoRojo =
+      /\b(?:text-white|bg-white|border-white|sky-|blue-|cyan-|teal-|emerald-|green-|amber-|yellow-|slate-|indigo-|violet-|rose-)/;
+
+    expect(container.innerHTML).not.toMatch(patronColorNoRojo);
+
+    // Activar un filtro para mostrar los botones de ámbito (Total / Filtrados) y comprobar sellado
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Messier' }));
+    });
+    expect(container.innerHTML).not.toMatch(patronColorNoRojo);
+
+    // Simular importación inválida para verificar también el banner de alerta en modo rojo
+    const inputArchivo = screen.getByLabelText(
+      /Seleccionar archivo CSV para importar al cuaderno/i
+    ) as HTMLInputElement;
+    const archivoInvalido = new File(['ColumnaA,ColumnaB\n1,2'], 'invalido.csv', {
+      type: 'text/csv',
+    });
+
+    await act(async () => {
+      fireEvent.change(inputArchivo, { target: { files: [archivoInvalido] } });
+    });
+
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(container.innerHTML).not.toMatch(patronColorNoRojo);
+  });
+
   it('muestra KPIs de estadísticas, barras de distribución por categoría y permite alternar entre total y vista filtrada', async () => {
     renderizarCuaderno('oscuro');
 
