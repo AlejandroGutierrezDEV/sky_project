@@ -3,10 +3,12 @@ import { useObservatorio } from '../context/ObservatoryContext';
 import type {
   NuevoRegistroObservacion,
   RegistroObservacion,
+  ResultadoImportacionCsv,
   Ubicacion,
   ValoracionSeeing,
 } from '../types/astronomy';
 import { normalizarEscalaBortle } from '../utils/astronomia/calidadCielo';
+import { importarRegistrosDesdeCsv } from '../utils/importarCuadernoCsv';
 import {
   normalizarZonaHoraria,
   obtenerClaveDiaCivil,
@@ -320,6 +322,7 @@ export function calcularTotalObservadosUnicos(
 export interface ResultadoHookCuadernoObservacion {
   registros: RegistroObservacion[];
   registrarObservacion: (datos: NuevoRegistroObservacion) => RegistroObservacion | null;
+  importarDesdeCsv: (contenidoCsv: string) => ResultadoImportacionCsv<RegistroObservacion>;
   eliminarRegistro: (id: string) => void;
   limpiarCuaderno: () => void;
   totalObservadosUnicos: number;
@@ -374,6 +377,45 @@ export function useCuadernoObservacion(): ResultadoHookCuadernoObservacion {
     [ubicacion, fechaSeleccionada, claveDiaCivil]
   );
 
+  const importarDesdeCsv = useCallback(
+    (contenidoCsv: string): ResultadoImportacionCsv<RegistroObservacion> => {
+      const actuales = registrosRef.current;
+      const resultado = importarRegistrosDesdeCsv(contenidoCsv, actuales, {
+        limiteMaximo: MAX_REGISTROS_CUADERNO,
+        zonaHorariaPorDefecto: normalizarZonaHoraria(
+          ubicacion.timezone,
+          ubicacion.latitud,
+          ubicacion.longitud
+        ),
+        observatorioPorDefecto: {
+          nombre: ubicacion.nombre,
+          latitud: ubicacion.latitud,
+          longitud: ubicacion.longitud,
+          bortle: normalizarEscalaBortle(ubicacion.bortle),
+        },
+        generarId: generarIdRegistroObservacion,
+      });
+
+      if (resultado.validos.length > 0) {
+        const normalizados = resultado.validos
+          .map((registro) => normalizarRegistroObservacion(registro))
+          .filter((registro) => esRegistroObservacionValido(registro));
+
+        if (normalizados.length > 0) {
+          const siguientes = [...normalizados, ...actuales]
+            .sort((a, b) => Date.parse(b.fechaIso) - Date.parse(a.fechaIso))
+            .slice(0, MAX_REGISTROS_CUADERNO);
+          registrosRef.current = siguientes;
+          guardarRegistrosCuadernoEnStorage(siguientes);
+          notificarCambioRegistros(siguientes);
+        }
+      }
+
+      return resultado;
+    },
+    [ubicacion]
+  );
+
   const eliminarRegistro = useCallback((id: string) => {
     const siguientes = registrosRef.current.filter((registro) => registro.id !== id);
     registrosRef.current = siguientes;
@@ -409,6 +451,7 @@ export function useCuadernoObservacion(): ResultadoHookCuadernoObservacion {
   return {
     registros,
     registrarObservacion,
+    importarDesdeCsv,
     eliminarRegistro,
     limpiarCuaderno,
     totalObservadosUnicos,

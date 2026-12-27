@@ -699,6 +699,30 @@ export interface NuevoRegistroObservacion {
   notas: string;
 }
 
+export interface ResumenCategoriaCuaderno {
+  categoria: string;
+  etiqueta: string;
+  cantidad: number;
+  porcentaje: number;
+}
+
+export interface EstadisticasCuaderno {
+  totalRegistros: number;
+  nochesRegistradas: number;
+  seeingMedio: number | null;
+  categoriaPrincipal: string | null;
+  distribucionCategorias: ReadonlyArray<ResumenCategoriaCuaderno>;
+  astrosUnicos: number;
+}
+
+export interface ResultadoImportacionCsv<TRegistro = RegistroObservacion> {
+  validos: TRegistro[];
+  duplicadosOmitidos: number;
+  filasInvalidas: number;
+  recortadosPorLimite: number;
+  erroresDetalle: ReadonlyArray<string>;
+}
+
 export interface CopiaSeguridadObservatorio {
   version: 1;
   aplicacion: 'SkyProject';

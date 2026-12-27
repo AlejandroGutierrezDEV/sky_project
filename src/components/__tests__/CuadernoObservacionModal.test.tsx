@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@capacitor/core', () => ({
@@ -35,6 +35,7 @@ import { ObservatoryProvider } from '../../context/ObservatoryContext';
 import { CLAVE_CUADERNO_OBSERVACION } from '../../hooks/useCuadernoObservacion';
 import { CLAVE_TEMA_STORAGE } from '../../hooks/useTemaVisual';
 import type { RegistroObservacion, TemaVisual } from '../../types/astronomy';
+import { generarCsvCuaderno } from '../../utils/exportarSesion';
 import { CuadernoObservacionModal } from '../CuadernoObservacionModal';
 
 const REGISTROS_SEED: RegistroObservacion[] = [
@@ -229,17 +230,100 @@ describe('CuadernoObservacionModal — filtros, búsqueda y exportación selecti
   });
 
   it.each<TemaVisual>(['oscuro', 'claro', 'rojo'])(
-    'renderiza los controles de filtro y exportación con áreas táctiles min-h-11 en tema %s',
+    'renderiza los controles de filtro, estadísticas, exportación e importación con áreas táctiles min-h-11 en tema %s',
     (tema) => {
       renderizarCuaderno(tema);
 
       const inputBusqueda = screen.getByLabelText(/Buscar en el historial del cuaderno/i);
       const selectSeeing = screen.getByLabelText(/Seeing mínimo/i);
       const btnCsv = screen.getByRole('button', { name: /Exportar \.csv/i });
+      const btnImportar = screen.getByRole('button', { name: /Importar \.csv/i });
 
       expect(inputBusqueda.className).toContain('min-h-11');
       expect(selectSeeing.className).toContain('min-h-11');
       expect(btnCsv.className).toContain('min-h-11');
+      expect(btnImportar.className).toContain('min-h-11');
+      expect(screen.getByRole('region', { name: /Estadísticas del cuaderno/i })).toBeTruthy();
     }
   );
+
+  it('muestra KPIs de estadísticas, barras de distribución por categoría y permite alternar entre total y vista filtrada', async () => {
+    renderizarCuaderno('oscuro');
+
+    const seccionStats = screen.getByRole('region', { name: /Estadísticas del cuaderno/i });
+    expect(seccionStats.textContent).toContain('Total en bitácora');
+    expect(seccionStats.textContent).toContain('Registros');
+    expect(seccionStats.textContent).toContain('Noches');
+    expect(seccionStats.textContent).toContain('Seeing medio');
+    expect(seccionStats.textContent).toContain('3.3/5');
+    expect(seccionStats.textContent).toContain('Distribución por categoría');
+
+    // Al activar un filtro aparecen los botones Total / Filtrados
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Messier' }));
+    });
+
+    const btnFiltrados = screen.getByRole('button', { name: /Filtrados \(1\)/i });
+    expect(btnFiltrados.className).toContain('min-h-11');
+
+    act(() => {
+      fireEvent.click(btnFiltrados);
+    });
+    expect(seccionStats.textContent).toContain('Vista filtrada');
+    expect(seccionStats.textContent).toContain('1 · 100.0%');
+    await waitFor(() => {
+      expect(seccionStats.textContent).toContain('5.0/5');
+    });
+  });
+
+  it('importa registros desde un archivo CSV validado y muestra resumen inline con importados y duplicados', async () => {
+    renderizarCuaderno('oscuro');
+
+    const registroNuevo: RegistroObservacion = {
+      id: 'reg-saturno',
+      astroId: 'Saturn',
+      nombreAstro: 'Saturno',
+      categoriaAstro: 'planeta',
+      fechaIso: '2026-10-25T21:15:00.000Z',
+      claveDiaCivil: '2026-10-25',
+      timezone: 'Europe/Madrid',
+      observatorioNombre: 'Sierra de Gredos',
+      latitud: 40.35,
+      longitud: -5.22,
+      bortle: 3,
+      seeing: 4,
+      equipoUsado: 'Newton 200/1000',
+      notas: 'División de Cassini visible',
+    };
+
+    // Incluye 1 registro nuevo + 1 registro duplicado de REGISTROS_SEED
+    const csvContenido = generarCsvCuaderno([registroNuevo, REGISTROS_SEED[0]]);
+    const archivoCsv = new File([csvContenido], 'cuaderno-import.csv', {
+      type: 'text/csv;charset=utf-8',
+    });
+
+    const inputArchivo = screen.getByLabelText(
+      /Seleccionar archivo CSV para importar al cuaderno/i
+    ) as HTMLInputElement;
+
+    await act(async () => {
+      fireEvent.change(inputArchivo, { target: { files: [archivoCsv] } });
+    });
+
+    expect(screen.getByText(/Importados 1 registro · 1 duplicado omitido/i)).toBeTruthy();
+    expect(screen.getByText(/4 de 4 registros/i)).toBeTruthy();
+    expect(screen.getByText('División de Cassini visible')).toBeTruthy();
+
+    // Importación de archivo CSV con cabecera incompatible muestra alerta inline (cero dialogs nativos)
+    const archivoInvalido = new File(['ColumnaA,ColumnaB\n1,2'], 'invalido.csv', {
+      type: 'text/csv',
+    });
+
+    await act(async () => {
+      fireEvent.change(inputArchivo, { target: { files: [archivoInvalido] } });
+    });
+
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getByText(/Cabecera CSV incompatible/i)).toBeTruthy();
+  });
 });

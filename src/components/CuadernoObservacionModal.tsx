@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  BarChart3,
   BookText,
   Check,
   Download,
@@ -14,6 +15,7 @@ import {
   Telescope,
   Trash2,
   Trophy,
+  Upload,
   X,
 } from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
@@ -31,6 +33,7 @@ import type {
   CuerpoCeleste,
   ObjetivoMaratonMessier,
   RegistroObservacion,
+  ResultadoImportacionCsv,
   TemaVisual,
   ValoracionSeeing,
 } from '../types/astronomy';
@@ -40,6 +43,7 @@ import {
   formatearResumenEquipoOptico,
   normalizarConfiguracionTelescopio,
 } from '../utils/astronomia/opticaTelescopio';
+import { calcularEstadisticasCuaderno } from '../utils/estadisticasCuaderno';
 import {
   ETIQUETA_CATEGORIA_CUADERNO,
   exportarCuadernoCsv,
@@ -55,6 +59,7 @@ import {
   type CriteriosFiltroCuaderno,
 } from '../utils/filtrosCuaderno';
 import { MaratonMessierPanel } from './MaratonMessierPanel';
+import { NumeroAnimado } from './ui/NumeroAnimado';
 import {
   PestanaDeslizante,
   type OpcionPestanaDeslizante,
@@ -62,6 +67,15 @@ import {
 
 type CategoriaRegistro = RegistroObservacion['categoriaAstro'];
 type VistaCuaderno = 'bitacora' | 'maraton';
+type AmbitoEstadisticas = 'total' | 'filtrados';
+
+interface AvisoImportacionCsv {
+  tipo: 'exito' | 'aviso' | 'error';
+  resumen: string;
+  detalles: ReadonlyArray<string>;
+}
+
+const MAX_BYTES_ARCHIVO_CSV = 2 * 1024 * 1024; // 2 MB
 
 interface OpcionAstroCuaderno {
   id: string;
@@ -210,6 +224,139 @@ function obtenerClaseAvisoAlerta(tema: TemaVisual): string {
   if (tema === 'rojo') return 'border-red-600 bg-red-950/60 text-red-400';
   if (tema === 'claro') return 'border-amber-300 bg-amber-50 text-amber-900';
   return 'border-amber-500/40 bg-amber-500/15 text-amber-200';
+}
+
+function obtenerClaseErrorInline(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'border-red-500 bg-red-950/80 text-red-400';
+  if (tema === 'claro') return 'border-rose-300 bg-rose-50 text-rose-900';
+  return 'border-rose-500/40 bg-rose-500/15 text-rose-200';
+}
+
+function obtenerClasePistaBarraCategoria(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'bg-red-950/60 border-red-900/70';
+  if (tema === 'claro') return 'bg-slate-200/80 border-slate-300/70';
+  return 'bg-slate-800/80 border-slate-700/70';
+}
+
+function obtenerClaseRellenoBarraCategoria(tema: TemaVisual, categoria: string): string {
+  if (tema === 'rojo') {
+    switch (categoria) {
+      case 'messier':
+        return 'bg-red-500';
+      case 'planeta':
+        return 'bg-red-600';
+      case 'luna':
+        return 'bg-red-700';
+      case 'estrella':
+        return 'bg-red-600/85';
+      case 'constelacion':
+        return 'bg-red-800';
+      default:
+        return 'bg-red-600';
+    }
+  }
+  if (tema === 'claro') {
+    switch (categoria) {
+      case 'messier':
+        return 'bg-sky-600';
+      case 'planeta':
+        return 'bg-indigo-600';
+      case 'luna':
+        return 'bg-amber-500';
+      case 'estrella':
+        return 'bg-emerald-600';
+      case 'constelacion':
+        return 'bg-violet-600';
+      default:
+        return 'bg-sky-600';
+    }
+  }
+  switch (categoria) {
+    case 'messier':
+      return 'bg-cyan-400';
+    case 'planeta':
+      return 'bg-indigo-400';
+    case 'luna':
+      return 'bg-amber-400';
+    case 'estrella':
+      return 'bg-emerald-400';
+    case 'constelacion':
+      return 'bg-violet-400';
+    default:
+      return 'bg-cyan-400';
+  }
+}
+
+async function leerArchivoTextoCsv(archivo: File): Promise<string> {
+  if (typeof archivo.text === 'function') {
+    return archivo.text();
+  }
+  return new Promise<string>((resolver, rechazar) => {
+    const lector = new FileReader();
+    lector.onload = () => resolver(typeof lector.result === 'string' ? lector.result : '');
+    lector.onerror = () => rechazar(new Error('No se pudo leer el archivo seleccionado.'));
+    lector.readAsText(archivo, 'utf-8');
+  });
+}
+
+function construirAvisoImportacionCsv(
+  resultado: ResultadoImportacionCsv<RegistroObservacion>
+): AvisoImportacionCsv {
+  const importados = resultado.validos.length;
+  const partes: string[] = [];
+
+  if (importados > 0) {
+    partes.push(
+      `Importados ${importados} ${importados === 1 ? 'registro' : 'registros'}`
+    );
+  } else {
+    partes.push('No se importaron nuevos registros');
+  }
+
+  if (resultado.duplicadosOmitidos > 0) {
+    partes.push(
+      `${resultado.duplicadosOmitidos} ${
+        resultado.duplicadosOmitidos === 1 ? 'duplicado omitido' : 'duplicados omitidos'
+      }`
+    );
+  }
+  if (resultado.filasInvalidas > 0) {
+    partes.push(
+      `${resultado.filasInvalidas} ${
+        resultado.filasInvalidas === 1 ? 'fila inválida' : 'filas inválidas'
+      }`
+    );
+  }
+  if (resultado.recortadosPorLimite > 0) {
+    partes.push(
+      `${resultado.recortadosPorLimite} ${
+        resultado.recortadosPorLimite === 1
+          ? 'recortado por límite de 250'
+          : 'recortados por límite de 250'
+      }`
+    );
+  }
+
+  const hayIncidencias =
+    resultado.duplicadosOmitidos > 0 ||
+    resultado.filasInvalidas > 0 ||
+    resultado.recortadosPorLimite > 0 ||
+    resultado.erroresDetalle.length > 0;
+
+  const tipo: AvisoImportacionCsv['tipo'] =
+    importados > 0
+      ? hayIncidencias
+        ? 'aviso'
+        : 'exito'
+      : resultado.erroresDetalle.length > 0 && resultado.duplicadosOmitidos === 0
+        ? 'error'
+        : 'aviso';
+
+  return {
+    tipo,
+    resumen: `${partes.join(' · ')}.`,
+    detalles: resultado.erroresDetalle,
+  };
 }
 
 function leerEquipoTelescopioGuardado(): string {
@@ -421,6 +568,7 @@ export function CuadernoObservacionModal({
   const {
     registros,
     registrarObservacion,
+    importarDesdeCsv,
     eliminarRegistro,
     limpiarCuaderno,
     totalObservadosUnicos,
@@ -438,6 +586,7 @@ export function CuadernoObservacionModal({
   const idPanelVistaCuaderno = useId();
 
   const botonCerrarRef = useRef<HTMLButtonElement | null>(null);
+  const inputImportarCsvRef = useRef<HTMLInputElement | null>(null);
   const timeoutLimpiarRef = useRef<number | null>(null);
   const timeoutEliminarRegistroRef = useRef<number | null>(null);
   const timeoutAvisoGuardadoRef = useRef<number | null>(null);
@@ -504,7 +653,9 @@ export function CuadernoObservacionModal({
   const [criteriosFiltro, setCriteriosFiltro] = useState<CriteriosFiltroCuaderno>(
     FILTROS_CUADERNO_INICIALES
   );
+  const [ambitoEstadisticas, setAmbitoEstadisticas] = useState<AmbitoEstadisticas>('total');
   const [avisoExportacion, setAvisoExportacion] = useState<string | null>(null);
+  const [avisoImportacion, setAvisoImportacion] = useState<AvisoImportacionCsv | null>(null);
 
   const [confirmandoLimpiar, setConfirmandoLimpiar] = useState(false);
   const [idConfirmandoEliminar, setIdConfirmandoEliminar] = useState<string | null>(null);
@@ -611,6 +762,48 @@ export function CuadernoObservacionModal({
   const rangoFechasInvertido = useMemo(
     () => esRangoFechasInvertido(criteriosFiltro),
     [criteriosFiltro]
+  );
+
+  const ambitoEstadisticasEfectivo: AmbitoEstadisticas =
+    resultadoFiltro.filtrosActivos > 0 ? ambitoEstadisticas : 'total';
+
+  const estadisticasCuaderno = useMemo(
+    () =>
+      calcularEstadisticasCuaderno(
+        ambitoEstadisticasEfectivo === 'filtrados' ? registrosFiltrados : registros,
+        ubicacion.timezone
+      ),
+    [ambitoEstadisticasEfectivo, registrosFiltrados, registros, ubicacion.timezone]
+  );
+
+  const manejarSeleccionArchivoCsv = useCallback(
+    async (evento: React.ChangeEvent<HTMLInputElement>) => {
+      const archivo = evento.target.files?.[0];
+      evento.target.value = '';
+      if (!archivo) return;
+
+      if (archivo.size > MAX_BYTES_ARCHIVO_CSV) {
+        setAvisoImportacion({
+          tipo: 'error',
+          resumen: 'No se pudo importar el archivo CSV.',
+          detalles: ['El archivo supera el tamaño máximo permitido (2 MB).'],
+        });
+        return;
+      }
+
+      try {
+        const contenido = await leerArchivoTextoCsv(archivo);
+        const resultado = importarDesdeCsv(contenido);
+        setAvisoImportacion(construirAvisoImportacionCsv(resultado));
+      } catch {
+        setAvisoImportacion({
+          tipo: 'error',
+          resumen: 'No se pudo leer el archivo CSV seleccionado.',
+          detalles: ['Comprueba que el archivo tiene codificación UTF-8 y vuelve a intentarlo.'],
+        });
+      }
+    },
+    [importarDesdeCsv]
   );
 
   const limpiarFiltrosHistorial = useCallback(() => {
@@ -900,6 +1093,150 @@ export function CuadernoObservacionModal({
             />
           ) : (
             <>
+          {/* Panel compacto de estadísticas visuales */}
+          <section
+            aria-label="Estadísticas del cuaderno"
+            className={`p-3.5 sm:p-4 rounded-2xl border space-y-3 ${obtenerClaseTarjetaInterna(
+              tema
+            )}`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <h3 className="text-sm font-semibold uppercase tracking-wider opacity-85 flex items-center gap-1.5">
+                  <BarChart3 className={`w-4 h-4 shrink-0 ${claseAcento}`} aria-hidden="true" />
+                  <span>Estadísticas</span>
+                </h3>
+                <span className="text-[11px] opacity-75">
+                  {ambitoEstadisticasEfectivo === 'filtrados'
+                    ? 'Vista filtrada'
+                    : 'Total en bitácora'}
+                </span>
+              </div>
+
+              {resultadoFiltro.filtrosActivos > 0 && (
+                <div
+                  role="group"
+                  aria-label="Ámbito de las estadísticas"
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={ambitoEstadisticasEfectivo === 'total'}
+                    onClick={() => setAmbitoEstadisticas('total')}
+                    className={`min-h-11 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseFiltroChip(
+                      tema,
+                      ambitoEstadisticasEfectivo === 'total'
+                    )} ${claseFoco}`}
+                  >
+                    Total ({registros.length})
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={ambitoEstadisticasEfectivo === 'filtrados'}
+                    onClick={() => setAmbitoEstadisticas('filtrados')}
+                    className={`min-h-11 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseFiltroChip(
+                      tema,
+                      ambitoEstadisticasEfectivo === 'filtrados'
+                    )} ${claseFoco}`}
+                  >
+                    Filtrados ({registrosFiltrados.length})
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className={`px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
+                <span className="block text-[10px] uppercase tracking-wider opacity-70">
+                  Registros
+                </span>
+                <NumeroAnimado
+                  valor={estadisticasCuaderno.totalRegistros}
+                  className="font-mono text-base sm:text-lg font-bold"
+                />
+              </div>
+
+              <div className={`px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
+                <span className="block text-[10px] uppercase tracking-wider opacity-70">
+                  Noches
+                </span>
+                <NumeroAnimado
+                  valor={estadisticasCuaderno.nochesRegistradas}
+                  className="font-mono text-base sm:text-lg font-bold"
+                />
+              </div>
+
+              <div className={`px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
+                <span className="block text-[10px] uppercase tracking-wider opacity-70">
+                  Astros únicos
+                </span>
+                <NumeroAnimado
+                  valor={estadisticasCuaderno.astrosUnicos}
+                  className="font-mono text-base sm:text-lg font-bold"
+                />
+              </div>
+
+              <div className={`px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
+                <span className="block text-[10px] uppercase tracking-wider opacity-70">
+                  Seeing medio
+                </span>
+                {estadisticasCuaderno.seeingMedio !== null ? (
+                  <NumeroAnimado
+                    valor={estadisticasCuaderno.seeingMedio}
+                    decimales={1}
+                    sufijo="/5"
+                    className="font-mono text-base sm:text-lg font-bold"
+                  />
+                ) : (
+                  <span className="dato-tabular font-mono text-base sm:text-lg font-bold opacity-60">
+                    —
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {estadisticasCuaderno.distribucionCategorias.length > 0 ? (
+              <div className="space-y-2 pt-1">
+                <p className="text-[11px] font-medium opacity-75">
+                  Distribución por categoría
+                </p>
+                <ul className="space-y-1.5" aria-label="Distribución de observaciones por categoría">
+                  {estadisticasCuaderno.distribucionCategorias.map((item) => {
+                    const anchoPct = Math.max(4, Math.min(100, item.porcentaje));
+                    return (
+                      <li key={item.categoria} className="space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-medium truncate">{item.etiqueta}</span>
+                          <span className="dato-tabular font-mono text-[11px] opacity-80 shrink-0">
+                            {item.cantidad} · {item.porcentaje.toFixed(1)}%
+                          </span>
+                        </div>
+                        <div
+                          aria-hidden="true"
+                          className={`h-2 w-full rounded-full border overflow-hidden ${obtenerClasePistaBarraCategoria(
+                            tema
+                          )}`}
+                        >
+                          <div
+                            className={`h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${obtenerClaseRellenoBarraCategoria(
+                              tema,
+                              item.categoria
+                            )}`}
+                            style={{ width: `${anchoPct}%` }}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : (
+              <p className="text-xs opacity-70">
+                Registra o importa observaciones para ver la distribución por categoría.
+              </p>
+            )}
+          </section>
+
           {/* Formulario de nueva observación */}
           <form
             onSubmit={manejarGuardarObservacion}
@@ -1332,15 +1669,35 @@ export function CuadernoObservacionModal({
                 </p>
               )}
 
-              {/* Exportación selectiva (.md y .csv) */}
+              {/* Exportación selectiva (.md y .csv) e importación CSV validada */}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-current/10">
                 <p className="text-[11px] opacity-75">
                   {resultadoFiltro.filtrosActivos > 0
                     ? `La exportación incluirá solo la selección filtrada (${registrosFiltrados.length}).`
-                    : 'Exporta tu bitácora completa en Markdown o CSV.'}
+                    : 'Importa un CSV o exporta tu bitácora completa en Markdown o CSV.'}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={inputImportarCsvRef}
+                    type="file"
+                    accept=".csv,text/csv"
+                    onChange={manejarSeleccionArchivoCsv}
+                    className="sr-only"
+                    aria-label="Seleccionar archivo CSV para importar al cuaderno"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => inputImportarCsvRef.current?.click()}
+                    className={`min-h-11 inline-flex items-center gap-1.5 px-3.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                      tema
+                    )} ${claseFoco}`}
+                  >
+                    <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Importar .csv</span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => manejarExportarSeleccion('md')}
@@ -1378,6 +1735,49 @@ export function CuadernoObservacionModal({
                   <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{avisoExportacion}</span>
                 </p>
+              )}
+
+              {avisoImportacion && (
+                <div
+                  role={avisoImportacion.tipo === 'error' ? 'alert' : 'status'}
+                  aria-live="polite"
+                  className={`text-xs px-3 py-2.5 rounded-xl border space-y-1.5 ${
+                    avisoImportacion.tipo === 'error'
+                      ? obtenerClaseErrorInline(tema)
+                      : avisoImportacion.tipo === 'aviso'
+                        ? obtenerClaseAvisoAlerta(tema)
+                        : obtenerClaseConfirmacionExito(tema)
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2 min-w-0">
+                      {avisoImportacion.tipo === 'exito' ? (
+                        <Check className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      ) : (
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      )}
+                      <span className="font-medium break-words">{avisoImportacion.resumen}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAvisoImportacion(null)}
+                      aria-label="Cerrar resumen de importación CSV"
+                      className={`grid place-items-center min-w-11 min-h-11 -my-2 -mr-2 rounded-lg opacity-80 hover:opacity-100 cursor-pointer shrink-0 ${claseFoco}`}
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  {avisoImportacion.detalles.length > 0 && (
+                    <ul className="list-disc pl-6 space-y-0.5 opacity-90">
+                      {avisoImportacion.detalles.map((detalle, indice) => (
+                        <li key={`${indice}-${detalle}`} className="break-words">
+                          {detalle}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               )}
             </div>
 
