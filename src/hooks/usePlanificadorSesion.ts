@@ -20,7 +20,12 @@ export const MAX_LONGITUD_NOTA = 240;
 export const MAX_OBJETIVOS_SESION = 200;
 
 function esCategoriaAstroObjetivoValida(valor: unknown): valor is CategoriaAstroObjetivo {
-  return valor === 'messier' || valor === 'estrella' || valor === 'planeta';
+  return (
+    valor === 'messier' ||
+    valor === 'estrella' ||
+    valor === 'planeta' ||
+    valor === 'ngc_ic'
+  );
 }
 
 /**

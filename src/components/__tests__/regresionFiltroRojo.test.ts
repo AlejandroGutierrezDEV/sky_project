@@ -23,6 +23,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/sistema-solar/Orrery3DCanvas.tsx',
   'src/components/PlanificadorSesionModal.tsx',
   'src/components/planificador/ComparadorNochesPanel.tsx',
+  'src/components/planificador/OptimizadorSesionPanel.tsx',
   'src/components/SimuladorTelescopio.tsx',
   'src/components/EstudioAstrofotografia.tsx',
   'src/components/SimuladorEclipses.tsx',

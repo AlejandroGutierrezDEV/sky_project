@@ -557,7 +557,7 @@ export interface PuntoProyectadoBoveda {
   escala?: number;
 }
 
-export type CategoriaAstroObjetivo = 'messier' | 'estrella' | 'planeta';
+export type CategoriaAstroObjetivo = 'messier' | 'estrella' | 'planeta' | 'ngc_ic';
 
 export type EstadoVisibilidadObjetivo = 'optimo_noche' | 'visible_parcial' | 'nunca_sale';
 
@@ -1346,6 +1346,72 @@ export interface GeometriaLeaderLineOrrery {
   anclaX: number;
   anclaY: number;
   alineacion: 'left' | 'right';
+}
+
+export type TipoObjetoNgcIc =
+  | 'galaxia'
+  | 'nebulosa_emision'
+  | 'nebulosa_planetaria'
+  | 'nebulosa_reflexion'
+  | 'remanente_supernova'
+  | 'cumulo_abierto'
+  | 'cumulo_globular'
+  | 'nebulosa_oscura';
+
+export interface ObjetoNgcIcCurado {
+  id: string; // ej. "NGC2237", "IC434", "NGC7293"
+  designacion: string; // ej. "NGC 2237"
+  nombreComun: string; // ej. "Nebulosa de la Roseta"
+  caldwell?: string; // ej. "C49"
+  tipo: TipoObjetoNgcIc;
+  constelacion: string; // Código IAU 3 letras
+  raHoras: number;
+  decGrados: number;
+  magnitud: number;
+  tamanoArcmin: string; // ej. "80' × 60'"
+  equipoSugerido: 'prismaticos' | 'telescopio_pequeno' | 'telescopio_medio' | 'astrofoto';
+  notaObservacion: string;
+}
+
+export type PerfilSesionAuto =
+  | 'visual_principiante'
+  | 'cielo_profundo'
+  | 'astrofoto_banda_estrecha';
+
+export interface ParametrosOptimizadorSesion {
+  claveDiaCivil: string;
+  latitud: number;
+  longitud: number;
+  zonaHorariaIana: string;
+  bortle: number;
+  duracionMinutos: number; // 60..360
+  altitudMinimaDeg: number; // por defecto 25
+  perfil: PerfilSesionAuto;
+  maxObjetivos: number; // 3..12
+  incluirNgcIc: boolean;
+}
+
+export interface ObjetivoSecuenciaOptimizada {
+  orden: number;
+  id: string;
+  nombre: string;
+  catalogo: 'messier' | 'ngc_ic';
+  horaInicioLocal: string; // HH:mm en zona IANA
+  horaFinLocal: string; // HH:mm en zona IANA
+  minutosAsignados: number;
+  altitudMediaDeg: number;
+  separacionLunarDeg: number;
+  puntuacion: number; // 0..100
+  razonSeleccion: string;
+}
+
+export interface ResultadoOptimizacionSesion {
+  claveDiaCivil: string;
+  zonaHorariaIana: string;
+  inicioVentanaLocal: string;
+  finVentanaLocal: string;
+  objetivos: ObjetivoSecuenciaOptimizada[];
+  aviso: string | null;
 }
 
 export type {
