@@ -522,8 +522,9 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(infracciones).toEqual([]);
     });
 
-    it('prohíbe getHours(), setHours() y toLocaleTimeString() sin zona IANA en código de producción', () => {
-      const patronHorasLocales = /\.(?:getHours|setHours|toLocaleTimeString)\s*\(/g;
+    it('prohíbe getHours(), setHours(), toLocaleTimeString() y toLocaleDateString() sin zona IANA en código de producción', () => {
+      const patronHorasLocales =
+        /\.(?:getHours|setHours|toLocaleTimeString|toLocaleDateString)\s*\(/g;
       const archivosProduccion = archivosSrc.filter(
         (ruta) => !ruta.includes(`${path.sep}__tests__${path.sep}`)
       );
@@ -602,6 +603,18 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       }
 
       expect(infracciones).toEqual([]);
+    });
+
+    it('mantiene un único conHazBorde en SeccionCielo.tsx y ninguno en ResumenProximosHitos.tsx', () => {
+      const contenidoCielo = eliminarComentariosCodigo(
+        fs.readFileSync(path.join(RAIZ_PROYECTO, 'src/components/secciones/SeccionCielo.tsx'), 'utf8')
+      );
+      const contenidoHitos = eliminarComentariosCodigo(
+        fs.readFileSync(path.join(RAIZ_PROYECTO, 'src/components/cielo/ResumenProximosHitos.tsx'), 'utf8')
+      );
+
+      expect(contenidoCielo.match(/\bconHazBorde\b/g) ?? []).toHaveLength(1);
+      expect(contenidoHitos.match(/\bconHazBorde\b/g) ?? []).toHaveLength(0);
     });
 
     it('mantiene src/App.tsx ligero (< 450 líneas y como máximo 1 useState local)', () => {

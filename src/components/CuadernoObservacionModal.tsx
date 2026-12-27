@@ -58,6 +58,7 @@ import {
   type CategoriaFiltroCuaderno,
   type CriteriosFiltroCuaderno,
 } from '../utils/filtrosCuaderno';
+import { MAX_BYTES_CSV_IMPORTACION } from '../utils/importarCuadernoCsv';
 import { MaratonMessierPanel } from './MaratonMessierPanel';
 import { NumeroAnimado } from './ui/NumeroAnimado';
 import {
@@ -74,8 +75,6 @@ interface AvisoImportacionCsv {
   resumen: string;
   detalles: ReadonlyArray<string>;
 }
-
-const MAX_BYTES_ARCHIVO_CSV = 2 * 1024 * 1024; // 2 MB
 
 interface OpcionAstroCuaderno {
   id: string;
@@ -782,7 +781,7 @@ export function CuadernoObservacionModal({
       evento.target.value = '';
       if (!archivo) return;
 
-      if (archivo.size > MAX_BYTES_ARCHIVO_CSV) {
+      if (archivo.size > MAX_BYTES_CSV_IMPORTACION) {
         setAvisoImportacion({
           tipo: 'error',
           resumen: 'No se pudo importar el archivo CSV.',

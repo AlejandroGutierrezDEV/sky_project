@@ -237,20 +237,20 @@ const HERRAMIENTAS_SKYPROJECT: ReadonlyArray<{
   },
   {
     id: 'efemerides',
-    nombre: 'Efemérides Anuales y Simulador de Eclipses',
-    donde: 'Herramientas → Efemérides',
+    nombre: 'Efemérides Anuales, Próximos Hitos y Eclipses',
+    donde: 'Cielo en Vivo · Herramientas → Efemérides',
     cuandoUsarla:
-      'Para consultar los próximos 12 meses de eclipses, oposiciones, elongaciones, fases y lluvias con visibilidad local, simular contactos (P1–P4 / C1–C4, con aviso ISO 12312-2 en solares) y exportar a calendario .ics.',
-    clave: '8 categorías · 12 meses · Exportación .ics',
+      'Para ver de un vistazo los próximos 3 hitos con cuenta atrás civil IANA en Cielo en Vivo, consultar 12 meses de eclipses, oposiciones, elongaciones, fases y lluvias con visibilidad local, simular contactos (P1–P4 / C1–C4, con aviso ISO 12312-2 en solares) y exportar a calendario .ics.',
+    clave: 'Resumen próximos hitos · 12 meses · Exportación .ics',
     Icono: CalendarRange,
   },
   {
     id: 'cuaderno',
-    nombre: 'Cuaderno de Campo y Maratón Messier (/110)',
+    nombre: 'Cuaderno de Campo, Estadísticas y Maratón Messier (/110)',
     donde: 'Herramientas → Cuaderno',
     cuandoUsarla:
-      'Para anotar tus observaciones 100 % offline con coordenadas, clase Bortle, valoración de seeing (1–5) y equipo, filtrar o buscar en tu historial sin tildes, seguir tu progreso en los 110 Messier y exportar tu selección en .md, .csv o backup .json.',
-    clave: 'Filtros IANA · Progreso /110 · Exportar .md / .csv',
+      'Para anotar tus observaciones 100 % offline con coordenadas, clase Bortle, valoración de seeing (1–5) y equipo, revisar tus estadísticas y distribución por categoría, filtrar o buscar sin tildes, seguir tu progreso en los 110 Messier e importar/exportar en .md, .csv o backup .json.',
+    clave: 'KPIs IANA · Importar/Exportar .csv · Progreso /110',
     Icono: BookText,
   },
   {

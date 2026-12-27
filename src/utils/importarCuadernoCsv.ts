@@ -15,7 +15,7 @@ import {
 export type { ResultadoImportacionCsv };
 
 const BOM_UTF8 = '\uFEFF';
-const MAX_BYTES_CSV_IMPORTACION = 2 * 1024 * 1024; // 2 MB
+export const MAX_BYTES_CSV_IMPORTACION = 2 * 1024 * 1024; // 2 MB
 const MAX_ERRORES_DETALLE = 5;
 const LIMITE_REGISTROS_POR_DEFECTO = 250;
 const MAX_LONGITUD_ID = 120;
