@@ -12,14 +12,22 @@ import {
 } from 'lucide-react';
 import { useObservatorio } from '../../context/ObservatoryContext';
 import { precargarFotografiasPlanetarias } from '../../data/celestialDetails';
-import type { CalidadCieloCalculada, SubpanelCielo, TemaVisual } from '../../types/astronomy';
+import type {
+  CalidadCieloCalculada,
+  EfemerideAnual,
+  SubpanelCielo,
+  TemaVisual,
+} from '../../types/astronomy';
 import { calcularIndiceObservacionNocturna } from '../../utils/astronomia/calidadCielo';
+import { obtenerResumenProximosHitos } from '../../utils/astronomia/proximosHitos';
 import {
   calcularEfemeridesSolaresDia,
   formatearHoraEnZona,
 } from '../../utils/lunarCalculations';
 import { detectarMovimientoReducido } from '../../utils/movimientoCinetico';
+import { CONFIGURACION_NAVEGACION } from '../../utils/navegacion';
 import { BarraControlTiempoCapas } from '../BarraControlTiempoCapas';
+import { ResumenProximosHitos } from '../cielo/ResumenProximosHitos';
 import { EventsPanel } from '../EventsPanel';
 import { PanelSistemaSolar } from '../PanelSistemaSolar';
 import { SkyMap } from '../SkyMap';
@@ -32,6 +40,8 @@ import { WeatherPanel } from '../WeatherPanel';
 import { SelectorSubpanel, type OpcionSubpanel } from './SelectorSubpanel';
 
 const MS_POR_DIA = 86_400_000;
+const SECCION_HERRAMIENTAS_ID =
+  CONFIGURACION_NAVEGACION.find((item) => item.id === 'herramientas')?.id ?? 'herramientas';
 /** Clave versionada de persistencia del onboarding contextual de primera visita. */
 const CLAVE_ONBOARDING_CIELO = 'skyproject_onboarding_cielo_v1';
 
@@ -228,6 +238,7 @@ export function SeccionCielo() {
   const {
     ubicacion,
     coordinates,
+    coordenadasEstables,
     coordenadasAvisosMeteo,
     bortleActual,
     claveDiaCivil,
@@ -237,6 +248,8 @@ export function SeccionCielo() {
     establecerFecha,
     irACieloConAstro,
     irASesionGuiada,
+    setSeccionActiva,
+    setSubpanelHerramientas,
     subpanelCielo,
     setSubpanelCielo,
     lunarData,
@@ -281,6 +294,47 @@ export function SeccionCielo() {
       block: 'start',
     });
   }, []);
+
+  const zonaHorariaActiva = coordenadasEstables.timezone ?? coordinates.timezone;
+
+  // Resumen proactivo de próximos hitos memoizado por día civil IANA y coordenadas (aislado del Time-Lapse)
+  const resumenProximosHitos = useMemo(
+    () =>
+      obtenerResumenProximosHitos({
+        claveDiaCivilInicio: claveDiaCivil,
+        latitud: coordenadasEstables.latitud,
+        longitud: coordenadasEstables.longitud,
+        elevacionMetros: coordenadasEstables.altitud,
+        zonaHorariaIana: zonaHorariaActiva,
+        mesesVentana: 3,
+      }),
+    [
+      claveDiaCivil,
+      coordenadasEstables.latitud,
+      coordenadasEstables.longitud,
+      coordenadasEstables.altitud,
+      zonaHorariaActiva,
+    ]
+  );
+
+  const abrirEfemeridesDesdeResumen = useCallback(() => {
+    setSubpanelHerramientas('efemerides');
+    setSeccionActiva(SECCION_HERRAMIENTAS_ID);
+  }, [setSubpanelHerramientas, setSeccionActiva]);
+
+  const verHitoEnBoveda = useCallback(
+    (efemeride: EfemerideAnual) => {
+      if (!efemeride.astroIdBoveda) return;
+      const fechaEvento = new Date(efemeride.instantePicoIsoUtc);
+      irACieloConAstro(
+        efemeride.astroIdBoveda,
+        Number.isNaN(fechaEvento.getTime()) ? undefined : fechaEvento,
+        { abrirFicha: false }
+      );
+      desplazarAlMapaEnMovil();
+    },
+    [irACieloConAstro, desplazarAlMapaEnMovil]
+  );
 
   const opcionesSubpanel = useMemo<readonly OpcionSubpanel<SubpanelCielo>[]>(
     () => [
@@ -726,6 +780,16 @@ export function SeccionCielo() {
             </RejillaEscalonada>
           </div>
         </TarjetaSpotlight>
+
+        {/* Resumen proactivo de hasta 3 próximos hitos (sin conHazBorde ni acoplamiento al Time-Lapse) */}
+        <ResumenProximosHitos
+          resumen={resumenProximosHitos}
+          tema={tema}
+          zonaHorariaIana={zonaHorariaActiva}
+          nombreObservatorio={ubicacion.nombre}
+          onAbrirEfemerides={abrirEfemeridesDesdeResumen}
+          onVerEnBoveda={verHitoEnBoveda}
+        />
 
         <div className="shrink-0">
           <BarraControlTiempoCapas claseTarjeta="superficie-elevada" compacto />
