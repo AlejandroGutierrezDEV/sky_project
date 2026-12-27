@@ -579,5 +579,39 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       }
       expect(invalidos).toEqual([]);
     });
+
+    it('centraliza descargas Blob y URL.createObjectURL exclusivamente en src/utils/descargaArchivo.ts (SSOT)', () => {
+      const rutaDescargaSsot = path.resolve(RAIZ_PROYECTO, 'src/utils/descargaArchivo.ts');
+      const archivosProduccion = archivosSrc.filter(
+        (ruta) =>
+          !ruta.includes(`${path.sep}__tests__${path.sep}`) &&
+          path.resolve(ruta) !== rutaDescargaSsot
+      );
+      const patronDescargaDuplicada = /\b(?:new\s+Blob|URL\.createObjectURL)\s*\(/g;
+      const infracciones: string[] = [];
+
+      for (const archivo of archivosProduccion) {
+        const sinComentarios = eliminarComentariosCodigo(fs.readFileSync(archivo, 'utf8'));
+        const coincidencias = sinComentarios.match(patronDescargaDuplicada);
+        if (coincidencias) {
+          infracciones.push(
+            `${path.relative(RAIZ_PROYECTO, archivo)}: ${coincidencias.join(', ')}`
+          );
+        }
+      }
+
+      expect(infracciones).toEqual([]);
+    });
+
+    it('mantiene src/App.tsx ligero (< 450 líneas y como máximo 1 useState local)', () => {
+      const rutaApp = path.join(RAIZ_PROYECTO, 'src/App.tsx');
+      const contenidoApp = fs.readFileSync(rutaApp, 'utf8');
+      const totalLineas = contenidoApp.split(/\r?\n/).length;
+      const sinComentarios = eliminarComentariosCodigo(contenidoApp);
+      const llamadasUseState = sinComentarios.match(/\buseState\s*(?:<[^>]+>)?\s*\(/g) ?? [];
+
+      expect(totalLineas).toBeLessThan(450);
+      expect(llamadasUseState.length).toBeLessThanOrEqual(1);
+    });
   });
 });

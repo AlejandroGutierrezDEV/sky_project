@@ -114,8 +114,6 @@ export interface UbicacionFavorita extends Ubicacion {
   bortle: EscalaBortle;
 }
 
-export type ObservatorioFavorito = UbicacionFavorita;
-
 export interface CuerpoCeleste {
   id: string;
   nombre: string;

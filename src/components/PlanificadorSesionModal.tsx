@@ -615,7 +615,7 @@ export function PlanificadorSesionModal({
           {vistaActiva === 'optimizador' ? (
             <OptimizadorSesionPanel
               tema={tema}
-              ubicacion={obs.ubicacion}
+              ubicacion={ubicacionPlanificador}
               claveDiaCivil={claveDiaPlanificador}
               idsEnSesion={obs.idsEnSesion}
               onCargarEnPlanificador={manejarCargarSecuenciaOptimizada}

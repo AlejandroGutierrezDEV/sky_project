@@ -42,6 +42,40 @@ const ALTITUD_MIN_DEFAULT_DEG = 25;
 const MAX_OBJETIVOS_MIN = 3;
 const MAX_OBJETIVOS_MAX = 12;
 const DURACION_MIN_FRANJA_MIN = 10;
+const MAX_ENTRADAS_CACHE_OPTIMIZADOR = 16;
+
+const cacheOptimizadorSesion = new Map<string, ResultadoOptimizacionSesion>();
+
+function clonarResultadoOptimizacion(
+  resultado: ResultadoOptimizacionSesion
+): ResultadoOptimizacionSesion {
+  return {
+    ...resultado,
+    objetivos: resultado.objetivos.map((obj) => ({ ...obj })),
+  };
+}
+
+function guardarEnCacheOptimizador(
+  clave: string,
+  resultado: ResultadoOptimizacionSesion
+): void {
+  if (cacheOptimizadorSesion.has(clave)) {
+    cacheOptimizadorSesion.delete(clave);
+  } else if (cacheOptimizadorSesion.size >= MAX_ENTRADAS_CACHE_OPTIMIZADOR) {
+    const masAntigua = cacheOptimizadorSesion.keys().next().value;
+    if (masAntigua !== undefined) {
+      cacheOptimizadorSesion.delete(masAntigua);
+    }
+  }
+  cacheOptimizadorSesion.set(clave, clonarResultadoOptimizacion(resultado));
+}
+
+/**
+ * Limpia la caché LRU del optimizador de sesiones nocturnas (utilidad determinista para pruebas).
+ */
+export function limpiarCacheOptimizadorSesion(): void {
+  cacheOptimizadorSesion.clear();
+}
 
 export const ETIQUETAS_PERFIL_SESION: Readonly<Record<PerfilSesionAuto, string>> = {
   visual_principiante: 'Visual principiante',
@@ -643,6 +677,26 @@ export function optimizarSecuenciaNocturna(
   );
   const bortle = normalizarEscalaBortle(parametros.bortle);
 
+  const claveCache = [
+    claveNormalizada,
+    zonaHorariaIana,
+    ubicacion.latitud.toFixed(4),
+    ubicacion.longitud.toFixed(4),
+    String(bortle),
+    String(duracionSolicitadaMin),
+    altitudMinimaDeg.toFixed(1),
+    parametros.perfil,
+    String(maxObjetivos),
+    parametros.incluirNgcIc ? '1' : '0',
+  ].join('|');
+
+  const cacheado = cacheOptimizadorSesion.get(claveCache);
+  if (cacheado) {
+    cacheOptimizadorSesion.delete(claveCache);
+    cacheOptimizadorSesion.set(claveCache, cacheado);
+    return clonarResultadoOptimizacion(cacheado);
+  }
+
   // 1. Obtener ventana nocturna y crepúsculos desde curvaAltitud.ts (SSOT + caché LRU)
   const curvaReferencia = calcularCurvaAltitudNocturna({
     astroId: 'Moon',
@@ -916,7 +970,7 @@ export function optimizarSecuenciaNocturna(
     aviso = `La noche astronómica dura ${duracionOscuraMin} min; la secuencia se ajustó automáticamente a la ventana oscura disponible.`;
   }
 
-  return {
+  const resultadoFinal: ResultadoOptimizacionSesion = {
     claveDiaCivil: claveNormalizada,
     zonaHorariaIana,
     inicioVentanaLocal,
@@ -924,6 +978,9 @@ export function optimizarSecuenciaNocturna(
     objetivos,
     aviso,
   };
+
+  guardarEnCacheOptimizador(claveCache, resultadoFinal);
+  return clonarResultadoOptimizacion(resultadoFinal);
 }
 
 export interface MetadatosMarkdownOptimizador {

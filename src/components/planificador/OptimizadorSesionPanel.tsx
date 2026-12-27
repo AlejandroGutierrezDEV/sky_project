@@ -302,8 +302,9 @@ export function OptimizadorSesionPanel({
   const [maxObjetivos, setMaxObjetivos] = useState<number>(6);
   const [incluirNgcIc, setIncluirNgcIc] = useState<boolean>(true);
   const [resultado, setResultado] = useState<ResultadoOptimizacionSesion | null>(null);
+  const [firmaResultadoGenerado, setFirmaResultadoGenerado] = useState<string | null>(null);
+  const [incluyoNgcEnResultado, setIncluyoNgcEnResultado] = useState<boolean>(true);
   const [avisoAccion, setAvisoAccion] = useState<string | null>(null);
-  const [parametrosDesactualizados, setParametrosDesactualizados] = useState<boolean>(false);
 
   const zonaHorariaIana = normalizarZonaHoraria(
     ubicacion.timezone,
@@ -311,6 +312,38 @@ export function OptimizadorSesionPanel({
     ubicacion.longitud
   );
   const bortle = normalizarEscalaBortle(ubicacion.bortle);
+
+  // Firma estable por día civil + ubicación/zona IANA + parámetros (nunca atada al reloj por segundo)
+  const firmaParametrosActual = useMemo(
+    () =>
+      [
+        claveDiaCivil,
+        zonaHorariaIana,
+        ubicacion.latitud.toFixed(4),
+        ubicacion.longitud.toFixed(4),
+        String(bortle),
+        perfil,
+        String(duracionMinutos),
+        String(altitudMinimaDeg),
+        String(maxObjetivos),
+        incluirNgcIc ? '1' : '0',
+      ].join('|'),
+    [
+      claveDiaCivil,
+      zonaHorariaIana,
+      ubicacion.latitud,
+      ubicacion.longitud,
+      bortle,
+      perfil,
+      duracionMinutos,
+      altitudMinimaDeg,
+      maxObjetivos,
+      incluirNgcIc,
+    ]
+  );
+
+  const parametrosDesactualizados =
+    resultado !== null && firmaResultadoGenerado !== firmaParametrosActual;
 
   const claseFoco = obtenerClaseFoco(tema);
   const claseInput = obtenerClaseInput(tema);
@@ -343,7 +376,8 @@ export function OptimizadorSesionPanel({
       incluirNgcIc,
     });
     setResultado(calculado);
-    setParametrosDesactualizados(false);
+    setFirmaResultadoGenerado(firmaParametrosActual);
+    setIncluyoNgcEnResultado(incluirNgcIc);
     setAvisoAccion(null);
   };
 
@@ -381,9 +415,6 @@ export function OptimizadorSesionPanel({
   };
 
   const marcarCambioParametro = () => {
-    if (resultado !== null) {
-      setParametrosDesactualizados(true);
-    }
     setAvisoAccion(null);
   };
 
@@ -614,7 +645,7 @@ export function OptimizadorSesionPanel({
                 <NumeroAnimado valor={resultado.objetivos.length} />
               </span>
               <span className="block text-[10px] font-mono opacity-65">
-                {incluirNgcIc ? 'Messier + NGC/IC' : 'Solo Messier'}
+                {incluyoNgcEnResultado ? 'Messier + NGC/IC' : 'Solo Messier'}
               </span>
             </div>
 

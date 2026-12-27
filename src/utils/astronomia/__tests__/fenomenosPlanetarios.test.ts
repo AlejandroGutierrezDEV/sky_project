@@ -146,4 +146,25 @@ describe('fenomenosPlanetarios — Júpiter (lunas galileanas) y Saturno (anillo
       }
     }
   });
+
+  it('degrada de forma segura ante fecha inválida (NaN) o zona horaria IANA desconocida', () => {
+    const snapInvalido = calcularSnapshotJupiterSaturno(
+      new Date(Number.NaN),
+      'Zona/Inexistente'
+    );
+
+    expect(snapInvalido.horaLocalTexto).toMatch(/^\d{2}:\d{2}$/);
+    expect(snapInvalido.jupiter.lunas).toHaveLength(4);
+    for (const luna of snapInvalido.jupiter.lunas) {
+      expect(Number.isFinite(luna.xRadios)).toBe(true);
+      expect(Number.isFinite(luna.yRadios)).toBe(true);
+      expect(Number.isFinite(luna.zRadios)).toBe(true);
+      expect(Number.isFinite(luna.distanciaAparenteRadios)).toBe(true);
+    }
+    expect(Number.isFinite(snapInvalido.jupiter.meridianoCentralSysIIDeg)).toBe(true);
+    expect(Number.isFinite(snapInvalido.jupiter.diametroAngularArcsec)).toBe(true);
+    expect(Number.isFinite(snapInvalido.saturno.inclinacionAnillosDeg)).toBe(true);
+    expect(Number.isFinite(snapInvalido.saturno.diametroAngularArcsec)).toBe(true);
+    expect(Number.isFinite(snapInvalido.saturno.razonAspectoAnillo)).toBe(true);
+  });
 });
