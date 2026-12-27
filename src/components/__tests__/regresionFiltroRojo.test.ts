@@ -30,6 +30,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/SimuladorEclipses.tsx',
   'src/components/EfemeridesAnualesPanel.tsx',
   'src/components/SesionGuiadaPanel.tsx',
+  'src/components/cielo/ResumenProximosHitos.tsx',
   'src/components/secciones/SeccionCielo.tsx',
   'src/components/widgets/TodayHighlightsWidget.tsx',
   'src/components/AstronomyGuide.tsx',

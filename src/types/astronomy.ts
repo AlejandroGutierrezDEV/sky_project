@@ -1085,6 +1085,22 @@ export interface ParametrosEfemeridesAnuales {
   mesesVentana?: number;
 }
 
+export interface HitoProximoResumen {
+  efemeride: EfemerideAnual;
+  /** Diferencia en días civiles IANA respecto a hoy (0 = hoy, 1 = mañana) */
+  diasHastaHito: number;
+  /** Etiqueta compacta en español: "Hoy", "Mañana" o "En N días" */
+  etiquetaCuentaAtras: string;
+  /** true si es un eclipse que puede abrirse en SimuladorEclipses */
+  esSimulable: boolean;
+}
+
+export interface ResumenProximosHitos {
+  claveDiaCivilReferencia: string;
+  hitos: ReadonlyArray<HitoProximoResumen>;
+  totalEclipsesVisiblesProximos: number;
+}
+
 export type FaseInstantaneaEclipse =
   | 'fuera'
   | 'penumbral_inicio'
