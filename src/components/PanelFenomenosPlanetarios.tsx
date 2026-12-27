@@ -91,7 +91,6 @@ interface PaletaFenomenosSvg {
   anilloB: string;
   anilloC: string;
   anilloFilamento: string;
-  anilloBorde: string;
 }
 
 const PALETA_FENOMENOS_POR_TEMA: Readonly<Record<TemaVisual, PaletaFenomenosSvg>> = {
@@ -126,7 +125,6 @@ const PALETA_FENOMENOS_POR_TEMA: Readonly<Record<TemaVisual, PaletaFenomenosSvg>
     anilloB: 'rgba(246, 231, 196, 0.9)',
     anilloC: 'rgba(148, 163, 184, 0.34)',
     anilloFilamento: '#f3dfb5',
-    anilloBorde: 'rgba(248, 250, 252, 0.35)',
   },
   claro: {
     fondoLienzo: '#0f172a',
@@ -159,7 +157,6 @@ const PALETA_FENOMENOS_POR_TEMA: Readonly<Record<TemaVisual, PaletaFenomenosSvg>
     anilloB: 'rgba(248, 235, 204, 0.92)',
     anilloC: 'rgba(203, 213, 225, 0.36)',
     anilloFilamento: '#f7e5be',
-    anilloBorde: 'rgba(248, 250, 252, 0.4)',
   },
   // Blindaje absoluto de visión nocturna: fondo #000000 puro y estrictamente espectro rojo
   rojo: {
@@ -193,7 +190,6 @@ const PALETA_FENOMENOS_POR_TEMA: Readonly<Record<TemaVisual, PaletaFenomenosSvg>
     anilloB: 'rgba(220, 38, 38, 0.92)',
     anilloC: 'rgba(127, 29, 29, 0.45)',
     anilloFilamento: '#ef4444',
-    anilloBorde: '#dc2626',
   },
 };
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { CONSTELACIONES_IAU } from '../../../data/constelacionesIAU';
 import { CATALOGO_MESSIER } from '../../../data/messier110';
 import {
@@ -8,6 +8,7 @@ import {
 } from '../../../data/ngcIcCurado';
 import {
   formatearSecuenciaOptimizadaMarkdown,
+  limpiarCacheOptimizadorSesion,
   optimizarSecuenciaNocturna,
 } from '../optimizadorSesion';
 
@@ -94,6 +95,10 @@ describe('Catálogo SSOT NGC/IC curado (src/data/ngcIcCurado.ts)', () => {
 });
 
 describe('Optimizador automático de sesiones nocturnas', () => {
+  afterEach(() => {
+    limpiarCacheOptimizadorSesion();
+  });
+
   it('genera una secuencia ordenada sin solapamientos en Europe/Madrid', () => {
     const resultado = optimizarSecuenciaNocturna({
       claveDiaCivil: '2026-01-18', // Luna nueva
@@ -302,5 +307,69 @@ describe('Optimizador automático de sesiones nocturnas', () => {
     for (const obj of resultado.objetivos) {
       expect(md).toContain(`${obj.horaInicioLocal}–${obj.horaFinLocal}`);
     }
+  });
+
+  it('absorbe coordenadas o parámetros numéricos NaN sin lanzar ni emitir valores no finitos', () => {
+    const conCoordenadasInvalidas = optimizarSecuenciaNocturna({
+      claveDiaCivil: '2026-01-18',
+      latitud: Number.NaN,
+      longitud: Number.NaN,
+      zonaHorariaIana: 'Europe/Madrid',
+      bortle: 4,
+      duracionMinutos: 180,
+      altitudMinimaDeg: 25,
+      perfil: 'cielo_profundo',
+      maxObjetivos: 6,
+      incluirNgcIc: true,
+    });
+
+    expect(conCoordenadasInvalidas.objetivos).toEqual([]);
+    expect(conCoordenadasInvalidas.aviso).not.toBeNull();
+
+    const conParametrosNaN = optimizarSecuenciaNocturna({
+      claveDiaCivil: '2026-01-18',
+      latitud: 40.4168,
+      longitud: -3.7038,
+      zonaHorariaIana: 'Europe/Madrid',
+      bortle: Number.NaN,
+      duracionMinutos: Number.NaN,
+      altitudMinimaDeg: Number.NaN,
+      perfil: 'cielo_profundo',
+      maxObjetivos: Number.NaN,
+      incluirNgcIc: true,
+    });
+
+    expect(conParametrosNaN.objetivos.length).toBeGreaterThan(0);
+    for (const obj of conParametrosNaN.objetivos) {
+      expect(Number.isFinite(obj.altitudMediaDeg)).toBe(true);
+      expect(Number.isFinite(obj.separacionLunarDeg)).toBe(true);
+      expect(Number.isFinite(obj.puntuacion)).toBe(true);
+      expect(Number.isFinite(obj.minutosAsignados)).toBe(true);
+    }
+
+    const mdVacio = formatearSecuenciaOptimizadaMarkdown(conCoordenadasInvalidas);
+    expect(mdVacio).toContain('No se generaron objetivos');
+  });
+
+  it('memoiza resultados en caché LRU por claveDiaCivil y zona IANA devolviendo copia independiente', () => {
+    const params = {
+      claveDiaCivil: '2026-01-18',
+      latitud: 40.4168,
+      longitud: -3.7038,
+      zonaHorariaIana: 'Europe/Madrid',
+      bortle: 4,
+      duracionMinutos: 180,
+      altitudMinimaDeg: 25,
+      perfil: 'cielo_profundo' as const,
+      maxObjetivos: 5,
+      incluirNgcIc: true,
+    };
+
+    const primero = optimizarSecuenciaNocturna(params);
+    const segundo = optimizarSecuenciaNocturna(params);
+
+    expect(segundo).toEqual(primero);
+    expect(segundo).not.toBe(primero);
+    expect(segundo.objetivos).not.toBe(primero.objetivos);
   });
 });
