@@ -3,6 +3,7 @@ import { esEntradaAstronomicaValida } from '../../core/skyCalculator';
 import { CONSTELACIONES_IAU } from '../../data/constelacionesIAU';
 import { CATALOGO_ESTRELLAS } from '../../data/estrellasMag4';
 import { CATALOGO_MESSIER } from '../../data/messier110';
+import { obtenerObjetoNgcIcPorId } from '../../data/ngcIcCurado';
 import type {
   ClaveDiaCivil,
   DatosCurvaAltitudNocturna,
@@ -59,7 +60,7 @@ export interface ParametrosCurvaAltitud {
   /** Nombre legible del astro */
   nombreAstro: string;
   /** Categoría opcional para acotar la resolución del astro */
-  categoria?: 'cuerpo' | 'planeta' | 'luna' | 'estrella' | 'messier' | 'constelacion';
+  categoria?: 'cuerpo' | 'planeta' | 'luna' | 'estrella' | 'messier' | 'constelacion' | 'ngc_ic';
   /** Coordenadas ecuatoriales J2000 opcionales (evitan búsqueda en catálogo o permiten astros personalizados) */
   raHoras?: number;
   decGrados?: number;
@@ -167,6 +168,17 @@ function resolverAstroParaCurva(parametros: ParametrosCurvaAltitud): AstroResuel
         tipo: 'ecuatorial',
         raHorasJ2000: messier.raHoras,
         decGradosJ2000: messier.decGrados,
+      };
+    }
+  }
+
+  if (!parametros.categoria || parametros.categoria === 'ngc_ic') {
+    const ngcIc = obtenerObjetoNgcIcPorId(parametros.astroId);
+    if (ngcIc) {
+      return {
+        tipo: 'ecuatorial',
+        raHorasJ2000: ngcIc.raHoras,
+        decGradosJ2000: ngcIc.decGrados,
       };
     }
   }

@@ -12,6 +12,7 @@ import {
   Printer,
   Sparkles,
   Trash2,
+  Wand2,
   X,
 } from 'lucide-react';
 import type {
@@ -41,7 +42,10 @@ import {
   obtenerFechaReferenciaDiaCivil,
 } from '../utils/lunarCalculations';
 import { useObservatorio } from '../context/ObservatoryContext';
-import { MAX_LONGITUD_NOTA } from '../hooks/usePlanificadorSesion';
+import {
+  MAX_LONGITUD_NOTA,
+  type EntradaObjetivoSesion,
+} from '../hooks/usePlanificadorSesion';
 import {
   calcularCurvaAltitudNocturna,
   construirResumenVentanaPlan,
@@ -51,6 +55,7 @@ import {
   ComparadorNochesPanel,
   type EscenarioAplicadoPlan,
 } from './planificador/ComparadorNochesPanel';
+import { OptimizadorSesionPanel } from './planificador/OptimizadorSesionPanel';
 import { AyudaGlosario } from './ui/AyudaGlosario';
 import {
   PestanaDeslizante,
@@ -267,7 +272,7 @@ export function PlanificadorSesionModal({
   const botonCerrarRef = useRef<HTMLButtonElement | null>(null);
   const [confirmandoLimpiar, setConfirmandoLimpiar] = useState(false);
   const [objetivoCurvaId, setObjetivoCurvaId] = useState<string | null>(null);
-  const [vistaActiva, setVistaActiva] = useState<'hoja' | 'comparador'>('hoja');
+  const [vistaActiva, setVistaActiva] = useState<'hoja' | 'optimizador' | 'comparador'>('hoja');
   const idContenidoPlanificador = useId();
   const timeoutConfirmarRef = useRef<number | null>(null);
 
@@ -276,7 +281,7 @@ export function PlanificadorSesionModal({
   const porcentaje = total > 0 ? Math.round((observados / total) * 100) : 0;
 
   const opcionesVistaPlanificador = useMemo<
-    ReadonlyArray<OpcionPestanaDeslizante<'hoja' | 'comparador'>>
+    ReadonlyArray<OpcionPestanaDeslizante<'hoja' | 'optimizador' | 'comparador'>>
   >(
     () => [
       {
@@ -286,6 +291,11 @@ export function PlanificadorSesionModal({
         insignia: total > 0 ? total : undefined,
       },
       {
+        id: 'optimizador',
+        etiqueta: 'Optimizador auto',
+        icono: <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />,
+      },
+      {
         id: 'comparador',
         etiqueta: 'Comparar noches / lugares',
         icono: <ArrowRightLeft className="w-3.5 h-3.5" aria-hidden="true" />,
@@ -293,6 +303,19 @@ export function PlanificadorSesionModal({
     ],
     [total]
   );
+
+  const manejarCargarSecuenciaOptimizada = (
+    entradas: readonly EntradaObjetivoSesion[]
+  ): number => {
+    let agregados = 0;
+    for (const entrada of entradas) {
+      if (!obs.idsEnSesion.has(entrada.id)) {
+        obs.toggleObjetivo(entrada);
+        agregados += 1;
+      }
+    }
+    return agregados;
+  };
 
   const claveDiaPlanificador = obs.claveDiaCivil;
   const ubicacionPlanificador = obs.coordenadasEstables;
@@ -589,7 +612,16 @@ export function PlanificadorSesionModal({
           role="tabpanel"
           className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-3"
         >
-          {vistaActiva === 'comparador' ? (
+          {vistaActiva === 'optimizador' ? (
+            <OptimizadorSesionPanel
+              tema={tema}
+              ubicacion={obs.ubicacion}
+              claveDiaCivil={claveDiaPlanificador}
+              idsEnSesion={obs.idsEnSesion}
+              onCargarEnPlanificador={manejarCargarSecuenciaOptimizada}
+              onIrAHojaObservacion={() => setVistaActiva('hoja')}
+            />
+          ) : vistaActiva === 'comparador' ? (
             <ComparadorNochesPanel
               tema={tema}
               objetivos={objetivosOrdenados}

@@ -17,6 +17,7 @@ import {
 import { obtenerCondicionesMeteo } from '../core/weatherService';
 import { resolverColoresEstrellaBV } from '../data/celestialDetails';
 import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
+import { obtenerObjetoNgcIcPorId } from '../data/ngcIcCurado';
 import { useCelestialFocus } from '../hooks/useCelestialFocus';
 import { useFavoritosUbicacion } from '../hooks/useFavoritosUbicacion';
 import {
@@ -914,6 +915,9 @@ export function ObservatoryProvider({
         irACieloConAstro(objetivo.id.replace(/^messier-/, ''));
       } else if (objetivo.categoria === 'estrella') {
         irACieloConAstro(objetivo.id.replace(/^estrella-/, ''));
+      } else if (objetivo.categoria === 'ngc_ic') {
+        const objetoNgc = obtenerObjetoNgcIcPorId(objetivo.id);
+        irACieloConAstro(objetoNgc?.constelacion);
       } else {
         irACieloConAstro(objetivo.id.replace(/^planeta-/, ''));
       }

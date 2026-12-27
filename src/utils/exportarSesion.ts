@@ -18,6 +18,7 @@ export const ETIQUETA_CATEGORIA_OBJETIVO: Readonly<Record<CategoriaAstroObjetivo
   messier: 'Messier',
   estrella: 'Estrella',
   planeta: 'Planeta',
+  ngc_ic: 'NGC/IC',
 };
 
 export const ETIQUETA_CATEGORIA_CUADERNO: Readonly<
