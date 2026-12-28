@@ -217,6 +217,8 @@ export interface CondicionesMeteo {
   veredicto: 'Excelente' | 'Aceptable' | 'Desfavorable';
   esCache?: boolean;
   proximasHoras: FranjaHorariaMeteo[];
+  /** Muestras horarias de nubosidad Open-Meteo hasta 48 h sin peticiones adicionales (SSOT). */
+  horariosNubosidad48h?: ReadonlyArray<MuestraNubosidadExterna>;
 }
 export interface ObjetoMessier {
   id: string; // 'M1' .. 'M110'
@@ -1561,6 +1563,58 @@ export interface EventoGalileanoDia {
   instanteIsoUtc: string;
   horaLocalTexto: string;
   descripcion: string;
+}
+
+export type TipoFuenteNubesVentana = 'open_meteo_48h' | 'solo_astronomica';
+
+export type NivelRecomendacionVentana =
+  | 'optima'
+  | 'favorable'
+  | 'aceptable'
+  | 'limitada';
+
+export interface MuestraNubosidadExterna {
+  instanteIso: string;
+  nubosidadPorcentaje: number;
+}
+
+export interface ParametrosAnalisisVentanaOptima {
+  claveDiaCivilInicio: string; // YYYY-MM-DD en zonaHorariaIANA
+  diasHorizonte?: number; // por defecto 7, acotado en [1, 14]
+  latitud: number;
+  longitud: number;
+  zonaHorariaIANA: string;
+  escalaBortle: number;
+  horariosNubosidad48h?: ReadonlyArray<MuestraNubosidadExterna>;
+  objetivosIds?: ReadonlyArray<string>; // opcional: IDs del Planificador si existen
+  umbralPuntuacionAlerta?: number; // por defecto 65
+}
+
+export interface CandidatoVentanaNocturna {
+  claveDiaCivil: string;
+  inicioIso: string;
+  finIso: string;
+  duracionMinutos: number;
+  puntuacionTotal: number; // entero acotado 0..100
+  puntuacionAstronomica: number; // entero acotado 0..100 (sin nubes)
+  nivel: NivelRecomendacionVentana;
+  iluminacionLunarPorcentaje: number; // 0..100
+  lunaBajoHorizontePorcentaje: number; // 0..100
+  fuenteNubes: TipoFuenteNubesVentana;
+  nubosidadMediaPorcentaje: number | null; // null cuando fuenteNubes === 'solo_astronomica'
+  factorLimitanteTexto: string;
+  esMejorVentana: boolean;
+}
+
+export interface ResumenVentanasOptimas {
+  claveDiaCivilBase: string;
+  zonaHorariaIANA: string;
+  diasEvaluados: number;
+  mejorVentana: CandidatoVentanaNocturna | null;
+  ventanas: ReadonlyArray<CandidatoVentanaNocturna>;
+  alertaRecomendada: boolean;
+  motivoSinAlerta: string | null;
+  tienePrevisionNubes: boolean;
 }
 
 export type {

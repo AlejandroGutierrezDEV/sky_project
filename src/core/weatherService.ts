@@ -1,4 +1,9 @@
-import type { CondicionesMeteo, FranjaHorariaMeteo, Ubicacion } from '../types/astronomy';
+import type {
+  CondicionesMeteo,
+  FranjaHorariaMeteo,
+  MuestraNubosidadExterna,
+  Ubicacion,
+} from '../types/astronomy';
 import { calcularEstadoSolar, esEntradaAstronomicaValida } from './skyCalculator';
 import { formatearHoraEnZona, normalizarZonaHoraria } from '../utils/lunarCalculations';
 
@@ -502,6 +507,20 @@ function extraerDesdeHourly(
     });
   }
 
+  const horariosNubosidad48h: MuestraNubosidadExterna[] = [];
+  const limite48h = Math.min(idx + 48, hourly.time.length);
+  for (let i = idx; i < limite48h; i += 1) {
+    const horaRaw = hourly.time[i];
+    const valorNubes = hourly.cloud_cover[i];
+    if (typeof valorNubes !== 'number' || !Number.isFinite(valorNubes)) continue;
+    const fechaISO = horaRaw.endsWith('Z') ? horaRaw : `${horaRaw}:00Z`;
+    if (Number.isNaN(Date.parse(fechaISO))) continue;
+    horariosNubosidad48h.push({
+      instanteIso: fechaISO,
+      nubosidadPorcentaje: Math.min(100, Math.max(0, Math.round(valorNubes))),
+    });
+  }
+
   return {
     horaPronostico: `${claveHora.replace('T', ' ')} UTC`,
     nubesTotal,
@@ -514,6 +533,7 @@ function extraerDesdeHourly(
     veredicto: evaluarVeredicto(nubesTotal, vientoKmh),
     esCache,
     proximasHoras,
+    horariosNubosidad48h,
   };
 }
 

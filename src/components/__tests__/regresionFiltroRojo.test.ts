@@ -31,6 +31,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/SimuladorEclipses.tsx',
   'src/components/EfemeridesAnualesPanel.tsx',
   'src/components/SesionGuiadaPanel.tsx',
+  'src/components/cielo/AlertaVentanaOptima.tsx',
   'src/components/cielo/ResumenProximosHitos.tsx',
   'src/components/secciones/SeccionCielo.tsx',
   'src/components/star-chart/StarChartCanvas.tsx',
@@ -729,16 +730,20 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(infracciones).toEqual([]);
     });
 
-    it('mantiene un único conHazBorde en SeccionCielo.tsx y ninguno en ResumenProximosHitos.tsx', () => {
+    it('mantiene un único conHazBorde en SeccionCielo.tsx y ninguno en ResumenProximosHitos.tsx ni AlertaVentanaOptima.tsx', () => {
       const contenidoCielo = eliminarComentariosCodigo(
         fs.readFileSync(path.join(RAIZ_PROYECTO, 'src/components/secciones/SeccionCielo.tsx'), 'utf8')
       );
       const contenidoHitos = eliminarComentariosCodigo(
         fs.readFileSync(path.join(RAIZ_PROYECTO, 'src/components/cielo/ResumenProximosHitos.tsx'), 'utf8')
       );
+      const contenidoVentana = eliminarComentariosCodigo(
+        fs.readFileSync(path.join(RAIZ_PROYECTO, 'src/components/cielo/AlertaVentanaOptima.tsx'), 'utf8')
+      );
 
       expect(contenidoCielo.match(/\bconHazBorde\b/g) ?? []).toHaveLength(1);
       expect(contenidoHitos.match(/\bconHazBorde\b/g) ?? []).toHaveLength(0);
+      expect(contenidoVentana.match(/\bconHazBorde\b/g) ?? []).toHaveLength(0);
     });
 
     it('mantiene src/App.tsx ligero (< 450 líneas y como máximo 1 useState local) y sella el aviso de salida en Filtro Rojo', () => {

@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   ArrowRightLeft,
+  CalendarDays,
   Check,
   ClipboardList,
   Clock,
@@ -51,6 +52,11 @@ import {
   calcularCurvaAltitudNocturna,
   construirResumenVentanaPlan,
 } from '../utils/astronomia/curvaAltitud';
+import {
+  analizarVentanasOptimasOffline,
+  extraerMuestrasNubosidadDesdeMeteo,
+} from '../utils/astronomia/ventanaOptimaOffline';
+import { AlertaVentanaOptima } from './cielo/AlertaVentanaOptima';
 import { GraficaCurvaAltitud } from './GraficaCurvaAltitud';
 import {
   ComparadorNochesPanel,
@@ -273,7 +279,9 @@ export function PlanificadorSesionModal({
   const botonCerrarRef = useRef<HTMLButtonElement | null>(null);
   const [confirmandoLimpiar, setConfirmandoLimpiar] = useState(false);
   const [objetivoCurvaId, setObjetivoCurvaId] = useState<string | null>(null);
-  const [vistaActiva, setVistaActiva] = useState<'hoja' | 'optimizador' | 'comparador'>('hoja');
+  const [vistaActiva, setVistaActiva] = useState<
+    'hoja' | 'ventanas' | 'optimizador' | 'comparador'
+  >('hoja');
   const { tecladoVirtualAbierto } = useViewportMovil();
   const idContenidoPlanificador = useId();
   const timeoutConfirmarRef = useRef<number | null>(null);
@@ -283,7 +291,9 @@ export function PlanificadorSesionModal({
   const porcentaje = total > 0 ? Math.round((observados / total) * 100) : 0;
 
   const opcionesVistaPlanificador = useMemo<
-    ReadonlyArray<OpcionPestanaDeslizante<'hoja' | 'optimizador' | 'comparador'>>
+    ReadonlyArray<
+      OpcionPestanaDeslizante<'hoja' | 'ventanas' | 'optimizador' | 'comparador'>
+    >
   >(
     () => [
       {
@@ -291,6 +301,11 @@ export function PlanificadorSesionModal({
         etiqueta: 'Hoja de observación',
         icono: <ClipboardList className="w-3.5 h-3.5" aria-hidden="true" />,
         insignia: total > 0 ? total : undefined,
+      },
+      {
+        id: 'ventanas',
+        etiqueta: '7 noches',
+        icono: <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" />,
       },
       {
         id: 'optimizador',
@@ -321,6 +336,34 @@ export function PlanificadorSesionModal({
 
   const claveDiaPlanificador = obs.claveDiaCivil;
   const ubicacionPlanificador = obs.coordenadasEstables;
+
+  const muestrasNubosidad48h = useMemo(
+    () => extraerMuestrasNubosidadDesdeMeteo(obs.meteo),
+    [obs.meteo]
+  );
+  const objetivosIdsPlan = useMemo(() => objetivos.map((obj) => obj.id), [objetivos]);
+  const resumenVentanasOptimas = useMemo(
+    () =>
+      analizarVentanasOptimasOffline({
+        claveDiaCivilInicio: claveDiaPlanificador,
+        diasHorizonte: 7,
+        latitud: ubicacionPlanificador.latitud,
+        longitud: ubicacionPlanificador.longitud,
+        zonaHorariaIANA: metadatos.timezone,
+        escalaBortle: obs.bortleActual,
+        horariosNubosidad48h: muestrasNubosidad48h,
+        objetivosIds: objetivosIdsPlan,
+      }),
+    [
+      claveDiaPlanificador,
+      ubicacionPlanificador.latitud,
+      ubicacionPlanificador.longitud,
+      metadatos.timezone,
+      obs.bortleActual,
+      muestrasNubosidad48h,
+      objetivosIdsPlan,
+    ]
+  );
 
   const manejarAplicarEscenarioComparado = (escenario: EscenarioAplicadoPlan) => {
     if (escenario.ubicacion) {
@@ -618,7 +661,14 @@ export function PlanificadorSesionModal({
           role="tabpanel"
           className="modal-desplazable-movil flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-3"
         >
-          {vistaActiva === 'optimizador' ? (
+          {vistaActiva === 'ventanas' ? (
+            <AlertaVentanaOptima
+              resumen={resumenVentanasOptimas}
+              tema={tema}
+              nombreObservatorio={metadatos.ubicacionNombre}
+              modo="lista"
+            />
+          ) : vistaActiva === 'optimizador' ? (
             <OptimizadorSesionPanel
               tema={tema}
               ubicacion={ubicacionPlanificador}
