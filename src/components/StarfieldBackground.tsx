@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { TemaVisual } from '../types/astronomy';
+import { detectarMovimientoReducido } from '../utils/movimientoCinetico';
 import {
   calcularDprLienzoAdaptativo,
   obtenerEntradasPerfilGraficoDesdeEntorno,
@@ -246,7 +247,14 @@ export function StarfieldBackground({ tema }: Readonly<StarfieldBackgroundProps>
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const mediaReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let mediaReduced: MediaQueryList | null = null;
+    try {
+      if (typeof window.matchMedia === 'function') {
+        mediaReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+      }
+    } catch {
+      mediaReduced = null;
+    }
     let animacionId = 0;
     let dpr = 1;
     let ancho = window.innerWidth;
@@ -382,7 +390,8 @@ export function StarfieldBackground({ tema }: Readonly<StarfieldBackgroundProps>
     // Solo el tema oscuro anima; con movimiento reducido o pestaña oculta se pausa para ahorrar batería.
     const iniciar = () => {
       detenerBucle();
-      if (tema !== 'oscuro' || mediaReduced.matches) {
+      const reducirMovimiento = mediaReduced ? mediaReduced.matches : detectarMovimientoReducido();
+      if (tema !== 'oscuro' || reducirMovimiento) {
         pintarEstatico();
         return;
       }
@@ -425,7 +434,7 @@ export function StarfieldBackground({ tema }: Readonly<StarfieldBackgroundProps>
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', manejarVisibilidad);
     }
-    if (typeof mediaReduced.addEventListener === 'function') {
+    if (mediaReduced && typeof mediaReduced.addEventListener === 'function') {
       mediaReduced.addEventListener('change', manejarCambioMovimiento);
     }
 
@@ -434,7 +443,7 @@ export function StarfieldBackground({ tema }: Readonly<StarfieldBackgroundProps>
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', manejarVisibilidad);
       }
-      if (typeof mediaReduced.removeEventListener === 'function') {
+      if (mediaReduced && typeof mediaReduced.removeEventListener === 'function') {
         mediaReduced.removeEventListener('change', manejarCambioMovimiento);
       }
       detenerBucle();

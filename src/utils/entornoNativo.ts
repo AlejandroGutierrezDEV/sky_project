@@ -19,6 +19,7 @@ export type {
 };
 
 export const VENTANA_CONFIRMACION_SALIDA_MS = 2000;
+export const BREAKPOINT_MOVIL_ENTORNO_PX = 768;
 export const MENSAJE_DOBLE_PULSACION_SALIDA = 'Pulsa Atrás otra vez para salir';
 
 export const MENSAJE_PERMISO_UBICACION_DENEGADO =
@@ -67,6 +68,27 @@ export function esPlataformaNativaSegura(
   } catch {
     return false;
   }
+}
+
+/**
+ * Detecta de forma defensiva si la interacción o el viewport actual corresponden
+ * a un dispositivo móvil o táctil (`touch`/`pen`, ancho < 768 px o `pointer: coarse`).
+ * Única fuente de verdad compartida entre `rendimientoMovil.ts` y `useSeleccionBoveda.ts`.
+ */
+export function detectarEntornoMovilOTactil(pointerType?: string): boolean {
+  if (pointerType === 'touch' || pointerType === 'pen') return true;
+  if (typeof window === 'undefined') return false;
+  if (window.innerWidth > 0 && window.innerWidth < BREAKPOINT_MOVIL_ENTORNO_PX) {
+    return true;
+  }
+  try {
+    if (typeof window.matchMedia === 'function') {
+      return Boolean(window.matchMedia('(pointer: coarse)').matches);
+    }
+  } catch {
+    return false;
+  }
+  return false;
 }
 
 /**

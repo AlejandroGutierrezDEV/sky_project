@@ -17,18 +17,11 @@ import {
   invertirTransformacionZoomBoveda,
   type EstadoZoomBoveda,
 } from '../../utils/skyProjection';
+import { detectarEntornoMovilOTactil } from '../../utils/entornoNativo';
 
-const BREAKPOINT_MOVIL_PX = 768;
-
-/** Detecta si la interacción actual corresponde a pantalla táctil o viewport móvil. */
+/** Detecta si la interacción actual corresponde a pantalla táctil o viewport móvil (SSOT en entornoNativo.ts). */
 export function esEntornoMovilOTactil(pointerType?: string): boolean {
-  if (pointerType === 'touch' || pointerType === 'pen') return true;
-  if (typeof window === 'undefined') return false;
-  if (window.innerWidth > 0 && window.innerWidth < BREAKPOINT_MOVIL_PX) return true;
-  if (typeof window.matchMedia === 'function') {
-    return window.matchMedia('(pointer: coarse)').matches;
-  }
-  return false;
+  return detectarEntornoMovilOTactil(pointerType);
 }
 
 export interface ContextoSeleccionCanvas {
