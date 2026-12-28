@@ -13,6 +13,7 @@ const DIRECTORIO_SRC = path.join(RAIZ_PROYECTO, 'src');
 
 const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/App.tsx',
+  'src/components/PanelConfiguracionUbicacion.tsx',
   'src/components/SkyMap.tsx',
   'src/components/boveda/DockBovedaMinimalista.tsx',
   'src/components/CelestialDetailSheet.tsx',
@@ -40,6 +41,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
 ] as const;
 
 const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
+  'src/utils/entornoNativo.ts',
   'src/utils/movimientoCinetico.ts',
   'src/utils/etiquetasLienzo.ts',
   'src/utils/medicionAngular.ts',
@@ -713,7 +715,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(contenidoHitos.match(/\bconHazBorde\b/g) ?? []).toHaveLength(0);
     });
 
-    it('mantiene src/App.tsx ligero (< 450 líneas y como máximo 1 useState local)', () => {
+    it('mantiene src/App.tsx ligero (< 450 líneas y como máximo 1 useState local) y sella el aviso de salida en Filtro Rojo', () => {
       const rutaApp = path.join(RAIZ_PROYECTO, 'src/App.tsx');
       const contenidoApp = fs.readFileSync(rutaApp, 'utf8');
       const totalLineas = contenidoApp.split(/\r?\n/).length;
@@ -722,6 +724,19 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
 
       expect(totalLineas).toBeLessThan(450);
       expect(llamadasUseState.length).toBeLessThanOrEqual(1);
+
+      const bloqueAvisoSalida = contenidoApp.match(
+        /function\s+obtenerClaseAvisoSalida\b[\s\S]*?\n\}/
+      );
+      expect(bloqueAvisoSalida).toBeTruthy();
+      if (bloqueAvisoSalida) {
+        const ramasRojas = extraerBloquesModoRojoTsx(bloqueAvisoSalida[0]);
+        expect(ramasRojas.length).toBeGreaterThan(0);
+        for (const rama of ramasRojas) {
+          expect(rama).toContain('#000000');
+          expect(detectarColoresProhibidosEnFragmentoRojo(rama)).toEqual([]);
+        }
+      }
     });
   });
 });

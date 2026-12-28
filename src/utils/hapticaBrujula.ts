@@ -1,6 +1,6 @@
-import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import type { OpcionesVibracionAlineacion } from '../types/astronomy';
+import { esPlataformaNativaSegura } from './entornoNativo';
 
 export const COOLDOWN_HAPTICA_ALINEACION_MS = 1500;
 
@@ -73,7 +73,7 @@ export function evaluarTransicionHapticaAlineacion(
 export async function dispararVibracionAlineacion(
   opciones: OpcionesVibracionAlineacion
 ): Promise<boolean> {
-  if (!opciones.habilitada || !Capacitor.isNativePlatform()) {
+  if (!opciones.habilitada || !esPlataformaNativaSegura()) {
     return false;
   }
 

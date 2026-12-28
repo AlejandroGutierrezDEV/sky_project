@@ -188,6 +188,7 @@ export function PanelConfiguracionUbicacion({
     actualizarUbicacion,
     cargandoGPS,
     errorGPS,
+    limpiarErrorGPS,
     detectarGPS,
     avisoBortleGPS,
     cerrarAvisoBortleGPS,
@@ -420,12 +421,27 @@ export function PanelConfiguracionUbicacion({
       </div>
 
       {errorGPS && (
-        <p
+        <div
           role="alert"
-          className={`text-xs px-3 py-2 rounded-lg border ${obtenerClaseErrorInline(tema)}`}
+          className={`text-xs px-3 py-2 rounded-lg border flex items-start justify-between gap-2 ${obtenerClaseErrorInline(
+            tema
+          )}`}
         >
-          {errorGPS}
-        </p>
+          <div className="space-y-0.5">
+            <p className="font-medium">{errorGPS}</p>
+            <p className="opacity-85">
+              Puedes introducir las coordenadas manualmente o elegir un observatorio favorito más abajo.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={limpiarErrorGPS}
+            aria-label="Cerrar aviso de geolocalización"
+            className="grid place-items-center min-w-11 min-h-11 sm:min-w-7 sm:min-h-7 rounded opacity-75 hover:opacity-100 cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
       )}
 
       {avisoFavorito && (

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { esPlataformaNativaSegura } from '../utils/entornoNativo';
 import { useObservatorio } from '../context/ObservatoryContext';
 import { LLUVIAS_ESTRELLAS } from '../data/meteorShowers';
 import type {
@@ -288,7 +288,7 @@ export function generarIdAvistamiento(): string {
 export async function dispararHapticaMeteoro(
   categoria: CategoriaMeteoro
 ): Promise<boolean> {
-  if (!Capacitor.isNativePlatform()) {
+  if (!esPlataformaNativaSegura()) {
     return false;
   }
 

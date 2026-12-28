@@ -682,7 +682,44 @@ export interface ObjetivoVisorOptico {
   forma: FormaAstroVisor;
 }
 
-export type PlataformaEjecucion = 'android' | 'ios' | 'web';
+export type PlataformaEjecucion = 'web' | 'android' | 'ios' | 'desconocida';
+
+export type EstadoPermisoUbicacion =
+  | 'concedido'
+  | 'denegado'
+  | 'pendiente'
+  | 'no_disponible';
+
+export interface CapacidadesEntornoMovil {
+  plataforma: PlataformaEjecucion;
+  esNativo: boolean;
+  esWebViewAndroid: boolean;
+  tieneGeolocalizacionWeb: boolean;
+  tieneVibracionWeb: boolean;
+  movimientoReducido: boolean;
+}
+
+export type NivelCierreBotonAtras =
+  | 'modal'
+  | 'hoja_dock'
+  | 'boveda_expandida'
+  | 'subpanel'
+  | 'vista_secundaria'
+  | 'salir_app';
+
+export interface ContextoBotonAtras {
+  hayModalAbierto: boolean;
+  hayHojaDockAbierta: boolean;
+  bovedaExpandida: boolean;
+  enSubpanelSecundario: boolean;
+  seccionActiva: SeccionActiva;
+}
+
+export interface EstadoDoblePulsacionSalida {
+  ultimoIntentoMs: number | null;
+  mostrarAvisoSalida: boolean;
+  ventanaConfirmacionMs: number;
+}
 
 export interface EstadoPantallaActiva {
   activa: boolean;

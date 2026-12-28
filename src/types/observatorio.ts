@@ -20,6 +20,7 @@ import type {
   EfemeridesTransito,
   EscalaBortle,
   EstadoCieloSolar,
+  EstadoPermisoUbicacion,
   EstrellaCalculada,
   EventoCeleste,
   FiltrosCatalogo,
@@ -140,6 +141,7 @@ export interface ValorContextoObservatorio extends EstadoObservatorio {
   alternarPantallaActiva: () => Promise<void>;
   cargandoGPS: boolean;
   errorGPS: string | null;
+  estadoPermisoUbicacion: EstadoPermisoUbicacion;
   detectarGPS: (onUbicacionResuelta?: (nueva: Ubicacion) => void) => void;
   limpiarErrorGPS: () => void;
   avisoBortleGPS: string | null;

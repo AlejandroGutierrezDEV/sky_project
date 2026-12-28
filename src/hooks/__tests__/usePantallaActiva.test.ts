@@ -201,4 +201,70 @@ describe('usePantallaActiva — ciclo de vida nativo, Web Wake Lock y segundo pl
     await gestor.liberar(token);
     expect(gestor.obtenerTotalRetenciones()).toBe(0);
   });
+
+  it('responde a pagehide de forma idempotente sin llamar allowSleep repetidas veces en cambios rápidos', async () => {
+    let visibilidad: DocumentVisibilityState = 'visible';
+    const estado: {
+      oyenteVisibilidad: (() => void) | null;
+      oyentePageHide: (() => void) | null;
+    } = { oyenteVisibilidad: null, oyentePageHide: null };
+
+    const adaptador: AdaptadorPantallaActiva = {
+      esNativo: () => true,
+      soportadoWeb: () => false,
+      soportadoNativo: async () => true,
+      activarNativo: mocksNativos.keepAwake,
+      liberarNativo: mocksNativos.allowSleep,
+      solicitarWakeLockWeb: async () => null,
+      obtenerVisibilidad: () => visibilidad,
+      suscribirVisibilidad: (oyente) => {
+        estado.oyenteVisibilidad = oyente;
+        return () => {
+          estado.oyenteVisibilidad = null;
+        };
+      },
+      suscribirPageHide: (oyente) => {
+        estado.oyentePageHide = oyente;
+        return () => {
+          estado.oyentePageHide = null;
+        };
+      },
+    };
+
+    const gestor = crearGestorPantallaActiva(adaptador);
+    const token = Symbol('noche');
+
+    await gestor.retener(token);
+    expect(mocksNativos.keepAwake).toHaveBeenCalledTimes(1);
+
+    // Llegan visibilitychange(hidden) y pagehide consecutivos -> allowSleep se invoca una sola vez
+    visibilidad = 'hidden';
+    estado.oyenteVisibilidad?.();
+    estado.oyentePageHide?.();
+    await Promise.resolve();
+    expect(mocksNativos.allowSleep).toHaveBeenCalledTimes(1);
+    expect(gestor.estaFisicamenteActiva()).toBe(false);
+
+    // Múltiples visibilitychange(visible) rápidos mientras ya está adquiriendo -> solo una llamada keepAwake
+    visibilidad = 'visible';
+    estado.oyenteVisibilidad?.();
+    estado.oyenteVisibilidad?.();
+    await Promise.resolve();
+    expect(mocksNativos.keepAwake).toHaveBeenCalledTimes(2);
+    expect(gestor.estaFisicamenteActiva()).toBe(true);
+
+    await gestor.liberar(token);
+    expect(estado.oyenteVisibilidad).toBeNull();
+    expect(estado.oyentePageHide).toBeNull();
+  });
+
+  it('degrada de forma segura si Capacitor.isNativePlatform lanza una excepción', () => {
+    mocksNativos.isNativePlatform.mockImplementation(() => {
+      throw new Error('Capacitor no disponible');
+    });
+
+    const adaptador = crearAdaptadorPantallaActivaPorDefecto();
+    expect(() => adaptador.esNativo()).not.toThrow();
+    expect(adaptador.esNativo()).toBe(false);
+  });
 });

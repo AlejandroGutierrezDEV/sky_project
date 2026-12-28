@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import type { EstadoPantallaActiva } from '../types/astronomy';
+import { esPlataformaNativaSegura } from '../utils/entornoNativo';
 
 export interface WakeLockSentinelMinimo {
   readonly released: boolean;
@@ -25,6 +25,7 @@ export interface AdaptadorPantallaActiva {
   solicitarWakeLockWeb: () => Promise<WakeLockSentinelMinimo | null>;
   obtenerVisibilidad: () => DocumentVisibilityState;
   suscribirVisibilidad: (oyente: () => void) => () => void;
+  suscribirPageHide?: (oyente: () => void) => () => void;
 }
 
 const MENSAJE_NO_SOPORTADO =
@@ -39,10 +40,14 @@ function obtenerNavegadorWakeLock(): NavegadorConWakeLock | null {
 
 export function crearAdaptadorPantallaActivaPorDefecto(): AdaptadorPantallaActiva {
   return {
-    esNativo: () => Capacitor.isNativePlatform(),
+    esNativo: () => esPlataformaNativaSegura(),
     soportadoWeb: () => {
-      const nav = obtenerNavegadorWakeLock();
-      return typeof nav?.wakeLock?.request === 'function';
+      try {
+        const nav = obtenerNavegadorWakeLock();
+        return typeof nav?.wakeLock?.request === 'function';
+      } catch {
+        return false;
+      }
     },
     soportadoNativo: async () => {
       try {
@@ -66,15 +71,43 @@ export function crearAdaptadorPantallaActivaPorDefecto(): AdaptadorPantallaActiv
       return nav.wakeLock.request('screen');
     },
     obtenerVisibilidad: () => {
-      if (typeof document === 'undefined') return 'visible';
-      return document.visibilityState;
+      try {
+        if (typeof document === 'undefined') return 'visible';
+        if (document.hidden === true) return 'hidden';
+        return document.visibilityState;
+      } catch {
+        return 'visible';
+      }
     },
     suscribirVisibilidad: (oyente: () => void) => {
-      if (typeof document === 'undefined') return () => undefined;
-      document.addEventListener('visibilitychange', oyente);
-      return () => {
-        document.removeEventListener('visibilitychange', oyente);
-      };
+      try {
+        if (typeof document === 'undefined') return () => undefined;
+        document.addEventListener('visibilitychange', oyente);
+        return () => {
+          try {
+            document.removeEventListener('visibilitychange', oyente);
+          } catch {
+            // Ignorar errores al limpiar oyentes
+          }
+        };
+      } catch {
+        return () => undefined;
+      }
+    },
+    suscribirPageHide: (oyente: () => void) => {
+      try {
+        if (typeof window === 'undefined') return () => undefined;
+        window.addEventListener('pagehide', oyente);
+        return () => {
+          try {
+            window.removeEventListener('pagehide', oyente);
+          } catch {
+            // Ignorar errores al limpiar oyentes
+          }
+        };
+      } catch {
+        return () => undefined;
+      }
     },
   };
 }
@@ -101,9 +134,11 @@ export function crearGestorPantallaActiva(
   const tokensActivos = new Set<symbol>();
   const oyentesEstado = new Set<(activa: boolean) => void>();
   let bloqueoFisicoActivo = false;
+  let adquisicionEnCurso: Promise<{ activa: boolean; error: string | null }> | null = null;
   let sentinelWeb: WakeLockSentinelMinimo | null = null;
   let oyenteReleaseSentinel: (() => void) | null = null;
   let cancelarVisibilidad: (() => void) | null = null;
+  let cancelarPageHide: (() => void) | null = null;
   let numeroOperacion = 0;
 
   const notificarEstado = (activa: boolean) => {
@@ -114,7 +149,11 @@ export function crearGestorPantallaActiva(
 
   const desvincularSentinelWeb = () => {
     if (sentinelWeb && oyenteReleaseSentinel && typeof sentinelWeb.removeEventListener === 'function') {
-      sentinelWeb.removeEventListener('release', oyenteReleaseSentinel);
+      try {
+        sentinelWeb.removeEventListener('release', oyenteReleaseSentinel);
+      } catch {
+        // Ignorar errores al desvincular sentinel
+      }
     }
     sentinelWeb = null;
     oyenteReleaseSentinel = null;
@@ -122,8 +161,17 @@ export function crearGestorPantallaActiva(
 
   const liberarBloqueoFisico = async (): Promise<void> => {
     const operacion = ++numeroOperacion;
+    const habiaBloqueoOEnCurso =
+      bloqueoFisicoActivo || adquisicionEnCurso !== null || sentinelWeb !== null;
+    adquisicionEnCurso = null;
+
+    if (!habiaBloqueoOEnCurso) {
+      return;
+    }
+
     const sentinelPrevio = sentinelWeb;
     desvincularSentinelWeb();
+    bloqueoFisicoActivo = false;
 
     try {
       if (adaptador.esNativo()) {
@@ -156,61 +204,82 @@ export function crearGestorPantallaActiva(
       return { activa: true, error: null };
     }
 
+    if (adquisicionEnCurso) {
+      return adquisicionEnCurso;
+    }
+
     const operacion = ++numeroOperacion;
 
-    try {
-      if (adaptador.esNativo()) {
-        await adaptador.activarNativo();
-        if (operacion !== numeroOperacion || tokensActivos.size === 0) {
-          if (tokensActivos.size === 0) {
-            await adaptador.liberarNativo().catch(() => undefined);
+    const promesaAdquisicion = (async (): Promise<{ activa: boolean; error: string | null }> => {
+      try {
+        if (adaptador.esNativo()) {
+          await adaptador.activarNativo();
+          if (
+            operacion !== numeroOperacion ||
+            tokensActivos.size === 0 ||
+            adaptador.obtenerVisibilidad() === 'hidden'
+          ) {
+            if (tokensActivos.size === 0 || adaptador.obtenerVisibilidad() === 'hidden') {
+              await adaptador.liberarNativo().catch(() => undefined);
+            }
+            return { activa: bloqueoFisicoActivo, error: null };
           }
+          bloqueoFisicoActivo = true;
+          notificarEstado(true);
+          return { activa: true, error: null };
+        }
+
+        if (!adaptador.soportadoWeb()) {
+          bloqueoFisicoActivo = false;
+          notificarEstado(false);
+          return { activa: false, error: MENSAJE_NO_SOPORTADO };
+        }
+
+        const sentinel = await adaptador.solicitarWakeLockWeb();
+        if (!sentinel) {
+          bloqueoFisicoActivo = false;
+          notificarEstado(false);
+          return { activa: false, error: MENSAJE_NO_SOPORTADO };
+        }
+
+        if (
+          operacion !== numeroOperacion ||
+          tokensActivos.size === 0 ||
+          adaptador.obtenerVisibilidad() === 'hidden'
+        ) {
+          await sentinel.release().catch(() => undefined);
           return { activa: bloqueoFisicoActivo, error: null };
         }
+
+        desvincularSentinelWeb();
+        sentinelWeb = sentinel;
+        oyenteReleaseSentinel = () => {
+          if (sentinelWeb === sentinel) {
+            desvincularSentinelWeb();
+            bloqueoFisicoActivo = false;
+            notificarEstado(false);
+          }
+        };
+        if (typeof sentinel.addEventListener === 'function') {
+          sentinel.addEventListener('release', oyenteReleaseSentinel);
+        }
+
         bloqueoFisicoActivo = true;
         notificarEstado(true);
         return { activa: true, error: null };
-      }
-
-      if (!adaptador.soportadoWeb()) {
+      } catch {
         bloqueoFisicoActivo = false;
         notificarEstado(false);
-        return { activa: false, error: MENSAJE_NO_SOPORTADO };
-      }
-
-      const sentinel = await adaptador.solicitarWakeLockWeb();
-      if (!sentinel) {
-        bloqueoFisicoActivo = false;
-        notificarEstado(false);
-        return { activa: false, error: MENSAJE_NO_SOPORTADO };
-      }
-
-      if (operacion !== numeroOperacion || tokensActivos.size === 0) {
-        await sentinel.release().catch(() => undefined);
-        return { activa: bloqueoFisicoActivo, error: null };
-      }
-
-      desvincularSentinelWeb();
-      sentinelWeb = sentinel;
-      oyenteReleaseSentinel = () => {
-        if (sentinelWeb === sentinel) {
-          desvincularSentinelWeb();
-          bloqueoFisicoActivo = false;
-          notificarEstado(false);
+        return { activa: false, error: MENSAJE_ERROR_ACTIVACION };
+      } finally {
+        if (operacion === numeroOperacion) {
+          adquisicionEnCurso = null;
         }
-      };
-      if (typeof sentinel.addEventListener === 'function') {
-        sentinel.addEventListener('release', oyenteReleaseSentinel);
       }
+    })();
 
-      bloqueoFisicoActivo = true;
-      notificarEstado(true);
-      return { activa: true, error: null };
-    } catch {
-      bloqueoFisicoActivo = false;
-      notificarEstado(false);
-      return { activa: false, error: MENSAJE_ERROR_ACTIVACION };
-    }
+    adquisicionEnCurso = promesaAdquisicion;
+    return promesaAdquisicion;
   };
 
   const manejarCambioVisibilidad = () => {
@@ -222,16 +291,30 @@ export function crearGestorPantallaActiva(
     }
   };
 
-  const asegurarSuscripcionVisibilidad = () => {
+  const manejarPageHide = () => {
+    if (tokensActivos.size === 0) return;
+    void liberarBloqueoFisico();
+  };
+
+  const asegurarSuscripcionesCicloVida = () => {
     if (!cancelarVisibilidad) {
       cancelarVisibilidad = adaptador.suscribirVisibilidad(manejarCambioVisibilidad);
     }
+    if (!cancelarPageHide && typeof adaptador.suscribirPageHide === 'function') {
+      cancelarPageHide = adaptador.suscribirPageHide(manejarPageHide);
+    }
   };
 
-  const liberarSuscripcionVisibilidadSiVacio = () => {
-    if (tokensActivos.size === 0 && cancelarVisibilidad) {
-      cancelarVisibilidad();
-      cancelarVisibilidad = null;
+  const liberarSuscripcionesSiVacio = () => {
+    if (tokensActivos.size === 0) {
+      if (cancelarVisibilidad) {
+        cancelarVisibilidad();
+        cancelarVisibilidad = null;
+      }
+      if (cancelarPageHide) {
+        cancelarPageHide();
+        cancelarPageHide = null;
+      }
     }
   };
 
@@ -245,14 +328,14 @@ export function crearGestorPantallaActiva(
     },
     retener: async (token: symbol) => {
       tokensActivos.add(token);
-      asegurarSuscripcionVisibilidad();
+      asegurarSuscripcionesCicloVida();
       return adquirirBloqueoFisico();
     },
     liberar: async (token: symbol) => {
       if (!tokensActivos.has(token)) return;
       tokensActivos.delete(token);
       if (tokensActivos.size === 0) {
-        liberarSuscripcionVisibilidadSiVacio();
+        liberarSuscripcionesSiVacio();
         await liberarBloqueoFisico();
       }
     },
@@ -268,11 +351,16 @@ export function crearGestorPantallaActiva(
     destruirParaTests: () => {
       tokensActivos.clear();
       oyentesEstado.clear();
+      adquisicionEnCurso = null;
       desvincularSentinelWeb();
       bloqueoFisicoActivo = false;
       if (cancelarVisibilidad) {
         cancelarVisibilidad();
         cancelarVisibilidad = null;
+      }
+      if (cancelarPageHide) {
+        cancelarPageHide();
+        cancelarPageHide = null;
       }
     },
   };

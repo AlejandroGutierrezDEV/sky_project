@@ -20,32 +20,12 @@ import type { TemaVisual } from './types/astronomy';
 import { calcularCurvaAltitudNocturna } from './utils/astronomia/curvaAltitud';
 import { ID_PANEL_SECCION, PREFIJO_ID_PESTANA } from './utils/navegacion';
 
-const AstronomyGuide = lazy(() =>
-  import('./components/AstronomyGuide').then((modulo) => ({ default: modulo.AstronomyGuide }))
-);
-const Compass3DModal = lazy(() =>
-  import('./components/Compass3DModal').then((modulo) => ({ default: modulo.Compass3DModal }))
-);
-const ContadorMeteorosModal = lazy(() =>
-  import('./components/ContadorMeteorosModal').then((modulo) => ({
-    default: modulo.ContadorMeteorosModal,
-  }))
-);
-const CuadernoObservacionModal = lazy(() =>
-  import('./components/CuadernoObservacionModal').then((modulo) => ({
-    default: modulo.CuadernoObservacionModal,
-  }))
-);
-const PlanificadorSesionModal = lazy(() =>
-  import('./components/PlanificadorSesionModal').then((modulo) => ({
-    default: modulo.PlanificadorSesionModal,
-  }))
-);
-const HojaImpresionSesion = lazy(() =>
-  import('./components/PlanificadorSesionModal').then((modulo) => ({
-    default: modulo.HojaImpresionSesion,
-  }))
-);
+const AstronomyGuide = lazy(() => import('./components/AstronomyGuide').then((m) => ({ default: m.AstronomyGuide })));
+const Compass3DModal = lazy(() => import('./components/Compass3DModal').then((m) => ({ default: m.Compass3DModal })));
+const ContadorMeteorosModal = lazy(() => import('./components/ContadorMeteorosModal').then((m) => ({ default: m.ContadorMeteorosModal })));
+const CuadernoObservacionModal = lazy(() => import('./components/CuadernoObservacionModal').then((m) => ({ default: m.CuadernoObservacionModal })));
+const PlanificadorSesionModal = lazy(() => import('./components/PlanificadorSesionModal').then((m) => ({ default: m.PlanificadorSesionModal })));
+const HojaImpresionSesion = lazy(() => import('./components/PlanificadorSesionModal').then((m) => ({ default: m.HojaImpresionSesion })));
 
 /** Superficie de tarjeta basada en los tokens visuales de precisión (index.css). */
 const CLASE_TARJETA = 'panel-observatorio borde-fino';
@@ -62,11 +42,23 @@ function obtenerClaseAvisoInformativo(tema: TemaVisual): string {
   return 'border-sky-500/40 bg-sky-500/10 text-sky-200';
 }
 
+function obtenerClaseAvisoSalida(tema: TemaVisual): string {
+  if (tema === 'rojo') return 'border-[#991b1b] bg-[#000000] text-[#ef4444] shadow-[0_0_0_1px_#450a0a]';
+  if (tema === 'claro') return 'border-slate-300 bg-white/95 text-slate-900 shadow-lg';
+  return 'border-sky-500/40 bg-slate-950/95 text-slate-100 shadow-xl';
+}
+
 export function App() {
   const {
     tema,
     seccionActiva,
     setSeccionActiva,
+    subpanelCielo,
+    setSubpanelCielo,
+    subpanelExplorar,
+    setSubpanelExplorar,
+    subpanelHerramientas,
+    setSubpanelHerramientas,
     brujulaAbierta,
     abrirBrujula,
     cerrarBrujula,
@@ -83,6 +75,7 @@ export function App() {
     irAEstudioAstrofoto,
     errorPantallaActiva,
     errorGPS,
+    limpiarErrorGPS,
     avisoBortleGPS,
     cerrarAvisoBortleGPS,
     astroSeleccionado,
@@ -118,35 +111,38 @@ export function App() {
     fichaDetalleAbierta: isSheetOpen,
   });
 
-  useBotonAtrasAndroid({
+  const enSubpanelSecundario =
+    (seccionActiva === 'cielo' && subpanelCielo !== 'meteorologia') ||
+    (seccionActiva === 'explorar' && subpanelExplorar !== 'destacados') ||
+    (seccionActiva === 'herramientas' && subpanelHerramientas !== 'telescopio');
+
+  const { mostrarAvisoSalida, mensajeAvisoSalida } = useBotonAtrasAndroid({
     capaActiva: capaSuperiorApp,
     prioridad: PRIORIDAD_ATRAS_MODAL_SUPERIOR,
     cerrarCapaSuperior: () => {
-      if (capaSuperiorApp === 'modal_ubicacion') {
-        setEditandoUbicacion(false);
-        return true;
-      }
-      if (capaSuperiorApp === 'modal_planificador') {
-        cerrarPlanificador();
-        return true;
-      }
-      if (capaSuperiorApp === 'modal_cuaderno') {
-        cerrarCuaderno();
-        return true;
-      }
-      if (capaSuperiorApp === 'modal_meteoros') {
-        cerrarContadorMeteoros();
-        return true;
-      }
-      if (capaSuperiorApp === 'modal_brujula') {
-        cerrarBrujula();
-        return true;
-      }
-      if (capaSuperiorApp === 'ficha_detalle') {
-        toggleSheet(false);
+      const cierres = {
+        modal_ubicacion: () => setEditandoUbicacion(false),
+        modal_planificador: cerrarPlanificador,
+        modal_cuaderno: cerrarCuaderno,
+        modal_meteoros: cerrarContadorMeteoros,
+        modal_brujula: cerrarBrujula,
+        ficha_detalle: () => toggleSheet(false),
+      } as const;
+      if (capaSuperiorApp && capaSuperiorApp in cierres) {
+        cierres[capaSuperiorApp as keyof typeof cierres]();
         return true;
       }
       return false;
+    },
+    navegacionRaiz: {
+      seccionActiva,
+      enSubpanelSecundario,
+      cerrarSubpanel: () => {
+        if (seccionActiva === 'cielo') setSubpanelCielo('meteorologia');
+        else if (seccionActiva === 'explorar') setSubpanelExplorar('destacados');
+        else if (seccionActiva === 'herramientas') setSubpanelHerramientas('telescopio');
+      },
+      volverACielo: () => setSeccionActiva('cielo'),
     },
   });
 
@@ -208,12 +204,31 @@ export function App() {
           {hayAvisos && (
             <div className="shrink-0 space-y-2">
               {errorGPS && !editandoUbicacion && (
-                <p
+                <div
                   role="alert"
-                  className={`text-xs px-3 py-2 rounded-lg border ${obtenerClaseErrorInline(tema)}`}
+                  className={`text-xs px-3 py-2 rounded-lg border flex flex-wrap items-center justify-between gap-2 ${obtenerClaseErrorInline(
+                    tema
+                  )}`}
                 >
-                  {errorGPS}
-                </p>
+                  <span>{errorGPS}</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditandoUbicacion(true)}
+                      className="min-h-11 sm:min-h-7 px-1 underline underline-offset-2 font-medium cursor-pointer"
+                    >
+                      Ubicación manual / favoritos
+                    </button>
+                    <button
+                      type="button"
+                      onClick={limpiarErrorGPS}
+                      aria-label="Cerrar aviso de geolocalización"
+                      className="grid place-items-center min-w-11 min-h-11 sm:min-w-7 sm:min-h-7 rounded opacity-75 hover:opacity-100 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
               )}
 
               {errorPantallaActiva && (
@@ -379,6 +394,22 @@ export function App() {
           <Suspense fallback={<CargadorDiferido modal etiqueta="Cargando Contador de Meteoros…" />}>
             <ContadorMeteorosModal />
           </Suspense>
+        )}
+
+        {mostrarAvisoSalida && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-[max(1.25rem,env(safe-area-inset-bottom))]"
+          >
+            <span
+              className={`px-4 py-2.5 rounded-full border text-xs font-medium tracking-wide ${obtenerClaseAvisoSalida(
+                tema
+              )}`}
+            >
+              {mensajeAvisoSalida}
+            </span>
+          </div>
         )}
       </div>
 
