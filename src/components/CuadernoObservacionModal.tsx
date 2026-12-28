@@ -694,6 +694,8 @@ export function CuadernoObservacionModal({
         });
       }
       setVistaActiva('bitacora');
+    } else if (ultimoContextoAplicado?.filtroTextoInicial) {
+      setCriteriosFiltro(FILTROS_CUADERNO_INICIALES);
     }
   }
   const [ambitoEstadisticas, setAmbitoEstadisticas] = useState<AmbitoEstadisticas>('total');

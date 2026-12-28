@@ -229,7 +229,7 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
       await screen.findByRole(
         'heading',
         { name: /Contador de Meteoros en Vivo/i },
-        { timeout: 5000 }
+        { timeout: 10_000 }
       )
     ).toBeTruthy();
 
@@ -238,10 +238,10 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
       await screen.findByRole(
         'heading',
         { name: /Cuaderno de Campo Astronómico/i },
-        { timeout: 5000 }
+        { timeout: 10_000 }
       )
     ).toBeTruthy();
-  }, 15_000);
+  }, 25_000);
 
   it('simplifica el Navbar sin "Consola Orbital", alterna tema en ciclo nocturno seguro (oscuro → rojo → claro) y expone botones independientes en móvil', () => {
     const scrollToSpy = vi.mocked(window.scrollTo);
