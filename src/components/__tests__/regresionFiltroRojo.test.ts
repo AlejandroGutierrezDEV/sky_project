@@ -796,7 +796,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(infracciones).toEqual([]);
     });
 
-    it('preserva áreas táctiles mínimas min-h-11 y avisos inline blindados en los componentes móviles de v1.6.17', () => {
+    it('preserva áreas táctiles mínimas min-h-11 y avisos inline blindados en los componentes móviles de v1.6.17 y v1.6.18', () => {
       for (const rutaRelativa of [
         'src/App.tsx',
         'src/components/PanelConfiguracionUbicacion.tsx',
@@ -804,12 +804,47 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         'src/components/boveda/DockBovedaMinimalista.tsx',
         'src/components/CuadernoObservacionModal.tsx',
         'src/components/PlanificadorSesionModal.tsx',
+        'src/components/cielo/AlertaVentanaOptima.tsx',
+        'src/components/cuaderno/ResumenProgresoNgcIcPanel.tsx',
       ]) {
         const contenido = fs.readFileSync(path.join(RAIZ_PROYECTO, rutaRelativa), 'utf8');
         expect(contenido, `${rutaRelativa} debe preservar áreas táctiles min-h-11`).toContain(
           'min-h-11'
         );
       }
+
+      for (const rutaMotor of [
+        'src/utils/astronomia/ventanaOptimaOffline.ts',
+        'src/utils/astronomia/progresoNgcIc.ts',
+      ]) {
+        const sinComentarios = eliminarComentariosCodigo(
+          fs.readFileSync(path.join(RAIZ_PROYECTO, rutaMotor), 'utf8')
+        );
+        expect(sinComentarios, `${rutaMotor} no debe crear claves en localStorage`).not.toMatch(
+          /\blocalStorage\b/
+        );
+        expect(sinComentarios, `${rutaMotor} no debe disparar fetch HTTP`).not.toMatch(
+          /\bfetch\s*\(/
+        );
+        expect(sinComentarios, `${rutaMotor} no debe depender de Date.now()`).not.toMatch(
+          /\bDate\.now\s*\(/
+        );
+      }
+
+      const contenidoAlerta = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/components/cielo/AlertaVentanaOptima.tsx'),
+        'utf8'
+      );
+      expect(contenidoAlerta).toContain('clearTimeout');
+      expect(contenidoAlerta).toContain('dato-tabular');
+      expect(contenidoAlerta).toContain('min-w-0');
+
+      const contenidoProgreso = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/components/cuaderno/ResumenProgresoNgcIcPanel.tsx'),
+        'utf8'
+      );
+      expect(contenidoProgreso).toContain('dato-tabular');
+      expect(contenidoProgreso).toContain('min-w-0');
 
       const contenidoStarChart = fs.readFileSync(
         path.join(RAIZ_PROYECTO, 'src/components/star-chart/StarChartCanvas.tsx'),
