@@ -1,11 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   PRIORIDAD_ATRAS_BOVEDA,
   PRIORIDAD_ATRAS_MODAL_SUPERIOR,
   crearGestorBotonAtras,
   resolverPrioridadCierreCapa,
+  useBotonAtrasAndroid,
   type AdaptadorHistorialAtras,
 } from '../useBotonAtrasAndroid';
+import type { SeccionActiva } from '../../types/astronomy';
 
 function crearAdaptadorHistorialSimulado() {
   const pila: unknown[] = [null];
@@ -243,6 +247,129 @@ describe('crearGestorBotonAtras', () => {
     expect(cerrarBoveda).not.toHaveBeenCalled();
     expect(gestor.tieneSentinelaActiva()).toBe(false);
     expect(sim.obtenerProfundidadPila()).toBe(1);
+
+    gestor.destruirParaTests();
+  });
+});
+
+describe('useBotonAtrasAndroid — navegación de subpaneles, vistas y doble pulsación para salir', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('cierra en orden estricto subpanel -> vista_secundaria -> muestra aviso en raíz y permite salir en <= 2000 ms', () => {
+    vi.useFakeTimers();
+    const sim = crearAdaptadorHistorialSimulado();
+    const gestor = crearGestorBotonAtras(sim.adaptador);
+
+    const cerrarSubpanel = vi.fn();
+    const volverACielo = vi.fn();
+    let ahoraMs = 1_000;
+
+    interface PropsPrueba {
+      seccionActiva: SeccionActiva;
+      enSubpanelSecundario: boolean;
+    }
+
+    const { result, rerender, unmount } = renderHook(
+      ({ seccionActiva, enSubpanelSecundario }: PropsPrueba) =>
+        useBotonAtrasAndroid({
+          capaActiva: null,
+          prioridad: PRIORIDAD_ATRAS_MODAL_SUPERIOR,
+          cerrarCapaSuperior: () => false,
+          gestor,
+          navegacionRaiz: {
+            seccionActiva,
+            enSubpanelSecundario,
+            cerrarSubpanel,
+            volverACielo,
+            confirmarSalidaEnRaiz: true,
+            obtenerAhoraMs: () => ahoraMs,
+          },
+        }),
+      {
+        initialProps: {
+          seccionActiva: 'herramientas' as SeccionActiva,
+          enSubpanelSecundario: true,
+        },
+      }
+    );
+
+    expect(gestor.tieneSentinelaActiva()).toBe(true);
+    expect(result.current.mostrarAvisoSalida).toBe(false);
+
+    // 1. Atrás cierra subpanel secundario
+    act(() => {
+      sim.dispararPopstate();
+    });
+    expect(cerrarSubpanel).toHaveBeenCalledTimes(1);
+    expect(volverACielo).not.toHaveBeenCalled();
+
+    rerender({ seccionActiva: 'herramientas', enSubpanelSecundario: false });
+    expect(gestor.tieneSentinelaActiva()).toBe(true);
+
+    // 2. Atrás vuelve desde vista secundaria ('herramientas') a 'cielo'
+    act(() => {
+      sim.dispararPopstate();
+    });
+    expect(volverACielo).toHaveBeenCalledTimes(1);
+
+    rerender({ seccionActiva: 'cielo', enSubpanelSecundario: false });
+    expect(gestor.tieneSentinelaActiva()).toBe(true);
+
+    // 3. Primer Atrás en la raíz 'cielo': muestra aviso inline y desarma la sentinela para que el 2º Atrás salga
+    act(() => {
+      sim.dispararPopstate();
+    });
+    expect(result.current.mostrarAvisoSalida).toBe(true);
+    expect(result.current.mensajeAvisoSalida).toBe('Pulsa Atrás otra vez para salir');
+    expect(gestor.tieneSentinelaActiva()).toBe(false);
+    expect(sim.obtenerProfundidadPila()).toBe(1);
+
+    // 4. Si pasan > 2000 ms sin segunda pulsación, oculta el aviso y re-arma la sentinela
+    ahoraMs = 3_100;
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(result.current.mostrarAvisoSalida).toBe(false);
+    expect(gestor.tieneSentinelaActiva()).toBe(true);
+
+    unmount();
+    gestor.destruirParaTests();
+  });
+
+  it('limpia el temporizador de doble pulsación al desmontar sin dejar setTimeout huérfanos', () => {
+    vi.useFakeTimers();
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
+    const sim = crearAdaptadorHistorialSimulado();
+    const gestor = crearGestorBotonAtras(sim.adaptador);
+
+    const { result, unmount } = renderHook(() =>
+      useBotonAtrasAndroid({
+        capaActiva: null,
+        prioridad: PRIORIDAD_ATRAS_MODAL_SUPERIOR,
+        cerrarCapaSuperior: () => false,
+        gestor,
+        navegacionRaiz: {
+          seccionActiva: 'cielo',
+          enSubpanelSecundario: false,
+          cerrarSubpanel: () => undefined,
+          volverACielo: () => undefined,
+          confirmarSalidaEnRaiz: true,
+        },
+      })
+    );
+
+    act(() => {
+      sim.dispararPopstate();
+    });
+    expect(result.current.mostrarAvisoSalida).toBe(true);
+    expect(vi.getTimerCount()).toBe(1);
+
+    unmount();
+    expect(clearTimeoutSpy).toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
 
     gestor.destruirParaTests();
   });

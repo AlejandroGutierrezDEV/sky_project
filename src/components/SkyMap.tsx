@@ -8,8 +8,8 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { esPlataformaNativaSegura } from '../utils/entornoNativo';
 import {
   Bookmark,
   BookmarkCheck,
@@ -218,7 +218,7 @@ const DURACION_PULSO_ADQUISICION_MS = 640;
  */
 function dispararHapticaSeleccionBoveda(): void {
   try {
-    if (!Capacitor.isNativePlatform()) return;
+    if (!esPlataformaNativaSegura()) return;
     void Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined);
   } catch {
     // Sin soporte háptico disponible

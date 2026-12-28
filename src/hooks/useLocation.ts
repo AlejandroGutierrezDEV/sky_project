@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { Geolocation, type PermissionStatus } from '@capacitor/geolocation';
 import type {
   EscalaBortle,
+  EstadoPermisoUbicacion,
   GeoCoordinates,
   PlataformaEjecucion,
   Ubicacion,
@@ -13,6 +13,15 @@ import {
   normalizarEscalaBortle,
 } from '../utils/astronomia/calidadCielo';
 import {
+  MENSAJE_GPS_ERROR_GENERICO,
+  MENSAJE_GPS_NO_DISPONIBLE,
+  MENSAJE_GPS_TIMEOUT,
+  MENSAJE_PERMISO_UBICACION_DENEGADO,
+  clasificarErrorGeolocalizacion,
+  esPlataformaNativaSegura,
+  obtenerPlataformaSegura,
+} from '../utils/entornoNativo';
+import {
   ZONA_HORARIA_POR_DEFECTO,
   esZonaHorariaIANAValida,
   inferirZonaHorariaPorCoordenadas,
@@ -22,14 +31,12 @@ import {
 export const CLAVE_UBICACION = 'skyproject_ubicacion';
 export const MAX_NOMBRE_UBICACION = 80;
 
-export const MENSAJE_PERMISO_UBICACION_DENEGADO =
-  'Permiso de ubicación denegado. Se mantiene la ubicación guardada de respaldo.';
-export const MENSAJE_GPS_NO_DISPONIBLE =
-  'Señal GPS no disponible. Se mantiene la ubicación de respaldo.';
-export const MENSAJE_GPS_TIMEOUT =
-  'Tiempo de espera agotado al obtener el GPS. Se mantiene la ubicación de respaldo.';
-export const MENSAJE_GPS_ERROR_GENERICO =
-  'No se pudo obtener el GPS. Se mantiene la ubicación de respaldo.';
+export {
+  MENSAJE_GPS_ERROR_GENERICO,
+  MENSAJE_GPS_NO_DISPONIBLE,
+  MENSAJE_GPS_TIMEOUT,
+  MENSAJE_PERMISO_UBICACION_DENEGADO,
+};
 export const MENSAJE_GPS_FUERA_DE_RANGO =
   'Coordenadas GPS fuera de rango. Se restauró la ubicación de respaldo.';
 export const MENSAJE_NAVEGADOR_SIN_GPS =
@@ -47,14 +54,10 @@ export const UBICACION_POR_DEFECTO: Ubicacion = {
 };
 
 /**
- * Devuelve la plataforma de ejecución normalizada según Capacitor.
+ * Devuelve la plataforma de ejecución normalizada según Capacitor de forma segura.
  */
 export function obtenerPlataformaEjecucion(): PlataformaEjecucion {
-  const plataforma = Capacitor.getPlatform();
-  if (plataforma === 'android' || plataforma === 'ios') {
-    return plataforma;
-  }
-  return 'web';
+  return obtenerPlataformaSegura();
 }
 
 function tienePermisoUbicacionConcedido(estado: PermissionStatus): boolean {
@@ -121,58 +124,10 @@ export function construirUbicacionDesdeCoordenadas(
 
 /**
  * Traduce errores de geolocalización web (GeolocationPositionError) y nativa (Capacitor)
- * a mensajes claros en español.
+ * a mensajes claros en español delegando en `clasificarErrorGeolocalizacion` (SSOT).
  */
 export function traducirErrorGeolocalizacion(error: unknown): string {
-  if (typeof error === 'object' && error !== null) {
-    const registro = error as Record<string, unknown>;
-    if (registro.code === 1) {
-      return MENSAJE_PERMISO_UBICACION_DENEGADO;
-    }
-    if (registro.code === 2) {
-      return MENSAJE_GPS_NO_DISPONIBLE;
-    }
-    if (registro.code === 3) {
-      return MENSAJE_GPS_TIMEOUT;
-    }
-  }
-
-  const texto =
-    error instanceof Error
-      ? error.message
-      : typeof error === 'object' &&
-          error !== null &&
-          typeof (error as Record<string, unknown>).message === 'string'
-        ? String((error as Record<string, unknown>).message)
-        : typeof error === 'string'
-          ? error
-          : '';
-  const normalizado = texto.toLowerCase();
-
-  if (
-    normalizado.includes('denied') ||
-    normalizado.includes('denegad') ||
-    normalizado.includes('permission') ||
-    normalizado.includes('permiso')
-  ) {
-    return MENSAJE_PERMISO_UBICACION_DENEGADO;
-  }
-  if (
-    normalizado.includes('timeout') ||
-    normalizado.includes('timed out') ||
-    normalizado.includes('tiempo de espera')
-  ) {
-    return MENSAJE_GPS_TIMEOUT;
-  }
-  if (
-    normalizado.includes('unavailable') ||
-    normalizado.includes('disabled') ||
-    normalizado.includes('not enabled') ||
-    normalizado.includes('no disponible')
-  ) {
-    return MENSAJE_GPS_NO_DISPONIBLE;
-  }
-  return MENSAJE_GPS_ERROR_GENERICO;
+  return clasificarErrorGeolocalizacion(error).mensajeUsuario;
 }
 
 export type ResultadoGeolocalizacion =
@@ -190,7 +145,7 @@ export async function obtenerUbicacionGPSDispositivo(opciones: {
 }): Promise<ResultadoGeolocalizacion> {
   const estaVigente = opciones.estaVigente ?? (() => true);
 
-  if (Capacitor.isNativePlatform()) {
+  if (esPlataformaNativaSegura()) {
     try {
       let estadoPermisos = await Geolocation.checkPermissions();
       if (!estaVigente()) {
@@ -232,28 +187,32 @@ export async function obtenerUbicacionGPSDispositivo(opciones: {
   }
 
   return new Promise<ResultadoGeolocalizacion>((resolve) => {
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const nuevaUbicacion = construirUbicacionDesdeCoordenadas(
-          pos.coords,
-          opciones.altitudRespaldo,
-          opciones.bortleRespaldo
-        );
-        if (!nuevaUbicacion) {
-          resolve({
-            ok: false,
-            error: MENSAJE_GPS_FUERA_DE_RANGO,
-            restaurarFallbackDirecto: true,
-          });
-          return;
-        }
-        resolve({ ok: true, ubicacion: nuevaUbicacion });
-      },
-      (err) => {
-        resolve({ ok: false, error: traducirErrorGeolocalizacion(err) });
-      },
-      OPCIONES_GPS
-    );
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const nuevaUbicacion = construirUbicacionDesdeCoordenadas(
+            pos.coords,
+            opciones.altitudRespaldo,
+            opciones.bortleRespaldo
+          );
+          if (!nuevaUbicacion) {
+            resolve({
+              ok: false,
+              error: MENSAJE_GPS_FUERA_DE_RANGO,
+              restaurarFallbackDirecto: true,
+            });
+            return;
+          }
+          resolve({ ok: true, ubicacion: nuevaUbicacion });
+        },
+        (err) => {
+          resolve({ ok: false, error: traducirErrorGeolocalizacion(err) });
+        },
+        OPCIONES_GPS
+      );
+    } catch (error: unknown) {
+      resolve({ ok: false, error: traducirErrorGeolocalizacion(error) });
+    }
   });
 }
 
@@ -379,6 +338,7 @@ export interface UseLocationResult {
   coordinates: GeoCoordinates;
   cargandoGPS: boolean;
   errorGPS: string | null;
+  estadoPermisoUbicacion: EstadoPermisoUbicacion;
   actualizarUbicacion: (nuevaUbicacion: Ubicacion) => void;
   detectarGPS: (opciones?: { silencioso?: boolean; onResuelta?: (u: Ubicacion) => void }) => void;
   limpiarErrorGPS: () => void;
@@ -389,6 +349,8 @@ export function useLocation(): UseLocationResult {
   const [ubicacion, setUbicacionState] = useState<Ubicacion>(leerUbicacionGuardada);
   const [cargandoGPS, setCargandoGPS] = useState(false);
   const [errorGPS, setErrorGPS] = useState<string | null>(null);
+  const [estadoPermisoUbicacion, setEstadoPermisoUbicacion] =
+    useState<EstadoPermisoUbicacion>('pendiente');
 
   const gpsRequestIdRef = useRef<number>(0);
   const altitudActualRef = useRef<number>(ubicacion.altitud);
@@ -421,6 +383,7 @@ export function useLocation(): UseLocationResult {
     gpsRequestIdRef.current += 1;
     setCargandoGPS(false);
     setErrorGPS(null);
+    setEstadoPermisoUbicacion('pendiente');
     const defecto = { ...UBICACION_POR_DEFECTO };
     omitirGuardadoRef.current = true;
     setUbicacionState(defecto);
@@ -439,11 +402,12 @@ export function useLocation(): UseLocationResult {
       setErrorGPS(null);
 
       if (
-        !Capacitor.isNativePlatform() &&
+        !esPlataformaNativaSegura() &&
         (typeof navigator === 'undefined' || !navigator.geolocation)
       ) {
         const fallback = resolverFallbackGeolocalizacion();
         setUbicacionState((prev) => (esUbicacionValida(prev) ? prev : fallback));
+        setEstadoPermisoUbicacion('no_disponible');
         if (!silencioso) {
           setErrorGPS(MENSAJE_NAVEGADOR_SIN_GPS);
         }
@@ -462,6 +426,7 @@ export function useLocation(): UseLocationResult {
 
         if (resultado.ok) {
           setUbicacionState(resultado.ubicacion);
+          setEstadoPermisoUbicacion('concedido');
           setCargandoGPS(false);
           opciones?.onResuelta?.(resultado.ubicacion);
           return;
@@ -471,6 +436,7 @@ export function useLocation(): UseLocationResult {
         setUbicacionState((prev) =>
           resultado.restaurarFallbackDirecto || !esUbicacionValida(prev) ? fallback : prev
         );
+        setEstadoPermisoUbicacion(clasificarErrorGeolocalizacion(resultado.error).estado);
         setCargandoGPS(false);
 
         if (!silencioso) {
@@ -488,6 +454,7 @@ export function useLocation(): UseLocationResult {
     coordinates,
     cargandoGPS,
     errorGPS,
+    estadoPermisoUbicacion,
     actualizarUbicacion,
     detectarGPS,
     limpiarErrorGPS,

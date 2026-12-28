@@ -51,9 +51,19 @@ export function useTemaVisual() {
   const omitirGuardadoRef = useRef(true);
 
   useEffect(() => {
-    const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (metaThemeColor) {
-      metaThemeColor.content = COLOR_TEMA_META[tema];
+    try {
+      if (typeof document !== 'undefined') {
+        const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+        if (metaThemeColor) {
+          metaThemeColor.content = COLOR_TEMA_META[tema];
+        }
+        if (document.documentElement) {
+          document.documentElement.dataset.tema = tema;
+          document.documentElement.style.backgroundColor = COLOR_TEMA_META[tema];
+        }
+      }
+    } catch {
+      // Entorno sin DOM completo (SSR/tests)
     }
     if (omitirGuardadoRef.current) {
       omitirGuardadoRef.current = false;

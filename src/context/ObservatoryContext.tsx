@@ -118,6 +118,7 @@ export function ObservatoryProvider({
     coordinates,
     cargandoGPS,
     errorGPS,
+    estadoPermisoUbicacion,
     actualizarUbicacion: actualizarUbicacionHook,
     detectarGPS: detectarGPSHook,
     limpiarErrorGPS,
@@ -303,6 +304,7 @@ export function ObservatoryProvider({
   useEffect(() => {
     if (!timeLapseActivo) return;
     const intervalo = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setFechaSeleccionada((prev) => {
         const baseMs = Number.isNaN(prev.getTime()) ? Date.now() : prev.getTime();
         return new Date(baseMs + velocidadTimeLapse * 60_000);
@@ -1012,6 +1014,7 @@ export function ObservatoryProvider({
       alternarPantallaActiva,
       cargandoGPS,
       errorGPS,
+      estadoPermisoUbicacion,
       detectarGPS,
       limpiarErrorGPS,
       avisoBortleGPS,
@@ -1137,6 +1140,7 @@ export function ObservatoryProvider({
       alternarPantallaActiva,
       cargandoGPS,
       errorGPS,
+      estadoPermisoUbicacion,
       detectarGPS,
       limpiarErrorGPS,
       avisoBortleGPS,

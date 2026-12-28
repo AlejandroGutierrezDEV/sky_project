@@ -1,5 +1,17 @@
-import { useEffect, useRef } from 'react';
-import type { OverlayInferiorBoveda } from '../types/astronomy';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type {
+  EstadoDoblePulsacionSalida,
+  OverlayInferiorBoveda,
+  SeccionActiva,
+} from '../types/astronomy';
+import {
+  ESTADO_DOBLE_PULSACION_SALIDA_INICIAL,
+  MENSAJE_DOBLE_PULSACION_SALIDA,
+  VENTANA_CONFIRMACION_SALIDA_MS,
+  detectarCapacidadesEntornoMovil,
+  evaluarDoblePulsacionSalida,
+  resolverAccionBotonAtras,
+} from '../utils/entornoNativo';
 
 export interface ManejadorAtrasCapas {
   /** Devuelve true si cerró una capa/modal/overlay y consumió el evento; false si debe continuar el flujo del sistema. */
@@ -10,6 +22,8 @@ export interface ManejadorAtrasCapas {
 export const PRIORIDAD_ATRAS_MODAL_SUPERIOR = 100;
 /** Prioridad para capas internas de la Bóveda Celeste (hoja de capas, overlays e inmersiva). */
 export const PRIORIDAD_ATRAS_BOVEDA = 50;
+/** Prioridad para subpaneles, vistas secundarias y confirmación de doble pulsación en raíz. */
+export const PRIORIDAD_ATRAS_NAVEGACION = 20;
 
 export type CapaCierrePrioritaria =
   | 'modal_ubicacion'
@@ -83,8 +97,12 @@ export interface AdaptadorHistorialAtras {
 export function crearAdaptadorHistorialPorDefecto(): AdaptadorHistorialAtras {
   return {
     leerEstadoActual: () => {
-      if (typeof window === 'undefined' || !window.history) return null;
-      return window.history.state;
+      try {
+        if (typeof window === 'undefined' || !window.history) return null;
+        return window.history.state;
+      } catch {
+        return null;
+      }
     },
     empujarSentinela: () => {
       if (typeof window === 'undefined' || !window.history) return;
@@ -104,10 +122,18 @@ export function crearAdaptadorHistorialPorDefecto(): AdaptadorHistorialAtras {
     },
     suscribirPopstate: (oyente: () => void) => {
       if (typeof window === 'undefined') return () => undefined;
-      window.addEventListener('popstate', oyente);
-      return () => {
-        window.removeEventListener('popstate', oyente);
-      };
+      try {
+        window.addEventListener('popstate', oyente);
+        return () => {
+          try {
+            window.removeEventListener('popstate', oyente);
+          } catch {
+            // Ignorar errores al liberar oyente
+          }
+        };
+      } catch {
+        return () => undefined;
+      }
     },
   };
 }
@@ -264,48 +290,269 @@ const gestorGlobalBotonAtras = crearGestorBotonAtras(
   crearAdaptadorHistorialPorDefecto()
 );
 
+export function esEntornoConfirmacionSalidaPorDefecto(): boolean {
+  const capacidades = detectarCapacidadesEntornoMovil();
+  if (capacidades.esNativo || capacidades.esWebViewAndroid) {
+    return true;
+  }
+  try {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(display-mode: standalone)').matches
+    ) {
+      return true;
+    }
+  } catch {
+    // Entornos sin matchMedia
+  }
+  return false;
+}
+
+export interface OpcionesNavegacionAtrasRaiz {
+  seccionActiva: SeccionActiva;
+  enSubpanelSecundario: boolean;
+  cerrarSubpanel: () => void;
+  volverACielo: () => void;
+  /** Activa el aviso de doble pulsación en raíz (por defecto en Android/Capacitor o PWA standalone). */
+  confirmarSalidaEnRaiz?: boolean;
+  ventanaConfirmacionMs?: number;
+  obtenerAhoraMs?: () => number;
+}
+
 export interface OpcionesUseBotonAtrasAndroid extends ManejadorAtrasCapas {
   /** Capa superior activa actualmente (o null si no hay ninguna abierta). Cambiar de capa re-arma la sentinela tras cerrar una capa anidada. */
   capaActiva: CapaCierrePrioritaria | null;
   /** Prioridad numérica descendente (los valores mayores cierran antes). */
   prioridad: number;
+  /** Opcional: conecta la jerarquía de subpanel -> vista secundaria -> doble pulsación en raíz. */
+  navegacionRaiz?: OpcionesNavegacionAtrasRaiz;
+  /** Gestor inyectable para pruebas deterministas. */
+  gestor?: GestorBotonAtras;
+}
+
+export interface ResultadoUseBotonAtrasAndroid {
+  mostrarAvisoSalida: boolean;
+  mensajeAvisoSalida: string;
+  ocultarAvisoSalida: () => void;
 }
 
 /**
  * Conecta el botón físico Atrás de Android (vía `popstate` en WebView/navegador)
- * a una jerarquía determinista de cierre de capas sin dependencias nativas extra.
+ * a una jerarquía determinista de cierre de capas sin dependencias nativas extra,
+ * incorporando opcionalmente navegación de subpaneles/secciones y confirmación
+ * por doble pulsación (`<= 2000 ms`) en la raíz.
  */
 export function useBotonAtrasAndroid({
   capaActiva,
   prioridad,
   cerrarCapaSuperior,
-}: OpcionesUseBotonAtrasAndroid): void {
+  navegacionRaiz,
+  gestor = gestorGlobalBotonAtras,
+}: OpcionesUseBotonAtrasAndroid): ResultadoUseBotonAtrasAndroid {
   const idRef = useRef<symbol | null>(null);
+  const idRaizRef = useRef<symbol | null>(null);
   const cerrarRef = useRef(cerrarCapaSuperior);
+  const navegacionRaizRef = useRef(navegacionRaiz);
+  const gestorRef = useRef(gestor);
+  const temporizadorSalidaRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const ventanaConfirmacionMs =
+    navegacionRaiz?.ventanaConfirmacionMs ?? VENTANA_CONFIRMACION_SALIDA_MS;
+
+  const estadoSalidaRef = useRef<EstadoDoblePulsacionSalida>({
+    ...ESTADO_DOBLE_PULSACION_SALIDA_INICIAL,
+    ventanaConfirmacionMs,
+  });
+
+  const [mostrarAvisoSalida, setMostrarAvisoSalida] = useState(false);
+
+  const limpiarTemporizadorSalida = useCallback(() => {
+    if (temporizadorSalidaRef.current !== null) {
+      globalThis.clearTimeout(temporizadorSalidaRef.current);
+      temporizadorSalidaRef.current = null;
+    }
+  }, []);
+
+  const ocultarAvisoSalida = useCallback(() => {
+    limpiarTemporizadorSalida();
+    estadoSalidaRef.current = {
+      ultimoIntentoMs: null,
+      mostrarAvisoSalida: false,
+      ventanaConfirmacionMs,
+    };
+    setMostrarAvisoSalida(false);
+  }, [limpiarTemporizadorSalida, ventanaConfirmacionMs]);
 
   useEffect(() => {
     cerrarRef.current = cerrarCapaSuperior;
   }, [cerrarCapaSuperior]);
 
   useEffect(() => {
+    navegacionRaizRef.current = navegacionRaiz;
+  }, [navegacionRaiz]);
+
+  useEffect(() => {
+    gestorRef.current = gestor;
+  }, [gestor]);
+
+  useEffect(() => {
     if (idRef.current === null) {
       idRef.current = Symbol('manejador-atras');
     }
-    gestorGlobalBotonAtras.actualizar(
-      idRef.current,
-      prioridad,
-      capaActiva !== null,
+    gestor.actualizar(idRef.current, prioridad, capaActiva !== null, {
+      cerrarCapaSuperior: () => cerrarRef.current(),
+    });
+  }, [capaActiva, prioridad, gestor]);
+
+  const tieneNavegacionRaiz = navegacionRaiz !== undefined;
+  const seccionActivaRaiz = navegacionRaiz?.seccionActiva ?? 'cielo';
+  const enSubpanelSecundarioRaiz = navegacionRaiz?.enSubpanelSecundario ?? false;
+  const confirmarSalidaEnRaiz =
+    navegacionRaiz?.confirmarSalidaEnRaiz ??
+    (tieneNavegacionRaiz ? esEntornoConfirmacionSalidaPorDefecto() : false);
+
+  const accionRaiz = tieneNavegacionRaiz
+    ? resolverAccionBotonAtras({
+        hayModalAbierto: false,
+        hayHojaDockAbierta: false,
+        bovedaExpandida: false,
+        enSubpanelSecundario: enSubpanelSecundarioRaiz,
+        seccionActiva: seccionActivaRaiz,
+      })
+    : null;
+
+  const avisoSalidaVisible =
+    mostrarAvisoSalida && capaActiva === null && accionRaiz === 'salir_app';
+
+  const manejadorRaizActivo =
+    tieneNavegacionRaiz &&
+    (accionRaiz === 'subpanel' ||
+      accionRaiz === 'vista_secundaria' ||
+      (accionRaiz === 'salir_app' && confirmarSalidaEnRaiz && !avisoSalidaVisible));
+
+  // Si se abre una capa superior o se abandona la raíz, limpia el temporizador y el estado interno
+  useEffect(() => {
+    if (capaActiva !== null || accionRaiz !== 'salir_app') {
+      limpiarTemporizadorSalida();
+      estadoSalidaRef.current = {
+        ultimoIntentoMs: null,
+        mostrarAvisoSalida: false,
+        ventanaConfirmacionMs,
+      };
+      if (mostrarAvisoSalida) {
+        temporizadorSalidaRef.current = globalThis.setTimeout(() => {
+          temporizadorSalidaRef.current = null;
+          setMostrarAvisoSalida(false);
+        }, 0);
+      }
+    }
+  }, [
+    capaActiva,
+    accionRaiz,
+    mostrarAvisoSalida,
+    limpiarTemporizadorSalida,
+    ventanaConfirmacionMs,
+  ]);
+
+  useEffect(() => {
+    if (!tieneNavegacionRaiz) {
+      if (idRaizRef.current !== null) {
+        gestor.eliminar(idRaizRef.current);
+      }
+      return;
+    }
+
+    if (idRaizRef.current === null) {
+      idRaizRef.current = Symbol('manejador-atras-raiz');
+    }
+
+    gestor.actualizar(
+      idRaizRef.current,
+      PRIORIDAD_ATRAS_NAVEGACION,
+      manejadorRaizActivo,
       {
-        cerrarCapaSuperior: () => cerrarRef.current(),
+        cerrarCapaSuperior: () => {
+          const config = navegacionRaizRef.current;
+          if (!config) return false;
+
+          const nivel = resolverAccionBotonAtras({
+            hayModalAbierto: false,
+            hayHojaDockAbierta: false,
+            bovedaExpandida: false,
+            enSubpanelSecundario: config.enSubpanelSecundario,
+            seccionActiva: config.seccionActiva,
+          });
+
+          if (nivel === 'subpanel') {
+            ocultarAvisoSalida();
+            config.cerrarSubpanel();
+            return true;
+          }
+
+          if (nivel === 'vista_secundaria') {
+            ocultarAvisoSalida();
+            config.volverACielo();
+            return true;
+          }
+
+          const ahoraMs =
+            typeof config.obtenerAhoraMs === 'function'
+              ? config.obtenerAhoraMs()
+              : Date.now();
+          const evaluacion = evaluarDoblePulsacionSalida(
+            estadoSalidaRef.current,
+            ahoraMs
+          );
+          estadoSalidaRef.current = evaluacion.siguienteEstado;
+
+          if (evaluacion.accion === 'avisar') {
+            setMostrarAvisoSalida(true);
+            limpiarTemporizadorSalida();
+            temporizadorSalidaRef.current = globalThis.setTimeout(() => {
+              temporizadorSalidaRef.current = null;
+              estadoSalidaRef.current = {
+                ultimoIntentoMs: null,
+                mostrarAvisoSalida: false,
+                ventanaConfirmacionMs: evaluacion.siguienteEstado.ventanaConfirmacionMs,
+              };
+              setMostrarAvisoSalida(false);
+            }, evaluacion.siguienteEstado.ventanaConfirmacionMs);
+            return true;
+          }
+
+          limpiarTemporizadorSalida();
+          setMostrarAvisoSalida(false);
+          return false;
+        },
       }
     );
-  }, [capaActiva, prioridad]);
+  }, [
+    tieneNavegacionRaiz,
+    seccionActivaRaiz,
+    enSubpanelSecundarioRaiz,
+    manejadorRaizActivo,
+    avisoSalidaVisible,
+    gestor,
+    limpiarTemporizadorSalida,
+    ocultarAvisoSalida,
+  ]);
 
   useEffect(() => {
     return () => {
+      limpiarTemporizadorSalida();
       if (idRef.current !== null) {
-        gestorGlobalBotonAtras.eliminar(idRef.current);
+        gestorRef.current.eliminar(idRef.current);
+      }
+      if (idRaizRef.current !== null) {
+        gestorRef.current.eliminar(idRaizRef.current);
       }
     };
-  }, []);
+  }, [limpiarTemporizadorSalida]);
+
+  return {
+    mostrarAvisoSalida: avisoSalidaVisible,
+    mensajeAvisoSalida: MENSAJE_DOBLE_PULSACION_SALIDA,
+    ocultarAvisoSalida,
+  };
 }
