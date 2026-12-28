@@ -7,6 +7,8 @@ import type {
   MuestraNubosidadExterna,
   NivelRecomendacionVentana,
   ParametrosAnalisisVentanaOptima,
+  PerfilHorizonteLocal,
+  ResumenPerfilHorizonte,
   ResumenVentanasOptimas,
   TipoFuenteNubesVentana,
   Ubicacion,
@@ -29,6 +31,7 @@ import {
   calcularCurvaAltitudNocturna,
   formatearHoraCurvaIANA,
 } from './curvaAltitud';
+import { resumirPerfilHorizonte } from './perfilHorizonte';
 
 const DIAS_HORIZONTE_DEFECTO = 7;
 const DIAS_HORIZONTE_MIN = 1;
@@ -240,7 +243,8 @@ function encontrarMejorBloqueOscuro(
 function evaluarAjusteObjetivosPlan(
   objetivosIds: ReadonlyArray<string>,
   claveDiaCivil: string,
-  ubicacion: Ubicacion
+  ubicacion: Ubicacion,
+  perfilHorizonte?: PerfilHorizonteLocal
 ): number {
   if (objetivosIds.length === 0) return 0;
   const muestraObjetivos = objetivosIds.slice(0, MAX_OBJETIVOS_EVALUADOS);
@@ -254,6 +258,7 @@ function evaluarAjusteObjetivosPlan(
       nombreAstro: idLimpio,
       ubicacion,
       claveDiaCivil,
+      perfilHorizonte,
     });
     if (curva.puntos.length === 0) continue;
     evaluables += 1;
@@ -287,6 +292,7 @@ function determinarFactorLimitanteVentana(params: {
   iluminacionEfectiva: number;
   escalaBortle: EscalaBortle;
   puntuacionTotal: number;
+  resumenHorizonte: ResumenPerfilHorizonte;
 }): string {
   if (!params.tieneOscuridad) {
     return 'Sin oscuridad astronómica ni náutica (crepúsculo continuo)';
@@ -299,6 +305,12 @@ function determinarFactorLimitanteVentana(params: {
   }
   if (!params.tieneOscuridadAstronomica) {
     return 'Sin noche astronómica completa (solo crepúsculo náutico)';
+  }
+  if (
+    !params.resumenHorizonte.esDespejado &&
+    params.resumenHorizonte.porcentajeCieloObstruido >= 35
+  ) {
+    return `Horizonte local obstruido (${Math.round(params.resumenHorizonte.porcentajeCieloObstruido)}% del cielo)`;
   }
   if (params.iluminacionEfectiva >= 55) {
     return `Brillo lunar intenso (${params.iluminacionLunarPct}% iluminada)`;
@@ -328,6 +340,8 @@ function evaluarNocheIndividual(params: {
   ubicacion: Ubicacion;
   muestrasNubes: ReadonlyArray<MuestraNubosidadNormalizada>;
   objetivosIds: ReadonlyArray<string>;
+  perfilHorizonte?: PerfilHorizonteLocal;
+  resumenHorizonte: ResumenPerfilHorizonte;
 }): CandidatoVentanaNocturna {
   const {
     claveDiaCivil,
@@ -337,6 +351,8 @@ function evaluarNocheIndividual(params: {
     ubicacion,
     muestrasNubes,
     objetivosIds,
+    perfilHorizonte,
+    resumenHorizonte,
   } = params;
 
   const { inicioMs, finMs } = calcularLimitesNocheLocal(claveDiaCivil, zonaHorariaIANA);
@@ -451,13 +467,27 @@ function evaluarNocheIndividual(params: {
     tieneVentanaAstronomica: tieneOscuridadAstronomica,
   });
 
-  // Ajuste por impacto lunar real en horizonte de 7 días y duración útil de oscuridad
+  // Ajuste por impacto lunar real en horizonte de 7 días, duración útil y obstrucción local
   const penalizacionLunarExtra = Math.round((iluminacionEfectiva / 100) * 26);
   const penalizacionDuracion = duracionMinutos < 120 ? Math.round(((120 - duracionMinutos) / 120) * 12) : 0;
-  const ajusteObjetivos = evaluarAjusteObjetivosPlan(objetivosIds, claveDiaCivil, ubicacion);
+  const ajusteObjetivos = evaluarAjusteObjetivosPlan(
+    objetivosIds,
+    claveDiaCivil,
+    ubicacion,
+    perfilHorizonte
+  );
+  const penalizacionHorizonte = resumenHorizonte.esDespejado
+    ? 0
+    : Math.round(
+        acotar(resumenHorizonte.porcentajeCieloObstruido / 100, 0, 1) * 26
+      );
 
   let puntuacionAstronomicaBruta =
-    indiceBase.puntuacion - penalizacionLunarExtra - penalizacionDuracion + ajusteObjetivos;
+    indiceBase.puntuacion -
+    penalizacionLunarExtra -
+    penalizacionDuracion -
+    penalizacionHorizonte +
+    ajusteObjetivos;
   if (!tieneOscuridadAstronomica) {
     puntuacionAstronomicaBruta = Math.min(54, puntuacionAstronomicaBruta);
   }
@@ -501,6 +531,7 @@ function evaluarNocheIndividual(params: {
     iluminacionEfectiva,
     escalaBortle,
     puntuacionTotal,
+    resumenHorizonte,
   });
 
   return {
@@ -586,6 +617,7 @@ export function analizarVentanasOptimasOffline(
 
   const firmaObjetivos = construirFirmaObjetivos(parametros.objetivosIds);
   const firmaPrevisionNubes = construirFirmaPrevisionNubes(parametros.horariosNubosidad48h);
+  const resumenHorizonte = resumirPerfilHorizonte(parametros.perfilHorizonte);
 
   const claveCache = [
     claveDiaCivilBase,
@@ -597,6 +629,7 @@ export function analizarVentanasOptimasOffline(
     String(umbralAlerta),
     firmaObjetivos,
     firmaPrevisionNubes,
+    resumenHorizonte.firma,
   ].join('|');
 
   const enCache = cacheVentanasOptimas.get(claveCache);
@@ -639,6 +672,8 @@ export function analizarVentanasOptimasOffline(
         ubicacion,
         muestrasNubes,
         objetivosIds,
+        perfilHorizonte: parametros.perfilHorizonte,
+        resumenHorizonte,
       })
     );
   }

@@ -99,6 +99,7 @@ import {
   calcularProximosPasosSatelites,
   interpolarPosicionSateliteEnPase,
 } from '../utils/astronomia/pasosSatelites';
+import { evaluarOcultacionHorizonte } from '../utils/astronomia/perfilHorizonte';
 import {
   calcularRutaStarHopping,
   formatearCadenaStarHopping,
@@ -126,6 +127,7 @@ import {
   dibujarReticulaEncuadreBoveda,
   dibujarReticulaSeleccion,
   dibujarRutaStarHopping,
+  dibujarSiluetaHorizonteLocal,
   dibujarTrayectoria,
   dibujarViaLacteaSutil,
   limpiarCacheViaLacteaOffscreen,
@@ -2169,6 +2171,15 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         )
       : [];
 
+    // Silueta del perfil de horizonte local (solo si tiene obstáculos > 0°)
+    dibujarSiluetaHorizonteLocal(
+      ctxBase,
+      obs.perfilHorizonte,
+      parametrosProyeccion,
+      tema,
+      nivelZoom
+    );
+
     dibujarEtiquetasPrioritarias(
       ctxBase,
       [
@@ -2258,6 +2269,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     encuadreBoveda,
     posicionEncuadreBoveda,
     encuadreVisibleEnCielo,
+    obs.perfilHorizonte,
     componerCanvasVisible,
   ]);
 
@@ -3159,6 +3171,19 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     detalleAstroSeleccionado !== null &&
     idFotoConError !== detalleAstroSeleccionado.id;
 
+  const evaluacionHorizonteAstro =
+    detalleAstroSeleccionado &&
+    detalleAstroSeleccionado.altitud !== null &&
+    detalleAstroSeleccionado.acimut !== null &&
+    detalleAstroSeleccionado.altitud > 0 &&
+    !obs.resumenPerfilHorizonte.esDespejado
+      ? evaluarOcultacionHorizonte(
+          detalleAstroSeleccionado.acimut,
+          detalleAstroSeleccionado.altitud,
+          obs.perfilHorizonte
+        )
+      : null;
+
   const tarjetaFlotanteAstro =
     detalleAstroSeleccionado && !detalleConstelacionSeleccionada && !isSheetOpen ? (
       <div
@@ -3216,6 +3241,22 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                 >
                   <EyeOff className="w-3 h-3 shrink-0" aria-hidden="true" />
                   Bajo el horizonte
+                </span>
+              )}
+              {evaluacionHorizonteAstro?.oculto && (
+                <span
+                  data-oculto-horizonte-local="true"
+                  className={`dato-tabular inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-mono text-[10px] font-medium ${
+                    tema === 'rojo'
+                      ? 'border-[#dc2626] bg-[#450a0a] text-[#ef4444]'
+                      : tema === 'claro'
+                        ? 'border-amber-400 bg-amber-50 text-amber-900'
+                        : 'border-amber-400/45 bg-amber-500/15 text-amber-200'
+                  }`}
+                >
+                  <EyeOff className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  Oculto tras horizonte local (
+                  {Math.round(evaluacionHorizonteAstro.altitudHorizonteGrados)}°)
                 </span>
               )}
             </div>

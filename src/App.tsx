@@ -82,6 +82,7 @@ export function App() {
     astroSeleccionadoId,
     claveDiaCivil,
     coordenadasEstables,
+    perfilHorizonte,
     fechaSeleccionada,
     seleccionarAstro,
     contextoSeleccionado,
@@ -150,7 +151,7 @@ export function App() {
   const astroFichaNombre = astroSeleccionado?.nombre ?? '';
   const astroFichaCategoria = astroSeleccionado?.categoria;
 
-  // Curva nocturna memoizada estrictamente por claveDiaCivil + ubicación + astro (nunca por reloj de Time-Lapse)
+  // Curva nocturna memoizada estrictamente por claveDiaCivil + ubicación + astro + horizonte (nunca por Time-Lapse)
   const datosCurvaAstroFicha = useMemo(() => {
     if (!isSheetOpen || !astroFichaId || !astroFichaCategoria) return null;
     return calcularCurvaAltitudNocturna({
@@ -159,6 +160,7 @@ export function App() {
       categoria: astroFichaCategoria,
       ubicacion: coordenadasEstables,
       claveDiaCivil,
+      perfilHorizonte,
     });
   }, [
     isSheetOpen,
@@ -167,6 +169,7 @@ export function App() {
     astroFichaCategoria,
     coordenadasEstables,
     claveDiaCivil,
+    perfilHorizonte,
   ]);
 
   useEffect(() => {

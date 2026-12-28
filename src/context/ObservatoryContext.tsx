@@ -27,6 +27,7 @@ import {
 import { useLocation } from '../hooks/useLocation';
 import { useLunarData } from '../hooks/useLunarData';
 import { usePantallaActiva } from '../hooks/usePantallaActiva';
+import { usePerfilHorizonte } from '../hooks/usePerfilHorizonte';
 import {
   usePlanificadorSesion,
   type EntradaObjetivoSesion,
@@ -212,6 +213,16 @@ export function ObservatoryProvider({
   );
 
   const {
+    perfilHorizonte,
+    resumenPerfilHorizonte,
+    establecerPerfilHorizonte,
+    aplicarPresetHorizonte,
+    actualizarSectorHorizonte,
+    rotarPerfilHorizonte,
+    restablecerPerfilHorizonte,
+  } = usePerfilHorizonte();
+
+  const {
     favoritos,
     avisoFavorito,
     limpiarAvisoFavorito,
@@ -221,6 +232,7 @@ export function ObservatoryProvider({
     restablecerFavoritos,
   } = useFavoritosUbicacion({
     onSeleccionarUbicacion: actualizarUbicacion,
+    onSeleccionarPerfilHorizonte: establecerPerfilHorizonte,
   });
 
   const limpiarAvisosUbicacion = useCallback(() => {
@@ -233,9 +245,12 @@ export function ObservatoryProvider({
   const guardarFavorito = useCallback(
     (candidata: Ubicacion | null): boolean => {
       setAvisoReset(null);
-      return guardarFavoritoHook(candidata);
+      return guardarFavoritoHook(
+        candidata,
+        resumenPerfilHorizonte.esDespejado ? undefined : perfilHorizonte
+      );
     },
-    [guardarFavoritoHook]
+    [guardarFavoritoHook, resumenPerfilHorizonte.esDespejado, perfilHorizonte]
   );
 
   const seleccionarFavorito = useCallback(
@@ -931,6 +946,7 @@ export function ObservatoryProvider({
     resetearDatosLocales();
     limpiarSesion();
     restablecerFavoritos();
+    restablecerPerfilHorizonte();
     setAvisoBortleGPS(null);
     setFiltrosCatalogo(FILTROS_CATALOGO_POR_DEFECTO);
     const defecto = restablecerUbicacion();
@@ -941,6 +957,7 @@ export function ObservatoryProvider({
     resetearDatosLocales,
     limpiarSesion,
     restablecerFavoritos,
+    restablecerPerfilHorizonte,
     restablecerUbicacion,
     restablecerTema,
   ]);
@@ -1008,6 +1025,12 @@ export function ObservatoryProvider({
       encuadreBoveda,
       setEncuadreBoveda,
       limpiarEncuadreBoveda,
+      perfilHorizonte,
+      resumenPerfilHorizonte,
+      aplicarPresetHorizonte,
+      actualizarSectorHorizonte,
+      rotarPerfilHorizonte,
+      restablecerPerfilHorizonte,
       pantallaActiva,
       pantallaActivaSoportada,
       errorPantallaActiva,
@@ -1134,6 +1157,12 @@ export function ObservatoryProvider({
       irASesionGuiada,
       encuadreBoveda,
       limpiarEncuadreBoveda,
+      perfilHorizonte,
+      resumenPerfilHorizonte,
+      aplicarPresetHorizonte,
+      actualizarSectorHorizonte,
+      rotarPerfilHorizonte,
+      restablecerPerfilHorizonte,
       pantallaActiva,
       pantallaActivaSoportada,
       errorPantallaActiva,

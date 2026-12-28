@@ -16,6 +16,7 @@ import type {
   ParametrosProyeccionBoveda,
   PasoStarHopping,
   PasoVisibleSatelite,
+  PerfilHorizonteLocal,
   PuntoProyectadoBoveda,
   PuntoTrayectoria,
   PuntoTrayectoriaSatelite,
@@ -26,6 +27,11 @@ import type {
 import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
 import { obtenerEtiquetaCortaSatelite } from '../data/satelitesBrillantes';
 import { BORTLE_POR_DEFECTO, normalizarEscalaBortle } from './astronomia/calidadCielo';
+import {
+  esHorizonteDespejado,
+  limpiarCacheMuestrasHorizonte,
+  obtenerMuestrasHorizonte,
+} from './astronomia/perfilHorizonte';
 import {
   PAD_COLISION_ETIQUETA_DEFECTO,
   PRIORIDAD_ETIQUETA_LIENZO,
@@ -1548,13 +1554,14 @@ interface CacheBufferViaLactea {
 
 let cacheBufferViaLactea: CacheBufferViaLactea | null = null;
 
-/** Libera explícitamente la memoria del buffer offscreen cacheado de la Vía Láctea. */
+/** Libera explícitamente la memoria del buffer offscreen cacheado de la Vía Láctea y muestras de horizonte. */
 export function limpiarCacheViaLacteaOffscreen(): void {
   if (cacheBufferViaLactea) {
     cacheBufferViaLactea.canvas.width = 0;
     cacheBufferViaLactea.canvas.height = 0;
     cacheBufferViaLactea = null;
   }
+  limpiarCacheMuestrasHorizonte();
 }
 
 function cuantizarDimensionBucket(valor: number): number {
@@ -4176,6 +4183,205 @@ export function dibujarReglaAngularBoveda(
   if (posOrigen.visible && Number.isFinite(posOrigen.x) && Number.isFinite(posOrigen.y)) {
     dibujarMarcadorPunto(posOrigen.x, posOrigen.y, 'A');
   }
+
+  ctx.restore();
+}
+
+/**
+ * Dibuja la silueta cerrada del perfil de horizonte local sobre la Bóveda Celeste (2D y 3D),
+ * muestreando las 72 direcciones cada `5°` cacheadas por firma (`obtenerMuestrasHorizonte`)
+ * y proyectando mediante `proyectarCoordenadasHorizontales`.
+ *
+ * - No dibuja nada cuando `esHorizonteDespejado(perfil)` es `true`.
+ * - Respeta rotación azimutal libre 2D/3D, inclinación 3D, zoom focal (`1.0×–5.0×`) y recorte seguro.
+ * - En `tema === 'rojo'` emplea exclusivamente negro y espectro rojo puro (`#450a0a`, `#991b1b`, `#7f1d1d`).
+ */
+export function dibujarSiluetaHorizonteLocal(
+  ctx: CanvasRenderingContext2D,
+  perfil: PerfilHorizonteLocal | undefined,
+  parametros: ParametrosProyeccionBoveda,
+  tema: TemaVisual,
+  nivelZoom = 1
+): void {
+  if (esHorizonteDespejado(perfil) || !(parametros.radioHorizonte > 0)) {
+    return;
+  }
+
+  const muestras = obtenerMuestrasHorizonte(perfil);
+  if (muestras.length < 3) return;
+
+  const factorTrazo = 1 / Math.sqrt(Math.max(1, nivelZoom));
+  const parametrosEnLienzo: ParametrosProyeccionBoveda = {
+    ...parametros,
+    nivelZoom: 1,
+    desplazamientoX: 0,
+    desplazamientoY: 0,
+  };
+
+  const colores =
+    tema === 'rojo'
+      ? {
+          relleno: 'rgba(69, 10, 10, 0.62)',
+          trazo: '#991b1b',
+        }
+      : tema === 'claro'
+        ? {
+            relleno: 'rgba(51, 65, 85, 0.2)',
+            trazo: 'rgba(51, 65, 85, 0.72)',
+          }
+        : {
+            relleno: 'rgba(15, 23, 42, 0.62)',
+            trazo: 'rgba(148, 163, 184, 0.68)',
+          };
+
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  if (parametros.modo === '2d') {
+    const radioHorizonteCero = parametros.incluirBajoHorizonte
+      ? parametros.radioHorizonte * 0.5
+      : parametros.radioHorizonte;
+
+    // Relleno anular entre el horizonte 0° y la silueta interior mediante regla evenodd
+    ctx.beginPath();
+    ctx.arc(parametros.centroX, parametros.centroY, radioHorizonteCero, 0, Math.PI * 2);
+
+    let primeroValido = true;
+    for (let i = 0; i < muestras.length; i += 1) {
+      const m = muestras[i];
+      const p = proyectarCoordenadasHorizontales(
+        m.altitudGrados,
+        m.acimutGrados,
+        parametrosEnLienzo
+      );
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+      if (primeroValido) {
+        ctx.moveTo(p.x, p.y);
+        primeroValido = false;
+      } else {
+        ctx.lineTo(p.x, p.y);
+      }
+    }
+    ctx.closePath();
+    ctx.fillStyle = colores.relleno;
+    ctx.fill('evenodd');
+
+    // Trazo nítido del perfil de obstáculo
+    ctx.beginPath();
+    let iniciadoTrazo = false;
+    for (let i = 0; i <= muestras.length; i += 1) {
+      const m = muestras[i % muestras.length];
+      const p = proyectarCoordenadasHorizontales(
+        m.altitudGrados,
+        m.acimutGrados,
+        parametrosEnLienzo
+      );
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) {
+        iniciadoTrazo = false;
+        continue;
+      }
+      if (!iniciadoTrazo) {
+        ctx.moveTo(p.x, p.y);
+        iniciadoTrazo = true;
+      } else {
+        ctx.lineTo(p.x, p.y);
+      }
+    }
+    ctx.lineWidth = 1.5 * factorTrazo;
+    ctx.strokeStyle = colores.trazo;
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  // Proyección 3D: banda por segmentos contiguos válidos sin líneas cruzando el lienzo
+  const maxSaltoPx = Math.max(parametros.tamanoLogico, parametros.radioHorizonte * 2) * 0.9;
+  const total = muestras.length;
+
+  ctx.fillStyle = colores.relleno;
+  for (let i = 0; i < total; i += 1) {
+    const m1 = muestras[i];
+    const m2 = muestras[(i + 1) % total];
+    if (m1.altitudGrados <= 0 && m2.altitudGrados <= 0) continue;
+
+    const base1 = proyectarCoordenadasHorizontales(0, m1.acimutGrados, parametrosEnLienzo);
+    const base2 = proyectarCoordenadasHorizontales(0, m2.acimutGrados, parametrosEnLienzo);
+    const top1 = proyectarCoordenadasHorizontales(
+      m1.altitudGrados,
+      m1.acimutGrados,
+      parametrosEnLienzo
+    );
+    const top2 = proyectarCoordenadasHorizontales(
+      m2.altitudGrados,
+      m2.acimutGrados,
+      parametrosEnLienzo
+    );
+
+    if (
+      !base1.visible ||
+      !base2.visible ||
+      !top1.visible ||
+      !top2.visible ||
+      !Number.isFinite(base1.x) ||
+      !Number.isFinite(base1.y) ||
+      !Number.isFinite(base2.x) ||
+      !Number.isFinite(base2.y) ||
+      !Number.isFinite(top1.x) ||
+      !Number.isFinite(top1.y) ||
+      !Number.isFinite(top2.x) ||
+      !Number.isFinite(top2.y)
+    ) {
+      continue;
+    }
+
+    if (
+      Math.hypot(top2.x - top1.x, top2.y - top1.y) > maxSaltoPx ||
+      Math.hypot(base2.x - base1.x, base2.y - base1.y) > maxSaltoPx
+    ) {
+      continue;
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(base1.x, base1.y);
+    ctx.lineTo(top1.x, top1.y);
+    ctx.lineTo(top2.x, top2.y);
+    ctx.lineTo(base2.x, base2.y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Contorno superior del perfil 3D
+  ctx.beginPath();
+  let ultimoX = Number.NaN;
+  let ultimoY = Number.NaN;
+  for (let i = 0; i <= total; i += 1) {
+    const m = muestras[i % total];
+    const p = proyectarCoordenadasHorizontales(
+      m.altitudGrados,
+      m.acimutGrados,
+      parametrosEnLienzo
+    );
+    if (!p.visible || !Number.isFinite(p.x) || !Number.isFinite(p.y)) {
+      ultimoX = Number.NaN;
+      ultimoY = Number.NaN;
+      continue;
+    }
+    if (
+      !Number.isFinite(ultimoX) ||
+      !Number.isFinite(ultimoY) ||
+      Math.hypot(p.x - ultimoX, p.y - ultimoY) > maxSaltoPx
+    ) {
+      ctx.moveTo(p.x, p.y);
+    } else {
+      ctx.lineTo(p.x, p.y);
+    }
+    ultimoX = p.x;
+    ultimoY = p.y;
+  }
+  ctx.lineWidth = 1.5 * factorTrazo;
+  ctx.strokeStyle = colores.trazo;
+  ctx.stroke();
 
   ctx.restore();
 }

@@ -7,6 +7,7 @@ import {
   CloudSun,
   Eye,
   MoonStar,
+  Mountain,
   Orbit,
   Sparkles,
 } from 'lucide-react';
@@ -264,6 +265,8 @@ export function SeccionCielo() {
     cargandoMeteo,
     eventos,
     objetivosPlanificados,
+    perfilHorizonte,
+    resumenPerfilHorizonte,
     abrirPlanificador,
     abrirContadorMeteoros,
   } = useObservatorio();
@@ -344,6 +347,7 @@ export function SeccionCielo() {
         escalaBortle: bortleActual,
         horariosNubosidad48h: muestrasNubosidad48h,
         objetivosIds: objetivosIdsPlan,
+        perfilHorizonte,
       }),
     [
       claveDiaCivil,
@@ -353,6 +357,7 @@ export function SeccionCielo() {
       bortleActual,
       muestrasNubosidad48h,
       objetivosIdsPlan,
+      perfilHorizonte,
     ]
   );
 
@@ -817,6 +822,33 @@ export function SeccionCielo() {
                 </div>
               </div>
             </RejillaEscalonada>
+
+            {!resumenPerfilHorizonte.esDespejado && (
+              <div
+                data-indicador-horizonte-cielo="activo"
+                className={`flex flex-wrap items-center justify-between gap-2 pt-3 border-t text-xs min-w-0 ${
+                  tema === 'rojo'
+                    ? 'border-[#7f1d1d] text-[#ef4444]'
+                    : tema === 'claro'
+                      ? 'border-slate-200/80 text-slate-700'
+                      : 'border-slate-800/80 text-slate-300'
+                }`}
+              >
+                <span className="dato-tabular inline-flex items-center gap-1.5 font-mono text-[11px] min-w-0 break-words">
+                  <Mountain
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      tema === 'rojo' ? 'text-[#ef4444]' : 'text-[var(--acento-texto)]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Horizonte local activo · máx.{' '}
+                    <strong>{resumenPerfilHorizonte.altitudMaximaGrados.toFixed(0)}°</strong> (
+                    {resumenPerfilHorizonte.porcentajeCieloObstruido.toFixed(1)}% obstruido)
+                  </span>
+                </span>
+              </div>
+            )}
           </div>
         </TarjetaSpotlight>
 

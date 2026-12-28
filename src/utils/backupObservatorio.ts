@@ -13,9 +13,15 @@ import {
   normalizarUbicacionFavorita,
   sincronizarFavoritosDesdeStorage,
 } from '../hooks/useFavoritosUbicacion';
+import {
+  guardarPerfilHorizonteEnStorage,
+  leerPerfilHorizonteGuardado,
+  sincronizarPerfilHorizonteDesdeStorage,
+} from '../hooks/usePerfilHorizonte';
 import type {
   ConfiguracionTelescopio,
   CopiaSeguridadObservatorio,
+  PerfilHorizonteLocal,
   RegistroObservacion,
   ResultadoRestauracionBackup,
   UbicacionFavorita,
@@ -27,6 +33,10 @@ import {
   normalizarConfiguracionTelescopio,
   sincronizarConfiguracionTelescopioDesdeStorage,
 } from './astronomia/opticaTelescopio';
+import {
+  PERFIL_HORIZONTE_DESPEJADO,
+  normalizarPerfilHorizonte,
+} from './astronomia/perfilHorizonte';
 import { descargarArchivoTextoLocal } from './descargaArchivo';
 import { normalizarZonaHoraria, obtenerClaveDiaCivil } from './lunarCalculations';
 
@@ -97,6 +107,7 @@ export function construirCopiaSeguridadObservatorio(
     favoritos: leerFavoritosGuardados(),
     registrosCuaderno: leerRegistrosCuadernoGuardados(),
     configuracionTelescopio: leerConfiguracionTelescopioGuardada(),
+    perfilHorizonte: leerPerfilHorizonteGuardado(),
   };
 }
 
@@ -272,6 +283,14 @@ export function restaurarCopiaSeguridadJson(contenidoCrudo: string): ResultadoRe
     sincronizarConfiguracionTelescopioDesdeStorage();
     telescopioRestaurado = true;
   }
+
+  // Perfil de horizonte local: retrocompatible con respaldos v1 sin el campo (restaura despejado)
+  const perfilHorizonteRestaurado: PerfilHorizonteLocal =
+    parsed.perfilHorizonte !== undefined
+      ? normalizarPerfilHorizonte(parsed.perfilHorizonte)
+      : normalizarPerfilHorizonte(PERFIL_HORIZONTE_DESPEJADO);
+  guardarPerfilHorizonteEnStorage(perfilHorizonteRestaurado);
+  sincronizarPerfilHorizonteDesdeStorage();
 
   const partesResumen: string[] = [
     `${favoritosImportados} ${favoritosImportados === 1 ? 'favorito' : 'favoritos'}`,

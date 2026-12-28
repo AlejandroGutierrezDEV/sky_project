@@ -11,6 +11,10 @@ import {
   limpiarCacheOptimizadorSesion,
   optimizarSecuenciaNocturna,
 } from '../optimizadorSesion';
+import {
+  PERFIL_HORIZONTE_DESPEJADO,
+  SECTORES_HORIZONTE_CARDINALES,
+} from '../perfilHorizonte';
 
 function normalizarDesignacion(texto: string): string {
   return texto.toUpperCase().replace(/\s+/g, '').trim();
@@ -371,5 +375,45 @@ describe('Optimizador automático de sesiones nocturnas', () => {
     expect(segundo).toEqual(primero);
     expect(segundo).not.toBe(primero);
     expect(segundo.objetivos).not.toBe(primero.objetivos);
+  });
+
+  it('respeta perfilHorizonte con retrocompatibilidad despejado, evita astros ocultos e invalida caché LRU', () => {
+    const base = {
+      claveDiaCivil: '2026-01-18',
+      latitud: 40.4168,
+      longitud: -3.7038,
+      zonaHorariaIana: 'Europe/Madrid',
+      bortle: 4,
+      duracionMinutos: 180,
+      altitudMinimaDeg: 25,
+      perfil: 'cielo_profundo' as const,
+      maxObjetivos: 6,
+      incluirNgcIc: true,
+    };
+
+    const sinHorizonte = optimizarSecuenciaNocturna(base);
+    const conDespejado = optimizarSecuenciaNocturna({
+      ...base,
+      perfilHorizonte: PERFIL_HORIZONTE_DESPEJADO,
+    });
+    expect(conDespejado).toEqual(sinHorizonte);
+
+    // Horizonte obstruido a 72° en todas direcciones: solo pasan objetos cercanos al cenit
+    const horizonteMuyAlto = {
+      idPreset: 'personalizado' as const,
+      puntos: SECTORES_HORIZONTE_CARDINALES.map((s) => ({
+        acimutGrados: s.acimutGrados,
+        altitudGrados: 72,
+      })),
+    };
+    const conHorizonteAlto = optimizarSecuenciaNocturna({
+      ...base,
+      perfilHorizonte: horizonteMuyAlto,
+    });
+
+    expect(conHorizonteAlto.objetivos).not.toEqual(sinHorizonte.objetivos);
+    for (const obj of conHorizonteAlto.objetivos) {
+      expect(obj.altitudMediaDeg).toBeGreaterThanOrEqual(70);
+    }
   });
 });

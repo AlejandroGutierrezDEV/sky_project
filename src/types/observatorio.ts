@@ -25,14 +25,17 @@ import type {
   EventoCeleste,
   FiltrosCatalogo,
   GeoCoordinates,
+  IdPresetHorizonte,
   LunarData,
   MessierCalculado,
   MetadatosExportacionSesion,
   ModoMapa,
   ObjetivoBrujula,
   ObjetivoPlanificado,
+  PerfilHorizonteLocal,
   PreferenciasVisualizacion,
   PuntoTrayectoria,
+  ResumenPerfilHorizonte,
   SeccionActiva,
   SeccionHeredada,
   SubpanelCielo,
@@ -135,6 +138,13 @@ export interface ValorContextoObservatorio extends EstadoObservatorio {
   encuadreBoveda: ConfiguracionEncuadreBoveda | null;
   setEncuadreBoveda: (config: ConfiguracionEncuadreBoveda | null) => void;
   limpiarEncuadreBoveda: () => void;
+  /** Perfil de horizonte local y ocultación real (SSOT en skyproject_horizonte_v1) */
+  perfilHorizonte: PerfilHorizonteLocal;
+  resumenPerfilHorizonte: ResumenPerfilHorizonte;
+  aplicarPresetHorizonte: (idPreset: Exclude<IdPresetHorizonte, 'personalizado'>) => void;
+  actualizarSectorHorizonte: (acimutGrados: number, altitudGrados: number) => void;
+  rotarPerfilHorizonte: (desplazamientoGrados: number) => void;
+  restablecerPerfilHorizonte: () => void;
   pantallaActiva: boolean;
   pantallaActivaSoportada: boolean;
   errorPantallaActiva: string | null;

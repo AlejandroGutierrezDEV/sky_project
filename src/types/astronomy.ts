@@ -112,6 +112,7 @@ export interface Ubicacion {
 export interface UbicacionFavorita extends Ubicacion {
   id: string;
   bortle: EscalaBortle;
+  perfilHorizonte?: PerfilHorizonteLocal;
 }
 
 export interface CuerpoCeleste {
@@ -793,6 +794,7 @@ export interface CopiaSeguridadObservatorio {
   favoritos: UbicacionFavorita[];
   registrosCuaderno: RegistroObservacion[];
   configuracionTelescopio: ConfiguracionTelescopio;
+  perfilHorizonte?: PerfilHorizonteLocal;
 }
 
 export interface ResultadoRestauracionBackup {
@@ -962,6 +964,10 @@ export interface PuntoCurvaAltitud {
   horaLocalTexto: string;
   /** Altitud del astro en grados (-90 a +90) */
   altitudAstroDeg: number;
+  /** Acimut del astro en grados [0, 360) */
+  acimutAstroDeg?: number;
+  /** Altura del perfil de horizonte local en el acimut del astro (grados [0, 75]) */
+  altitudHorizonteGrados?: number;
   /** Altitud de la Luna en grados (-90 a +90) */
   altitudLunaDeg: number;
   /** Altitud del Sol en grados (-90 a +90) */
@@ -1028,6 +1034,7 @@ export interface EscenarioComparacionInput {
   zonaHorariaIana: string;
   altitudMetros?: number;
   escalaBortle?: EscalaBortle;
+  perfilHorizonte?: PerfilHorizonteLocal;
 }
 
 export interface ResumenObjetivoComparado {
@@ -1539,6 +1546,7 @@ export interface ParametrosOptimizadorSesion {
   perfil: PerfilSesionAuto;
   maxObjetivos: number; // 3..12
   incluirNgcIc: boolean;
+  perfilHorizonte?: PerfilHorizonteLocal;
 }
 
 export interface ObjetivoSecuenciaOptimizada {
@@ -1637,6 +1645,7 @@ export interface ParametrosAnalisisVentanaOptima {
   horariosNubosidad48h?: ReadonlyArray<MuestraNubosidadExterna>;
   objetivosIds?: ReadonlyArray<string>; // opcional: IDs del Planificador si existen
   umbralPuntuacionAlerta?: number; // por defecto 65
+  perfilHorizonte?: PerfilHorizonteLocal;
 }
 
 export interface CandidatoVentanaNocturna {
@@ -1664,6 +1673,48 @@ export interface ResumenVentanasOptimas {
   alertaRecomendada: boolean;
   motivoSinAlerta: string | null;
   tienePrevisionNubes: boolean;
+}
+
+export type IdPresetHorizonte =
+  | 'despejado'
+  | 'campo_abierto'
+  | 'urbano_balcon'
+  | 'azotea_edificios'
+  | 'montana_valle'
+  | 'personalizado';
+
+export interface PuntoHorizonteLocal {
+  acimutGrados: number; // [0, 360)
+  altitudGrados: number; // acotado en [0, 75]
+}
+
+export interface PerfilHorizonteLocal {
+  idPreset: IdPresetHorizonte;
+  puntos: ReadonlyArray<PuntoHorizonteLocal>; // ordenados ascendentemente por acimutGrados
+}
+
+export interface PresetHorizonteLocal {
+  id: Exclude<IdPresetHorizonte, 'personalizado'>;
+  nombre: string;
+  descripcion: string;
+  puntos: ReadonlyArray<PuntoHorizonteLocal>;
+}
+
+export interface EvaluacionOcultacionHorizonte {
+  acimutGrados: number;
+  altitudAstroGrados: number;
+  altitudHorizonteGrados: number;
+  margenGrados: number; // altitudAstroGrados - altitudHorizonteGrados
+  oculto: boolean; // altitudAstroGrados < altitudHorizonteGrados
+}
+
+export interface ResumenPerfilHorizonte {
+  esDespejado: boolean;
+  firma: string; // clave determinista para invalidación de cachés LRU
+  altitudMinimaGrados: number;
+  altitudMaximaGrados: number;
+  altitudMediaGrados: number;
+  porcentajeCieloObstruido: number; // 0..100 ponderado por ángulo sólido
 }
 
 export type {

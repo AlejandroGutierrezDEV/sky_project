@@ -5,7 +5,13 @@ import {
   compararResumenVentanaPlan,
   construirResumenVentanaPlan,
   formatearDuracionVentana,
+  limpiarCacheCurvasAltitud,
 } from '../curvaAltitud';
+import {
+  PERFIL_HORIZONTE_DESPEJADO,
+  type SectorHorizonteCardinal,
+  SECTORES_HORIZONTE_CARDINALES,
+} from '../perfilHorizonte';
 
 const MADRID: Ubicacion = {
   latitud: 40.4168,
@@ -614,6 +620,53 @@ describe('curvaAltitud — curvas horarias de altitud y ventana óptima', () => 
         claveDiaCivil: '2026-11-10',
       });
       expect(recalculadaMadrid).toEqual(instantaneaInicial);
+    });
+
+    it('mantiene retrocompatibilidad con perfil despejado, evalúa ocultación real e invalida caché LRU por firma', () => {
+      limpiarCacheCurvasAltitud();
+
+      const sinPerfil = calcularCurvaAltitudNocturna({
+        astroId: 'M42',
+        nombreAstro: 'M42 · Nebulosa de Orión',
+        categoria: 'messier',
+        ubicacion: MADRID,
+        claveDiaCivil: '2026-12-18',
+      });
+      const conDespejado = calcularCurvaAltitudNocturna({
+        astroId: 'M42',
+        nombreAstro: 'M42 · Nebulosa de Orión',
+        categoria: 'messier',
+        ubicacion: MADRID,
+        claveDiaCivil: '2026-12-18',
+        perfilHorizonte: PERFIL_HORIZONTE_DESPEJADO,
+      });
+
+      expect(conDespejado).toEqual(sinPerfil);
+      expect(conDespejado.ventanaOptima).not.toBeNull();
+      expect(conDespejado.puntos.every((p) => p.altitudHorizonteGrados === 0)).toBe(true);
+
+      // Obstáculo de 65° en todos los sectores: M42 desde Madrid culmina en ~44°, queda totalmente oculto
+      const muroAlto = {
+        idPreset: 'personalizado' as const,
+        puntos: SECTORES_HORIZONTE_CARDINALES.map((s: SectorHorizonteCardinal) => ({
+          acimutGrados: s.acimutGrados,
+          altitudGrados: 65,
+        })),
+      };
+
+      const conMuroAlto = calcularCurvaAltitudNocturna({
+        astroId: 'M42',
+        nombreAstro: 'M42 · Nebulosa de Orión',
+        categoria: 'messier',
+        ubicacion: MADRID,
+        claveDiaCivil: '2026-12-18',
+        perfilHorizonte: muroAlto,
+      });
+
+      // Invalidación de caché LRU: devuelve objeto distinto y ventana nula al quedar oculto
+      expect(conMuroAlto).not.toBe(sinPerfil);
+      expect(conMuroAlto.ventanaOptima).toBeNull();
+      expect(conMuroAlto.puntos.every((p) => p.altitudHorizonteGrados === 65)).toBe(true);
     });
   });
 });

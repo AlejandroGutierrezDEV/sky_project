@@ -57,6 +57,8 @@ interface PaletaCurvaSVG {
   lineaActual: string;
   lineaInspeccion: string;
   puntoInspeccion: string;
+  horizonteLocalRelleno: string;
+  horizonteLocalLinea: string;
 }
 
 const PALETA_CURVA_POR_TEMA: Readonly<Record<TemaVisual, PaletaCurvaSVG>> = {
@@ -80,6 +82,8 @@ const PALETA_CURVA_POR_TEMA: Readonly<Record<TemaVisual, PaletaCurvaSVG>> = {
     lineaActual: '#f472b6',
     lineaInspeccion: 'rgba(226, 232, 240, 0.72)',
     puntoInspeccion: '#e2e8f0',
+    horizonteLocalRelleno: 'rgba(100, 116, 139, 0.34)',
+    horizonteLocalLinea: '#94a3b8',
   },
   claro: {
     fondo: '#f8fafc',
@@ -101,6 +105,8 @@ const PALETA_CURVA_POR_TEMA: Readonly<Record<TemaVisual, PaletaCurvaSVG>> = {
     lineaActual: '#e11d48',
     lineaInspeccion: 'rgba(15, 23, 42, 0.6)',
     puntoInspeccion: '#0f172a',
+    horizonteLocalRelleno: 'rgba(71, 85, 105, 0.22)',
+    horizonteLocalLinea: '#475569',
   },
   // Blindaje estricto de visión nocturna: fondo #000000 y solo espectro rojo puro
   rojo: {
@@ -123,6 +129,8 @@ const PALETA_CURVA_POR_TEMA: Readonly<Record<TemaVisual, PaletaCurvaSVG>> = {
     lineaActual: '#dc2626',
     lineaInspeccion: '#ef4444',
     puntoInspeccion: '#ef4444',
+    horizonteLocalRelleno: 'rgba(69, 10, 10, 0.72)',
+    horizonteLocalLinea: '#991b1b',
   },
 };
 
@@ -233,6 +241,28 @@ function construirRutaPolyline(
       return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
     })
     .join(' ');
+}
+
+function construirRutaAreaHorizonteLocal(
+  puntos: ReadonlyArray<PuntoCurvaAltitud>,
+  inicioMs: number,
+  duracionMs: number
+): string {
+  if (puntos.length < 2 || duracionMs <= 0) return '';
+  const yHorizonte = MARGEN_SUP + ALTO_PLOT;
+  const segmentos = puntos.map((p, idx) => {
+    const x = MARGEN_IZQ + ((p.instanteMs - inicioMs) / duracionMs) * ANCHO_PLOT;
+    const altH =
+      typeof p.altitudHorizonteGrados === 'number' && Number.isFinite(p.altitudHorizonteGrados)
+        ? Math.max(0, p.altitudHorizonteGrados)
+        : 0;
+    const y = mapearAltitudAY(altH);
+    return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const xFin =
+    MARGEN_IZQ + ((puntos[puntos.length - 1].instanteMs - inicioMs) / duracionMs) * ANCHO_PLOT;
+  const xInicio = MARGEN_IZQ + ((puntos[0].instanteMs - inicioMs) / duracionMs) * ANCHO_PLOT;
+  return `${segmentos.join(' ')} L${xFin.toFixed(1)},${yHorizonte.toFixed(1)} L${xInicio.toFixed(1)},${yHorizonte.toFixed(1)} Z`;
 }
 
 function construirRutaArea(
@@ -363,6 +393,38 @@ export function GraficaCurvaAltitud({
     [puntos, inicioMs, duracionMs, esLunaPropia]
   );
 
+  const tieneHorizonteLocal = useMemo(
+    () =>
+      puntos.some(
+        (p) =>
+          typeof p.altitudHorizonteGrados === 'number' &&
+          Number.isFinite(p.altitudHorizonteGrados) &&
+          p.altitudHorizonteGrados > 0
+      ),
+    [puntos]
+  );
+
+  const rutaLineaHorizonteLocal = useMemo(
+    () =>
+      tieneHorizonteLocal
+        ? construirRutaPolyline(puntos, inicioMs, duracionMs, (p) =>
+            typeof p.altitudHorizonteGrados === 'number' &&
+            Number.isFinite(p.altitudHorizonteGrados)
+              ? Math.max(0, p.altitudHorizonteGrados)
+              : 0
+          )
+        : '',
+    [tieneHorizonteLocal, puntos, inicioMs, duracionMs]
+  );
+
+  const rutaAreaHorizonteLocal = useMemo(
+    () =>
+      tieneHorizonteLocal
+        ? construirRutaAreaHorizonteLocal(puntos, inicioMs, duracionMs)
+        : '',
+    [tieneHorizonteLocal, puntos, inicioMs, duracionMs]
+  );
+
   // Marcas horarias cada ~2 horas en punto en zona IANA
   const marcasHorarias = useMemo(() => {
     if (puntos.length === 0) return [];
@@ -463,15 +525,25 @@ export function GraficaCurvaAltitud({
     if (nuncaCulminaSobreHorizonte) {
       return `${nombreAstro} permanece bajo el horizonte durante toda la noche desde esta ubicación.`;
     }
+    const notaHorizonte = tieneHorizonteLocal
+      ? ' Incluye perfil de horizonte local con obstáculos.'
+      : '';
     if (ventanaOptima) {
-      return `Curva nocturna de ${nombreAstro}. Ventana óptima de ${ventanaOptima.horaInicioTexto} a ${ventanaOptima.horaFinTexto} (${formatearDuracionVentana(ventanaOptima.duracionMinutos)}), con altitud máxima de ${ventanaOptima.altitudMaximaDeg}° a las ${ventanaOptima.horaPicoTexto}. ${describirPenalizacionLunar(ventanaOptima.penalizacionLunar)}.`;
+      return `Curva nocturna de ${nombreAstro}. Ventana óptima de ${ventanaOptima.horaInicioTexto} a ${ventanaOptima.horaFinTexto} (${formatearDuracionVentana(ventanaOptima.duracionMinutos)}), con altitud máxima de ${ventanaOptima.altitudMaximaDeg}° a las ${ventanaOptima.horaPicoTexto}. ${describirPenalizacionLunar(ventanaOptima.penalizacionLunar)}.${notaHorizonte}`;
     }
     return `Curva nocturna de ${nombreAstro}. ${
       puntoPico
         ? `Altitud máxima de ${puntoPico.altitudAstroDeg}° a las ${puntoPico.horaLocalTexto}, sin alcanzar altura óptima durante las horas oscuras.`
         : 'Sin ventana óptima esta noche.'
-    }`;
-  }, [puntos.length, nombreAstro, nuncaCulminaSobreHorizonte, ventanaOptima, puntoPico]);
+    }${notaHorizonte}`;
+  }, [
+    puntos.length,
+    nombreAstro,
+    nuncaCulminaSobreHorizonte,
+    tieneHorizonteLocal,
+    ventanaOptima,
+    puntoPico,
+  ]);
 
   if (puntos.length === 0) {
     return null;
@@ -747,6 +819,24 @@ export function GraficaCurvaAltitud({
                 />
               )}
 
+              {/* Silueta de obstáculo del horizonte local calculada sobre las muestras reales */}
+              {tieneHorizonteLocal && rutaAreaHorizonteLocal && rutaLineaHorizonteLocal && (
+                <g data-capa-curva="horizonte-local">
+                  <path
+                    d={rutaAreaHorizonteLocal}
+                    fill={paleta.horizonteLocalRelleno}
+                  />
+                  <path
+                    d={rutaLineaHorizonteLocal}
+                    fill="none"
+                    stroke={paleta.horizonteLocalLinea}
+                    strokeWidth={1.35}
+                    strokeDasharray="4 3"
+                    strokeLinejoin="round"
+                  />
+                </g>
+              )}
+
               {/* 3. Curva secundaria de la Luna con ligero desfase */}
               {rutaLuna && (
                 <TrazadoSvgAnimado
@@ -873,6 +963,20 @@ export function GraficaCurvaAltitud({
                 </strong>
               </span>
             )}
+            {tieneHorizonteLocal &&
+              typeof puntoActivo.altitudHorizonteGrados === 'number' &&
+              puntoActivo.altitudHorizonteGrados > 0 && (
+                <span>
+                  <span className={obtenerClasesTextoSecundario(tema)}>Horiz. local </span>
+                  <strong>
+                    {puntoActivo.altitudHorizonteGrados.toFixed(0)}°
+                    {puntoActivo.altitudAstroDeg > 0 &&
+                    puntoActivo.altitudAstroDeg < puntoActivo.altitudHorizonteGrados
+                      ? ' (oculto)'
+                      : ''}
+                  </strong>
+                </span>
+              )}
             <span className={obtenerClasesTextoSecundario(tema)}>
               {describirEstadoCielo(puntoActivo.altitudSolDeg)}
             </span>
@@ -916,6 +1020,18 @@ export function GraficaCurvaAltitud({
                 }}
               />
               Óptima
+            </span>
+          )}
+          {tieneHorizonteLocal && (
+            <span className="inline-flex items-center gap-1">
+              <span
+                className="inline-block w-2.5 h-2.5 rounded-xs border border-dashed"
+                style={{
+                  backgroundColor: paleta.horizonteLocalRelleno,
+                  borderColor: paleta.horizonteLocalLinea,
+                }}
+              />
+              Horizonte local
             </span>
           )}
         </div>

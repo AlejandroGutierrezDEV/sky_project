@@ -16,6 +16,7 @@ import type { EntradaObjetivoSesion } from '../../hooks/usePlanificadorSesion';
 import type {
   ClaveDiaCivil,
   ObjetivoSecuenciaOptimizada,
+  PerfilHorizonteLocal,
   PerfilSesionAuto,
   ResultadoOptimizacionSesion,
   TemaVisual,
@@ -27,6 +28,7 @@ import {
   descargarSecuenciaOptimizadaMarkdown,
   optimizarSecuenciaNocturna,
 } from '../../utils/astronomia/optimizadorSesion';
+import { generarFirmaPerfilHorizonte } from '../../utils/astronomia/perfilHorizonte';
 import { normalizarZonaHoraria } from '../../utils/lunarCalculations';
 import { NumeroAnimado } from '../ui/NumeroAnimado';
 
@@ -35,6 +37,7 @@ export interface OptimizadorSesionPanelProps {
   ubicacion: Ubicacion;
   claveDiaCivil: ClaveDiaCivil;
   idsEnSesion: ReadonlySet<string>;
+  perfilHorizonte?: PerfilHorizonteLocal;
   onCargarEnPlanificador: (entradas: readonly EntradaObjetivoSesion[]) => number;
   onIrAHojaObservacion?: () => void;
 }
@@ -287,6 +290,7 @@ export function OptimizadorSesionPanel({
   ubicacion,
   claveDiaCivil,
   idsEnSesion,
+  perfilHorizonte,
   onCargarEnPlanificador,
   onIrAHojaObservacion,
 }: Readonly<OptimizadorSesionPanelProps>) {
@@ -313,7 +317,12 @@ export function OptimizadorSesionPanel({
   );
   const bortle = normalizarEscalaBortle(ubicacion.bortle);
 
-  // Firma estable por día civil + ubicación/zona IANA + parámetros (nunca atada al reloj por segundo)
+  const firmaHorizonte = useMemo(
+    () => generarFirmaPerfilHorizonte(perfilHorizonte),
+    [perfilHorizonte]
+  );
+
+  // Firma estable por día civil + ubicación/zona IANA + parámetros + horizonte (nunca atada al reloj por segundo)
   const firmaParametrosActual = useMemo(
     () =>
       [
@@ -327,6 +336,7 @@ export function OptimizadorSesionPanel({
         String(altitudMinimaDeg),
         String(maxObjetivos),
         incluirNgcIc ? '1' : '0',
+        firmaHorizonte,
       ].join('|'),
     [
       claveDiaCivil,
@@ -339,6 +349,7 @@ export function OptimizadorSesionPanel({
       altitudMinimaDeg,
       maxObjetivos,
       incluirNgcIc,
+      firmaHorizonte,
     ]
   );
 
@@ -374,6 +385,7 @@ export function OptimizadorSesionPanel({
       perfil,
       maxObjetivos,
       incluirNgcIc,
+      perfilHorizonte,
     });
     setResultado(calculado);
     setFirmaResultadoGenerado(firmaParametrosActual);
