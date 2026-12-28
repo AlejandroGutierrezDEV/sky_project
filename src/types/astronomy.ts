@@ -907,6 +907,8 @@ export interface ContextoRegistroCuaderno {
   nombreAstro?: string;
   equipoOptico?: string;
   notasIniciales?: string;
+  /** Filtro de texto inicial opcional al abrir el cuaderno para revisar registros existentes. */
+  filtroTextoInicial?: string;
 }
 
 export type FiltroEstadoMessier = 'todos' | 'pendientes' | 'observados';
@@ -1472,6 +1474,53 @@ export interface ObjetoNgcIcCurado {
   tamanoArcmin: string; // ej. "80' × 60'"
   equipoSugerido: 'prismaticos' | 'telescopio_pequeno' | 'telescopio_medio' | 'astrofoto';
   notaObservacion: string;
+}
+
+export type FiltroEstadoCatalogoNgcIc = 'todos' | 'pendientes' | 'observados';
+
+export type FiltroPrefijoNgcIc = 'todos' | 'NGC' | 'IC';
+
+export interface ResumenPrefijoNgcIc {
+  observados: number;
+  total: number;
+  porcentaje: number; // entero acotado 0..100
+}
+
+export interface ResumenConstelacionNgcIc {
+  constelacion: string;
+  observados: number;
+  total: number;
+  porcentaje: number; // entero acotado 0..100
+}
+
+export interface ResumenTipoNgcIc {
+  tipo: TipoObjetoNgcIc;
+  etiqueta: string;
+  observados: number;
+  total: number;
+  porcentaje: number; // entero acotado 0..100
+}
+
+export interface ResumenProgresoNgcIc {
+  claveDiaCivil: string;
+  totalCatalogo: number;
+  observadosTotal: number;
+  pendientesTotal: number;
+  porcentajeTotal: number; // entero acotado 0..100
+  idsObservados: ReadonlyArray<string>; // IDs normalizados SSOT (ej. "NGC 7000", "IC 434")
+  porPrefijo: {
+    ngc: ResumenPrefijoNgcIc;
+    ic: ResumenPrefijoNgcIc;
+  };
+  porTipo: ReadonlyArray<ResumenTipoNgcIc>;
+  porConstelacion: ReadonlyArray<ResumenConstelacionNgcIc>;
+}
+
+export interface ParametrosFiltroNgcIc {
+  estado?: FiltroEstadoCatalogoNgcIc;
+  prefijo?: FiltroPrefijoNgcIc;
+  constelacion?: string; // '' o 'todas' para no filtrar
+  textoBusqueda?: string;
 }
 
 export type PerfilSesionAuto =
