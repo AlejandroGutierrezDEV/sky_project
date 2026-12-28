@@ -42,13 +42,16 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
 
 const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
   'src/utils/entornoNativo.ts',
+  'src/utils/rendimientoMovil.ts',
   'src/utils/movimientoCinetico.ts',
   'src/utils/etiquetasLienzo.ts',
   'src/utils/medicionAngular.ts',
+  'src/hooks/useViewportMovil.ts',
   'src/hooks/useSecuenciaCinetica.ts',
   'src/hooks/boveda/useGestosBoveda.ts',
   'src/hooks/boveda/useOverlaysBoveda.ts',
   'src/hooks/boveda/useSeleccionBoveda.ts',
+  'src/components/Navbar.tsx',
   'src/components/secciones/SelectorSubpanel.tsx',
   'src/components/ui/TrazadoSvgAnimado.tsx',
   'src/components/ui/RejillaEscalonada.tsx',

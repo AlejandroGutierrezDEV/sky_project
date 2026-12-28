@@ -1,5 +1,9 @@
 import { useEffect, useRef } from 'react';
 import type { TemaVisual } from '../types/astronomy';
+import {
+  calcularDprLienzoAdaptativo,
+  obtenerEntradasPerfilGraficoDesdeEntorno,
+} from '../utils/rendimientoMovil';
 
 interface StarfieldBackgroundProps {
   tema: TemaVisual;
@@ -266,11 +270,16 @@ export function StarfieldBackground({ tema }: Readonly<StarfieldBackgroundProps>
     };
 
     const ajustarTamano = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      ancho = window.innerWidth;
-      alto = window.innerHeight;
-      canvas.width = Math.floor(ancho * dpr);
-      canvas.height = Math.floor(alto * dpr);
+      ancho = Math.max(1, window.innerWidth);
+      alto = Math.max(1, window.innerHeight);
+      const resultadoDpr = calcularDprLienzoAdaptativo(
+        ancho,
+        alto,
+        obtenerEntradasPerfilGraficoDesdeEntorno(2)
+      );
+      dpr = resultadoDpr.dprEfectivo;
+      canvas.width = resultadoDpr.anchoBufferPx;
+      canvas.height = resultadoDpr.altoBufferPx;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       reconstruirCapaFondo();
     };
@@ -370,16 +379,23 @@ export function StarfieldBackground({ tema }: Readonly<StarfieldBackgroundProps>
       animacionId = 0;
     };
 
-    // Solo el tema oscuro anima; con movimiento reducido se pinta un único fotograma estático.
+    // Solo el tema oscuro anima; con movimiento reducido o pestaña oculta se pausa para ahorrar batería.
     const iniciar = () => {
       detenerBucle();
       if (tema !== 'oscuro' || mediaReduced.matches) {
         pintarEstatico();
         return;
       }
+      if (typeof document !== 'undefined' && document.hidden) {
+        return;
+      }
       fugaz = null;
       let ultimoTiempo = performance.now();
       const bucle = (ahora: number) => {
+        if (typeof document !== 'undefined' && document.hidden) {
+          animacionId = 0;
+          return;
+        }
         const delta = Math.min(50, ahora - ultimoTiempo);
         ultimoTiempo = ahora;
         dibujarOscuro(ahora, delta, false);
@@ -397,18 +413,36 @@ export function StarfieldBackground({ tema }: Readonly<StarfieldBackgroundProps>
     };
 
     const manejarCambioMovimiento = () => iniciar();
+    const manejarVisibilidad = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        detenerBucle();
+      } else {
+        iniciar();
+      }
+    };
 
     window.addEventListener('resize', manejarResize);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', manejarVisibilidad);
+    }
     if (typeof mediaReduced.addEventListener === 'function') {
       mediaReduced.addEventListener('change', manejarCambioMovimiento);
     }
 
     return () => {
       window.removeEventListener('resize', manejarResize);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', manejarVisibilidad);
+      }
       if (typeof mediaReduced.removeEventListener === 'function') {
         mediaReduced.removeEventListener('change', manejarCambioMovimiento);
       }
       detenerBucle();
+      if (capaFondo) {
+        capaFondo.width = 0;
+        capaFondo.height = 0;
+        capaFondo = null;
+      }
     };
   }, [tema]);
 

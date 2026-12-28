@@ -1080,6 +1080,21 @@ export function useGestosBoveda({
     arrastreRef.current = null;
   }, [modoProyeccion, cancelarRafArrastre]);
 
+  // Al pasar la app a segundo plano cancela animaciones de cámara y arrastres pendientes.
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const manejarVisibilidad = () => {
+      if (document.hidden) {
+        cancelarAnimacionCamara();
+        cancelarRafArrastre();
+      }
+    };
+    document.addEventListener('visibilitychange', manejarVisibilidad);
+    return () => {
+      document.removeEventListener('visibilitychange', manejarVisibilidad);
+    };
+  }, [cancelarAnimacionCamara, cancelarRafArrastre]);
+
   // Limpieza obligatoria de animaciones, rAF y pointerCapture al desmontar.
   useEffect(() => {
     const punteros = punterosActivosRef.current;

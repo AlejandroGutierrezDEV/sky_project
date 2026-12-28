@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent as EventoTecladoReact,
@@ -34,8 +35,13 @@ import {
   PRIORIDAD_ETIQUETA_LIENZO,
   resolverColisionesEtiquetas,
 } from '../../utils/etiquetasLienzo';
+import {
+  calcularDprLienzoAdaptativo,
+  obtenerEntradasPerfilGraficoDesdeEntorno,
+} from '../../utils/rendimientoMovil';
 
 const DPR_MAXIMO_ORRERY = 3;
+const DEBOUNCE_REDIMENSION_ORRERY_MS = 100;
 const UMBRAL_TAP_PX = 6;
 const SENSIBILIDAD_ROTACION_RAD_PX = 0.0075;
 const FACTOR_ZOOM_RUEDA = 1.1;
@@ -295,8 +301,14 @@ export function Orrery3DCanvas({
     }));
   }, [onCambiarCamara]);
 
+  const dimensionesBuffer = useMemo(() => {
+    const entradasPerfil = obtenerEntradasPerfilGraficoDesdeEntorno(DPR_MAXIMO_ORRERY);
+    return calcularDprLienzoAdaptativo(dimensiones.ancho, dimensiones.alto, entradasPerfil);
+  }, [dimensiones]);
+
   const programarAplicacionGesto = useCallback(() => {
     if (rafGestoIdRef.current !== null) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
     if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
       aplicarDeltasGesto();
       return;
@@ -305,15 +317,33 @@ export function Orrery3DCanvas({
   }, [aplicarDeltasGesto]);
 
   useEffect(() => {
-    return () => {
+    const cancelarGestoPendiente = () => {
       if (rafGestoIdRef.current !== null && typeof window !== 'undefined') {
         window.cancelAnimationFrame(rafGestoIdRef.current);
         rafGestoIdRef.current = null;
       }
+      deltaPendienteRef.current = { dRotZ: 0, dIncl: 0, factorZoom: 1 };
+    };
+
+    const manejarVisibilidad = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        cancelarGestoPendiente();
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', manejarVisibilidad);
+    }
+
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', manejarVisibilidad);
+      }
+      cancelarGestoPendiente();
     };
   }, []);
 
-  // Observación responsiva de tamaño lógico del contenedor
+  // Observación responsiva de tamaño lógico del contenedor (con debounce en redimensionado)
   useEffect(() => {
     const contenedor = contenedorRef.current;
     if (!contenedor) return undefined;
@@ -329,17 +359,34 @@ export function Orrery3DCanvas({
 
     actualizarDimensiones();
 
+    let timerDebounce: number | null = null;
+    const programarActualizacion = () => {
+      if (timerDebounce !== null) {
+        window.clearTimeout(timerDebounce);
+      }
+      timerDebounce = window.setTimeout(() => {
+        timerDebounce = null;
+        actualizarDimensiones();
+      }, DEBOUNCE_REDIMENSION_ORRERY_MS);
+    };
+
     if (typeof ResizeObserver !== 'undefined') {
-      const observador = new ResizeObserver(actualizarDimensiones);
+      const observador = new ResizeObserver(programarActualizacion);
       observador.observe(contenedor);
       return () => {
+        if (timerDebounce !== null) {
+          window.clearTimeout(timerDebounce);
+        }
         observador.disconnect();
       };
     }
 
-    window.addEventListener('resize', actualizarDimensiones);
+    window.addEventListener('resize', programarActualizacion);
     return () => {
-      window.removeEventListener('resize', actualizarDimensiones);
+      if (timerDebounce !== null) {
+        window.clearTimeout(timerDebounce);
+      }
+      window.removeEventListener('resize', programarActualizacion);
     };
   }, []);
 
@@ -370,13 +417,11 @@ export function Orrery3DCanvas({
     if (!ctx) return;
 
     const { ancho, alto } = dimensiones;
-    const dpr =
-      typeof window !== 'undefined'
-        ? Math.min(window.devicePixelRatio || 1, DPR_MAXIMO_ORRERY)
-        : 1;
-
-    const anchoFisico = Math.round(ancho * dpr);
-    const altoFisico = Math.round(alto * dpr);
+    const {
+      dprEfectivo: dpr,
+      anchoBufferPx: anchoFisico,
+      altoBufferPx: altoFisico,
+    } = dimensionesBuffer;
     if (canvas.width !== anchoFisico || canvas.height !== altoFisico) {
       canvas.width = anchoFisico;
       canvas.height = altoFisico;
@@ -712,6 +757,7 @@ export function Orrery3DCanvas({
     planetaSeleccionadoId,
     camara,
     dimensiones,
+    dimensionesBuffer,
     mostrarLineaTierra,
   ]);
 
@@ -892,7 +938,7 @@ export function Orrery3DCanvas({
     <div
       ref={contenedorRef}
       data-orrery-lienzo="true"
-      className={`hud-esquinas relative w-full h-[300px] sm:h-[340px] rounded-2xl overflow-hidden border ${claseBordeLienzo}`}
+      className={`hud-esquinas overscroll-none relative w-full h-[300px] sm:h-[340px] rounded-2xl overflow-hidden border ${claseBordeLienzo}`}
     >
       <canvas
         ref={canvasRef}
@@ -904,7 +950,7 @@ export function Orrery3DCanvas({
         onPointerUp={(evento) => finalizarPuntero(evento, true)}
         onPointerCancel={(evento) => finalizarPuntero(evento, false)}
         onKeyDown={manejarTecla}
-        className="foco-editorial block w-full h-full touch-none cursor-grab active:cursor-grabbing select-none"
+        className="foco-editorial lienzo-tactil-interactivo overscroll-none block w-full h-full touch-none cursor-grab active:cursor-grabbing select-none"
       />
       <div
         aria-hidden="true"

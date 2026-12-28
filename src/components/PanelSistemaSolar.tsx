@@ -422,17 +422,28 @@ export function PanelSistemaSolar({
     }
   }, []);
 
-  // Limpieza estricta del rAF de vuelo de cámara al desmontar o al salir del modo Orrery
+  // Limpieza estricta del rAF de vuelo de cámara al desmontar, salir del modo Orrery o ir a segundo plano
   useEffect(() => {
     if (modoPanel !== 'orrery') {
       cancelarVueloCamara();
     }
+    const manejarVisibilidad = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        cancelarVueloCamara();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', manejarVisibilidad);
+    }
     return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', manejarVisibilidad);
+      }
       cancelarVueloCamara();
     };
   }, [modoPanel, cancelarVueloCamara]);
 
-  // Bucle de reproducción temporal del Orrery con requestAnimationFrame (limpio al desmontar)
+  // Bucle de reproducción temporal del Orrery con requestAnimationFrame (pausa real en segundo plano)
   useEffect(() => {
     if (modoPanel !== 'orrery' || !reproduciendoOrrery) return undefined;
     if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
@@ -443,6 +454,11 @@ export function PanelSistemaSolar({
     let tiempoPrevioMs: number | null = null;
 
     const avanzar = (marcaMs: number) => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        idFrame = 0;
+        tiempoPrevioMs = null;
+        return;
+      }
       if (tiempoPrevioMs !== null) {
         const dtSeg = Math.min(0.1, Math.max(0, (marcaMs - tiempoPrevioMs) / 1000));
         setOffsetDiasOrrery((prev) => {
@@ -458,9 +474,35 @@ export function PanelSistemaSolar({
       idFrame = window.requestAnimationFrame(avanzar);
     };
 
-    idFrame = window.requestAnimationFrame(avanzar);
+    const sincronizarVisibilidad = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        if (idFrame !== 0) {
+          window.cancelAnimationFrame(idFrame);
+          idFrame = 0;
+        }
+        tiempoPrevioMs = null;
+        return;
+      }
+      if (idFrame === 0) {
+        tiempoPrevioMs = null;
+        idFrame = window.requestAnimationFrame(avanzar);
+      }
+    };
+
+    sincronizarVisibilidad();
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', sincronizarVisibilidad);
+    }
+
     return () => {
-      window.cancelAnimationFrame(idFrame);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', sincronizarVisibilidad);
+      }
+      if (idFrame !== 0) {
+        window.cancelAnimationFrame(idFrame);
+        idFrame = 0;
+      }
     };
   }, [modoPanel, reproduciendoOrrery, velocidadDiasSeg]);
 
