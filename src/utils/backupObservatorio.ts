@@ -39,10 +39,7 @@ import {
   normalizarConfiguracionTelescopio,
   sincronizarConfiguracionTelescopioDesdeStorage,
 } from './astronomia/opticaTelescopio';
-import {
-  PERFIL_HORIZONTE_DESPEJADO,
-  normalizarPerfilHorizonte,
-} from './astronomia/perfilHorizonte';
+import { normalizarPerfilHorizonte } from './astronomia/perfilHorizonte';
 import { descargarArchivoTextoLocal } from './descargaArchivo';
 import { normalizarZonaHoraria, obtenerClaveDiaCivil } from './lunarCalculations';
 
@@ -291,13 +288,14 @@ export function restaurarCopiaSeguridadJson(contenidoCrudo: string): ResultadoRe
     telescopioRestaurado = true;
   }
 
-  // Perfil de horizonte local: retrocompatible con respaldos v1 sin el campo (restaura despejado)
-  const perfilHorizonteRestaurado: PerfilHorizonteLocal =
-    parsed.perfilHorizonte !== undefined
-      ? normalizarPerfilHorizonte(parsed.perfilHorizonte)
-      : normalizarPerfilHorizonte(PERFIL_HORIZONTE_DESPEJADO);
-  guardarPerfilHorizonteEnStorage(perfilHorizonteRestaurado);
-  sincronizarPerfilHorizonteDesdeStorage();
+  // Perfil de horizonte local: opcional y retrocompatible; si falta en el respaldo, preserva el perfil actual sin borrar datos previos
+  if (parsed.perfilHorizonte !== undefined) {
+    const perfilHorizonteRestaurado: PerfilHorizonteLocal = normalizarPerfilHorizonte(
+      parsed.perfilHorizonte
+    );
+    guardarPerfilHorizonteEnStorage(perfilHorizonteRestaurado);
+    sincronizarPerfilHorizonteDesdeStorage();
+  }
 
   // Maletín óptico propio: opcional y retrocompatible; fusiona por id sin borrar el actual si falta en el backup
   if (parsed.maletinOptico !== undefined) {

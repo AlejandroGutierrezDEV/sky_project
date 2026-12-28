@@ -395,7 +395,7 @@ describe('backupObservatorio', () => {
     expect(leerRegistrosCuadernoGuardados()).toHaveLength(1);
   });
 
-  it('mantiene retrocompatibilidad con respaldos v1 sin perfilHorizonte (restaura despejado) y hace round-trip con perfil personalizado', () => {
+  it('mantiene retrocompatibilidad con respaldos v1 sin perfilHorizonte (conserva el actual o despejado en limpio) y hace round-trip con perfil personalizado', () => {
     const perfilBalcon = construirPerfilDesdePreset('urbano_balcon');
     guardarPerfilHorizonteEnStorage(perfilBalcon);
 
@@ -408,7 +408,7 @@ describe('backupObservatorio', () => {
     expect(resRoundTrip.ok).toBe(true);
     expect(leerPerfilHorizonteGuardado()).toEqual(perfilBalcon);
 
-    // 2. Respaldo v1 heredado sin propiedad perfilHorizonte -> restaura PERFIL_HORIZONTE_DESPEJADO sin error
+    // 2. Respaldo v1 heredado sin propiedad perfilHorizonte -> NO borra el perfil previo del usuario
     const copiaHeredada = {
       version: 1,
       aplicacion: 'SkyProject',
@@ -418,8 +418,14 @@ describe('backupObservatorio', () => {
       configuracionTelescopio: CONFIG_OPTICA_EJEMPLO,
     };
 
-    const resLegacy = restaurarCopiaSeguridadJson(JSON.stringify(copiaHeredada));
-    expect(resLegacy.ok).toBe(true);
+    const resLegacyConPrevio = restaurarCopiaSeguridadJson(JSON.stringify(copiaHeredada));
+    expect(resLegacyConPrevio.ok).toBe(true);
+    expect(leerPerfilHorizonteGuardado()).toEqual(perfilBalcon);
+
+    // 3. En un almacenamiento limpio sin perfil previo -> mantiene el valor seguro despejado (0°)
+    localStorage.clear();
+    const resLegacyLimpio = restaurarCopiaSeguridadJson(JSON.stringify(copiaHeredada));
+    expect(resLegacyLimpio.ok).toBe(true);
     expect(esHorizonteDespejado(leerPerfilHorizonteGuardado())).toBe(true);
     expect(leerPerfilHorizonteGuardado()).toEqual(PERFIL_HORIZONTE_DESPEJADO);
   });
