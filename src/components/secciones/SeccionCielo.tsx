@@ -21,12 +21,17 @@ import type {
 import { calcularIndiceObservacionNocturna } from '../../utils/astronomia/calidadCielo';
 import { obtenerResumenProximosHitos } from '../../utils/astronomia/proximosHitos';
 import {
+  analizarVentanasOptimasOffline,
+  extraerMuestrasNubosidadDesdeMeteo,
+} from '../../utils/astronomia/ventanaOptimaOffline';
+import {
   calcularEfemeridesSolaresDia,
   formatearHoraEnZona,
 } from '../../utils/lunarCalculations';
 import { detectarMovimientoReducido } from '../../utils/movimientoCinetico';
 import { CONFIGURACION_NAVEGACION } from '../../utils/navegacion';
 import { BarraControlTiempoCapas } from '../BarraControlTiempoCapas';
+import { AlertaVentanaOptima } from '../cielo/AlertaVentanaOptima';
 import { ResumenProximosHitos } from '../cielo/ResumenProximosHitos';
 import { EventsPanel } from '../EventsPanel';
 import { PanelSistemaSolar } from '../PanelSistemaSolar';
@@ -258,6 +263,8 @@ export function SeccionCielo() {
     avisoMeteo,
     cargandoMeteo,
     eventos,
+    objetivosPlanificados,
+    abrirPlanificador,
     abrirContadorMeteoros,
   } = useObservatorio();
 
@@ -314,6 +321,38 @@ export function SeccionCielo() {
       coordenadasEstables.longitud,
       coordenadasEstables.altitud,
       zonaHorariaActiva,
+    ]
+  );
+
+  // Análisis offline de ventanas óptimas a 7 noches (aislado del reloj por segundo del Time-Lapse)
+  const muestrasNubosidad48h = useMemo(
+    () => extraerMuestrasNubosidadDesdeMeteo(meteo),
+    [meteo]
+  );
+  const objetivosIdsPlan = useMemo(
+    () => objetivosPlanificados.map((obj) => obj.id),
+    [objetivosPlanificados]
+  );
+  const resumenVentanasOptimas = useMemo(
+    () =>
+      analizarVentanasOptimasOffline({
+        claveDiaCivilInicio: claveDiaCivil,
+        diasHorizonte: 7,
+        latitud: coordenadasEstables.latitud,
+        longitud: coordenadasEstables.longitud,
+        zonaHorariaIANA: zonaHorariaActiva,
+        escalaBortle: bortleActual,
+        horariosNubosidad48h: muestrasNubosidad48h,
+        objetivosIds: objetivosIdsPlan,
+      }),
+    [
+      claveDiaCivil,
+      coordenadasEstables.latitud,
+      coordenadasEstables.longitud,
+      zonaHorariaActiva,
+      bortleActual,
+      muestrasNubosidad48h,
+      objetivosIdsPlan,
     ]
   );
 
@@ -780,6 +819,15 @@ export function SeccionCielo() {
             </RejillaEscalonada>
           </div>
         </TarjetaSpotlight>
+
+        {/* Alerta compacta de ventana óptima a 7 noches con recordatorio .ics offline (sin conHazBorde) */}
+        <AlertaVentanaOptima
+          resumen={resumenVentanasOptimas}
+          tema={tema}
+          nombreObservatorio={ubicacion.nombre}
+          modo="resumen"
+          onVerSieteNoches={abrirPlanificador}
+        />
 
         {/* Resumen proactivo de hasta 3 próximos hitos (sin conHazBorde ni acoplamiento al Time-Lapse) */}
         <ResumenProximosHitos
