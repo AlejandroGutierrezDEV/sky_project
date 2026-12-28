@@ -311,13 +311,13 @@ export function DockBovedaMinimalista({
                 aria-label="Proyección 2D Planisferio"
                 aria-describedby={idMicroProyeccion}
                 onClick={() => onCambiarModoProyeccion('2d')}
-                className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                className={`min-h-11 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                   tema,
                   modoProyeccion === '2d'
                 )}`}
               >
                 <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>2D Planisferio</span>
+                <span className="truncate">2D Planisferio</span>
               </button>
               <button
                 type="button"
@@ -325,13 +325,13 @@ export function DockBovedaMinimalista({
                 aria-label="Proyección 3D Bóveda"
                 aria-describedby={idMicroProyeccion}
                 onClick={() => onCambiarModoProyeccion('3d')}
-                className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                className={`min-h-11 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                   tema,
                   modoProyeccion === '3d'
                 )}`}
               >
                 <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>3D Bóveda</span>
+                <span className="truncate">3D Bóveda</span>
               </button>
             </div>
           </div>
@@ -371,8 +371,8 @@ export function DockBovedaMinimalista({
                     </span>
                   </span>
                 </span>
-                <span className="font-mono text-[10px] opacity-85 shrink-0">
-                  {tourActivo ? 'Activo' : 'Off'}
+                <span className="font-mono text-[10px] opacity-85 shrink-0 whitespace-nowrap">
+                  {tourActivo ? 'Activo' : 'Inactivo'}
                 </span>
               </button>
 
@@ -475,8 +475,8 @@ export function DockBovedaMinimalista({
                       </span>
                     </span>
                   </span>
-                  <span className="font-mono text-[10px] opacity-85 shrink-0">
-                    {reglaAngularActiva ? 'Activa' : 'Off'}
+                  <span className="font-mono text-[10px] opacity-85 shrink-0 whitespace-nowrap">
+                    {reglaAngularActiva ? 'Activa' : 'Inactiva'}
                   </span>
                 </button>
               )}
@@ -509,42 +509,42 @@ export function DockBovedaMinimalista({
               </span>
               <div className="grid grid-cols-3 gap-1.5">
                 <label
-                  className={`min-h-11 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                  className={`min-h-11 min-w-0 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                     tema,
                     mostrarConstelaciones
                   )} ${CLASE_FOCO_CHECKBOX_DOCK}`}
                 >
                   <input
                     type="checkbox"
-                    className={obtenerClaseCheckboxCapa(tema)}
+                    className={`shrink-0 ${obtenerClaseCheckboxCapa(tema)}`}
                     checked={mostrarConstelaciones}
                     onChange={(e) => onToggleConstelaciones(e.target.checked)}
                   />
                   <span className="truncate">Constel.</span>
                 </label>
                 <label
-                  className={`min-h-11 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                  className={`min-h-11 min-w-0 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                     tema,
                     mostrarEstrellas
                   )} ${CLASE_FOCO_CHECKBOX_DOCK}`}
                 >
                   <input
                     type="checkbox"
-                    className={obtenerClaseCheckboxCapa(tema)}
+                    className={`shrink-0 ${obtenerClaseCheckboxCapa(tema)}`}
                     checked={mostrarEstrellas}
                     onChange={(e) => onToggleEstrellas(e.target.checked)}
                   />
                   <span className="truncate">Estrellas</span>
                 </label>
                 <label
-                  className={`min-h-11 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                  className={`min-h-11 min-w-0 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
                     tema,
                     mostrarMessier
                   )} ${CLASE_FOCO_CHECKBOX_DOCK}`}
                 >
                   <input
                     type="checkbox"
-                    className={obtenerClaseCheckboxCapa(tema)}
+                    className={`shrink-0 ${obtenerClaseCheckboxCapa(tema)}`}
                     checked={mostrarMessier}
                     onChange={(e) => onToggleMessier(e.target.checked)}
                   />
@@ -615,7 +615,7 @@ export function DockBovedaMinimalista({
               ? 'Contraer vista inmersiva'
               : 'Expandir vista inmersiva'
           }
-          className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+          className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
             tema,
             bovedaExpandida
           )}`}
@@ -637,7 +637,7 @@ export function DockBovedaMinimalista({
               ? 'Salir de Apuntar al cielo con sensores'
               : 'Apuntar al cielo con sensores de orientación'
           }
-          className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+          className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
             tema,
             modoARActivo
           )}`}
@@ -652,7 +652,7 @@ export function DockBovedaMinimalista({
           aria-expanded={panelCapasAbierto}
           aria-controls={idHojaCapas}
           aria-label={resumenCapasActivas.ariaLabelBotonCapas}
-          className={`relative min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+          className={`relative min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
             tema,
             panelCapasAbierto
           )}`}

@@ -504,7 +504,7 @@ export function ComparadorNochesPanel({
 
         {modo === 'dos_noches' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <label
                 htmlFor={idFechaA}
                 className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-wider opacity-85"
@@ -522,11 +522,11 @@ export function ComparadorNochesPanel({
                     setAvisoAccion(null);
                   }
                 }}
-                className={`w-full min-h-11 px-3 py-2 rounded-xl border text-xs font-mono dato-tabular ${claseInput} ${claseFoco}`}
+                className={`w-full min-w-0 min-h-11 px-3 py-2 rounded-xl border text-xs font-mono dato-tabular ${claseInput} ${claseFoco}`}
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <label
                 htmlFor={idFechaB}
                 className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-wider opacity-85"
@@ -544,7 +544,7 @@ export function ComparadorNochesPanel({
                     setAvisoAccion(null);
                   }
                 }}
-                className={`w-full min-h-11 px-3 py-2 rounded-xl border text-xs font-mono dato-tabular ${claseInput} ${claseFoco}`}
+                className={`w-full min-w-0 min-h-11 px-3 py-2 rounded-xl border text-xs font-mono dato-tabular ${claseInput} ${claseFoco}`}
               />
             </div>
           </div>
@@ -581,7 +581,7 @@ export function ComparadorNochesPanel({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <label
                 htmlFor={idObsA}
                 className="block text-[11px] font-mono uppercase tracking-wider opacity-85"
@@ -595,7 +595,7 @@ export function ComparadorNochesPanel({
                   setFavoritoAId(e.target.value);
                   setAvisoAccion(null);
                 }}
-                className={`w-full min-h-11 px-3 py-2 rounded-xl border text-xs ${claseInput} ${claseFoco}`}
+                className={`w-full min-w-0 min-h-11 px-3 py-2 rounded-xl border text-xs ${claseInput} ${claseFoco}`}
               >
                 {favoritos.map((fav) => (
                   <option key={fav.id} value={fav.id}>
@@ -605,7 +605,7 @@ export function ComparadorNochesPanel({
               </select>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <label
                 htmlFor={idObsB}
                 className="block text-[11px] font-mono uppercase tracking-wider opacity-85"
@@ -619,7 +619,7 @@ export function ComparadorNochesPanel({
                   setFavoritoBId(e.target.value);
                   setAvisoAccion(null);
                 }}
-                className={`w-full min-h-11 px-3 py-2 rounded-xl border text-xs ${claseInput} ${claseFoco}`}
+                className={`w-full min-w-0 min-h-11 px-3 py-2 rounded-xl border text-xs ${claseInput} ${claseFoco}`}
               >
                 {favoritos.map((fav) => (
                   <option key={fav.id} value={fav.id}>
@@ -629,7 +629,7 @@ export function ComparadorNochesPanel({
               </select>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <label
                 htmlFor={idFechaObs}
                 className="block text-[11px] font-mono uppercase tracking-wider opacity-85"
@@ -646,7 +646,7 @@ export function ComparadorNochesPanel({
                     setAvisoAccion(null);
                   }
                 }}
-                className={`w-full min-h-11 px-3 py-2 rounded-xl border text-xs font-mono dato-tabular ${claseInput} ${claseFoco}`}
+                className={`w-full min-w-0 min-h-11 px-3 py-2 rounded-xl border text-xs font-mono dato-tabular ${claseInput} ${claseFoco}`}
               />
             </div>
           </div>
@@ -706,7 +706,7 @@ export function ComparadorNochesPanel({
                       <span className="block text-[10px] font-mono uppercase tracking-wider opacity-70">
                         Puntuación
                       </span>
-                      <span className="text-xl font-bold font-mono">
+                      <span className="dato-tabular text-xl font-bold font-mono whitespace-nowrap">
                         <NumeroAnimado valor={datos.puntuacionPlan} />
                         <span className="text-xs font-normal opacity-70">/100</span>
                       </span>
@@ -714,22 +714,22 @@ export function ComparadorNochesPanel({
                   </div>
 
                   <dl className="grid grid-cols-3 gap-2 pt-2 border-t border-current/15 text-xs">
-                    <div>
-                      <dt className="text-[10px] font-mono uppercase opacity-70">Luna</dt>
-                      <dd className="font-mono font-semibold mt-0.5">
+                    <div className="min-w-0">
+                      <dt className="text-[10px] font-mono uppercase opacity-70 truncate">Luna</dt>
+                      <dd className="dato-tabular font-mono font-semibold mt-0.5">
                         <NumeroAnimado valor={datos.iluminacionLunarPct} sufijo="%" />
                       </dd>
                     </div>
-                    <div>
-                      <dt className="text-[10px] font-mono uppercase opacity-70">Con ventana</dt>
+                    <div className="min-w-0">
+                      <dt className="text-[10px] font-mono uppercase opacity-70 truncate">Con ventana</dt>
                       <dd className="font-mono font-semibold dato-tabular mt-0.5">
                         <NumeroAnimado valor={datos.objetivosConVentanaOptima} />
                         <span className="opacity-70">/{datos.totalObjetivos}</span>
                       </dd>
                     </div>
-                    <div>
-                      <dt className="text-[10px] font-mono uppercase opacity-70">Alt. media</dt>
-                      <dd className="font-mono font-semibold mt-0.5">
+                    <div className="min-w-0">
+                      <dt className="text-[10px] font-mono uppercase opacity-70 truncate">Alt. media</dt>
+                      <dd className="dato-tabular font-mono font-semibold mt-0.5">
                         <NumeroAnimado
                           valor={datos.altitudMediaMaximaGrados}
                           decimales={1}
@@ -810,7 +810,7 @@ export function ComparadorNochesPanel({
             </div>
           ) : (
             <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono opacity-80">
+              <div className="dato-tabular flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono opacity-80">
                 <span>Comparativa por objetivo ({resultado.objetivos.length})</span>
                 <span>Escala nocturna local 18:00 – 08:00</span>
               </div>
@@ -828,13 +828,13 @@ export function ComparadorNochesPanel({
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2 min-w-0">
-                        <span className="font-display font-bold text-xs sm:text-sm truncate">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+                        <span className="font-display font-bold text-xs sm:text-sm break-words min-w-0">
                           {obj.nombre}
                         </span>
                         {obj.ganador !== 'empate' && (
                           <span
-                            className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${obtenerClaseEtiquetaLetra(
+                            className={`text-[10px] font-mono px-1.5 py-0.5 rounded border whitespace-nowrap shrink-0 ${obtenerClaseEtiquetaLetra(
                               tema,
                               obj.ganador
                             )}`}

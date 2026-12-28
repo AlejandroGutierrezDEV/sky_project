@@ -519,9 +519,9 @@ export function SimuladorEclipses({
           <p className="text-xs text-[var(--texto-secundario)]">{evento.resumenVisibilidad}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
           {eclipsesDisponibles.length > 1 && onSeleccionarEclipse && (
-            <label className="inline-flex items-center gap-1.5 text-xs">
+            <label className="inline-flex items-center gap-1.5 text-xs min-w-0 max-w-full flex-1 sm:flex-initial">
               <span className="sr-only">Cambiar eclipse simulado</span>
               <select
                 aria-label="Cambiar eclipse simulado"
@@ -533,7 +533,7 @@ export function SimuladorEclipses({
                     onSeleccionarEclipse(elegido);
                   }
                 }}
-                className={`foco-editorial min-h-11 px-3 rounded-xl border text-xs font-medium cursor-pointer ${obtenerClaseSelect(tema)}`}
+                className={`foco-editorial min-h-11 w-full sm:w-auto max-w-full min-w-0 px-3 rounded-xl border text-xs font-medium cursor-pointer ${obtenerClaseSelect(tema)}`}
               >
                 {eclipsesDisponibles.map((item) => (
                   <option
@@ -553,7 +553,7 @@ export function SimuladorEclipses({
               type="button"
               onClick={onCerrar}
               aria-label="Cerrar simulador"
-              className={`foco-editorial inline-flex items-center gap-1.5 min-h-11 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(tema)}`}
+              className={`foco-editorial inline-flex items-center gap-1.5 min-h-11 px-3 rounded-xl border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(tema)}`}
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Cerrar simulador</span>
@@ -965,7 +965,10 @@ export function SimuladorEclipses({
               %
             </span>
           </p>
-          <p className="font-mono text-[10px] text-[var(--texto-secundario)] mt-0.5 truncate">
+          <p
+            className="font-mono text-[10px] text-[var(--texto-secundario)] mt-0.5 truncate"
+            title={estado.etiquetaFase}
+          >
             {estado.etiquetaFase}
           </p>
         </div>
@@ -1002,10 +1005,10 @@ export function SimuladorEclipses({
         </div>
 
         <div className="min-w-0">
-          <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
+          <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)] truncate">
             Instante ({zonaHorariaIana})
           </p>
-          <p className="dato-telemetria-xl text-base sm:text-lg text-[var(--texto-principal)] mt-1.5 truncate">
+          <p className="dato-telemetria-xl text-base sm:text-lg text-[var(--texto-principal)] mt-1.5 truncate" title={estado.fechaHoraLocalTexto}>
             {estado.fechaHoraLocalTexto}
           </p>
           <p className="dato-tabular font-mono text-[10px] text-[var(--texto-secundario)] mt-0.5 truncate">
@@ -1067,7 +1070,7 @@ export function SimuladorEclipses({
                 }}
                 title={`${contacto.etiqueta} (${contacto.horaLocalTexto} · Alt ${contacto.altitudDeg}°)`}
                 aria-pressed={esContactoActivo}
-                className={`foco-editorial dato-tabular inline-flex items-center gap-1.5 min-h-11 px-2.5 py-1.5 rounded-xl border text-xs font-mono cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseContactoChip(
+                className={`foco-editorial dato-tabular inline-flex items-center gap-1.5 min-h-11 px-2.5 py-1.5 rounded-xl border text-xs font-mono whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseContactoChip(
                   tema,
                   esContactoActivo
                 )}`}

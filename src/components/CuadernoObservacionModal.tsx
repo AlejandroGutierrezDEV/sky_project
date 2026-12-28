@@ -1019,28 +1019,28 @@ export function CuadernoObservacionModal({
 
           {/* Resumen de contadores y acciones globales */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="grid grid-cols-3 gap-2 sm:gap-3 flex-1 min-w-[260px]">
-              <div className={`px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
-                <span className="block text-[10px] uppercase tracking-wider opacity-70">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[260px]">
+              <div className={`min-w-0 px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
+                <span className="block text-[10px] uppercase tracking-wider opacity-70 truncate">
                   Observaciones
                 </span>
-                <span className="font-mono text-base sm:text-lg font-bold">
+                <span className="dato-tabular font-mono text-base sm:text-lg font-bold">
                   {registros.length}
                 </span>
               </div>
-              <div className={`px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
-                <span className="block text-[10px] uppercase tracking-wider opacity-70">
+              <div className={`min-w-0 px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
+                <span className="block text-[10px] uppercase tracking-wider opacity-70 truncate">
                   Astros únicos
                 </span>
-                <span className="font-mono text-base sm:text-lg font-bold">
+                <span className="dato-tabular font-mono text-base sm:text-lg font-bold">
                   {totalObservadosUnicos}
                 </span>
               </div>
-              <div className={`px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
-                <span className="block text-[10px] uppercase tracking-wider opacity-70">
+              <div className={`min-w-0 px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
+                <span className="block text-[10px] uppercase tracking-wider opacity-70 truncate">
                   Messier
                 </span>
-                <span className="font-mono text-base sm:text-lg font-bold">
+                <span className="dato-tabular font-mono text-base sm:text-lg font-bold whitespace-nowrap">
                   {totalMessierUnicos}{' '}
                   <span className="text-xs font-normal opacity-70">/ 110</span>
                 </span>
@@ -1122,7 +1122,7 @@ export function CuadernoObservacionModal({
                     type="button"
                     aria-pressed={ambitoEstadisticasEfectivo === 'total'}
                     onClick={() => setAmbitoEstadisticas('total')}
-                    className={`min-h-11 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseFiltroChip(
+                    className={`dato-tabular min-h-11 px-3 rounded-xl border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseFiltroChip(
                       tema,
                       ambitoEstadisticasEfectivo === 'total'
                     )} ${claseFoco}`}
@@ -1133,7 +1133,7 @@ export function CuadernoObservacionModal({
                     type="button"
                     aria-pressed={ambitoEstadisticasEfectivo === 'filtrados'}
                     onClick={() => setAmbitoEstadisticas('filtrados')}
-                    className={`min-h-11 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseFiltroChip(
+                    className={`dato-tabular min-h-11 px-3 rounded-xl border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseFiltroChip(
                       tema,
                       ambitoEstadisticasEfectivo === 'filtrados'
                     )} ${claseFoco}`}
@@ -1145,38 +1145,38 @@ export function CuadernoObservacionModal({
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div className={`px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
-                <span className="block text-[10px] uppercase tracking-wider opacity-70">
+              <div className={`min-w-0 px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
+                <span className="block text-[10px] uppercase tracking-wider opacity-70 truncate">
                   Registros
                 </span>
                 <NumeroAnimado
                   valor={estadisticasCuaderno.totalRegistros}
-                  className="font-mono text-base sm:text-lg font-bold"
+                  className="dato-tabular font-mono text-base sm:text-lg font-bold"
                 />
               </div>
 
-              <div className={`px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
-                <span className="block text-[10px] uppercase tracking-wider opacity-70">
+              <div className={`min-w-0 px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
+                <span className="block text-[10px] uppercase tracking-wider opacity-70 truncate">
                   Noches
                 </span>
                 <NumeroAnimado
                   valor={estadisticasCuaderno.nochesRegistradas}
-                  className="font-mono text-base sm:text-lg font-bold"
+                  className="dato-tabular font-mono text-base sm:text-lg font-bold"
                 />
               </div>
 
-              <div className={`px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
-                <span className="block text-[10px] uppercase tracking-wider opacity-70">
+              <div className={`min-w-0 px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
+                <span className="block text-[10px] uppercase tracking-wider opacity-70 truncate">
                   Astros únicos
                 </span>
                 <NumeroAnimado
                   valor={estadisticasCuaderno.astrosUnicos}
-                  className="font-mono text-base sm:text-lg font-bold"
+                  className="dato-tabular font-mono text-base sm:text-lg font-bold"
                 />
               </div>
 
-              <div className={`px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
-                <span className="block text-[10px] uppercase tracking-wider opacity-70">
+              <div className={`min-w-0 px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
+                <span className="block text-[10px] uppercase tracking-wider opacity-70 truncate">
                   Seeing medio
                 </span>
                 {estadisticasCuaderno.seeingMedio !== null ? (
@@ -1184,7 +1184,7 @@ export function CuadernoObservacionModal({
                     valor={estadisticasCuaderno.seeingMedio}
                     decimales={1}
                     sufijo="/5"
-                    className="font-mono text-base sm:text-lg font-bold"
+                    className="dato-tabular font-mono text-base sm:text-lg font-bold"
                   />
                 ) : (
                   <span className="dato-tabular font-mono text-base sm:text-lg font-bold opacity-60">
@@ -1203,9 +1203,9 @@ export function CuadernoObservacionModal({
                   {estadisticasCuaderno.distribucionCategorias.map((item) => {
                     const anchoPct = Math.max(4, Math.min(100, item.porcentaje));
                     return (
-                      <li key={item.categoria} className="space-y-1">
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-medium truncate">{item.etiqueta}</span>
+                      <li key={item.categoria} className="space-y-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2 text-xs min-w-0">
+                          <span className="font-medium truncate min-w-0">{item.etiqueta}</span>
                           <span className="dato-tabular font-mono text-[11px] opacity-80 shrink-0">
                             {item.cantidad} · {item.porcentaje.toFixed(1)}%
                           </span>
@@ -1250,7 +1250,7 @@ export function CuadernoObservacionModal({
                 <button
                   type="button"
                   onClick={() => manejarSeleccionarAstroCatalogo(astroInicial)}
-                  className={`min-h-11 sm:min-h-8 px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                  className={`min-h-11 max-w-full px-3 rounded-xl border text-xs font-medium truncate cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
                     tema
                   )} ${claseFoco}`}
                 >
@@ -1400,7 +1400,7 @@ export function CuadernoObservacionModal({
                     <Telescope className="w-3.5 h-3.5" aria-hidden="true" />
                     Equipo usado (opcional)
                   </span>
-                  <span className="font-mono text-[10px] opacity-70">
+                  <span className="dato-tabular font-mono text-[10px] opacity-70">
                     {equipoUsado.length}/{MAX_LONGITUD_EQUIPO_CUADERNO}
                   </span>
                 </label>
@@ -1410,7 +1410,7 @@ export function CuadernoObservacionModal({
                   maxLength={MAX_LONGITUD_EQUIPO_CUADERNO}
                   value={equipoUsado}
                   onChange={(e) => setEquipoUsado(e.target.value)}
-                  placeholder="Ej. Newton 150/750 · Ocular 10 mm (75x)"
+                  placeholder="Ej. Newton 150/750 · Ocular 10 mm (75×)"
                   className={`w-full min-h-11 px-3 rounded-xl border text-sm transition-colors motion-reduce:transition-none ${obtenerClaseInput(
                     tema
                   )} ${claseFoco}`}
@@ -1423,7 +1423,7 @@ export function CuadernoObservacionModal({
                   className="flex items-center justify-between text-xs font-medium opacity-80"
                 >
                   <span>Notas de campo</span>
-                  <span className="font-mono text-[10px] opacity-70">
+                  <span className="dato-tabular font-mono text-[10px] opacity-70">
                     {notas.length}/{MAX_LONGITUD_NOTAS_CUADERNO}
                   </span>
                 </label>
@@ -1565,7 +1565,7 @@ export function CuadernoObservacionModal({
                       onClick={() =>
                         setCriteriosFiltro((prev) => ({ ...prev, categoria: id }))
                       }
-                      className={`min-h-11 px-3 rounded-full border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseFiltroChip(
+                      className={`min-h-11 px-3 rounded-full border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseFiltroChip(
                         tema,
                         activo
                       )} ${claseFoco}`}
@@ -1689,7 +1689,7 @@ export function CuadernoObservacionModal({
                   <button
                     type="button"
                     onClick={() => inputImportarCsvRef.current?.click()}
-                    className={`min-h-11 inline-flex items-center gap-1.5 px-3.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                    className={`min-h-11 inline-flex items-center gap-1.5 px-3.5 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
                       tema
                     )} ${claseFoco}`}
                   >
@@ -1701,7 +1701,7 @@ export function CuadernoObservacionModal({
                     type="button"
                     onClick={() => manejarExportarSeleccion('md')}
                     disabled={registrosFiltrados.length === 0}
-                    className={`min-h-11 inline-flex items-center gap-1.5 px-3.5 rounded-xl border text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                    className={`min-h-11 inline-flex items-center gap-1.5 px-3.5 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
                       tema
                     )} ${claseFoco}`}
                   >
@@ -1713,7 +1713,7 @@ export function CuadernoObservacionModal({
                     type="button"
                     onClick={() => manejarExportarSeleccion('csv')}
                     disabled={registrosFiltrados.length === 0}
-                    className={`min-h-11 inline-flex items-center gap-1.5 px-3.5 rounded-xl border text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                    className={`min-h-11 inline-flex items-center gap-1.5 px-3.5 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
                       tema
                     )} ${claseFoco}`}
                   >
@@ -1829,18 +1829,18 @@ export function CuadernoObservacionModal({
                       )}`}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-sm">{registro.nombreAstro}</span>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
+                            <span className="font-semibold text-sm break-words">{registro.nombreAstro}</span>
                             <span
-                              className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${obtenerClaseInsigniaCategoria(
+                              className={`text-[11px] font-medium px-2 py-0.5 rounded-full border whitespace-nowrap ${obtenerClaseInsigniaCategoria(
                                 tema
                               )}`}
                             >
                               {ETIQUETA_CATEGORIA_CUADERNO[registro.categoriaAstro]}
                             </span>
                             <span
-                              className="inline-flex items-center gap-0.5"
+                              className="inline-flex items-center gap-0.5 shrink-0"
                               aria-label={`Seeing ${registro.seeing} de 5`}
                               title={`Seeing ${registro.seeing}/5`}
                             >
@@ -1857,7 +1857,7 @@ export function CuadernoObservacionModal({
                             </span>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] opacity-75 font-mono">
+                          <div className="dato-tabular flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] opacity-75 font-mono">
                             <span>{fechaFormateada}</span>
                             <span className="inline-flex items-center gap-1 font-sans">
                               <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -1874,7 +1874,7 @@ export function CuadernoObservacionModal({
                               ? `Confirmar borrado de la observación de ${registro.nombreAstro}`
                               : `Eliminar observación de ${registro.nombreAstro}`
                           }
-                          className={`min-h-11 sm:min-h-9 inline-flex items-center gap-1.5 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPeligro(
+                          className={`min-h-11 inline-flex items-center gap-1.5 px-3 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPeligro(
                             tema,
                             confirmandoEste
                           )} ${claseFoco}`}
@@ -1885,9 +1885,9 @@ export function CuadernoObservacionModal({
                       </div>
 
                       {registro.equipoUsado && (
-                        <p className="text-xs opacity-80 flex items-center gap-1.5">
+                        <p className="text-xs opacity-80 flex items-center gap-1.5 min-w-0">
                           <Telescope className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
-                          <span>{registro.equipoUsado}</span>
+                          <span className="min-w-0 break-words">{registro.equipoUsado}</span>
                         </p>
                       )}
 

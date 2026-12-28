@@ -486,7 +486,7 @@ export function PlanificadorSesionModal({
                 }}
               />
             </p>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] font-mono opacity-80">
+            <div className="dato-tabular flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] font-mono opacity-80">
               <span>{metadatos.ubicacionNombre}</span>
               <span aria-hidden="true">·</span>
               <span>{formatearFechaEncabezado(metadatos.fecha, metadatos.timezone)}</span>
@@ -522,8 +522,8 @@ export function PlanificadorSesionModal({
 
           {/* Barra de progreso y acciones de exportación */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex-1 min-w-52 space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-mono">
+            <div className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-52 space-y-1.5">
+              <div className="dato-tabular flex items-center justify-between text-xs font-mono">
                 <span>
                   Progreso: <strong>{observados}</strong> de <strong>{total}</strong> observados
                 </span>
@@ -557,22 +557,22 @@ export function PlanificadorSesionModal({
                     claveDiaPlanificador
                   )
                 }
-                className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonPrimario(
+                className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonPrimario(
                   tema
                 )} ${claseFoco}`}
               >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                Descargar .MD
+                <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                Descargar .md
               </button>
               <button
                 type="button"
                 disabled={total === 0}
                 onClick={imprimirHojaObservacionPDF}
-                className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonSecundario(
+                className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonSecundario(
                   tema
                 )} ${claseFoco}`}
               >
-                <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                <Printer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 Guardar PDF
               </button>
               {total > 0 && (
@@ -584,12 +584,12 @@ export function PlanificadorSesionModal({
                       ? 'Confirmar vaciado de todos los objetivos de la sesión'
                       : 'Vaciar lista de objetivos de la sesión'
                   }
-                  className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPeligro(
+                  className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPeligro(
                     tema,
                     confirmandoLimpiar
                   )} ${claseFoco}`}
                 >
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   {confirmandoLimpiar ? '¿Confirmar?' : 'Vaciar'}
                 </button>
               )}
@@ -710,7 +710,7 @@ export function PlanificadorSesionModal({
                           obj.observado ? 'pendiente' : 'observado'
                         }`}
                         onClick={() => onMarcarObservado(obj.id)}
-                        className={`mt-0.5 grid place-items-center min-w-11 min-h-11 sm:min-w-8 sm:min-h-8 rounded-lg border cursor-pointer shrink-0 transition-colors motion-reduce:transition-none ${
+                        className={`mt-0.5 grid place-items-center min-w-11 min-h-11 rounded-lg border cursor-pointer shrink-0 transition-colors motion-reduce:transition-none ${
                           obj.observado
                             ? obtenerClaseBotonPrimario(tema)
                             : 'border-current/35 hover:bg-current/10'
@@ -722,20 +722,20 @@ export function PlanificadorSesionModal({
                       {/* Contenido principal */}
                       <div className="flex-1 min-w-0 space-y-2">
                         <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
                               <span
-                                className={`font-display font-bold text-sm sm:text-base ${
+                                className={`font-display font-bold text-sm sm:text-base break-words ${
                                   obj.observado ? 'line-through opacity-65' : ''
                                 }`}
                               >
                                 {tituloPrincipal}
                               </span>
-                              <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full border border-current/25 opacity-80">
+                              <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full border border-current/25 opacity-80 whitespace-nowrap shrink-0">
                                 {ETIQUETA_CATEGORIA_OBJETIVO[obj.categoria]}
                               </span>
                             </div>
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono opacity-75 mt-0.5">
+                            <div className="dato-tabular flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono opacity-75 mt-0.5">
                               <span>{obj.constelacion || '—'}</span>
                               <span>Mag {obj.magnitud.toFixed(1)}</span>
                               <span>AR {formatearRA(obj.raHoras)}</span>
@@ -750,7 +750,7 @@ export function PlanificadorSesionModal({
                               onClick={() => setObjetivoCurvaId(obj.id)}
                               aria-label={`Ver curva horaria de altitud de ${tituloPrincipal}`}
                               title="Ver curva de altitud"
-                              className={`inline-flex items-center gap-1 px-2.5 min-h-11 sm:min-h-9 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors motion-reduce:transition-none ${
+                              className={`inline-flex items-center gap-1 px-2.5 min-h-11 rounded-lg border text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${
                                 esCurvaSeleccionada
                                   ? obtenerClaseBotonPrimario(tema)
                                   : obtenerClaseBotonSecundario(tema)
@@ -770,7 +770,7 @@ export function PlanificadorSesionModal({
                                 }}
                                 aria-label={`Localizar ${tituloPrincipal} en el mapa celeste`}
                                 title="Localizar en el mapa celeste"
-                                className={`grid place-items-center min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 rounded-lg border border-current/20 hover:bg-current/10 cursor-pointer transition-colors motion-reduce:transition-none ${claseFoco}`}
+                                className={`grid place-items-center min-w-11 min-h-11 rounded-lg border border-current/20 hover:bg-current/10 cursor-pointer transition-colors motion-reduce:transition-none ${claseFoco}`}
                               >
                                 <LocateFixed className="w-4 h-4" aria-hidden="true" />
                               </button>
@@ -780,7 +780,7 @@ export function PlanificadorSesionModal({
                               onClick={() => onEliminarObjetivo(obj)}
                               aria-label={`Quitar ${tituloPrincipal} de la sesión`}
                               title="Quitar de la sesión"
-                              className={`grid place-items-center min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 rounded-lg border border-current/20 hover:bg-current/10 cursor-pointer opacity-75 hover:opacity-100 transition-colors motion-reduce:transition-none ${claseFoco}`}
+                              className={`grid place-items-center min-w-11 min-h-11 rounded-lg border border-current/20 hover:bg-current/10 cursor-pointer opacity-75 hover:opacity-100 transition-colors motion-reduce:transition-none ${claseFoco}`}
                             >
                               <X className="w-4 h-4" aria-hidden="true" />
                             </button>
@@ -788,9 +788,9 @@ export function PlanificadorSesionModal({
                         </div>
 
                         {/* Etiqueta horaria, ventana óptima y riesgo lunar */}
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
                           <span
-                            className={`inline-flex items-center gap-1.5 text-[11px] font-mono dato-tabular px-2.5 py-1 rounded-lg border ${obtenerClaseInsigniaVisibilidad(
+                            className={`inline-flex flex-wrap items-center gap-1.5 max-w-full text-[11px] font-mono dato-tabular px-2.5 py-1 rounded-lg border ${obtenerClaseInsigniaVisibilidad(
                               tema,
                               obj.estadoVisibilidad
                             )}`}
