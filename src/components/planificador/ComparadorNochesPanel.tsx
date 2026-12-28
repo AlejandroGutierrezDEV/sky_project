@@ -15,6 +15,7 @@ import type {
   ModoComparacionPlan,
   NivelRiesgoLunarPlan,
   ObjetivoPlanificado,
+  PerfilHorizonteLocal,
   TemaVisual,
   Ubicacion,
   UbicacionFavorita,
@@ -49,6 +50,7 @@ export interface ComparadorNochesPanelProps {
   claveDiaCivilActual: ClaveDiaCivil;
   favoritos: readonly UbicacionFavorita[];
   tieneMeteoActual?: boolean;
+  perfilHorizonteActual?: PerfilHorizonteLocal;
   onAplicarEscenario?: (escenario: EscenarioAplicadoPlan) => void;
 }
 
@@ -247,6 +249,7 @@ export function ComparadorNochesPanel({
   claveDiaCivilActual,
   favoritos,
   tieneMeteoActual = false,
+  perfilHorizonteActual,
   onAplicarEscenario,
 }: Readonly<ComparadorNochesPanelProps>) {
   const idPanel = useId();
@@ -308,6 +311,7 @@ export function ComparadorNochesPanel({
         zonaHorariaIana: normalizarZonaHoraria(favA.timezone, favA.latitud, favA.longitud),
         altitudMetros: favA.altitud,
         escalaBortle: normalizarEscalaBortle(favA.bortle),
+        perfilHorizonte: favA.perfilHorizonte,
       };
     }
     return {
@@ -319,6 +323,7 @@ export function ComparadorNochesPanel({
       zonaHorariaIana: zonaActual,
       altitudMetros: ubicacionActual.altitud,
       escalaBortle: bortleActual,
+      perfilHorizonte: perfilHorizonteActual,
     };
   }, [
     modo,
@@ -331,6 +336,7 @@ export function ComparadorNochesPanel({
     fechaA,
     zonaActual,
     bortleActual,
+    perfilHorizonteActual,
   ]);
 
   const escenarioBInput = useMemo<EscenarioComparacionInput>(() => {
@@ -344,6 +350,7 @@ export function ComparadorNochesPanel({
         zonaHorariaIana: normalizarZonaHoraria(favB.timezone, favB.latitud, favB.longitud),
         altitudMetros: favB.altitud,
         escalaBortle: normalizarEscalaBortle(favB.bortle),
+        perfilHorizonte: favB.perfilHorizonte,
       };
     }
     return {
@@ -355,6 +362,7 @@ export function ComparadorNochesPanel({
       zonaHorariaIana: zonaActual,
       altitudMetros: ubicacionActual.altitud,
       escalaBortle: bortleActual,
+      perfilHorizonte: perfilHorizonteActual,
     };
   }, [
     modo,
@@ -367,6 +375,7 @@ export function ComparadorNochesPanel({
     fechaB,
     zonaActual,
     bortleActual,
+    perfilHorizonteActual,
   ]);
 
   const tieneMeteoA =

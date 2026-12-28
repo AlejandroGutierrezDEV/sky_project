@@ -32,6 +32,7 @@ import {
   calcularCurvaAltitudNocturna,
   construirResumenVentanaPlan,
 } from './curvaAltitud';
+import { generarFirmaPerfilHorizonte } from './perfilHorizonte';
 
 export type {
   EscenarioComparacionInput,
@@ -206,6 +207,8 @@ function detectarEscenariosIdenticos(
     claveA === claveB &&
     zonaA === zonaB &&
     bortleA === bortleB &&
+    generarFirmaPerfilHorizonte(a.perfilHorizonte) ===
+      generarFirmaPerfilHorizonte(b.perfilHorizonte) &&
     Math.abs(a.latitud - b.latitud) < UMBRAL_COORD_IDENTICA &&
     Math.abs(a.longitud - b.longitud) < UMBRAL_COORD_IDENTICA
   );
@@ -268,6 +271,7 @@ function evaluarEscenario(
       decGrados: obj.decGrados,
       ubicacion,
       claveDiaCivil: claveNormalizada,
+      perfilHorizonte: escenario.perfilHorizonte,
     });
 
     if (!tieneVentanaAstronomica && curva.puntos.some((p) => p.esNocheAstronomica)) {

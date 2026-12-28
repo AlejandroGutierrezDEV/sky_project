@@ -8,6 +8,10 @@ import {
   construirEventoIcsVentanaOptima,
   limpiarCacheVentanasOptimas,
 } from '../ventanaOptimaOffline';
+import {
+  PERFIL_HORIZONTE_DESPEJADO,
+  construirPerfilDesdePreset,
+} from '../perfilHorizonte';
 
 function construirMuestrasNubes(
   fechaInicioUtc: string,
@@ -262,5 +266,40 @@ describe('Motor ventanaOptimaOffline (SSOT)', () => {
     expect(contenidoIcs).toContain('END:VCALENDAR\r\n');
     expect(contenidoIcs.replace(/\r\n /g, '')).toContain('Europe/Madrid');
     expect(contenidoIcs.replace(/\r\n /g, '')).toContain('Cálculo astronómico offline');
+  });
+
+  it('mantiene retrocompatibilidad bit a bit con despejado, penaliza obstrucción local e invalida caché LRU', () => {
+    const base = {
+      claveDiaCivilInicio: '2026-08-12',
+      diasHorizonte: 5,
+      latitud: 39.68,
+      longitud: -0.28,
+      zonaHorariaIANA: 'Europe/Madrid',
+      escalaBortle: 3,
+    };
+
+    const sinHorizonte = analizarVentanasOptimasOffline(base);
+    const conDespejado = analizarVentanasOptimasOffline({
+      ...base,
+      perfilHorizonte: PERFIL_HORIZONTE_DESPEJADO,
+    });
+
+    expect(conDespejado).toEqual(sinHorizonte);
+
+    const balcon = construirPerfilDesdePreset('urbano_balcon');
+    const conBalcon = analizarVentanasOptimasOffline({
+      ...base,
+      perfilHorizonte: balcon,
+    });
+
+    expect(conBalcon).not.toBe(sinHorizonte);
+    expect(conBalcon.mejorVentana).not.toBeNull();
+    expect(sinHorizonte.mejorVentana).not.toBeNull();
+    expect(conBalcon.mejorVentana!.puntuacionAstronomica).toBeLessThan(
+      sinHorizonte.mejorVentana!.puntuacionAstronomica
+    );
+    expect(
+      conBalcon.ventanas.every((v) => Number.isFinite(v.puntuacionTotal) && v.fuenteNubes === 'solo_astronomica')
+    ).toBe(true);
   });
 });

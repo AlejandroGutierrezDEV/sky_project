@@ -14,6 +14,10 @@ import {
   leerFavoritosGuardados,
   useFavoritosUbicacion,
 } from '../../hooks/useFavoritosUbicacion';
+import {
+  guardarPerfilHorizonteEnStorage,
+  leerPerfilHorizonteGuardado,
+} from '../../hooks/usePerfilHorizonte';
 import { CLAVE_CONFIGURACION_TELESCOPIO } from '../../data/presetsTelescopio';
 import type {
   ConfiguracionTelescopio,
@@ -25,6 +29,11 @@ import {
   guardarConfiguracionTelescopio,
   leerConfiguracionTelescopioGuardada,
 } from '../astronomia/opticaTelescopio';
+import {
+  PERFIL_HORIZONTE_DESPEJADO,
+  construirPerfilDesdePreset,
+  esHorizonteDespejado,
+} from '../astronomia/perfilHorizonte';
 import {
   APLICACION_BACKUP_OBSERVATORIO,
   MAX_BYTES_BACKUP_OBSERVATORIO,
@@ -375,5 +384,34 @@ describe('backupObservatorio', () => {
     expect(resultado.registrosImportados).toBe(1);
     expect(leerFavoritosGuardados()).toHaveLength(1);
     expect(leerRegistrosCuadernoGuardados()).toHaveLength(1);
+  });
+
+  it('mantiene retrocompatibilidad con respaldos v1 sin perfilHorizonte (restaura despejado) y hace round-trip con perfil personalizado', () => {
+    const perfilBalcon = construirPerfilDesdePreset('urbano_balcon');
+    guardarPerfilHorizonteEnStorage(perfilBalcon);
+
+    // 1. Round-trip con perfil personalizado
+    const copiaNueva = construirCopiaSeguridadObservatorio(new Date('2026-12-03T11:30:00.000Z'));
+    expect(copiaNueva.perfilHorizonte).toEqual(perfilBalcon);
+
+    localStorage.clear();
+    const resRoundTrip = restaurarCopiaSeguridadJson(JSON.stringify(copiaNueva));
+    expect(resRoundTrip.ok).toBe(true);
+    expect(leerPerfilHorizonteGuardado()).toEqual(perfilBalcon);
+
+    // 2. Respaldo v1 heredado sin propiedad perfilHorizonte -> restaura PERFIL_HORIZONTE_DESPEJADO sin error
+    const copiaHeredada = {
+      version: 1,
+      aplicacion: 'SkyProject',
+      exportadoEnIso: '2026-12-03T10:00:00.000Z',
+      favoritos: [crearFavoritoEjemplo(1, 'fav-legacy')],
+      registrosCuaderno: [],
+      configuracionTelescopio: CONFIG_OPTICA_EJEMPLO,
+    };
+
+    const resLegacy = restaurarCopiaSeguridadJson(JSON.stringify(copiaHeredada));
+    expect(resLegacy.ok).toBe(true);
+    expect(esHorizonteDespejado(leerPerfilHorizonteGuardado())).toBe(true);
+    expect(leerPerfilHorizonteGuardado()).toEqual(PERFIL_HORIZONTE_DESPEJADO);
   });
 });

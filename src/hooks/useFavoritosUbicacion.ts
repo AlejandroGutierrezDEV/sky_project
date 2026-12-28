@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { EscalaBortle, Ubicacion, UbicacionFavorita } from '../types/astronomy';
+import type {
+  EscalaBortle,
+  PerfilHorizonteLocal,
+  Ubicacion,
+  UbicacionFavorita,
+} from '../types/astronomy';
 import { esEscalaBortleValida, normalizarEscalaBortle } from '../utils/astronomia/calidadCielo';
+import {
+  generarFirmaPerfilHorizonte,
+  normalizarPerfilHorizonte,
+} from '../utils/astronomia/perfilHorizonte';
 import { normalizarZonaHoraria } from '../utils/lunarCalculations';
 import { esUbicacionValida } from './useLocation';
 
@@ -76,7 +85,7 @@ export function normalizarUbicacionFavorita(valor: unknown): UbicacionFavorita |
   }
   if (!esUbicacionValida(valor)) return null;
 
-  return {
+  const base: UbicacionFavorita = {
     id: obj.id.trim(),
     nombre: valor.nombre,
     latitud: valor.latitud,
@@ -85,6 +94,12 @@ export function normalizarUbicacionFavorita(valor: unknown): UbicacionFavorita |
     bortle: normalizarEscalaBortle(valor.bortle),
     timezone: normalizarZonaHoraria(valor.timezone, valor.latitud, valor.longitud),
   };
+
+  if (obj.perfilHorizonte !== undefined && obj.perfilHorizonte !== null) {
+    base.perfilHorizonte = normalizarPerfilHorizonte(obj.perfilHorizonte);
+  }
+
+  return base;
 }
 
 /**
@@ -162,7 +177,8 @@ export interface ResultadoOperacionFavorito {
  */
 export function intentarAgregarFavorito(
   actuales: readonly UbicacionFavorita[],
-  candidataCruda: Ubicacion | null
+  candidataCruda: Ubicacion | null,
+  perfilHorizonte?: PerfilHorizonteLocal
 ): ResultadoOperacionFavorito {
   if (!candidataCruda || !esUbicacionValida(candidataCruda)) {
     return {
@@ -179,6 +195,8 @@ export function intentarAgregarFavorito(
     candidataCruda.latitud,
     candidataCruda.longitud
   );
+  const perfilNormalizado =
+    perfilHorizonte !== undefined ? normalizarPerfilHorizonte(perfilHorizonte) : undefined;
 
   const candidata: Ubicacion & { bortle: EscalaBortle; timezone: string } = {
     nombre: nombreLimpio,
@@ -191,12 +209,27 @@ export function intentarAgregarFavorito(
 
   const duplicado = actuales.find((fav) => esUbicacionDuplicada(fav, candidata));
   if (duplicado) {
-    if (duplicado.bortle !== bortle || duplicado.timezone !== timezone) {
+    const firmaPrev = generarFirmaPerfilHorizonte(duplicado.perfilHorizonte);
+    const firmaNueva =
+      perfilNormalizado !== undefined
+        ? generarFirmaPerfilHorizonte(perfilNormalizado)
+        : firmaPrev;
+
+    if (
+      duplicado.bortle !== bortle ||
+      duplicado.timezone !== timezone ||
+      firmaPrev !== firmaNueva
+    ) {
       return {
         ok: true,
-        favoritos: actuales.map((fav) =>
-          fav.id === duplicado.id ? { ...fav, bortle, timezone } : fav
-        ),
+        favoritos: actuales.map((fav) => {
+          if (fav.id !== duplicado.id) return fav;
+          const actualizado: UbicacionFavorita = { ...fav, bortle, timezone };
+          if (perfilNormalizado !== undefined) {
+            actualizado.perfilHorizonte = perfilNormalizado;
+          }
+          return actualizado;
+        }),
         aviso: null,
       };
     }
@@ -218,6 +251,7 @@ export function intentarAgregarFavorito(
   const nuevoFavorito: UbicacionFavorita = {
     ...candidata,
     id: generarIdFavorito(),
+    ...(perfilNormalizado !== undefined ? { perfilHorizonte: perfilNormalizado } : {}),
   };
 
   return {
@@ -229,13 +263,17 @@ export function intentarAgregarFavorito(
 
 export interface OpcionesFavoritosUbicacion {
   onSeleccionarUbicacion?: (ubicacion: Ubicacion) => void;
+  onSeleccionarPerfilHorizonte?: (perfil: PerfilHorizonteLocal) => void;
 }
 
 export interface ResultadoFavoritosUbicacion {
   favoritos: UbicacionFavorita[];
   avisoFavorito: string | null;
   limpiarAvisoFavorito: () => void;
-  guardarFavorito: (candidata: Ubicacion | null) => boolean;
+  guardarFavorito: (
+    candidata: Ubicacion | null,
+    perfilHorizonte?: PerfilHorizonteLocal
+  ) => boolean;
   eliminarFavorito: (id: string) => void;
   seleccionarFavorito: (favoritoOId: UbicacionFavorita | string) => Ubicacion | null;
   restablecerFavoritos: () => void;
@@ -248,10 +286,15 @@ export function useFavoritosUbicacion(
   const [avisoFavorito, setAvisoFavorito] = useState<string | null>(null);
   const omitirGuardadoRef = useRef(true);
   const onSeleccionarRef = useRef(opciones?.onSeleccionarUbicacion);
+  const onSeleccionarHorizonteRef = useRef(opciones?.onSeleccionarPerfilHorizonte);
 
   useEffect(() => {
     onSeleccionarRef.current = opciones?.onSeleccionarUbicacion;
   }, [opciones?.onSeleccionarUbicacion]);
+
+  useEffect(() => {
+    onSeleccionarHorizonteRef.current = opciones?.onSeleccionarPerfilHorizonte;
+  }, [opciones?.onSeleccionarPerfilHorizonte]);
 
   useEffect(() => {
     const sincronizar: EscuchaSincronizacionFavoritos = (siguientes) => {
@@ -277,8 +320,8 @@ export function useFavoritosUbicacion(
   }, []);
 
   const guardarFavorito = useCallback(
-    (candidata: Ubicacion | null): boolean => {
-      const resultado = intentarAgregarFavorito(favoritos, candidata);
+    (candidata: Ubicacion | null, perfilHorizonte?: PerfilHorizonteLocal): boolean => {
+      const resultado = intentarAgregarFavorito(favoritos, candidata, perfilHorizonte);
       setAvisoFavorito(resultado.aviso);
       if (resultado.ok) {
         setFavoritos(resultado.favoritos);
@@ -318,6 +361,9 @@ export function useFavoritosUbicacion(
         timezone,
       };
       onSeleccionarRef.current?.(ubicacionSeleccionada);
+      if (objetivo.perfilHorizonte) {
+        onSeleccionarHorizonteRef.current?.(objetivo.perfilHorizonte);
+      }
       return ubicacionSeleccionada;
     },
     [favoritos]

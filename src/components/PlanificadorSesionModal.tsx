@@ -10,6 +10,7 @@ import {
   Download,
   LocateFixed,
   Moon,
+  Mountain,
   Printer,
   Sparkles,
   Trash2,
@@ -22,6 +23,7 @@ import type {
   MetadatosExportacionSesion,
   NivelRiesgoLunarPlan,
   ObjetivoPlanificado,
+  PerfilHorizonteLocal,
   ResumenVentanaPlanObjetivo,
   TemaVisual,
   Ubicacion,
@@ -63,6 +65,7 @@ import {
   type EscenarioAplicadoPlan,
 } from './planificador/ComparadorNochesPanel';
 import { OptimizadorSesionPanel } from './planificador/OptimizadorSesionPanel';
+import { PerfilHorizontePanel } from './planificador/PerfilHorizontePanel';
 import { AyudaGlosario } from './ui/AyudaGlosario';
 import {
   PestanaDeslizante,
@@ -199,7 +202,8 @@ function calcularResumenesVentanasObjetivos(
   objetivos: readonly ObjetivoPlanificado[],
   ubicacion: Ubicacion,
   claveDiaCivil: ClaveDiaCivil,
-  timezone: string
+  timezone: string,
+  perfilHorizonte?: PerfilHorizonteLocal
 ): Map<string, ResumenVentanaPlanObjetivo> {
   const tzSegura = normalizarZonaHoraria(timezone, ubicacion.latitud, ubicacion.longitud);
   const mapa = new Map<string, ResumenVentanaPlanObjetivo>();
@@ -217,6 +221,7 @@ function calcularResumenesVentanasObjetivos(
       decGrados: obj.decGrados,
       ubicacion,
       claveDiaCivil,
+      perfilHorizonte,
     });
     const horaCulmRespaldo = obj.horaCulminacion
       ? formatearHoraEnZona(obj.horaCulminacion, tzSegura)
@@ -280,7 +285,7 @@ export function PlanificadorSesionModal({
   const [confirmandoLimpiar, setConfirmandoLimpiar] = useState(false);
   const [objetivoCurvaId, setObjetivoCurvaId] = useState<string | null>(null);
   const [vistaActiva, setVistaActiva] = useState<
-    'hoja' | 'ventanas' | 'optimizador' | 'comparador'
+    'hoja' | 'ventanas' | 'optimizador' | 'comparador' | 'horizonte'
   >('hoja');
   const { tecladoVirtualAbierto } = useViewportMovil();
   const idContenidoPlanificador = useId();
@@ -292,7 +297,9 @@ export function PlanificadorSesionModal({
 
   const opcionesVistaPlanificador = useMemo<
     ReadonlyArray<
-      OpcionPestanaDeslizante<'hoja' | 'ventanas' | 'optimizador' | 'comparador'>
+      OpcionPestanaDeslizante<
+        'hoja' | 'ventanas' | 'optimizador' | 'comparador' | 'horizonte'
+      >
     >
   >(
     () => [
@@ -317,8 +324,16 @@ export function PlanificadorSesionModal({
         etiqueta: 'Comparar noches / lugares',
         icono: <ArrowRightLeft className="w-3.5 h-3.5" aria-hidden="true" />,
       },
+      {
+        id: 'horizonte',
+        etiqueta: 'Horizonte local',
+        icono: <Mountain className="w-3.5 h-3.5" aria-hidden="true" />,
+        insignia: !obs.resumenPerfilHorizonte.esDespejado
+          ? `${Math.round(obs.resumenPerfilHorizonte.altitudMaximaGrados)}°`
+          : undefined,
+      },
     ],
-    [total]
+    [total, obs.resumenPerfilHorizonte.esDespejado, obs.resumenPerfilHorizonte.altitudMaximaGrados]
   );
 
   const manejarCargarSecuenciaOptimizada = (
@@ -353,6 +368,7 @@ export function PlanificadorSesionModal({
         escalaBortle: obs.bortleActual,
         horariosNubosidad48h: muestrasNubosidad48h,
         objetivosIds: objetivosIdsPlan,
+        perfilHorizonte: obs.perfilHorizonte,
       }),
     [
       claveDiaPlanificador,
@@ -362,6 +378,7 @@ export function PlanificadorSesionModal({
       obs.bortleActual,
       muestrasNubosidad48h,
       objetivosIdsPlan,
+      obs.perfilHorizonte,
     ]
   );
 
@@ -377,16 +394,17 @@ export function PlanificadorSesionModal({
     obs.establecerFecha(nuevaFecha);
   };
 
-  // Resúmenes de ventanas óptimas memoizados estrictamente por claveDiaCivil + ubicación + objetivos
+  // Resúmenes de ventanas óptimas memoizados estrictamente por claveDiaCivil + ubicación + objetivos + horizonte
   const resumenesPorId = useMemo(
     () =>
       calcularResumenesVentanasObjetivos(
         objetivos,
         ubicacionPlanificador,
         claveDiaPlanificador,
-        metadatos.timezone
+        metadatos.timezone,
+        obs.perfilHorizonte
       ),
-    [objetivos, ubicacionPlanificador, claveDiaPlanificador, metadatos.timezone]
+    [objetivos, ubicacionPlanificador, claveDiaPlanificador, metadatos.timezone, obs.perfilHorizonte]
   );
 
   // Orden cronológico de ataque nocturno (horaInicioOptima asc → horaCulminacion → sin ventana al final)
@@ -412,7 +430,7 @@ export function PlanificadorSesionModal({
   const objetivoCurvaActivoRa = objetivoCurvaActivo?.raHoras;
   const objetivoCurvaActivoDec = objetivoCurvaActivo?.decGrados;
 
-  // Curva nocturna memoizada estrictamente por claveDiaCivil + ubicación + objetivo seleccionado
+  // Curva nocturna memoizada estrictamente por claveDiaCivil + ubicación + objetivo + perfil de horizonte
   const datosCurvaObjetivoActivo = useMemo(() => {
     if (!objetivoCurvaActivoId || !objetivoCurvaActivoCategoria) return null;
     return calcularCurvaAltitudNocturna({
@@ -426,6 +444,7 @@ export function PlanificadorSesionModal({
       decGrados: objetivoCurvaActivoDec,
       ubicacion: ubicacionPlanificador,
       claveDiaCivil: claveDiaPlanificador,
+      perfilHorizonte: obs.perfilHorizonte,
     });
   }, [
     objetivoCurvaActivoId,
@@ -436,6 +455,7 @@ export function PlanificadorSesionModal({
     objetivoCurvaActivoDec,
     ubicacionPlanificador,
     claveDiaPlanificador,
+    obs.perfilHorizonte,
   ]);
 
   useEffect(() => {
@@ -674,6 +694,7 @@ export function PlanificadorSesionModal({
               ubicacion={ubicacionPlanificador}
               claveDiaCivil={claveDiaPlanificador}
               idsEnSesion={obs.idsEnSesion}
+              perfilHorizonte={obs.perfilHorizonte}
               onCargarEnPlanificador={manejarCargarSecuenciaOptimizada}
               onIrAHojaObservacion={() => setVistaActiva('hoja')}
             />
@@ -685,7 +706,18 @@ export function PlanificadorSesionModal({
               claveDiaCivilActual={claveDiaPlanificador}
               favoritos={obs.favoritos}
               tieneMeteoActual={obs.meteo !== null}
+              perfilHorizonteActual={obs.perfilHorizonte}
               onAplicarEscenario={manejarAplicarEscenarioComparado}
+            />
+          ) : vistaActiva === 'horizonte' ? (
+            <PerfilHorizontePanel
+              perfilHorizonte={obs.perfilHorizonte}
+              resumenPerfilHorizonte={obs.resumenPerfilHorizonte}
+              tema={tema}
+              onAplicarPreset={obs.aplicarPresetHorizonte}
+              onActualizarSector={obs.actualizarSectorHorizonte}
+              onRotarPerfil={obs.rotarPerfilHorizonte}
+              onRestablecer={obs.restablecerPerfilHorizonte}
             />
           ) : total === 0 ? (
             <div className="py-10 px-4 text-center rounded-2xl border border-dashed border-current/25 bg-current/5 space-y-3">
@@ -983,9 +1015,10 @@ export function HojaImpresionSesion({
         objetivos,
         ubicacionImpresion,
         claveDiaImpresion,
-        metadatos.timezone
+        metadatos.timezone,
+        obs.perfilHorizonte
       ),
-    [objetivos, ubicacionImpresion, claveDiaImpresion, metadatos.timezone]
+    [objetivos, ubicacionImpresion, claveDiaImpresion, metadatos.timezone, obs.perfilHorizonte]
   );
 
   const objetivosOrdenados = useMemo(

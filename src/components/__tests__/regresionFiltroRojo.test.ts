@@ -27,6 +27,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/PlanificadorSesionModal.tsx',
   'src/components/planificador/ComparadorNochesPanel.tsx',
   'src/components/planificador/OptimizadorSesionPanel.tsx',
+  'src/components/planificador/PerfilHorizontePanel.tsx',
   'src/components/SimuladorTelescopio.tsx',
   'src/components/EstudioAstrofotografia.tsx',
   'src/components/SimuladorEclipses.tsx',
@@ -804,6 +805,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         'src/components/boveda/DockBovedaMinimalista.tsx',
         'src/components/CuadernoObservacionModal.tsx',
         'src/components/PlanificadorSesionModal.tsx',
+        'src/components/planificador/PerfilHorizontePanel.tsx',
         'src/components/cielo/AlertaVentanaOptima.tsx',
         'src/components/cuaderno/ResumenProgresoNgcIcPanel.tsx',
       ]) {
@@ -816,6 +818,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       for (const rutaMotor of [
         'src/utils/astronomia/ventanaOptimaOffline.ts',
         'src/utils/astronomia/progresoNgcIc.ts',
+        'src/utils/astronomia/perfilHorizonte.ts',
       ]) {
         const sinComentarios = eliminarComentariosCodigo(
           fs.readFileSync(path.join(RAIZ_PROYECTO, rutaMotor), 'utf8')
@@ -845,6 +848,15 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       );
       expect(contenidoProgreso).toContain('dato-tabular');
       expect(contenidoProgreso).toContain('min-w-0');
+
+      const contenidoHorizonte = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/components/planificador/PerfilHorizontePanel.tsx'),
+        'utf8'
+      );
+      expect(contenidoHorizonte).toContain('dato-tabular');
+      expect(contenidoHorizonte).toContain('min-w-0');
+      expect(contenidoHorizonte).toContain('clearTimeout');
+      expect(contenidoHorizonte).toContain('role="status"');
 
       const contenidoStarChart = fs.readFileSync(
         path.join(RAIZ_PROYECTO, 'src/components/star-chart/StarChartCanvas.tsx'),

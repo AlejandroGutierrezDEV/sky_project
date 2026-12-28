@@ -8,6 +8,7 @@ import type {
   ClaveDiaCivil,
   DatosCurvaAltitudNocturna,
   NivelRiesgoLunarPlan,
+  PerfilHorizonteLocal,
   PuntoCurvaAltitud,
   ResumenVentanaPlanObjetivo,
   Ubicacion,
@@ -19,6 +20,11 @@ import {
   obtenerComponentesDiaCivil,
   obtenerFechaReferenciaDiaCivil,
 } from '../lunarCalculations';
+import {
+  generarFirmaPerfilHorizonte,
+  interpolarAltitudHorizonte,
+  normalizarAcimutGrados,
+} from './perfilHorizonte';
 
 const PASO_MUESTREO_MS = 15 * 60_000;
 const HORA_INICIO_VENTANA_LOCAL = 18;
@@ -68,6 +74,8 @@ export interface ParametrosCurvaAltitud {
   ubicacion: Ubicacion;
   /** Clave de día civil YYYY-MM-DD en la zona horaria IANA del observatorio */
   claveDiaCivil: ClaveDiaCivil;
+  /** Perfil de horizonte local opcional para evaluar ocultación real por acimut */
+  perfilHorizonte?: PerfilHorizonteLocal;
 }
 
 type AstroResuelto =
@@ -345,13 +353,27 @@ function calcularVentanaOptima(
     const puntosOscuros = puntos.filter((p) => p.altitudSolDeg <= umbralSol);
     if (puntosOscuros.length === 0) continue;
 
-    const maxAltEnOscuridad = Math.max(...puntosOscuros.map((p) => p.altitudAstroDeg));
-    if (maxAltEnOscuridad >= UMBRAL_ALTITUD_OPTIMA_DEG) {
+    const cumpleOptimo = puntosOscuros.some((p) => {
+      const horizonteLocal =
+        typeof p.altitudHorizonteGrados === 'number' && Number.isFinite(p.altitudHorizonteGrados)
+          ? p.altitudHorizonteGrados
+          : 0;
+      return p.altitudAstroDeg >= Math.max(UMBRAL_ALTITUD_OPTIMA_DEG, horizonteLocal);
+    });
+    if (cumpleOptimo) {
       umbralSolElegido = umbralSol;
       umbralAltitudElegido = UMBRAL_ALTITUD_OPTIMA_DEG;
       break;
     }
-    if (maxAltEnOscuridad >= UMBRAL_ALTITUD_MINIMA_DEG && umbralSolElegido === null) {
+
+    const cumpleMinimo = puntosOscuros.some((p) => {
+      const horizonteLocal =
+        typeof p.altitudHorizonteGrados === 'number' && Number.isFinite(p.altitudHorizonteGrados)
+          ? p.altitudHorizonteGrados
+          : 0;
+      return p.altitudAstroDeg >= Math.max(UMBRAL_ALTITUD_MINIMA_DEG, horizonteLocal);
+    });
+    if (cumpleMinimo && umbralSolElegido === null) {
       umbralSolElegido = umbralSol;
       umbralAltitudElegido = UMBRAL_ALTITUD_MINIMA_DEG;
     }
@@ -361,14 +383,20 @@ function calcularVentanaOptima(
     return null;
   }
 
-  // Agrupar bloques contiguos elegibles
+  // Agrupar bloques contiguos elegibles respetando el horizonte local efectivo en cada muestra
   const bloques: PuntoCurvaAltitud[][] = [];
   let bloqueActual: PuntoCurvaAltitud[] = [];
 
   for (const punto of puntos) {
+    const horizonteLocal =
+      typeof punto.altitudHorizonteGrados === 'number' &&
+      Number.isFinite(punto.altitudHorizonteGrados)
+        ? punto.altitudHorizonteGrados
+        : 0;
+    const umbralEfectivo = Math.max(umbralAltitudElegido, horizonteLocal);
     const esElegible =
       punto.altitudSolDeg <= umbralSolElegido &&
-      punto.altitudAstroDeg >= umbralAltitudElegido;
+      punto.altitudAstroDeg >= umbralEfectivo;
 
     if (esElegible) {
       bloqueActual.push(punto);
@@ -428,7 +456,9 @@ function calcularVentanaOptima(
 }
 
 function guardarEnCacheCurva(clave: string, valor: DatosCurvaAltitudNocturna): void {
-  if (cacheCurvasAltitud.size >= MAX_ENTRADAS_CACHE_CURVA) {
+  if (cacheCurvasAltitud.has(clave)) {
+    cacheCurvasAltitud.delete(clave);
+  } else if (cacheCurvasAltitud.size >= MAX_ENTRADAS_CACHE_CURVA) {
     const primeraClave = cacheCurvasAltitud.keys().next().value;
     if (typeof primeraClave === 'string') {
       cacheCurvasAltitud.delete(primeraClave);
@@ -438,11 +468,18 @@ function guardarEnCacheCurva(clave: string, valor: DatosCurvaAltitudNocturna): v
 }
 
 /**
+ * Limpia la caché LRU en memoria de curvas de altitud nocturna (utilidad determinista para pruebas).
+ */
+export function limpiarCacheCurvasAltitud(): void {
+  cacheCurvasAltitud.clear();
+}
+
+/**
  * Calcula la curva horaria de altitud nocturna (18:00 a 08:00 local en pasos de 15 min),
  * los crepúsculos locales y la ventana óptima de observación para un astro dado.
  *
  * Usa exclusivamente `astronomy-engine` y formatea horas en la zona IANA explícita del observatorio.
- * Incluye caché LRU acotada por `claveDiaCivil`, ubicación y astro.
+ * Incluye caché LRU acotada por `claveDiaCivil`, ubicación, astro y firma del perfil de horizonte.
  */
 export function calcularCurvaAltitudNocturna(
   parametros: ParametrosCurvaAltitud
@@ -456,6 +493,9 @@ export function calcularCurvaAltitudNocturna(
   const { inicioMs, finMs, fechaMediodia, claveNormalizada } =
     calcularLimitesVentanaNocturnaCivil(parametros.claveDiaCivil, timezone);
 
+  const firmaPerfilHorizonte = generarFirmaPerfilHorizonte(parametros.perfilHorizonte);
+  const tieneHorizonteElevado = firmaPerfilHorizonte !== 'despejado';
+
   const claveCache = [
     claveNormalizada,
     parametros.ubicacion.latitud.toFixed(4),
@@ -466,10 +506,13 @@ export function calcularCurvaAltitudNocturna(
     parametros.categoria ?? '',
     typeof parametros.raHoras === 'number' ? parametros.raHoras.toFixed(4) : '',
     typeof parametros.decGrados === 'number' ? parametros.decGrados.toFixed(4) : '',
+    firmaPerfilHorizonte,
   ].join('|');
 
   const enCache = cacheCurvasAltitud.get(claveCache);
   if (enCache) {
+    cacheCurvasAltitud.delete(claveCache);
+    cacheCurvasAltitud.set(claveCache, enCache);
     return enCache;
   }
 
@@ -530,11 +573,14 @@ export function calcularCurvaAltitudNocturna(
     const horLuna = Astronomy.Horizon(fechaPaso, observador, eqLuna.ra, eqLuna.dec, 'normal');
 
     let altitudAstroRaw: number;
+    let acimutAstroRaw: number;
     if (astroResuelto.tipo === 'cuerpo') {
       if (astroResuelto.cuerpo === Astronomy.Body.Moon) {
         altitudAstroRaw = horLuna.altitude;
+        acimutAstroRaw = horLuna.azimuth;
       } else if (astroResuelto.cuerpo === Astronomy.Body.Sun) {
         altitudAstroRaw = horSol.altitude;
+        acimutAstroRaw = horSol.azimuth;
       } else {
         const eqAstro = Astronomy.Equator(
           astroResuelto.cuerpo,
@@ -551,6 +597,7 @@ export function calcularCurvaAltitudNocturna(
           'normal'
         );
         altitudAstroRaw = horAstro.altitude;
+        acimutAstroRaw = horAstro.azimuth;
       }
     } else if (ecuatorialPrecesado) {
       const horAstro = Astronomy.Horizon(
@@ -561,18 +608,26 @@ export function calcularCurvaAltitudNocturna(
         'normal'
       );
       altitudAstroRaw = horAstro.altitude;
+      acimutAstroRaw = horAstro.azimuth;
     } else {
       altitudAstroRaw = -90;
+      acimutAstroRaw = 0;
     }
 
     const altitudSolDeg = Number(horSol.altitude.toFixed(1));
     const altitudLunaDeg = Number(horLuna.altitude.toFixed(1));
     const altitudAstroDeg = Number(altitudAstroRaw.toFixed(1));
+    const acimutAstroDeg = Number(normalizarAcimutGrados(acimutAstroRaw).toFixed(1));
+    const altitudHorizonteGrados = tieneHorizonteElevado
+      ? Number(interpolarAltitudHorizonte(acimutAstroDeg, parametros.perfilHorizonte).toFixed(1))
+      : 0;
 
     puntos.push({
       instanteMs,
       horaLocalTexto: formatearHoraCurvaIANA(instanteMs, timezone),
       altitudAstroDeg,
+      acimutAstroDeg,
+      altitudHorizonteGrados,
       altitudLunaDeg,
       altitudSolDeg,
       esNocheAstronomica: horSol.altitude <= UMBRAL_NOCHE_ASTRONOMICA_DEG,

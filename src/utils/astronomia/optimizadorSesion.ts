@@ -33,6 +33,10 @@ import {
   calcularCurvaAltitudNocturna,
   formatearHoraCurvaIANA,
 } from './curvaAltitud';
+import {
+  generarFirmaPerfilHorizonte,
+  interpolarAltitudHorizonte,
+} from './perfilHorizonte';
 import { calcularSeparacionAngularGrados } from './starHopping';
 
 const PASO_MUESTREO_MS = 15 * 60_000;
@@ -676,6 +680,8 @@ export function optimizarSecuenciaNocturna(
     MAX_OBJETIVOS_MAX
   );
   const bortle = normalizarEscalaBortle(parametros.bortle);
+  const firmaPerfilHorizonte = generarFirmaPerfilHorizonte(parametros.perfilHorizonte);
+  const tieneHorizonteElevado = firmaPerfilHorizonte !== 'despejado';
 
   const claveCache = [
     claveNormalizada,
@@ -688,6 +694,7 @@ export function optimizarSecuenciaNocturna(
     parametros.perfil,
     String(maxObjetivos),
     parametros.incluirNgcIc ? '1' : '0',
+    firmaPerfilHorizonte,
   ].join('|');
 
   const cacheado = cacheOptimizadorSesion.get(claveCache);
@@ -704,6 +711,7 @@ export function optimizarSecuenciaNocturna(
     categoria: 'luna',
     ubicacion,
     claveDiaCivil: claveNormalizada,
+    perfilHorizonte: parametros.perfilHorizonte,
   });
 
   const bloqueOscuro = extraerBloqueNocheAstronomica(curvaReferencia.puntos);
@@ -784,8 +792,12 @@ export function optimizarSecuenciaNocturna(
         'normal'
       );
       altitudesMuestra.push(hor.altitude);
+      const altHorizonteLocal = tieneHorizonteElevado
+        ? interpolarAltitudHorizonte(hor.azimuth, parametros.perfilHorizonte)
+        : 0;
+      const umbralEfectivoDeg = Math.max(altitudMinimaDeg, altHorizonteLocal);
 
-      if (hor.altitude >= altitudMinimaDeg) {
+      if (hor.altitude >= umbralEfectivoDeg) {
         if (actualInicioIdx === -1) actualInicioIdx = i;
         if (
           mejorInicioIdx === -1 ||
@@ -938,6 +950,7 @@ export function optimizarSecuenciaNocturna(
         decGrados: evaluado.candidato.decGrados,
         ubicacion,
         claveDiaCivil: claveNormalizada,
+        perfilHorizonte: parametros.perfilHorizonte,
       });
 
       const metricas = evaluarMetricasEnFranja(evaluado, inicioMs, finMs, observador);
