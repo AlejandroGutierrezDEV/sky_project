@@ -42,6 +42,7 @@ import {
   obtenerFechaReferenciaDiaCivil,
 } from '../utils/lunarCalculations';
 import { useObservatorio } from '../context/ObservatoryContext';
+import { useViewportMovil } from '../hooks/useViewportMovil';
 import {
   MAX_LONGITUD_NOTA,
   type EntradaObjetivoSesion,
@@ -273,6 +274,7 @@ export function PlanificadorSesionModal({
   const [confirmandoLimpiar, setConfirmandoLimpiar] = useState(false);
   const [objetivoCurvaId, setObjetivoCurvaId] = useState<string | null>(null);
   const [vistaActiva, setVistaActiva] = useState<'hoja' | 'optimizador' | 'comparador'>('hoja');
+  const { tecladoVirtualAbierto } = useViewportMovil();
   const idContenidoPlanificador = useId();
   const timeoutConfirmarRef = useRef<number | null>(null);
 
@@ -456,7 +458,11 @@ export function PlanificadorSesionModal({
       className={
         embebido
           ? 'panel-observatorio borde-fino relative w-full flex flex-col min-h-0 lg:h-full rounded-2xl overflow-hidden'
-          : `hud-esquinas hud-${tema} relative w-full max-w-3xl max-h-[92dvh] flex flex-col rounded-3xl border overflow-hidden ${CLASE_PANEL_MODAL[tema]}`
+          : `hud-esquinas hud-${tema} relative w-full max-w-3xl ${
+              tecladoVirtualAbierto
+                ? 'max-h-[calc(var(--alto-viewport-visible,100dvh)-1rem)]'
+                : 'max-h-[min(92dvh,calc(var(--alto-viewport-visible,100dvh)-1.5rem))]'
+            } flex flex-col rounded-3xl border overflow-hidden ${CLASE_PANEL_MODAL[tema]}`
       }
     >
       {/* Cabecera */}
@@ -610,7 +616,7 @@ export function PlanificadorSesionModal({
         <div
           id={idContenidoPlanificador}
           role="tabpanel"
-          className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-3"
+          className="modal-desplazable-movil flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-3"
         >
           {vistaActiva === 'optimizador' ? (
             <OptimizadorSesionPanel
@@ -892,7 +898,9 @@ export function PlanificadorSesionModal({
   return (
     <div
       data-modal-superior="true"
-      className="no-imprimir fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm"
+      className={`no-imprimir fixed inset-0 z-[60] flex ${
+        tecladoVirtualAbierto ? 'items-start' : 'items-center'
+      } justify-center overscroll-contain pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-5 bg-black/70 backdrop-blur-sm`}
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) {
           onCerrar();

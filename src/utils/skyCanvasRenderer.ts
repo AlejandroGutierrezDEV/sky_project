@@ -1572,8 +1572,9 @@ function crearPrngDeterminista(semillaInicial: number): () => number {
 }
 
 /**
- * Crea o reutiliza un único `<canvas>` offscreen cacheado por `(tema, anchoBucket, altoBucket)`
+ * Crea o reutiliza un único `<canvas>` offscreen cuadrado cacheado por `(tema, ladoBucket)`
  * con capas procedurales de bruma galáctica, motas de polvo y filamentos tenues.
+ * Al normalizar por `Math.min(ancho, alto)` evita realocar memoria al girar entre vertical y horizontal.
  * En entornos sin soporte de canvas 2D offscreen (p. ej. jsdom/Vitest) devuelve `null` de forma segura.
  */
 export function obtenerBufferViaLacteaOffscreen(
@@ -1585,8 +1586,11 @@ export function obtenerBufferViaLacteaOffscreen(
     return null;
   }
 
-  const anchoBucket = cuantizarDimensionBucket(anchoReferencia);
-  const altoBucket = cuantizarDimensionBucket(altoReferencia);
+  const anchoValido = Number.isFinite(anchoReferencia) && anchoReferencia > 0 ? anchoReferencia : 128;
+  const altoValido = Number.isFinite(altoReferencia) && altoReferencia > 0 ? altoReferencia : 128;
+  const ladoBucket = cuantizarDimensionBucket(Math.min(anchoValido, altoValido));
+  const anchoBucket = ladoBucket;
+  const altoBucket = ladoBucket;
   const clave = `${tema}:${anchoBucket}x${altoBucket}`;
 
   if (cacheBufferViaLactea && cacheBufferViaLactea.clave === clave) {

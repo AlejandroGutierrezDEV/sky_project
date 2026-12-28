@@ -245,7 +245,7 @@ export function DockBovedaMinimalista({
     <div
       data-dock-boveda="minimalista"
       data-tema-dock={tema}
-      className={`relative inline-flex flex-col items-center max-w-full ${className}`.trim()}
+      className={`relative inline-flex flex-col items-center max-w-full select-none ${className}`.trim()}
     >
       {/* Hoja desplegable translúcida de capas y herramientas */}
       {panelCapasAbierto && (
@@ -255,7 +255,7 @@ export function DockBovedaMinimalista({
           aria-modal="false"
           aria-labelledby={idTituloHoja}
           data-hoja-capas="abierta"
-          className={`absolute left-1/2 -translate-x-1/2 ${clasePosicionHoja} z-30 w-[min(22rem,calc(100vw-1.5rem-env(safe-area-inset-left)-env(safe-area-inset-right)))] max-h-[calc(100dvh-9rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto p-3.5 rounded-2xl text-xs space-y-3 pointer-events-auto motion-reduce:transition-none ${obtenerClaseContenedorHoja(
+          className={`modal-desplazable-movil absolute left-1/2 -translate-x-1/2 ${clasePosicionHoja} z-30 w-[min(22rem,calc(100vw-1.5rem-env(safe-area-inset-left)-env(safe-area-inset-right)))] max-h-[min(calc(100dvh-7.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)),calc(var(--alto-viewport-visible,100dvh)-7.5rem))] overflow-y-auto overscroll-contain p-3.5 rounded-2xl text-xs space-y-3 pointer-events-auto motion-reduce:transition-none ${obtenerClaseContenedorHoja(
             tema
           )}`}
         >

@@ -11,6 +11,10 @@ import {
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { esPlataformaNativaSegura } from '../utils/entornoNativo';
 import {
+  calcularDprLienzoAdaptativo,
+  obtenerEntradasPerfilGraficoDesdeEntorno,
+} from '../utils/rendimientoMovil';
+import {
   Bookmark,
   BookmarkCheck,
   ChevronLeft,
@@ -208,6 +212,7 @@ const TAMANO_LOGICO_MINIMO = 640;
 const TAMANO_LOGICO_MINIMO_EXPANDIDO = 840;
 const BUFFER_MAXIMO_PX = 4096;
 const DPR_MAXIMO = 3;
+const DEBOUNCE_REDIMENSION_LIENZO_MS = 120;
 const VENTANA_DOBLE_TOQUE_MS = 320;
 const DISTANCIA_MAX_DOBLE_TOQUE_PX = 36;
 const DURACION_PULSO_ADQUISICION_MS = 640;
@@ -347,12 +352,23 @@ function calcularDimensionesLienzo(
   const altoLogicoDibujo = Math.round(altoVisualCss * escalaLogica);
   const tamanoLogicoBase = Math.min(anchoLogicoDibujo, altoLogicoDibujo);
 
-  const dprBruto = Math.min(
-    typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
-    DPR_MAXIMO
+  const entradasPerfil = obtenerEntradasPerfilGraficoDesdeEntorno(DPR_MAXIMO);
+  const resultadoDpr = calcularDprLienzoAdaptativo(
+    anchoLogicoDibujo,
+    altoLogicoDibujo,
+    entradasPerfil
   );
   const ladoMayorLogico = Math.max(anchoLogicoDibujo, altoLogicoDibujo);
-  const dprEfectivo = Math.max(1, Math.min(dprBruto, BUFFER_MAXIMO_PX / ladoMayorLogico));
+  const limitePorEje = BUFFER_MAXIMO_PX / ladoMayorLogico;
+  const dprEfectivo = Math.min(resultadoDpr.dprEfectivo, limitePorEje);
+
+  const usaCalculoDirecto = dprEfectivo === resultadoDpr.dprEfectivo;
+  const anchoBufferPx = usaCalculoDirecto
+    ? resultadoDpr.anchoBufferPx
+    : Math.max(1, Math.round(anchoLogicoDibujo * dprEfectivo));
+  const altoBufferPx = usaCalculoDirecto
+    ? resultadoDpr.altoBufferPx
+    : Math.max(1, Math.round(altoLogicoDibujo * dprEfectivo));
 
   return {
     anchoVisualCss,
@@ -361,8 +377,8 @@ function calcularDimensionesLienzo(
     altoLogicoDibujo,
     tamanoLogicoBase,
     dprEfectivo,
-    anchoBufferPx: Math.round(anchoLogicoDibujo * dprEfectivo),
-    altoBufferPx: Math.round(altoLogicoDibujo * dprEfectivo),
+    anchoBufferPx,
+    altoBufferPx,
   };
 }
 
@@ -1326,16 +1342,42 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     const rectInicial = contenedor.getBoundingClientRect();
     actualizarTamano(rectInicial.width, rectInicial.height);
 
-    if (typeof ResizeObserver === 'undefined') return;
+    let timerDebounce: number | null = null;
+    const programarActualizacionTamano = (anchoRaw: number, altoRaw: number) => {
+      if (timerDebounce !== null) {
+        window.clearTimeout(timerDebounce);
+      }
+      timerDebounce = window.setTimeout(() => {
+        timerDebounce = null;
+        actualizarTamano(anchoRaw, altoRaw);
+      }, DEBOUNCE_REDIMENSION_LIENZO_MS);
+    };
+
+    if (typeof ResizeObserver === 'undefined') {
+      const manejarResize = () => {
+        const rect = contenedor.getBoundingClientRect();
+        programarActualizacionTamano(rect.width, rect.height);
+      };
+      window.addEventListener('resize', manejarResize);
+      return () => {
+        if (timerDebounce !== null) {
+          window.clearTimeout(timerDebounce);
+        }
+        window.removeEventListener('resize', manejarResize);
+      };
+    }
 
     const observador = new ResizeObserver((entradas) => {
-      for (const entrada of entradas) {
-        actualizarTamano(entrada.contentRect.width, entrada.contentRect.height);
-      }
+      const ultima = entradas[entradas.length - 1];
+      if (!ultima) return;
+      programarActualizacionTamano(ultima.contentRect.width, ultima.contentRect.height);
     });
     observador.observe(contenedor);
 
     return () => {
+      if (timerDebounce !== null) {
+        window.clearTimeout(timerDebounce);
+      }
       observador.disconnect();
     };
   }, [bovedaExpandida]);
@@ -2219,7 +2261,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     componerCanvasVisible,
   ]);
 
-  // Effect 2: Bucle independiente de animación de la retícula pulsante (sin reiniciar al mover cámara)
+  // Effect 2: Bucle independiente de animación de la retícula pulsante (se pausa en segundo plano)
   useEffect(() => {
     if (!hayAstroSeleccionado || detectarMovimientoReducido()) {
       return;
@@ -2227,14 +2269,42 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
     let animacionId = 0;
     const animar = (tiempo: number) => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        animacionId = 0;
+        return;
+      }
       const fase = (Math.sin(tiempo / 320) + 1) / 2;
       componerCanvasVisible(fase);
       animacionId = window.requestAnimationFrame(animar);
     };
-    animacionId = window.requestAnimationFrame(animar);
+
+    const sincronizarVisibilidad = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        if (animacionId !== 0) {
+          window.cancelAnimationFrame(animacionId);
+          animacionId = 0;
+        }
+        return;
+      }
+      if (animacionId === 0) {
+        animacionId = window.requestAnimationFrame(animar);
+      }
+    };
+
+    sincronizarVisibilidad();
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', sincronizarVisibilidad);
+    }
 
     return () => {
-      window.cancelAnimationFrame(animacionId);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', sincronizarVisibilidad);
+      }
+      if (animacionId !== 0) {
+        window.cancelAnimationFrame(animacionId);
+        animacionId = 0;
+      }
     };
   }, [hayAstroSeleccionado, componerCanvasVisible]);
 
@@ -3757,10 +3827,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       }}
       className={
         bovedaExpandida
-          ? `w-full h-full block touch-none ${
+          ? `lienzo-tactil-interactivo overscroll-none w-full h-full block touch-none ${
               reglaAngular.activa ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
             }`
-          : `w-full h-full max-w-full max-h-full rounded-2xl touch-none ${
+          : `lienzo-tactil-interactivo overscroll-none w-full h-full max-w-full max-h-full rounded-2xl touch-none ${
               reglaAngular.activa ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
             } ${
               tema === 'rojo'
@@ -3796,8 +3866,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         role="dialog"
         aria-modal={true}
         aria-label="Bóveda Celeste Expandida"
+        data-boveda-expandida="true"
         data-controles-ocultos={String(controlesOcultosActivos)}
-        className={`boveda-inmersiva-entrada fixed inset-0 z-50 w-screen h-[100dvh] overflow-hidden ${obtenerClaseFondoInmersivo(
+        className={`boveda-inmersiva-entrada overscroll-none fixed inset-0 z-50 w-screen h-[100dvh] overflow-hidden ${obtenerClaseFondoInmersivo(
           tema
         )}`}
         onPointerMove={registrarInteraccionHud}
@@ -3807,7 +3878,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         {/* Lienzo celeste a pantalla completa real (100vw × 100dvh) sin marcos */}
         <div
           ref={contenedorCanvasRef}
-          className="absolute inset-0 w-full h-full overflow-hidden"
+          className="absolute inset-0 w-full h-full overflow-hidden overscroll-none"
         >
           {lienzoInteractivo}
         </div>
@@ -4057,7 +4128,11 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           onBlurCapture={manejarBlurControlesInmersivos}
           className="absolute bottom-0 left-0 right-0 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex flex-col gap-2 pointer-events-none"
         >
-          {!panelCapasAbierto && tarjetaFlotanteActiva}
+          {!panelCapasAbierto && tarjetaFlotanteActiva && (
+            <div data-tarjeta-inferior-boveda="true" className="w-full flex justify-center">
+              {tarjetaFlotanteActiva}
+            </div>
+          )}
 
           {!panelCapasAbierto && !tarjetaFlotanteActiva && hoverInfo && (
             <div
@@ -4418,7 +4493,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       {/* Contenedor panorámico del lienzo (ajustado por ResizeObserver a todo el ancho y alto disponibles) */}
       <div
         ref={contenedorCanvasRef}
-        className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden"
+        className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden overscroll-none"
       >
         <div
           className="relative lg:absolute flex items-center justify-center shrink-0 max-w-full max-h-full"
@@ -4495,7 +4570,11 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             data-overlay-inferior={panelCapasAbierto ? 'ninguno' : overlayInferiorActivo}
             className="absolute inset-x-0 bottom-0 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] pb-[max(0.625rem,env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-2 pointer-events-none"
           >
-            {!panelCapasAbierto && tarjetaFlotanteActiva}
+            {!panelCapasAbierto && tarjetaFlotanteActiva && (
+            <div data-tarjeta-inferior-boveda="true" className="w-full flex justify-center">
+              {tarjetaFlotanteActiva}
+            </div>
+          )}
             {!panelCapasAbierto && avisoBajoHorizonte && !tarjetaFlotanteActiva && (
               <div
                 role="status"

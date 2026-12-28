@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
+import { useViewportMovil } from '../hooks/useViewportMovil';
 import type { SeccionActiva, TemaVisual } from '../types/astronomy';
 import { detectarMovimientoReducido } from '../utils/movimientoCinetico';
 import {
@@ -125,6 +126,7 @@ export function Navbar({
   } = useObservatorio();
 
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const { tecladoVirtualAbierto } = useViewportMovil();
   const idMenu = useId();
   const contenedorTabsEscritorioRef = useRef<HTMLDivElement | null>(null);
   const refsPestanas = useRef<Record<VarianteListaPestanas, (HTMLButtonElement | null)[]>>({
@@ -398,7 +400,7 @@ export function Navbar({
     <>
       <nav
         aria-label="Navegación principal"
-        className="barra-mando sticky top-0 z-30 pt-[env(safe-area-inset-top)] border-b border-[var(--borde-sutil)] bg-[var(--superficie-lienzo)]/85 backdrop-blur-2xl text-[var(--texto-principal)] shadow-[0_6px_28px_-14px_var(--brillo-hud)] transition-colors duration-300 motion-reduce:transition-none"
+        className="barra-mando sticky top-0 z-30 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] border-b border-[var(--borde-sutil)] bg-[var(--superficie-lienzo)]/85 backdrop-blur-2xl text-[var(--texto-principal)] shadow-[0_6px_28px_-14px_var(--brillo-hud)] transition-colors duration-300 motion-reduce:transition-none"
       >
         <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 h-14 flex items-center justify-between gap-2 lg:gap-4">
           {/* Elemento 1: Emblema y marca SkyProject */}
@@ -591,10 +593,14 @@ export function Navbar({
         </div>
       </nav>
 
-      {/* Barra de navegación inferior fija (móvil y tableta) */}
+      {/* Barra de navegación inferior fija (móvil y tableta); se repliega con teclado virtual abierto */}
       <nav
         aria-label="Secciones"
-        className="barra-movil-hud no-imprimir lg:hidden fixed left-[max(0.5rem,env(safe-area-inset-left))] right-[max(0.5rem,env(safe-area-inset-right))] bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 max-w-xl mx-auto rounded-2xl"
+        aria-hidden={tecladoVirtualAbierto || undefined}
+        data-teclado-virtual={tecladoVirtualAbierto ? 'abierto' : 'cerrado'}
+        className={`barra-movil-hud no-imprimir ${
+          tecladoVirtualAbierto ? 'hidden' : 'lg:hidden'
+        } fixed left-[max(0.5rem,env(safe-area-inset-left))] right-[max(0.5rem,env(safe-area-inset-right))] bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 max-w-xl mx-auto rounded-2xl select-none`}
       >
         <div role="tablist" aria-label="Secciones de SkyProject" className="grid grid-cols-4 gap-1 p-1">
           {renderizarPestanas('movil')}

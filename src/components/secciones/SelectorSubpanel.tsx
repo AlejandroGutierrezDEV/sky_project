@@ -102,7 +102,7 @@ export function SelectorSubpanel<T extends string>({
       onChange={onCambiar}
       ariaLabel={etiquetaAria}
       idPanelDestino={idPanelDestino}
-      className={`w-full min-w-0 ${claseMascara}`.trim()}
+      className={`w-full min-w-0 scroll-horizontal-tactil ${claseMascara}`.trim()}
       onRefContenedor={setNodoScroll}
       dataDesbordeIzq={desborde.puedeDesplazarIzquierda}
       dataDesbordeDer={desborde.puedeDesplazarDerecha}

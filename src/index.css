@@ -84,6 +84,8 @@
     --dock-sombra: 0 14px 34px -14px rgb(2 6 23 / 0.88), inset 0 1px 0 0 rgb(148 163 184 / 0.12);
     --curva-resorte-preciso: cubic-bezier(0.16, 1, 0.3, 1);
     --curva-desaceleracion-orbital: cubic-bezier(0.22, 1, 0.36, 1);
+    --alto-viewport-visible: 100dvh;
+    --offset-teclado-movil: 0px;
     accent-color: #38bdf8;
   }
 
@@ -281,8 +283,25 @@
   button,
   a,
   input,
-  [role="slider"] {
+  select,
+  textarea,
+  label,
+  [role="slider"],
+  [role="tab"],
+  [role="button"] {
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Evita selección accidental y callout táctil solo en controles interactivos y lienzos (nunca en guía, glosario, notas ni tablas) */
+  button,
+  [role="tab"],
+  [role="slider"],
+  canvas,
+  .dock-boveda-flotante,
+  .lienzo-tactil-interactivo {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
 }
 
@@ -478,6 +497,50 @@
 
   .ocultar-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+
+  /* Lienzos interactivos: bloquea scroll de página y pull-to-refresh durante gestos táctiles */
+  .lienzo-tactil-interactivo {
+    touch-action: none;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* Carruseles y pestañas horizontales: permite desplazamiento horizontal sin atrapar scroll vertical */
+  .scroll-horizontal-tactil {
+    touch-action: pan-x pinch-zoom;
+    overscroll-behavior-x: contain;
+  }
+
+  /* Modales y hojas desplazables: contiene el rebote de scroll dentro del panel */
+  .modal-desplazable-movil {
+    overscroll-behavior: contain;
+  }
+
+  /* Compactación segura en orientación horizontal móvil (<= 440 px de alto) preservando >= 44 px táctiles */
+  @media (max-height: 440px) {
+    .barra-movil-hud [role='tab'] {
+      min-height: 2.75rem;
+      gap: 0.125rem;
+    }
+
+    [data-boveda-expandida='true'] [data-barra-inmersiva='inferior'] {
+      gap: 0.25rem;
+    }
+
+    [data-boveda-expandida='true'] [data-tarjeta-inferior-boveda='true'] {
+      max-height: min(36dvh, 152px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    [data-boveda-expandida='true'] [data-hoja-capas='abierta'] {
+      max-height: calc(
+        100dvh - 5.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+      );
+    }
   }
 
   /* ── Utilidades del sistema visual NASA/JPL (3 niveles de superficie) ── */

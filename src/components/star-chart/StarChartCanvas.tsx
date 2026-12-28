@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type MouseEvent,
@@ -19,6 +20,10 @@ import {
   findNearestStar,
   getSpectralColor,
 } from '../../utils/skyProjection';
+import {
+  calcularDprLienzoAdaptativo,
+  obtenerEntradasPerfilGraficoDesdeEntorno,
+} from '../../utils/rendimientoMovil';
 
 export interface StarChartCanvasProps {
   projectedStars: ReadonlyArray<ProjectedStar>;
@@ -201,18 +206,23 @@ export function StarChartCanvas({
 
   const palette = CANVAS_THEMES[tema];
 
-  // Renderizado HiDPI en <canvas>
+  const dimensionesBuffer = useMemo(() => {
+    if (measuredSize <= 0) return null;
+    const entradasPerfil = obtenerEntradasPerfilGraficoDesdeEntorno(3);
+    return calcularDprLienzoAdaptativo(measuredSize, measuredSize, entradasPerfil);
+  }, [measuredSize]);
+
+  // Renderizado HiDPI adaptativo en <canvas>
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || measuredSize <= 0) return;
+    if (!canvas || measuredSize <= 0 || !dimensionesBuffer) return;
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr =
-      typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 3) : 1;
-    const targetWidth = Math.round(measuredSize * dpr);
-    const targetHeight = Math.round(measuredSize * dpr);
+    const dpr = dimensionesBuffer.dprEfectivo;
+    const targetWidth = dimensionesBuffer.anchoBufferPx;
+    const targetHeight = dimensionesBuffer.altoBufferPx;
 
     if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
       canvas.width = targetWidth;
@@ -515,6 +525,7 @@ export function StarChartCanvas({
     }
   }, [
     measuredSize,
+    dimensionesBuffer,
     padding,
     palette,
     layers,
@@ -585,7 +596,7 @@ export function StarChartCanvas({
   return (
     <div
       ref={containerRef}
-      className="relative w-full aspect-square max-w-[640px] mx-auto select-none"
+      className="relative w-full aspect-square max-w-[640px] mx-auto select-none overscroll-none"
     >
       {measuredSize === 0 ? (
         <div
@@ -607,7 +618,7 @@ export function StarChartCanvas({
           onPointerLeave={handlePointerLeave}
           onClick={handleClick}
           style={{ width: measuredSize, height: measuredSize }}
-          className={`block touch-manipulation ${
+          className={`lienzo-tactil-interactivo overscroll-none block touch-none ${
             hoveredStar ? 'cursor-pointer' : 'cursor-crosshair'
           }`}
         />

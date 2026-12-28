@@ -153,7 +153,7 @@ export function PestanaDeslizante<T extends string>({
       data-desborde-der={
         dataDesbordeDer !== undefined ? (dataDesbordeDer ? 'true' : 'false') : undefined
       }
-      className={`control-segmentado-hud relative flex items-center gap-1 p-1 rounded-xl shrink-0 min-w-0 max-w-full overflow-x-auto ocultar-scrollbar ${className}`.trim()}
+      className={`control-segmentado-hud scroll-horizontal-tactil relative flex items-center gap-1 p-1 rounded-xl shrink-0 min-w-0 max-w-full overflow-x-auto ocultar-scrollbar ${className}`.trim()}
     >
       <span
         aria-hidden="true"

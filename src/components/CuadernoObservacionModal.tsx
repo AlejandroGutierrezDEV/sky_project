@@ -28,6 +28,7 @@ import {
   MAX_LONGITUD_NOTAS_CUADERNO,
   useCuadernoObservacion,
 } from '../hooks/useCuadernoObservacion';
+import { useViewportMovil } from '../hooks/useViewportMovil';
 import type {
   ContextoRegistroCuaderno,
   CuerpoCeleste,
@@ -658,6 +659,7 @@ export function CuadernoObservacionModal({
 
   const [confirmandoLimpiar, setConfirmandoLimpiar] = useState(false);
   const [idConfirmandoEliminar, setIdConfirmandoEliminar] = useState<string | null>(null);
+  const { tecladoVirtualAbierto } = useViewportMovil();
 
   useEffect(() => {
     const limpiarTemporizadores = () => {
@@ -979,7 +981,11 @@ export function CuadernoObservacionModal({
       className={
         embebido
           ? 'panel-observatorio borde-fino relative w-full flex flex-col min-h-0 lg:h-full rounded-2xl overflow-hidden transition-colors motion-reduce:transition-none'
-          : `hud-esquinas hud-${tema} relative w-full max-w-4xl max-h-[92dvh] flex flex-col rounded-3xl border overflow-hidden transition-colors motion-reduce:transition-none ${CLASE_PANEL_MODAL[tema]}`
+          : `hud-esquinas hud-${tema} relative w-full max-w-4xl ${
+              tecladoVirtualAbierto
+                ? 'max-h-[calc(var(--alto-viewport-visible,100dvh)-1rem)]'
+                : 'max-h-[min(92dvh,calc(var(--alto-viewport-visible,100dvh)-1.5rem))]'
+            } flex flex-col rounded-3xl border overflow-hidden transition-colors motion-reduce:transition-none ${CLASE_PANEL_MODAL[tema]}`
       }
     >
       {/* Cabecera */}
@@ -1083,7 +1089,7 @@ export function CuadernoObservacionModal({
               ? 'Desafío Maratón Messier'
               : 'Bitácora de observaciones'
           }
-          className="overflow-y-auto p-4 sm:p-6 space-y-6"
+          className="modal-desplazable-movil flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-6"
         >
           {vistaActiva === 'maraton' ? (
             <MaratonMessierPanel
@@ -1915,7 +1921,9 @@ export function CuadernoObservacionModal({
   return (
     <div
       data-modal-superior="true"
-      className="no-imprimir fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-sm"
+      className={`no-imprimir fixed inset-0 z-[60] flex ${
+        tecladoVirtualAbierto ? 'items-start' : 'items-center'
+      } justify-center overscroll-contain pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-5 bg-black/75 backdrop-blur-sm`}
       onPointerDown={(evento) => {
         if (evento.target === evento.currentTarget) {
           onCerrar();
