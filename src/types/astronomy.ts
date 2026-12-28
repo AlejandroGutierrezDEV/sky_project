@@ -795,6 +795,7 @@ export interface CopiaSeguridadObservatorio {
   registrosCuaderno: RegistroObservacion[];
   configuracionTelescopio: ConfiguracionTelescopio;
   perfilHorizonte?: PerfilHorizonteLocal;
+  maletinOptico?: MaletinOpticoUsuario;
 }
 
 export interface ResultadoRestauracionBackup {
@@ -1715,6 +1716,79 @@ export interface ResumenPerfilHorizonte {
   altitudMaximaGrados: number;
   altitudMediaGrados: number;
   porcentajeCieloObstruido: number; // 0..100 ponderado por ángulo sólido
+}
+
+export type TipoElementoMaletinOptico =
+  | 'telescopio'
+  | 'ocular'
+  | 'barlow'
+  | 'camara';
+
+export interface TelescopioMaletin {
+  id: string;
+  nombre: string;
+  aperturaMm: number; // rango validado [20, 1000]
+  focalMm: number; // rango validado [100, 10000]
+  idPresetOrigen?: string;
+  notas?: string;
+}
+
+export interface OcularMaletin {
+  id: string;
+  nombre: string;
+  focalMm: number; // rango validado [1, 100]
+  campoAparenteGrados: number; // rango validado [20, 120]
+  barriletePulgadas?: 1.25 | 2;
+  idPresetOrigen?: string;
+  notas?: string;
+}
+
+export interface BarlowMaletin {
+  id: string;
+  nombre: string;
+  factor: number; // rango validado [1.1, 5]
+  notas?: string;
+}
+
+export interface CamaraMaletin {
+  id: string;
+  nombre: string;
+  anchoSensorMm: number; // rango validado [1, 80]
+  altoSensorMm: number; // rango validado [1, 80]
+  tamanoPixelUm: number; // rango validado [0.5, 25]
+  idSensorOrigen?: string;
+  notas?: string;
+}
+
+export interface MaletinOpticoUsuario {
+  version: 1;
+  telescopios: ReadonlyArray<TelescopioMaletin>;
+  oculares: ReadonlyArray<OcularMaletin>;
+  barlows: ReadonlyArray<BarlowMaletin>;
+  camaras: ReadonlyArray<CamaraMaletin>;
+  telescopioActivoId: string | null;
+  ocularAId: string | null;
+  ocularBId: string | null;
+  barlowActivoId: string | null;
+  camaraActivaId: string | null;
+  actualizadoIso: string;
+}
+
+export interface ResultadoValidacionElementoMaletin {
+  valido: boolean;
+  errores: ReadonlyArray<string>;
+}
+
+export interface ResumenTrenOpticoActivo {
+  telescopio: TelescopioMaletin | null;
+  ocularA: OcularMaletin | null;
+  ocularB: OcularMaletin | null;
+  barlow: BarlowMaletin | null;
+  camara: CamaraMaletin | null;
+  focalEfectivaMm: number | null;
+  relacionFocalEfectiva: number | null;
+  etiquetaVisualCuaderno: string | null;
+  etiquetaAstrofotoCuaderno: string | null;
 }
 
 export type {

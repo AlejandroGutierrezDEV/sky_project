@@ -29,6 +29,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/planificador/OptimizadorSesionPanel.tsx',
   'src/components/planificador/PerfilHorizontePanel.tsx',
   'src/components/SimuladorTelescopio.tsx',
+  'src/components/herramientas/MaletinOpticoPanel.tsx',
   'src/components/EstudioAstrofotografia.tsx',
   'src/components/SimuladorEclipses.tsx',
   'src/components/EfemeridesAnualesPanel.tsx',

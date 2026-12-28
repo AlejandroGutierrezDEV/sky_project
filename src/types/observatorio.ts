@@ -8,7 +8,9 @@ import type {
 import type { WeatherAlertCoordinates } from './weatherAlerts';
 import type {
   AstroSeleccionado,
+  BarlowMaletin,
   CalidadCieloCalculada,
+  CamaraMaletin,
   CapasMapa,
   CondicionesMeteo,
   ConfiguracionEncuadreBoveda,
@@ -27,21 +29,27 @@ import type {
   GeoCoordinates,
   IdPresetHorizonte,
   LunarData,
+  MaletinOpticoUsuario,
   MessierCalculado,
   MetadatosExportacionSesion,
   ModoMapa,
   ObjetivoBrujula,
   ObjetivoPlanificado,
+  OcularMaletin,
   PerfilHorizonteLocal,
   PreferenciasVisualizacion,
   PuntoTrayectoria,
+  ResultadoValidacionElementoMaletin,
   ResumenPerfilHorizonte,
+  ResumenTrenOpticoActivo,
   SeccionActiva,
   SeccionHeredada,
   SubpanelCielo,
   SubpanelExplorar,
   SubpanelHerramientas,
+  TelescopioMaletin,
   TemaVisual,
+  TipoElementoMaletinOptico,
   Ubicacion,
   UbicacionFavorita,
 } from './astronomy';
@@ -145,6 +153,29 @@ export interface ValorContextoObservatorio extends EstadoObservatorio {
   actualizarSectorHorizonte: (acimutGrados: number, altitudGrados: number) => void;
   rotarPerfilHorizonte: (desplazamientoGrados: number) => void;
   restablecerPerfilHorizonte: () => void;
+  /** Maletín óptico propio del usuario (SSOT en skyproject_maletin_optico_v1) */
+  maletinOptico: MaletinOpticoUsuario;
+  resumenTrenOpticoActivo: ResumenTrenOpticoActivo;
+  errorAlmacenamientoMaletin: string | null;
+  limpiarErrorAlmacenamientoMaletin: () => void;
+  agregarTelescopioMaletin: (entrada: Omit<TelescopioMaletin, 'id'> & { id?: string }) => ResultadoValidacionElementoMaletin;
+  actualizarTelescopioMaletin: (telescopio: TelescopioMaletin) => ResultadoValidacionElementoMaletin;
+  eliminarTelescopioMaletin: (id: string) => void;
+  agregarOcularMaletin: (entrada: Omit<OcularMaletin, 'id'> & { id?: string }) => ResultadoValidacionElementoMaletin;
+  actualizarOcularMaletin: (ocular: OcularMaletin) => ResultadoValidacionElementoMaletin;
+  eliminarOcularMaletin: (id: string) => void;
+  agregarBarlowMaletin: (entrada: Omit<BarlowMaletin, 'id'> & { id?: string }) => ResultadoValidacionElementoMaletin;
+  actualizarBarlowMaletin: (barlow: BarlowMaletin) => ResultadoValidacionElementoMaletin;
+  eliminarBarlowMaletin: (id: string) => void;
+  agregarCamaraMaletin: (entrada: Omit<CamaraMaletin, 'id'> & { id?: string }) => ResultadoValidacionElementoMaletin;
+  actualizarCamaraMaletin: (camara: CamaraMaletin) => ResultadoValidacionElementoMaletin;
+  eliminarCamaraMaletin: (id: string) => void;
+  seleccionarEquipoActivoMaletin: (
+    tipo: TipoElementoMaletinOptico | 'ocularA' | 'ocularB',
+    id: string | null
+  ) => void;
+  intercambiarOcularesActivosMaletin: () => void;
+  restablecerMaletinOptico: () => void;
   pantallaActiva: boolean;
   pantallaActivaSoportada: boolean;
   errorPantallaActiva: string | null;

@@ -595,6 +595,7 @@ export function CuadernoObservacionModal({
     claveDiaCivil,
     cuerpos,
     astroSeleccionadoId,
+    resumenTrenOpticoActivo,
     cerrarCuaderno,
     irACieloConAstro,
   } = useObservatorio();
@@ -1489,6 +1490,40 @@ export function CuadernoObservacionModal({
                     tema
                   )} ${claseFoco}`}
                 />
+                {(resumenTrenOpticoActivo.etiquetaVisualCuaderno ||
+                  resumenTrenOpticoActivo.etiquetaAstrofotoCuaderno) && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {resumenTrenOpticoActivo.etiquetaVisualCuaderno && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const etiqueta = resumenTrenOpticoActivo.etiquetaVisualCuaderno ?? '';
+                          setEquipoUsado(etiqueta.slice(0, MAX_LONGITUD_EQUIPO_CUADERNO));
+                        }}
+                        className={`min-h-11 px-2.5 rounded-xl border text-[11px] font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                          tema
+                        )} ${claseFoco}`}
+                      >
+                        Usar maletín visual
+                      </button>
+                    )}
+                    {resumenTrenOpticoActivo.etiquetaAstrofotoCuaderno && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const etiqueta =
+                            resumenTrenOpticoActivo.etiquetaAstrofotoCuaderno ?? '';
+                          setEquipoUsado(etiqueta.slice(0, MAX_LONGITUD_EQUIPO_CUADERNO));
+                        }}
+                        className={`min-h-11 px-2.5 rounded-xl border text-[11px] font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                          tema
+                        )} ${claseFoco}`}
+                      >
+                        Usar maletín astrofoto
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1.5">

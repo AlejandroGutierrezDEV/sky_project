@@ -574,6 +574,15 @@ export function PlanificadorSesionModal({
               <span aria-hidden="true">·</span>
               <span>{metadatos.faseLunar}</span>
             </div>
+            {obs.resumenTrenOpticoActivo.telescopio && (
+              <p className="dato-tabular mt-1 text-[11px] font-mono opacity-80 truncate">
+                Equipo activo:{' '}
+                <strong>
+                  {obs.resumenTrenOpticoActivo.etiquetaVisualCuaderno ??
+                    obs.resumenTrenOpticoActivo.telescopio.nombre}
+                </strong>
+              </p>
+            )}
           </div>
 
           {!embebido && (

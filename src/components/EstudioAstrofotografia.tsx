@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BookText,
+  Briefcase,
   Camera,
   Check,
   Columns2,
@@ -61,6 +62,7 @@ import {
   obtenerTamanoAngularObjetivoArcmin,
 } from '../utils/astronomia/astrofotografia';
 import { calcularCurvaAltitudNocturna } from '../utils/astronomia/curvaAltitud';
+import { construirSensorPresetDesdeCamaraMaletin } from '../utils/astronomia/maletinOptico';
 import { sanitizarSegmentoNombreArchivo } from '../utils/descargaArchivo';
 import { CONFIGURACION_NAVEGACION } from '../utils/navegacion';
 import { ID_FILTRO_ROJO_ASTRONOMICO, MATRIZ_FILTRO_ROJO } from './CelestialPreview';
@@ -846,6 +848,7 @@ export function EstudioAstrofotografia() {
     encuadreBoveda,
     setEncuadreBoveda,
     limpiarEncuadreBoveda,
+    resumenTrenOpticoActivo,
     irACieloConAstro,
     setSeccionActiva,
     abrirCuadernoConContexto,
@@ -882,6 +885,8 @@ export function EstudioAstrofotografia() {
   const [categoriaFiltro, setCategoriaFiltro] = useState<CategoriaObjetivoTelescopio>('todos');
   const [busquedaObjetivo, setBusquedaObjetivo] = useState('');
   const [avisoInline, setAvisoInline] = useState<string | null>(null);
+  const [sensorMaletinOverride, setSensorMaletinOverride] =
+    useState<SensorAstrofotoPreset | null>(null);
 
   const objetivoInicialId = useMemo(() => {
     if (
@@ -936,8 +941,8 @@ export function EstudioAstrofotografia() {
   }, [configA, mosaico, seeingArcsec, factorToleranciaNpf, modoSeguimiento, altitudMinimaDeg]);
 
   const sensorA: SensorAstrofotoPreset = useMemo(
-    () => obtenerSensorAstrofotoPorId(configA.sensorId),
-    [configA.sensorId]
+    () => sensorMaletinOverride ?? obtenerSensorAstrofotoPorId(configA.sensorId),
+    [sensorMaletinOverride, configA.sensorId]
   );
   const sensorB: SensorAstrofotoPreset = useMemo(
     () => obtenerSensorAstrofotoPorId(configB.sensorId),
@@ -1057,6 +1062,46 @@ export function EstudioAstrofotografia() {
   const timezoneActiva = ubicacion.timezone ?? 'UTC';
   const estaProyectadoEsteObjetivo =
     Boolean(encuadreBoveda?.activa) && encuadreBoveda?.astroId === objetivoActivo.id;
+
+  const hayEquipoAstroEnMaletin = Boolean(
+    resumenTrenOpticoActivo.telescopio || resumenTrenOpticoActivo.camara
+  );
+
+  const manejarCargarDesdeMaletin = () => {
+    const tubo = resumenTrenOpticoActivo.telescopio;
+    const camara = resumenTrenOpticoActivo.camara;
+    const barlow = resumenTrenOpticoActivo.barlow;
+    if (!tubo && !camara) return;
+
+    const siguienteConfig: ConfiguracionOpticaAstrofoto = {
+      ...configA,
+      ...(tubo
+        ? {
+            tuboId: tubo.idPresetOrigen ?? 'personalizado',
+            distanciaFocalMm: tubo.focalMm,
+            aperturaMm: tubo.aperturaMm,
+            numeroFManual: undefined,
+          }
+        : {}),
+      ...(barlow ? { factorFocal: barlow.factor } : {}),
+    };
+
+    if (camara) {
+      const sensorPreset = construirSensorPresetDesdeCamaraMaletin(camara);
+      siguienteConfig.sensorId = camara.idSensorOrigen ?? configA.sensorId;
+      setSensorMaletinOverride(sensorPreset);
+    }
+
+    setConfigA(siguienteConfig);
+    setAvisoInline(
+      `Equipo cargado desde tu maletín: ${
+        resumenTrenOpticoActivo.etiquetaAstrofotoCuaderno ??
+        tubo?.nombre ??
+        camara?.nombre ??
+        'tren activo'
+      }.`
+    );
+  };
 
   const manejarProyectarEnBoveda = () => {
     const nuevaConfig: ConfiguracionEncuadreBoveda = {
@@ -1234,6 +1279,19 @@ export function EstudioAstrofotografia() {
           </button>
 
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2">
+            {hayEquipoAstroEnMaletin && (
+              <button
+                type="button"
+                onClick={manejarCargarDesdeMaletin}
+                className={`foco-editorial min-h-11 col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonAccionSecundaria(
+                  tema
+                )}`}
+              >
+                <Briefcase className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Cargar desde mi maletín</span>
+              </button>
+            )}
+
             {encuadreBoveda?.activa && (
               <button
                 type="button"
@@ -1386,7 +1444,12 @@ export function EstudioAstrofotografia() {
               prefijoId={`${prefijoId}-equipo-a`}
               titulo="Tren óptico principal (Equipo A)"
               config={configA}
-              onChange={setConfigA}
+              onChange={(nueva) => {
+                if (nueva.sensorId !== configA.sensorId) {
+                  setSensorMaletinOverride(null);
+                }
+                setConfigA(nueva);
+              }}
               tema={tema}
             />
 

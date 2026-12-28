@@ -1,7 +1,9 @@
 import { memo, useEffect, useId, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   BookText,
+  Briefcase,
   Columns2,
   Crosshair,
   Eye,
@@ -47,6 +49,7 @@ import {
   type EscalaObjetoVisorSvg,
 } from '../utils/astronomia/opticaTelescopio';
 import { ID_FILTRO_ROJO_ASTRONOMICO, MATRIZ_FILTRO_ROJO } from './CelestialPreview';
+import { MaletinOpticoPanel } from './herramientas/MaletinOpticoPanel';
 import { AyudaGlosario } from './ui/AyudaGlosario';
 
 export interface ConfiguracionOpticaOcular {
@@ -1006,6 +1009,11 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
     useState<CategoriaObjetivoTelescopio>('todos');
   const [consultaObjetivo, setConsultaObjetivo] = useState<string>('');
   const [urlFotoConError, setUrlFotoConError] = useState<string | null>(null);
+  const [maletinDesplegado, setMaletinDesplegado] = useState<boolean>(false);
+  const selectMaletinTuboId = useId();
+  const selectMaletinOcularAId = useId();
+  const selectMaletinOcularBId = useId();
+  const selectMaletinBarlowId = useId();
 
   const catalogoObjetivos = useMemo(() => obtenerCatalogoObjetivosTelescopio(), []);
 
@@ -1151,6 +1159,65 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
     setConfig((prev) => ({ ...prev, barlow }));
   };
 
+  const totalPiezasMaletin =
+    obs.maletinOptico.telescopios.length +
+    obs.maletinOptico.oculares.length +
+    obs.maletinOptico.barlows.length +
+    obs.maletinOptico.camaras.length;
+
+  const aplicarTrenDesdeMaletin = (
+    override?: {
+      telescopioId?: string | null;
+      ocularAId?: string | null;
+      ocularBId?: string | null;
+      barlowId?: string | null;
+    }
+  ) => {
+    const tuboId =
+      override && 'telescopioId' in override
+        ? override.telescopioId
+        : obs.maletinOptico.telescopioActivoId;
+    const ocAId =
+      override && 'ocularAId' in override
+        ? override.ocularAId
+        : obs.maletinOptico.ocularAId;
+    const ocBId =
+      override && 'ocularBId' in override
+        ? override.ocularBId
+        : obs.maletinOptico.ocularBId;
+    const barId =
+      override && 'barlowId' in override
+        ? override.barlowId
+        : obs.maletinOptico.barlowActivoId;
+
+    const tubo = obs.maletinOptico.telescopios.find((t) => t.id === tuboId) ?? null;
+    const ocA = obs.maletinOptico.oculares.find((o) => o.id === ocAId) ?? null;
+    const ocB = obs.maletinOptico.oculares.find((o) => o.id === ocBId) ?? null;
+    const barlow = obs.maletinOptico.barlows.find((b) => b.id === barId) ?? null;
+
+    const barlowSimulador: MultiplicadorBarlow =
+      barlow && (barlow.factor === 2 || barlow.factor === 3) ? barlow.factor : 1;
+    const factorExtraBarlow =
+      barlow && barlow.factor !== 2 && barlow.factor !== 3 ? barlow.factor : 1;
+
+    aplicarConfig({
+      aperturaMm: tubo ? tubo.aperturaMm : config.aperturaMm,
+      focalTuboMm: tubo
+        ? Number((tubo.focalMm * factorExtraBarlow).toFixed(1))
+        : config.focalTuboMm,
+      focalOcularMm: ocA ? ocA.focalMm : config.focalOcularMm,
+      fovAparenteGrados: ocA ? ocA.campoAparenteGrados : config.fovAparenteGrados,
+      barlow: barlow ? barlowSimulador : 1,
+    });
+
+    if (ocB) {
+      setOcularB({
+        focalOcularMm: ocB.focalMm,
+        fovAparenteGrados: ocB.campoAparenteGrados,
+      });
+    }
+  };
+
   const manejarCambioCampoNumerico = (campo: CampoNumericoOptica, valorTexto: string) => {
     setCamposTexto((prev) => ({ ...prev, [campo]: valorTexto }));
     const limpio = valorTexto.trim().replace(',', '.');
@@ -1270,6 +1337,24 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
 
           <button
             type="button"
+            aria-expanded={maletinDesplegado}
+            onClick={() => setMaletinDesplegado((prev) => !prev)}
+            className={`min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+              tema,
+              maletinDesplegado
+            )} ${claseFoco}`}
+          >
+            <Briefcase className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Mi Maletín</span>
+            {totalPiezasMaletin > 0 && (
+              <span className="dato-tabular font-mono text-[10px] opacity-85">
+                ({totalPiezasMaletin})
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={manejarAnotarEnCuaderno}
             aria-label={
               modoComparador
@@ -1303,6 +1388,156 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
           </button>
         </div>
       </div>
+
+      {/* Selector compacto de equipo propio del Maletín Óptico (si el usuario ha guardado piezas) */}
+      {totalPiezasMaletin > 0 && (
+        <div
+          className={`p-3 rounded-xl border space-y-2.5 min-w-0 ${obtenerClaseTablaComparativa(
+            tema
+          )}`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider opacity-80 inline-flex items-center gap-1.5">
+              <Briefcase className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Equipo desde Mi Maletín</span>
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {obs.maletinOptico.oculares.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nuevoA = obs.maletinOptico.ocularBId;
+                    const nuevoB = obs.maletinOptico.ocularAId;
+                    obs.intercambiarOcularesActivosMaletin();
+                    aplicarTrenDesdeMaletin({ ocularAId: nuevoA, ocularBId: nuevoB });
+                  }}
+                  className={`min-h-11 inline-flex items-center gap-1 px-2.5 rounded-lg border text-xs cursor-pointer ${obtenerClasePildora(
+                    tema,
+                    false
+                  )} ${claseFoco}`}
+                >
+                  <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>A ↔ B</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => aplicarTrenDesdeMaletin()}
+                className={`min-h-11 px-2.5 rounded-lg border text-xs font-medium cursor-pointer ${obtenerClasePildora(
+                  tema,
+                  true
+                )} ${claseFoco}`}
+              >
+                Aplicar tren activo
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+            {obs.maletinOptico.telescopios.length > 0 && (
+              <label htmlFor={selectMaletinTuboId} className="space-y-1 min-w-0">
+                <span className="block text-[10px] opacity-75">Telescopio</span>
+                <select
+                  id={selectMaletinTuboId}
+                  value={obs.maletinOptico.telescopioActivoId ?? ''}
+                  onChange={(e) => {
+                    const id = e.target.value || null;
+                    obs.seleccionarEquipoActivoMaletin('telescopio', id);
+                    aplicarTrenDesdeMaletin({ telescopioId: id });
+                  }}
+                  className={`w-full min-h-11 px-2.5 rounded-lg border border-current/25 bg-transparent text-xs ${claseEsquemaInput} ${claseFoco}`}
+                >
+                  {obs.maletinOptico.telescopios.map((t) => (
+                    <option key={t.id} value={t.id} className={obtenerClaseOptionSelect(tema)}>
+                      {t.nombre} ({t.aperturaMm}/{t.focalMm})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            {obs.maletinOptico.oculares.length > 0 && (
+              <label htmlFor={selectMaletinOcularAId} className="space-y-1 min-w-0">
+                <span className="block text-[10px] opacity-75">Ocular A</span>
+                <select
+                  id={selectMaletinOcularAId}
+                  value={obs.maletinOptico.ocularAId ?? ''}
+                  onChange={(e) => {
+                    const id = e.target.value || null;
+                    obs.seleccionarEquipoActivoMaletin('ocularA', id);
+                    aplicarTrenDesdeMaletin({ ocularAId: id });
+                  }}
+                  className={`w-full min-h-11 px-2.5 rounded-lg border border-current/25 bg-transparent text-xs ${claseEsquemaInput} ${claseFoco}`}
+                >
+                  {obs.maletinOptico.oculares.map((o) => (
+                    <option key={o.id} value={o.id} className={obtenerClaseOptionSelect(tema)}>
+                      {o.nombre} ({o.focalMm} mm)
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            {obs.maletinOptico.oculares.length > 0 && (
+              <label htmlFor={selectMaletinOcularBId} className="space-y-1 min-w-0">
+                <span className="block text-[10px] opacity-75">Ocular B</span>
+                <select
+                  id={selectMaletinOcularBId}
+                  value={obs.maletinOptico.ocularBId ?? ''}
+                  onChange={(e) => {
+                    const id = e.target.value || null;
+                    obs.seleccionarEquipoActivoMaletin('ocularB', id);
+                    aplicarTrenDesdeMaletin({ ocularBId: id });
+                  }}
+                  className={`w-full min-h-11 px-2.5 rounded-lg border border-current/25 bg-transparent text-xs ${claseEsquemaInput} ${claseFoco}`}
+                >
+                  <option value="" className={obtenerClaseOptionSelect(tema)}>
+                    Sin Ocular B
+                  </option>
+                  {obs.maletinOptico.oculares.map((o) => (
+                    <option key={o.id} value={o.id} className={obtenerClaseOptionSelect(tema)}>
+                      {o.nombre} ({o.focalMm} mm)
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            {obs.maletinOptico.barlows.length > 0 && (
+              <label htmlFor={selectMaletinBarlowId} className="space-y-1 min-w-0">
+                <span className="block text-[10px] opacity-75">Lente Barlow</span>
+                <select
+                  id={selectMaletinBarlowId}
+                  value={obs.maletinOptico.barlowActivoId ?? ''}
+                  onChange={(e) => {
+                    const id = e.target.value || null;
+                    obs.seleccionarEquipoActivoMaletin('barlow', id);
+                    aplicarTrenDesdeMaletin({ barlowId: id });
+                  }}
+                  className={`w-full min-h-11 px-2.5 rounded-lg border border-current/25 bg-transparent text-xs ${claseEsquemaInput} ${claseFoco}`}
+                >
+                  <option value="" className={obtenerClaseOptionSelect(tema)}>
+                    Sin Barlow (1×)
+                  </option>
+                  {obs.maletinOptico.barlows.map((b) => (
+                    <option key={b.id} value={b.id} className={obtenerClaseOptionSelect(tema)}>
+                      {b.nombre} ({b.factor}×)
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Panel desplegable de gestión del Maletín Óptico SSOT */}
+      {maletinDesplegado && (
+        <MaletinOpticoPanel
+          tema={tema}
+          onCerrar={() => setMaletinDesplegado(false)}
+        />
+      )}
 
       {/* Modo Comparador A/B lado a lado */}
       {modoComparador && (
