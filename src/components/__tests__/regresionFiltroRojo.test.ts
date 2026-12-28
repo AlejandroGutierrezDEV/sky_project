@@ -380,6 +380,9 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionMovimientoReducido).toContain('.cargador-orbital-giro');
       expect(seccionMovimientoReducido).toContain('.superficie-elevada');
       expect(seccionMovimientoReducido).toContain('.superficie-hud');
+      expect(seccionMovimientoReducido).toContain('.boveda-inmersiva-entrada');
+      expect(seccionMovimientoReducido).toContain('.boveda-compacta-transicion');
+      expect(seccionMovimientoReducido).toContain('.tarjeta-inferior-boveda-entrada');
 
       const seccionPrint = contenidoCss.slice(contenidoCss.indexOf('@media print'));
       expect(seccionPrint).toContain('.entrada-cinetica');
@@ -400,6 +403,9 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionPrint).toContain('.mascara-scroll-der');
       expect(seccionPrint).toContain('.mascara-scroll-ambos');
       expect(seccionPrint).toContain('.cargador-orbital-giro');
+      expect(seccionPrint).toContain('.boveda-inmersiva-entrada');
+      expect(seccionPrint).toContain('.boveda-compacta-transicion');
+      expect(seccionPrint).toContain('.tarjeta-inferior-boveda-entrada');
     });
 
     it('sella explícitamente las micro-ayudas del glosario y los controles nativos (search, date, select) en [data-tema="rojo"]', () => {

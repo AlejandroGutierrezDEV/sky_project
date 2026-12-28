@@ -1414,5 +1414,37 @@ describe('skyCanvasRenderer', () => {
     for (const color of regReducido.coloresUsados) {
       expect(esColorValidoEnFiltroRojo(color)).toBe(true);
     }
+
+    // Durante la adquisición activa (progresoAdquisicion = 0.25) dibuja el aro de adquisición sellado en rojo puro
+    const regAdquisicionRojo = crearMockContexto2D();
+    dibujarReticulaSeleccion(
+      regAdquisicionRojo.ctx,
+      { id: 'Saturn', nombre: 'Saturno', categoria: 'cuerpo' },
+      [
+        {
+          id: 'Saturn',
+          categoria: 'cuerpo',
+          nombreCorto: 'Saturno',
+          nombre: 'Saturno',
+          subtitulo: 'Planeta',
+          altitud: 50,
+          acimut: 140,
+          magnitud: 0.8,
+          x: 200,
+          y: 200,
+        },
+      ],
+      'rojo',
+      obtenerPaletaCeleste('rojo'),
+      0.5,
+      1.8,
+      false,
+      0.25
+    );
+    expect(regAdquisicionRojo.arcosDibujados).toBe(3);
+    expect(regAdquisicionRojo.llamadasSave).toBe(regAdquisicionRojo.llamadasRestore);
+    for (const color of regAdquisicionRojo.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
   });
 });

@@ -8,6 +8,8 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import {
   Bookmark,
   BookmarkCheck,
@@ -17,6 +19,7 @@ import {
   Compass,
   EyeOff,
   FileText,
+  Focus,
   Globe,
   Layers,
   Maximize2,
@@ -53,10 +56,13 @@ import type {
 } from '../types/astronomy';
 import { useObservatorio } from '../context/ObservatoryContext';
 import { BuscadorAstrosCombobox } from './BuscadorAstrosCombobox';
+import { ID_FILTRO_ROJO_ASTRONOMICO, MATRIZ_FILTRO_ROJO } from './CelestialPreview';
 import { DockBovedaMinimalista } from './boveda/DockBovedaMinimalista';
 import {
   obtenerEstrellasDeConstelacion,
   obtenerFichaTecnica,
+  obtenerUrlFotografiaAstro,
+  precargarFotografiasPlanetarias,
 } from '../data/celestialDetails';
 import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
 import {
@@ -68,6 +74,7 @@ import {
   CAMARA_BOVEDA_INICIAL,
   ESTADO_ZOOM_INICIAL,
   PASO_ZOOM_BOVEDA,
+  ZOOM_VUELO_OBJETIVO_DEFECTO,
   diferenciaAngularCorta,
   useGestosBoveda,
 } from '../hooks/boveda/useGestosBoveda';
@@ -203,6 +210,20 @@ const BUFFER_MAXIMO_PX = 4096;
 const DPR_MAXIMO = 3;
 const VENTANA_DOBLE_TOQUE_MS = 320;
 const DISTANCIA_MAX_DOBLE_TOQUE_PX = 36;
+const DURACION_PULSO_ADQUISICION_MS = 640;
+
+/**
+ * Emite feedback háptico ligero al seleccionar un astro o planeta en plataforma nativa.
+ * En web/jsdom o si el hardware no lo soporta actúa como no-op seguro sin lanzar errores.
+ */
+function dispararHapticaSeleccionBoveda(): void {
+  try {
+    if (!Capacitor.isNativePlatform()) return;
+    void Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined);
+  } catch {
+    // Sin soporte háptico disponible
+  }
+}
 
 function obtenerInfoPildoraCalibracionAR(
   estadoCalibracion: EstadoCalibracionSensorAR,
@@ -353,6 +374,16 @@ function obtenerClaseFondoInmersivo(tema: TemaVisual): string {
   if (tema === 'rojo') return 'bg-black text-red-500';
   if (tema === 'claro') return 'bg-[#eef3f9] text-[var(--texto-principal)]';
   return 'bg-[#020617] text-[var(--texto-principal)]';
+}
+
+function obtenerClaseMarcoMiniaturaAstro(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'bg-[#000000] border-[#991b1b] text-[#ef4444]';
+  }
+  if (tema === 'claro') {
+    return 'bg-slate-900 border-sky-700/35 text-sky-200';
+  }
+  return 'bg-slate-950 border-sky-400/35 text-sky-300';
 }
 
 function obtenerClaseTarjetaAstro(tema: TemaVisual): string {
@@ -565,6 +596,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const [controlInmersivoEnfocado, setControlInmersivoEnfocado] = useState(false);
   const [idSeleccionadoDesdeMapa, setIdSeleccionadoDesdeMapa] = useState<string | null>(null);
   const [constelacionPreviaId, setConstelacionPreviaId] = useState<string | null>(null);
+  const [idFotoConError, setIdFotoConError] = useState<string | null>(null);
   const [mostrarGuiaStarHopping, setMostrarGuiaStarHopping] = useState(true);
   const claveFocoStarHopping =
     astroSeleccionado?.categoria === 'messier'
@@ -757,6 +789,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   );
 
   const fasePulsoActualRef = useRef<number>(0.5);
+  const inicioAdquisicionRef = useRef<number>(0);
   const componerCanvasVisibleRef = useRef<(fasePulso: number) => void>(() => undefined);
   const manejarTapEnLienzoRef = useRef<
     (xLogico: number, yLogico: number, esTactil: boolean) => void
@@ -1077,6 +1110,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     aplicarZoomDesdeBoton: ajustarZoomDelta,
     orientarACardinal,
     volarCamaraHacia,
+    volarHaciaObjetivoBoveda,
     establecerOrientacionDesdeAR,
     ajustarCamaraPorTeclado,
     cancelarAnimacionesCamara,
@@ -1095,6 +1129,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     obtenerFocoZoomDefecto,
     onHoverPuntero: inspeccionarPuntero,
   });
+
+  useEffect(() => {
+    precargarFotografiasPlanetarias();
+  }, []);
 
   useEffect(() => {
     establecerOrientacionARRef.current = establecerOrientacionDesdeAR;
@@ -1523,7 +1561,18 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     );
     if (!posicion) return;
 
-    volarCamaraHacia(posicion.acimut, posicion.altitud);
+    inicioAdquisicionRef.current = performance.now();
+
+    if (astroSeleccionado.categoria === 'constelacion') {
+      volarCamaraHacia(posicion.acimut, posicion.altitud);
+    } else {
+      volarHaciaObjetivoBoveda({
+        acimutDeg: posicion.acimut,
+        altitudDeg: posicion.altitud,
+        zoomObjetivo: ZOOM_VUELO_OBJETIVO_DEFECTO,
+        incluirBajoHorizonte: !soloPorEncimaHorizonte,
+      });
+    }
   }, [
     astroSeleccionado,
     orientacionCielo.activo,
@@ -1531,6 +1580,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     contadorFoco,
     soloPorEncimaHorizonte,
     volarCamaraHacia,
+    volarHaciaObjetivoBoveda,
   ]);
 
   const componerCanvasVisible = useCallback((fasePulso: number) => {
@@ -1593,6 +1643,18 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         );
       }
       if (astroActual) {
+        const movimientoReducido = detectarMovimientoReducido();
+        const progresoAdquisicion =
+          movimientoReducido || inicioAdquisicionRef.current <= 0
+            ? 1
+            : Math.min(
+                1,
+                Math.max(
+                  0,
+                  (performance.now() - inicioAdquisicionRef.current) /
+                    DURACION_PULSO_ADQUISICION_MS
+                )
+              );
         dibujarReticulaSeleccion(
           ctx,
           astroActual,
@@ -1601,7 +1663,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           obtenerPaletaCeleste(temaActual),
           fasePulso,
           zoom.nivelZoom,
-          detectarMovimientoReducido()
+          movimientoReducido,
+          progresoAdquisicion
         );
       }
       ctx.restore();
@@ -2178,6 +2241,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const seleccionarAstroDesdeMapa = useCallback(
     (encontrado: ObjetoHover) => {
       setPanelCapasAbierto(false);
+      dispararHapticaSeleccionBoveda();
+      inicioAdquisicionRef.current = performance.now();
       if (encontrado.categoria === 'constelacion') {
         setConstelacionPreviaId(null);
       } else if (constelacionSeleccionadaId && !tourConstelaciones.activo) {
@@ -2196,7 +2261,16 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       } else {
         seleccionarAstroObs(encontrado.id, { abrirFicha: false });
       }
-      volarCamaraHacia(encontrado.acimut, encontrado.altitud);
+      if (encontrado.categoria === 'constelacion') {
+        volarCamaraHacia(encontrado.acimut, encontrado.altitud);
+      } else {
+        volarHaciaObjetivoBoveda({
+          acimutDeg: encontrado.acimut,
+          altitudDeg: encontrado.altitud,
+          zoomObjetivo: ZOOM_VUELO_OBJETIVO_DEFECTO,
+          incluirBajoHorizonte: !soloPorEncimaHorizonte,
+        });
+      }
     },
     [
       setPanelCapasAbierto,
@@ -2205,8 +2279,41 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       onSeleccionarAstroProp,
       seleccionarAstroObs,
       volarCamaraHacia,
+      volarHaciaObjetivoBoveda,
+      soloPorEncimaHorizonte,
     ]
   );
+
+  const centrarYAcercarAstroSeleccionado = useCallback(() => {
+    if (!detalleAstroSeleccionado) return;
+    if (
+      detalleAstroSeleccionado.acimut === null ||
+      detalleAstroSeleccionado.altitud === null
+    ) {
+      return;
+    }
+    if (orientacionCielo.activo) {
+      orientacionCielo.desactivar();
+    }
+    dispararHapticaSeleccionBoveda();
+    inicioAdquisicionRef.current = performance.now();
+    const zoomDeseado =
+      zoomActivo.nivelZoom < ZOOM_VUELO_OBJETIVO_DEFECTO
+        ? ZOOM_VUELO_OBJETIVO_DEFECTO
+        : Math.min(ZOOM_MAXIMO_BOVEDA, Math.round((zoomActivo.nivelZoom + 0.5) * 10) / 10);
+    volarHaciaObjetivoBoveda({
+      acimutDeg: detalleAstroSeleccionado.acimut,
+      altitudDeg: detalleAstroSeleccionado.altitud,
+      zoomObjetivo: zoomDeseado,
+      incluirBajoHorizonte: !soloPorEncimaHorizonte,
+    });
+  }, [
+    detalleAstroSeleccionado,
+    orientacionCielo,
+    zoomActivo.nivelZoom,
+    volarHaciaObjetivoBoveda,
+    soloPorEncimaHorizonte,
+  ]);
 
   const deseleccionarAstro = useCallback(() => {
     setConstelacionPreviaId(null);
@@ -2275,6 +2382,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       const nombreCorto = obj.nombreComun ? `${obj.id} · ${obj.nombreComun}` : obj.id;
       setMostrarGuiaStarHopping(true);
       setIdSeleccionadoDesdeMapa(obj.id);
+      dispararHapticaSeleccionBoveda();
+      inicioAdquisicionRef.current = performance.now();
       if (onSeleccionarAstroProp) {
         onSeleccionarAstroProp({
           id: obj.id,
@@ -2284,9 +2393,20 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       } else {
         seleccionarAstroObs(obj.id, { abrirFicha: false });
       }
-      volarCamaraHacia(obj.acimut, obj.altitud);
+      volarHaciaObjetivoBoveda({
+        acimutDeg: obj.acimut,
+        altitudDeg: obj.altitud,
+        zoomObjetivo: ZOOM_VUELO_OBJETIVO_DEFECTO,
+        incluirBajoHorizonte: !soloPorEncimaHorizonte,
+      });
     },
-    [constelacionSeleccionadaId, onSeleccionarAstroProp, seleccionarAstroObs, volarCamaraHacia]
+    [
+      constelacionSeleccionadaId,
+      onSeleccionarAstroProp,
+      seleccionarAstroObs,
+      volarHaciaObjetivoBoveda,
+      soloPorEncimaHorizonte,
+    ]
   );
 
   const constelacionPrevia = useMemo(
@@ -2822,9 +2942,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const tarjetaFlotanteConstelacion =
     detalleConstelacionSeleccionada && !isSheetOpen ? (
       <div
+        key={detalleConstelacionSeleccionada.id}
         role="region"
         aria-label="Tarjeta de constelación seleccionada"
-        className={`pointer-events-auto w-full max-w-2xl mx-auto px-4 py-3 rounded-2xl border text-xs flex flex-col gap-2.5 transition-[opacity,transform,border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseTarjetaAstro(
+        className={`tarjeta-inferior-boveda-entrada pointer-events-auto w-full max-w-2xl mx-auto px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-2xl border text-xs flex flex-col gap-2.5 transition-[opacity,transform,border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseTarjetaAstro(
           tema
         )}`}
       >
@@ -2960,84 +3081,125 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       </div>
     ) : null;
 
+  const urlFotografiaAstroSeleccionado = detalleAstroSeleccionado
+    ? obtenerUrlFotografiaAstro(detalleAstroSeleccionado.id)
+    : undefined;
+  const mostrarMiniaturaFotoAstro =
+    Boolean(urlFotografiaAstroSeleccionado) &&
+    detalleAstroSeleccionado !== null &&
+    idFotoConError !== detalleAstroSeleccionado.id;
+
   const tarjetaFlotanteAstro =
     detalleAstroSeleccionado && !detalleConstelacionSeleccionada && !isSheetOpen ? (
       <div
+        key={detalleAstroSeleccionado.id}
         role="region"
         aria-label="Tarjeta de astro seleccionado"
-        className={`pointer-events-auto w-full max-w-2xl mx-auto px-4 py-3 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-3 transition-[opacity,transform,border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseTarjetaAstro(
+        className={`tarjeta-inferior-boveda-entrada pointer-events-auto w-full max-w-2xl mx-auto px-3 py-2.5 sm:px-4 sm:py-3 rounded-2xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 transition-[opacity,transform,border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseTarjetaAstro(
           tema
         )}`}
       >
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 min-w-0">
-            <span className="font-display font-bold text-sm sm:text-[15px] tracking-tight truncate">
-              {detalleAstroSeleccionado.nombre}
-            </span>
-            <span className="text-[11px] opacity-80 truncate">
-              {detalleAstroSeleccionado.subtitulo}
-            </span>
-            {!detalleAstroSeleccionado.sobreHorizonte && (
-              <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-mono text-[10px] font-medium ${obtenerClaseMetricaTarjeta(
-                  tema
-                )}`}
-              >
-                <EyeOff className="w-3 h-3 shrink-0" aria-hidden="true" />
-                Bajo el horizonte
-              </span>
+        <div className="min-w-0 flex-1 flex items-start gap-3">
+          {/* Miniatura offline real del astro (o respaldo limpio si carece de fotografía o falla onError) */}
+          <div
+            data-miniatura-astro={detalleAstroSeleccionado.id}
+            className={`w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-xl overflow-hidden border flex items-center justify-center ${obtenerClaseMarcoMiniaturaAstro(
+              tema
+            )}`}
+          >
+            {mostrarMiniaturaFotoAstro && urlFotografiaAstroSeleccionado ? (
+              <img
+                src={urlFotografiaAstroSeleccionado}
+                alt={`Fotografía real de ${detalleAstroSeleccionado.nombre}`}
+                loading="eager"
+                decoding="async"
+                onError={() => setIdFotoConError(detalleAstroSeleccionado.id)}
+                style={
+                  tema === 'rojo'
+                    ? { filter: `url(#${ID_FILTRO_ROJO_ASTRONOMICO})` }
+                    : undefined
+                }
+                className="w-full h-full object-cover select-none"
+              />
+            ) : (
+              <Sparkles
+                data-respaldo-miniatura={detalleAstroSeleccionado.id}
+                className="w-5 h-5 opacity-85"
+                aria-hidden="true"
+              />
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold dato-tabular tracking-tight">
-            {detalleAstroSeleccionado.magnitud !== null && (
-              <span
-                className={`dato-tabular px-2 py-0.5 rounded-md border ${obtenerClaseMetricaTarjeta(
-                  tema
-                )}`}
-              >
-                Mag {detalleAstroSeleccionado.magnitud.toFixed(1)}
+
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+              <span className="font-display font-bold text-sm sm:text-[15px] tracking-tight truncate">
+                {detalleAstroSeleccionado.nombre}
               </span>
-            )}
-            {detalleAstroSeleccionado.altitud !== null && (
-              <span
-                className={`dato-tabular px-2 py-0.5 rounded-md border ${obtenerClaseMetricaTarjeta(
-                  tema
-                )}`}
-              >
-                Alt {detalleAstroSeleccionado.altitud.toFixed(1)}°
+              <span className="text-[11px] opacity-80 truncate">
+                {detalleAstroSeleccionado.subtitulo}
               </span>
-            )}
-            {detalleAstroSeleccionado.acimut !== null && (
-              <span
-                className={`dato-tabular px-2 py-0.5 rounded-md border ${obtenerClaseMetricaTarjeta(
-                  tema
-                )}`}
-              >
-                Az {detalleAstroSeleccionado.acimut.toFixed(1)}°
-              </span>
-            )}
-          </div>
-          {rutaStarHoppingActiva && (
-            <div
-              className={`dato-tabular inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-medium max-w-full ${obtenerClaseRutaStarHopping(
-                tema
-              )}`}
-            >
-              <Route className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                Ruta estelar: {formatearCadenaStarHopping(rutaStarHoppingActiva)}
-              </span>
+              {!detalleAstroSeleccionado.sobreHorizonte && (
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-mono text-[10px] font-medium ${obtenerClaseMetricaTarjeta(
+                    tema
+                  )}`}
+                >
+                  <EyeOff className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  Bajo el horizonte
+                </span>
+              )}
             </div>
-          )}
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 font-mono text-[11px] font-semibold dato-tabular tracking-tight">
+              {detalleAstroSeleccionado.magnitud !== null && (
+                <span
+                  className={`dato-tabular px-2 py-0.5 rounded-md border ${obtenerClaseMetricaTarjeta(
+                    tema
+                  )}`}
+                >
+                  Mag {detalleAstroSeleccionado.magnitud.toFixed(1)}
+                </span>
+              )}
+              {detalleAstroSeleccionado.altitud !== null && (
+                <span
+                  className={`dato-tabular px-2 py-0.5 rounded-md border ${obtenerClaseMetricaTarjeta(
+                    tema
+                  )}`}
+                >
+                  Alt {detalleAstroSeleccionado.altitud.toFixed(1)}°
+                </span>
+              )}
+              {detalleAstroSeleccionado.acimut !== null && (
+                <span
+                  className={`dato-tabular px-2 py-0.5 rounded-md border ${obtenerClaseMetricaTarjeta(
+                    tema
+                  )}`}
+                >
+                  Az {detalleAstroSeleccionado.acimut.toFixed(1)}°
+                </span>
+              )}
+            </div>
+            {rutaStarHoppingActiva && (
+              <div
+                className={`dato-tabular inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-medium max-w-full ${obtenerClaseRutaStarHopping(
+                  tema
+                )}`}
+              >
+                <Route className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  Ruta estelar: {formatearCadenaStarHopping(rutaStarHoppingActiva)}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 shrink-0">
           {tourConstelaciones.activo ? (
             <button
               type="button"
               onClick={volverAlTourNocturno}
               aria-label="Volver al tour nocturno de constelaciones"
-              className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+              className={`foco-editorial min-h-11 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
                 tema
               )}`}
             >
@@ -3049,7 +3211,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               type="button"
               onClick={volverAConstelacionPrevia}
               aria-label={`Volver a la constelación ${constelacionPrevia.nombreEs}`}
-              className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+              className={`foco-editorial min-h-11 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
                 tema
               )}`}
             >
@@ -3057,6 +3219,21 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               <span>Volver a {constelacionPrevia.nombreEs}</span>
             </button>
           ) : null}
+
+          {detalleAstroSeleccionado.acimut !== null &&
+            detalleAstroSeleccionado.altitud !== null && (
+              <button
+                type="button"
+                onClick={centrarYAcercarAstroSeleccionado}
+                aria-label={`Centrar y acercar ${detalleAstroSeleccionado.nombre} en la bóveda`}
+                className={`foco-editorial min-h-11 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+                  tema
+                )}`}
+              >
+                <Focus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Centrar / Acercar</span>
+              </button>
+            )}
 
           {rutaStarHoppingActiva && (
             <button
@@ -3068,7 +3245,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
                   : 'Mostrar guía de salto estelar'
               }
               onClick={() => setMostrarGuiaStarHopping((prev) => !prev)}
-              className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonStarHopping(
+              className={`foco-editorial min-h-11 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonStarHopping(
                 tema,
                 mostrarGuiaStarHopping
               )}`}
@@ -3084,7 +3261,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               aria-pressed={esObjetivoEnSesion}
               aria-label="Añadir o quitar de objetivos de esta noche"
               onClick={() => onToggleObjetivo(objetivoDetalleSeleccionado)}
-              className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${claseBotonObjetivo(
+              className={`foco-editorial min-h-11 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${claseBotonObjetivo(
                 esObjetivoEnSesion
               )}`}
             >
@@ -3101,7 +3278,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             type="button"
             onClick={obs.abrirBrujula}
             aria-label={`Apuntar ${detalleAstroSeleccionado.nombre} en brújula 3D`}
-            className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+            className={`foco-editorial min-h-11 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-lg border font-medium cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
               tema
             )}`}
           >
@@ -3114,12 +3291,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
               type="button"
               onClick={() => onToggleSheet(true)}
               aria-label={`Ver ficha técnica de ${detalleAstroSeleccionado.nombre}`}
-              className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-lg border font-semibold cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonPrimarioTarjeta(
+              className={`foco-editorial min-h-11 inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1 rounded-lg border font-semibold cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonPrimarioTarjeta(
                 tema
               )}`}
             >
               <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Ver ficha técnica</span>
+              <span>Ver ficha completa</span>
             </button>
           )}
 
@@ -3127,7 +3304,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             type="button"
             onClick={deseleccionarAstro}
             aria-label="Deseleccionar astro"
-            className={`min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 inline-flex items-center justify-center rounded-lg border cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
+            className={`foco-editorial min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg border cursor-pointer transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${obtenerClaseBotonSecundarioTarjeta(
               tema
             )}`}
           >
@@ -3140,9 +3317,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   const tarjetaFlotanteSatelite =
     paseSateliteSeleccionado && !isSheetOpen ? (
       <div
+        key={paseSateliteSeleccionado.idPase}
         role="region"
         aria-label="Tarjeta de pase visible de satélite"
-        className={`pointer-events-auto w-full max-w-2xl mx-auto px-4 py-3 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-3 transition-[opacity,transform,border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseTarjetaAstro(
+        className={`tarjeta-inferior-boveda-entrada pointer-events-auto w-full max-w-2xl mx-auto px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-3 transition-[opacity,transform,border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseTarjetaAstro(
           tema
         )}`}
       >
@@ -3595,6 +3773,23 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     />
   );
 
+  const filtroRojoSvgOculto =
+    tema === 'rojo' ? (
+      <svg
+        className="sr-only"
+        width="0"
+        height="0"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <defs>
+          <filter id={ID_FILTRO_ROJO_ASTRONOMICO}>
+            <feColorMatrix type="matrix" values={MATRIZ_FILTRO_ROJO} />
+          </filter>
+        </defs>
+      </svg>
+    ) : null;
+
   if (bovedaExpandida) {
     return (
       <div
@@ -3602,12 +3797,13 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         aria-modal={true}
         aria-label="Bóveda Celeste Expandida"
         data-controles-ocultos={String(controlesOcultosActivos)}
-        className={`fixed inset-0 z-50 w-screen h-[100dvh] overflow-hidden ${obtenerClaseFondoInmersivo(
+        className={`boveda-inmersiva-entrada fixed inset-0 z-50 w-screen h-[100dvh] overflow-hidden ${obtenerClaseFondoInmersivo(
           tema
         )}`}
         onPointerMove={registrarInteraccionHud}
         onPointerDown={registrarInteraccionHud}
       >
+        {filtroRojoSvgOculto}
         {/* Lienzo celeste a pantalla completa real (100vw × 100dvh) sin marcos */}
         <div
           ref={contenedorCanvasRef}
@@ -4048,7 +4244,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
   }
 
   return (
-    <div className="relative w-full flex-1 min-h-0 flex flex-col justify-between gap-1.5">
+    <div className="boveda-compacta-transicion relative w-full flex-1 min-h-0 flex flex-col justify-between gap-1.5">
+      {filtroRojoSvgOculto}
       {/* Cabecera compacta tipo cabina en vista normal */}
       <div
         className={`relative z-20 w-full shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none ${obtenerClaseBarraFlotante(
@@ -4296,7 +4493,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           {/* Zona inferior: tarjeta exclusiva (satélite > astro > constelación > tour) y dock flotante minimalista */}
           <div
             data-overlay-inferior={panelCapasAbierto ? 'ninguno' : overlayInferiorActivo}
-            className="absolute inset-x-2.5 bottom-2.5 z-20 flex flex-col items-center gap-2 pointer-events-none"
+            className="absolute inset-x-0 bottom-0 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] pb-[max(0.625rem,env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-2 pointer-events-none"
           >
             {!panelCapasAbierto && tarjetaFlotanteActiva}
             {!panelCapasAbierto && avisoBajoHorizonte && !tarjetaFlotanteActiva && (

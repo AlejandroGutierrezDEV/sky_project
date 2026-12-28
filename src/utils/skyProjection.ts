@@ -1,9 +1,11 @@
 import * as Astronomy from 'astronomy-engine';
 import type {
+  EstadoAnimacionCamaraBoveda,
   EstrellaCatalogo,
   OverlayInferiorBoveda,
   ParametrosProyeccionBoveda,
   PuntoProyectadoBoveda,
+  ResultadoPasoAnimacionCamara,
 } from '../types/astronomy';
 import type {
   HorizontalCoordinates,
@@ -14,7 +16,12 @@ import type {
   StarChartObserver,
 } from '../types/starChart';
 
-export type { ParametrosProyeccionBoveda, PuntoProyectadoBoveda };
+export type {
+  EstadoAnimacionCamaraBoveda,
+  ParametrosProyeccionBoveda,
+  PuntoProyectadoBoveda,
+  ResultadoPasoAnimacionCamara,
+};
 
 /** Límites oficiales de zoom interactivo de la bóveda celeste. */
 export const ZOOM_MINIMO_BOVEDA = 1.0;
@@ -61,6 +68,91 @@ export function clamp(value: number, min: number, max: number): number {
 export function normalizeDegrees(deg: number): number {
   const normalized = ((deg % 360) + 360) % 360;
   return normalized === 360 || Object.is(normalized, -0) ? 0 : normalized;
+}
+
+/**
+ * Calcula el arco angular más corto desde `origenDeg` hasta `destinoDeg` dentro de `[-180, 180]`.
+ * Protege frente a valores no finitos devolviendo `0`.
+ */
+export function normalizarDeltaAngularDeg(origenDeg: number, destinoDeg: number): number {
+  if (!Number.isFinite(origenDeg) || !Number.isFinite(destinoDeg)) {
+    return 0;
+  }
+  const origenNorm = normalizeDegrees(origenDeg);
+  const destinoNorm = normalizeDegrees(destinoDeg);
+  const delta = ((destinoNorm - origenNorm + 540) % 360) - 180;
+  return normalizarCero(delta);
+}
+
+/**
+ * Curva de desaceleración orbital cúbica (*ease-out* cúbica) acotada estrictamente a `[0, 1]`.
+ * Protege contra valores `NaN` o infinitos.
+ */
+export function calcularEasedOutCubico(t: number): number {
+  if (!Number.isFinite(t)) return 0;
+  const tAcotado = clamp(t, 0, 1);
+  return 1 - Math.pow(1 - tAcotado, 3);
+}
+
+/**
+ * Evalúa de forma pura el estado de cámara (`zoom`, `panX`, `panY` y `azimutDeg` por el camino
+ * angular más corto) para un instante `ahoraMs`, acotando `t` en `[0, 1]` y protegiendo contra `NaN`
+ * o duraciones no positivas (`duracionMs <= 0`).
+ */
+export function evaluarAnimacionCamaraBoveda(
+  animacion: Readonly<EstadoAnimacionCamaraBoveda>,
+  ahoraMs: number
+): ResultadoPasoAnimacionCamara {
+  const origenZoomSeguro = Number.isFinite(animacion.origenZoom)
+    ? clamp(animacion.origenZoom, ZOOM_MINIMO_BOVEDA, ZOOM_MAXIMO_BOVEDA)
+    : ZOOM_MINIMO_BOVEDA;
+  const destinoZoomSeguro = Number.isFinite(animacion.destinoZoom)
+    ? clamp(animacion.destinoZoom, ZOOM_MINIMO_BOVEDA, ZOOM_MAXIMO_BOVEDA)
+    : origenZoomSeguro;
+  const origenPanXSeguro = Number.isFinite(animacion.origenPanX) ? animacion.origenPanX : 0;
+  const origenPanYSeguro = Number.isFinite(animacion.origenPanY) ? animacion.origenPanY : 0;
+  const destinoPanXSeguro = Number.isFinite(animacion.destinoPanX)
+    ? animacion.destinoPanX
+    : origenPanXSeguro;
+  const destinoPanYSeguro = Number.isFinite(animacion.destinoPanY)
+    ? animacion.destinoPanY
+    : origenPanYSeguro;
+  const origenAzSeguro = Number.isFinite(animacion.origenAzimutDeg)
+    ? normalizeDegrees(animacion.origenAzimutDeg)
+    : 0;
+  const destinoAzSeguro = Number.isFinite(animacion.destinoAzimutDeg)
+    ? normalizeDegrees(animacion.destinoAzimutDeg)
+    : origenAzSeguro;
+
+  if (!animacion.activa || !Number.isFinite(animacion.duracionMs) || animacion.duracionMs <= 0) {
+    return {
+      zoom: destinoZoomSeguro,
+      panX: normalizarCero(destinoPanXSeguro),
+      panY: normalizarCero(destinoPanYSeguro),
+      azimutDeg: destinoAzSeguro,
+      finalizada: true,
+    };
+  }
+
+  const tBruto =
+    Number.isFinite(ahoraMs) && Number.isFinite(animacion.inicioMs)
+      ? (ahoraMs - animacion.inicioMs) / animacion.duracionMs
+      : 1;
+  const tAcotado = clamp(tBruto, 0, 1);
+  const eased = calcularEasedOutCubico(tAcotado);
+  const deltaAz = normalizarDeltaAngularDeg(origenAzSeguro, destinoAzSeguro);
+
+  return {
+    zoom: clamp(
+      origenZoomSeguro + (destinoZoomSeguro - origenZoomSeguro) * eased,
+      ZOOM_MINIMO_BOVEDA,
+      ZOOM_MAXIMO_BOVEDA
+    ),
+    panX: normalizarCero(origenPanXSeguro + (destinoPanXSeguro - origenPanXSeguro) * eased),
+    panY: normalizarCero(origenPanYSeguro + (destinoPanYSeguro - origenPanYSeguro) * eased),
+    azimutDeg: normalizeDegrees(origenAzSeguro + deltaAz * eased),
+    finalizada: tAcotado >= 1,
+  };
 }
 
 /** Valida que un observador tenga coordenadas en rango y fecha válida. */

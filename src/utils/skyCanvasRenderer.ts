@@ -3123,7 +3123,8 @@ export function dibujarReticulaSeleccion(
   paleta: CelestialThemePalette,
   fasePulso: number,
   nivelZoom = 1,
-  movimientoReducido = false
+  movimientoReducido = false,
+  progresoAdquisicion = 1
 ): void {
   if (!astroSeleccionado) return;
 
@@ -3136,10 +3137,22 @@ export function dibujarReticulaSeleccion(
   const faseSegura = movimientoReducido
     ? 0
     : Math.max(0, Math.min(1, Number.isFinite(fasePulso) ? fasePulso : 0.5));
+  const progresoAdqSeguro = movimientoReducido
+    ? 1
+    : Math.max(0, Math.min(1, Number.isFinite(progresoAdquisicion) ? progresoAdquisicion : 1));
+  const easedAdquisicion = 1 - Math.pow(1 - progresoAdqSeguro, 3);
+  const aperturaAdquisicion = 1 - easedAdquisicion;
+
   const colorPrincipal = tema === 'rojo' ? '#ef4444' : paleta.highlightAccent;
+  const colorAdquisicion =
+    tema === 'rojo'
+      ? '#991b1b'
+      : tema === 'claro'
+        ? '#0369a1'
+        : '#7dd3fc';
   const colorOrbital =
     tema === 'rojo'
-      ? 'rgba(220, 38, 38, 0.65)'
+      ? 'rgba(153, 27, 27, 0.72)'
       : tema === 'claro'
         ? 'rgba(3, 105, 161, 0.55)'
         : 'rgba(125, 211, 252, 0.62)';
@@ -3156,6 +3169,20 @@ export function dibujarReticulaSeleccion(
   ctx.strokeStyle = colorPrincipal;
   ctx.shadowColor = colorResplandor;
   ctx.shadowBlur = tema === 'claro' ? 5 : 10;
+
+  // Pulso de adquisición orbital: aro fino exterior que converge suavemente al iniciar/completar el vuelo
+  if (aperturaAdquisicion > 0.01) {
+    const radioAdquisicion = radioBase * (1.06 + aperturaAdquisicion * 1.45);
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = colorAdquisicion;
+    ctx.globalAlpha = Math.max(0.18, Math.min(0.88, 0.24 + aperturaAdquisicion * 0.64));
+    ctx.lineWidth = (1.1 + aperturaAdquisicion * 0.65) * factorTrazo;
+    ctx.beginPath();
+    ctx.arc(objetivo.x, objetivo.y, radioAdquisicion, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // Anillo exterior pulsante (estático si prefers-reduced-motion: reduce)
   ctx.beginPath();
@@ -3195,7 +3222,7 @@ export function dibujarReticulaSeleccion(
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Cuatro marcas cardinales de mira + cuatro escuadras diagonales de fijación de blanco
+  // Cuatro marcas cardinales de mira + cuatro corchetes finos de adquisición que se cierran sobre el blanco
   const tamMarca = 5.2 * factorTrazo;
   const inicio = radioBase + 1.2 * factorTrazo;
   ctx.beginPath();
@@ -3208,9 +3235,9 @@ export function dibujarReticulaSeleccion(
   ctx.moveTo(objetivo.x, objetivo.y + inicio);
   ctx.lineTo(objetivo.x, objetivo.y + inicio + tamMarca);
 
-  // Escuadras tácticas de fijación en las 4 esquinas del objetivo
-  const offsetEsquina = radioBase + 2.5 * factorTrazo;
-  const brazoEsquina = 3.6 * factorTrazo;
+  // Corchetes de enfoque en las 4 esquinas (se ajustan suavemente desde el exterior hacia el objetivo)
+  const offsetEsquina = radioBase + (2.5 + aperturaAdquisicion * 8.5) * factorTrazo;
+  const brazoEsquina = (3.8 + aperturaAdquisicion * 1.4) * factorTrazo;
   for (const sx of [-1, 1]) {
     for (const sy of [-1, 1]) {
       const ex = objetivo.x + sx * offsetEsquina;

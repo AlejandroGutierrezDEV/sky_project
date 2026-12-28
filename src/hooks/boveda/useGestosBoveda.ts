@@ -12,9 +12,15 @@ import { detectarMovimientoReducido } from '../../utils/movimientoCinetico';
 import {
   ZOOM_MAXIMO_BOVEDA,
   ZOOM_MINIMO_BOVEDA,
+  calcularEasedOutCubico,
   calcularZoomFocalBoveda,
+  evaluarAnimacionCamaraBoveda,
+  normalizarDeltaAngularDeg,
   normalizeDegrees,
+  proyectarCoordenadasHorizontalesBase,
+  type EstadoAnimacionCamaraBoveda,
   type EstadoZoomBoveda,
+  type ParametrosProyeccionBoveda,
   type RectanguloLienzo,
 } from '../../utils/skyProjection';
 
@@ -23,9 +29,27 @@ export interface CamaraBoveda {
   tilt: number;
 }
 
+export interface OpcionesVueloObjetivoBoveda {
+  acimutDeg: number;
+  altitudDeg: number;
+  /** Nivel de zoom objetivo mínimo (por defecto `2.2×`; nunca reduce si el usuario ya hizo más zoom). */
+  zoomObjetivo?: number;
+  /** Desplazamiento vertical relativo respecto al centro (p. ej. `-0.11` para despejar la tarjeta inferior). */
+  desplazamientoVerticalRelativo?: number;
+  /** Duración del vuelo orbital en ms (por defecto `540 ms`). */
+  duracionMs?: number;
+  /** Permite proyectar correctamente objetivos bajo el horizonte cuando esa capa está activa. */
+  incluirBajoHorizonte?: boolean;
+  /** Callback opcional al completarse o aplicarse inmediatamente el vuelo. */
+  alCompletar?: () => void;
+}
+
 export const PASO_ZOOM_BOVEDA = 0.25;
 export const UMBRAL_ARRASTRE_PX = 6;
 export const DURACION_TRANSICION_CAMARA_MS = 420;
+export const DURACION_VUELO_OBJETIVO_MS = 540;
+export const ZOOM_VUELO_OBJETIVO_DEFECTO = 2.2;
+export const DESPLAZAMIENTO_VERTICAL_OBJETIVO_DEFECTO = -0.11;
 export const RADIO_MINIMO_GIRO_CIRCULAR_PX = 24;
 export const UMBRAL_BLOQUEO_CLIC_TRAS_ARRASTRE_MS = 400;
 
@@ -67,6 +91,7 @@ export interface ResultadoGestosBoveda {
   aplicarZoomDesdeBoton: (factorDelta: number) => void;
   orientarACardinal: (azimutDestinoDeg: number) => void;
   volarCamaraHacia: (azimutDestinoDeg: number, altitudDestinoDeg: number) => void;
+  volarHaciaObjetivoBoveda: (opciones: OpcionesVueloObjetivoBoveda) => void;
   establecerOrientacionDesdeAR: (azimutDeg: number, altitudCamaraDeg: number) => void;
   ajustarCamaraPorTeclado: (deltaAzDeg: number, deltaTiltDeg: number) => void;
   cancelarAnimacionesCamara: () => void;
@@ -108,9 +133,9 @@ export function acotarEstadoZoomBoveda(
   };
 }
 
-/** Calcula la diferencia angular más corta en grados dentro de `[-180, 180)`. */
+/** Calcula la diferencia angular más corta en grados dentro de `[-180, 180]`. */
 export function diferenciaAngularCorta(origen: number, destino: number): number {
-  return ((destino - origen + 540) % 360) - 180;
+  return normalizarDeltaAngularDeg(origen, destino);
 }
 
 /** Convierte una altitud celeste al ángulo de inclinación de cámara 3D acotado en `[12°, 85°]`. */
@@ -375,26 +400,31 @@ export function useGestosBoveda({
   );
 
   const restablecerZoom = useCallback(() => {
+    cancelarAnimacionCamara();
     setEstadoZoomBruto(ESTADO_ZOOM_INICIAL);
-  }, []);
+  }, [cancelarAnimacionCamara]);
 
-  const aplicarZoomDesdeBoton = useCallback((factorDelta: number) => {
-    if (!Number.isFinite(factorDelta) || factorDelta === 0) return;
-    const { ancho, alto } = dimensionesLogicasRef.current;
-    const cx = ancho / 2;
-    const cy = alto / 2;
+  const aplicarZoomDesdeBoton = useCallback(
+    (factorDelta: number) => {
+      if (!Number.isFinite(factorDelta) || factorDelta === 0) return;
+      cancelarAnimacionCamara();
+      const { ancho, alto } = dimensionesLogicasRef.current;
+      const cx = ancho / 2;
+      const cy = alto / 2;
 
-    setEstadoZoomBruto((prev) => {
-      let focoX = cx;
-      let focoY = cy;
-      const puntoBase = obtenerFocoZoomDefectoRef.current?.() ?? null;
-      if (puntoBase) {
-        focoX = cx + prev.desplazamientoX + (puntoBase.xBase - cx) * prev.nivelZoom;
-        focoY = cy + prev.desplazamientoY + (puntoBase.yBase - cy) * prev.nivelZoom;
-      }
-      return calcularZoomFocalBoveda(prev, prev.nivelZoom + factorDelta, focoX, focoY, ancho, alto);
-    });
-  }, []);
+      setEstadoZoomBruto((prev) => {
+        let focoX = cx;
+        let focoY = cy;
+        const puntoBase = obtenerFocoZoomDefectoRef.current?.() ?? null;
+        if (puntoBase) {
+          focoX = cx + prev.desplazamientoX + (puntoBase.xBase - cx) * prev.nivelZoom;
+          focoY = cy + prev.desplazamientoY + (puntoBase.yBase - cy) * prev.nivelZoom;
+        }
+        return calcularZoomFocalBoveda(prev, prev.nivelZoom + factorDelta, focoX, focoY, ancho, alto);
+      });
+    },
+    [cancelarAnimacionCamara]
+  );
 
   const reiniciarVista = useCallback(() => {
     if (orientacionARActivaRef.current) {
@@ -458,6 +488,172 @@ export function useGestosBoveda({
       animarCamaraHacia(destino);
     },
     [cancelarRafArrastre, animarCamaraHacia]
+  );
+
+  const volarHaciaObjetivoBoveda = useCallback(
+    (opciones: OpcionesVueloObjetivoBoveda) => {
+      if (orientacionARActivaRef.current) {
+        return;
+      }
+      if (!Number.isFinite(opciones.acimutDeg) || !Number.isFinite(opciones.altitudDeg)) {
+        return;
+      }
+
+      cancelarAnimacionCamara();
+      cancelarRafArrastre();
+
+      const { ancho, alto } = dimensionesLogicasRef.current;
+      const cx = ancho / 2;
+      const cy = alto / 2;
+      const tamanoBase = Math.min(ancho, alto);
+      const margen2D = Math.max(28, Math.min(38, Math.round(tamanoBase * 0.06)));
+      const radioHorizonte = Math.max(1, tamanoBase / 2 - margen2D);
+
+      const origenCamara = camaraRef.current;
+      const origenZoom = estadoZoomRef.current;
+      const modoActual = modoProyeccionRef.current;
+
+      const zoomMinimoDeseado =
+        opciones.zoomObjetivo !== undefined && Number.isFinite(opciones.zoomObjetivo)
+          ? opciones.zoomObjetivo
+          : ZOOM_VUELO_OBJETIVO_DEFECTO;
+      const zoomObjetivoSinAcotar = Math.max(
+        ZOOM_MINIMO_BOVEDA,
+        Math.min(ZOOM_MAXIMO_BOVEDA, Math.max(origenZoom.nivelZoom, zoomMinimoDeseado))
+      );
+
+      const destinoAzimutDeg = normalizeDegrees(opciones.acimutDeg);
+      const destinoTiltDeg =
+        modoActual === '3d'
+          ? calcularTiltParaAltitud(opciones.altitudDeg)
+          : origenCamara.tilt;
+
+      const parametrosDestino: ParametrosProyeccionBoveda = {
+        modo: modoActual,
+        tamanoLogico: tamanoBase,
+        anchoLogico: ancho,
+        altoLogico: alto,
+        centroX: cx,
+        centroY: cy,
+        radioHorizonte,
+        azimutCamaraDeg: destinoAzimutDeg,
+        altitudCamaraDeg: destinoTiltDeg,
+        nivelZoom: zoomObjetivoSinAcotar,
+        desplazamientoX: 0,
+        desplazamientoY: 0,
+        incluirBajoHorizonte: Boolean(opciones.incluirBajoHorizonte),
+      };
+
+      const puntoBaseDestino = proyectarCoordenadasHorizontalesBase(
+        opciones.altitudDeg,
+        opciones.acimutDeg,
+        parametrosDestino
+      );
+
+      const desplazamientoRelativo =
+        opciones.desplazamientoVerticalRelativo !== undefined &&
+        Number.isFinite(opciones.desplazamientoVerticalRelativo)
+          ? opciones.desplazamientoVerticalRelativo
+          : DESPLAZAMIENTO_VERTICAL_OBJETIVO_DEFECTO;
+      const objetivoPantallaY = cy + alto * desplazamientoRelativo;
+
+      const panXBruto = -(puntoBaseDestino.x - cx) * zoomObjetivoSinAcotar;
+      const panYBruto =
+        objetivoPantallaY - cy - (puntoBaseDestino.y - cy) * zoomObjetivoSinAcotar;
+      const zoomDestinoAcotado = acotarEstadoZoomBoveda(
+        {
+          nivelZoom: zoomObjetivoSinAcotar,
+          desplazamientoX: panXBruto,
+          desplazamientoY: panYBruto,
+        },
+        ancho,
+        alto
+      );
+
+      const duracionMs =
+        opciones.duracionMs !== undefined &&
+        Number.isFinite(opciones.duracionMs) &&
+        opciones.duracionMs > 0
+          ? opciones.duracionMs
+          : DURACION_VUELO_OBJETIVO_MS;
+
+      const estadoAnimacion: EstadoAnimacionCamaraBoveda = {
+        activa: true,
+        inicioMs: 0,
+        duracionMs,
+        origenZoom: origenZoom.nivelZoom,
+        origenPanX: origenZoom.desplazamientoX,
+        origenPanY: origenZoom.desplazamientoY,
+        origenAzimutDeg: origenCamara.rotAz,
+        destinoZoom: zoomDestinoAcotado.nivelZoom,
+        destinoPanX: zoomDestinoAcotado.desplazamientoX,
+        destinoPanY: zoomDestinoAcotado.desplazamientoY,
+        destinoAzimutDeg,
+      };
+
+      const aplicarEstadoFinal = () => {
+        const camaraFinal: CamaraBoveda = {
+          rotAz: destinoAzimutDeg,
+          tilt: destinoTiltDeg,
+        };
+        camaraRef.current = camaraFinal;
+        setCamara(camaraFinal);
+        estadoZoomRef.current = zoomDestinoAcotado;
+        setEstadoZoomBruto(zoomDestinoAcotado);
+        opciones.alCompletar?.();
+      };
+
+      const sinCambioRelevante =
+        Math.abs(normalizarDeltaAngularDeg(origenCamara.rotAz, destinoAzimutDeg)) < 0.1 &&
+        Math.abs(destinoTiltDeg - origenCamara.tilt) < 0.1 &&
+        Math.abs(zoomDestinoAcotado.nivelZoom - origenZoom.nivelZoom) < 0.01 &&
+        Math.abs(zoomDestinoAcotado.desplazamientoX - origenZoom.desplazamientoX) < 0.5 &&
+        Math.abs(zoomDestinoAcotado.desplazamientoY - origenZoom.desplazamientoY) < 0.5;
+
+      if (sinCambioRelevante || detectarMovimientoReducido() || typeof window === 'undefined') {
+        aplicarEstadoFinal();
+        return;
+      }
+
+      const deltaTilt = destinoTiltDeg - origenCamara.tilt;
+      const paso = (tiempoMs: number) => {
+        if (estadoAnimacion.inicioMs === 0) {
+          estadoAnimacion.inicioMs = tiempoMs;
+        }
+        const resultado = evaluarAnimacionCamaraBoveda(estadoAnimacion, tiempoMs);
+        const progresoTilt = calcularEasedOutCubico(
+          (tiempoMs - estadoAnimacion.inicioMs) / estadoAnimacion.duracionMs
+        );
+        const siguienteCamara: CamaraBoveda = {
+          rotAz: resultado.azimutDeg,
+          tilt: origenCamara.tilt + deltaTilt * progresoTilt,
+        };
+        const siguienteZoom: EstadoZoomBoveda = acotarEstadoZoomBoveda(
+          {
+            nivelZoom: resultado.zoom,
+            desplazamientoX: resultado.panX,
+            desplazamientoY: resultado.panY,
+          },
+          ancho,
+          alto
+        );
+
+        camaraRef.current = siguienteCamara;
+        setCamara(siguienteCamara);
+        estadoZoomRef.current = siguienteZoom;
+        setEstadoZoomBruto(siguienteZoom);
+
+        if (resultado.finalizada) {
+          animacionCamaraRef.current = 0;
+          opciones.alCompletar?.();
+        } else {
+          animacionCamaraRef.current = window.requestAnimationFrame(paso);
+        }
+      };
+
+      animacionCamaraRef.current = window.requestAnimationFrame(paso);
+    },
+    [cancelarAnimacionCamara, cancelarRafArrastre]
   );
 
   const establecerOrientacionDesdeAR = useCallback((azimutDeg: number, altitudCamaraDeg: number) => {
@@ -829,6 +1025,7 @@ export function useGestosBoveda({
   const onWheel = useCallback(
     (evento: ReactWheelEvent<HTMLCanvasElement>) => {
       if (evento.deltaY === 0) return;
+      cancelarAnimacionCamara();
       if (estaExpandidoRef.current) {
         onInteraccionUsuarioRef.current?.();
       }
@@ -849,7 +1046,7 @@ export function useGestosBoveda({
         calcularZoomFocalBoveda(prev, prev.nivelZoom + delta, focoX, focoY, ancho, alto)
       );
     },
-    [canvasRef]
+    [canvasRef, cancelarAnimacionCamara]
   );
 
   // Listener nativo no-pasivo solo para evitar el scroll del navegador al usar rueda sobre el lienzo.
@@ -868,6 +1065,14 @@ export function useGestosBoveda({
       canvas.removeEventListener('wheel', prevenirScrollRueda);
     };
   }, [canvasRef, estaExpandido]);
+
+  // Al activar Apuntar al cielo AR, cancela inmediatamente cualquier vuelo o arrastre en curso.
+  useEffect(() => {
+    if (orientacionARActiva) {
+      cancelarAnimacionCamara();
+      cancelarRafArrastre();
+    }
+  }, [orientacionARActiva, cancelarAnimacionCamara, cancelarRafArrastre]);
 
   // Al cambiar entre 2D y 3D cancela cualquier arrastre pendiente.
   useEffect(() => {
@@ -929,6 +1134,7 @@ export function useGestosBoveda({
     aplicarZoomDesdeBoton,
     orientarACardinal,
     volarCamaraHacia,
+    volarHaciaObjetivoBoveda,
     establecerOrientacionDesdeAR,
     ajustarCamaraPorTeclado,
     cancelarAnimacionesCamara,
