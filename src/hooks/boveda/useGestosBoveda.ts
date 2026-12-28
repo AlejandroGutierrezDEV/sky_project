@@ -379,7 +379,7 @@ export function useGestosBoveda({
       const paso = (tiempo: number) => {
         if (inicio === 0) inicio = tiempo;
         const progreso = Math.min(1, (tiempo - inicio) / DURACION_TRANSICION_CAMARA_MS);
-        const suavizado = 1 - Math.pow(1 - progreso, 3);
+        const suavizado = calcularEasedOutCubico(progreso);
         const siguiente: CamaraBoveda = {
           rotAz: normalizeDegrees(origen.rotAz + deltaAz * suavizado),
           tilt: origen.tilt + deltaTilt * suavizado,

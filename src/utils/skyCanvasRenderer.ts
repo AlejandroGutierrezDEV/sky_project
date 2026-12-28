@@ -40,8 +40,11 @@ import {
   DISTANCIA_CAMARA_BOVEDA_3D,
   FACTOR_RADIO_BOVEDA_3D,
   calcularBaseY3D,
+  calcularEasedOutCubico,
   desplazarEnPlanoTangenteHorizontal,
   equatorialToHorizontal,
+  normalizarDeltaAngularDeg,
+  normalizeDegrees,
   proyectarCoordenadasHorizontales,
   proyectarCoordenadasHorizontalesBase,
   recortarSegmentoAlHorizonte,
@@ -1785,7 +1788,7 @@ export function dibujarViaLacteaSutil(
       continue;
     }
 
-    const deltaAz = ((hasta.acimut - desde.acimut + 540) % 360) - 180;
+    const deltaAz = normalizarDeltaAngularDeg(desde.acimut, hasta.acimut);
     for (let paso = 0; paso < SUBDIVISIONES_VIA_LACTEA; paso++) {
       const t = paso / SUBDIVISIONES_VIA_LACTEA;
       const altitudDeg = desde.altitud + (hasta.altitud - desde.altitud) * t;
@@ -1797,7 +1800,7 @@ export function dibujarViaLacteaSutil(
       );
       if (factorHorizonte <= 0) continue;
 
-      const acimutDeg = (((desde.acimut + deltaAz * t) % 360) + 360) % 360;
+      const acimutDeg = normalizeDegrees(desde.acimut + deltaAz * t);
       const punto = proyectarCoordenadasHorizontales(altitudDeg, acimutDeg, parametrosEnLienzo);
       if (!punto.visible || !Number.isFinite(punto.x) || !Number.isFinite(punto.y)) continue;
 
@@ -3140,7 +3143,7 @@ export function dibujarReticulaSeleccion(
   const progresoAdqSeguro = movimientoReducido
     ? 1
     : Math.max(0, Math.min(1, Number.isFinite(progresoAdquisicion) ? progresoAdquisicion : 1));
-  const easedAdquisicion = 1 - Math.pow(1 - progresoAdqSeguro, 3);
+  const easedAdquisicion = calcularEasedOutCubico(progresoAdqSeguro);
   const aperturaAdquisicion = 1 - easedAdquisicion;
 
   const colorPrincipal = tema === 'rojo' ? '#ef4444' : paleta.highlightAccent;

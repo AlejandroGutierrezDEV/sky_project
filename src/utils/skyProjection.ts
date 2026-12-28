@@ -254,7 +254,7 @@ export function recortarSegmentoAlHorizonte(
   if (deltaAlt === 0) return null;
 
   const t = (0 - a1) / deltaAlt;
-  const deltaAz = ((hasta.acimut - desde.acimut + 540) % 360) - 180;
+  const deltaAz = normalizarDeltaAngularDeg(desde.acimut, hasta.acimut);
   const acimutCruce = normalizeDegrees(desde.acimut + t * deltaAz);
   const puntoHorizonte: PuntoHorizontal = { altitud: 0, acimut: acimutCruce };
 
