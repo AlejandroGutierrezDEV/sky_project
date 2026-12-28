@@ -329,7 +329,7 @@ function VisorEncuadreAstrofoto({
             {etiquetaEquipo}
           </p>
         </div>
-        <span className="dato-tabular font-mono text-[11px] text-[var(--acento-texto)] shrink-0">
+        <span className="dato-tabular font-mono text-[11px] text-[var(--acento-texto)] shrink-0 whitespace-nowrap">
           FOV {formatearCampoCompacto(resultado.fovTotalAnchoDeg)} ×{' '}
           {formatearCampoCompacto(resultado.fovTotalAltoDeg)}
         </span>
@@ -711,7 +711,7 @@ function SelectorTrenOptico({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <label htmlFor={`${prefijoId}-tubo`} className="block space-y-1 text-xs">
+        <label htmlFor={`${prefijoId}-tubo`} className="block space-y-1 text-xs min-w-0">
           <span className="text-[11px] text-[var(--texto-secundario)]">Tubo / Objetivo</span>
           <select
             id={`${prefijoId}-tubo`}
@@ -721,7 +721,7 @@ function SelectorTrenOptico({
                 : 'personalizado'
             }
             onChange={(e) => manejarCambioTubo(e.target.value)}
-            className={`foco-editorial w-full min-h-11 px-2.5 rounded-xl border text-xs ${claseInput}`}
+            className={`foco-editorial w-full min-w-0 min-h-11 px-2.5 rounded-xl border text-xs ${claseInput}`}
           >
             <optgroup label="Telescopios (SSOT)">
               {OPCIONES_OPTICA_ASTROFOTO.filter((o) => o.categoria === 'telescopio').map((o) => (
@@ -745,13 +745,13 @@ function SelectorTrenOptico({
           </select>
         </label>
 
-        <label htmlFor={`${prefijoId}-sensor`} className="block space-y-1 text-xs">
+        <label htmlFor={`${prefijoId}-sensor`} className="block space-y-1 text-xs min-w-0">
           <span className="text-[11px] text-[var(--texto-secundario)]">Cámara / Sensor</span>
           <select
             id={`${prefijoId}-sensor`}
             value={config.sensorId}
             onChange={(e) => onChange({ ...config, sensorId: e.target.value })}
-            className={`foco-editorial w-full min-h-11 px-2.5 rounded-xl border text-xs ${claseInput}`}
+            className={`foco-editorial w-full min-w-0 min-h-11 px-2.5 rounded-xl border text-xs ${claseInput}`}
           >
             {CATALOGO_SENSORES_ASTROFOTO.map((s) => (
               <option key={s.id} value={s.id} className={claseOption}>
@@ -808,7 +808,7 @@ function SelectorTrenOptico({
                 aria-pressed={activo}
                 title={opcion.descripcion}
                 onClick={() => onChange({ ...config, factorFocal: opcion.valor })}
-                className={`foco-editorial dato-tabular min-h-11 sm:min-h-9 px-2.5 rounded-xl border font-mono text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPildora(
+                className={`foco-editorial dato-tabular min-h-11 px-2.5 rounded-xl border font-mono text-xs whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPildora(
                   tema,
                   activo
                 )}`}
@@ -820,7 +820,7 @@ function SelectorTrenOptico({
         </div>
       </div>
 
-      <p className="text-[11px] text-[var(--texto-secundario)] leading-snug">
+      <p className="dato-tabular text-[11px] text-[var(--texto-secundario)] leading-snug">
         {sensorActual.anchoMm}×{sensorActual.altoMm} mm · {sensorActual.resolucionX}×
         {sensorActual.resolucionY} px · {sensorActual.tamanoPixelUm} µm ·{' '}
         {sensorActual.esMonocromo ? 'Monocromo' : 'Color'} ({sensorActual.bitsProfundidad} bits)
@@ -1299,7 +1299,7 @@ export function EstudioAstrofotografia() {
               type="button"
               onClick={() => setAvisoInline(null)}
               aria-label="Cerrar confirmación de exportación"
-              className="foco-editorial min-h-11 sm:min-h-7 px-2 text-[11px] font-mono underline cursor-pointer"
+              className="foco-editorial min-h-11 px-3 text-[11px] font-mono underline whitespace-nowrap shrink-0 cursor-pointer"
             >
               Cerrar
             </button>
@@ -1329,7 +1329,7 @@ export function EstudioAstrofotografia() {
                   type="button"
                   aria-pressed={categoriaFiltro === cat.id}
                   onClick={() => setCategoriaFiltro(cat.id)}
-                  className={`foco-editorial min-h-11 sm:min-h-8 px-2.5 rounded-xl border text-[11px] cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPildora(
+                  className={`foco-editorial min-h-11 px-2.5 rounded-xl border text-[11px] whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPildora(
                     tema,
                     categoriaFiltro === cat.id
                   )}`}
@@ -1340,7 +1340,7 @@ export function EstudioAstrofotografia() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <label htmlFor={`${prefijoId}-buscar-astro`} className="relative block">
+              <label htmlFor={`${prefijoId}-buscar-astro`} className="relative block min-w-0">
                 <span className="sr-only">Buscar objetivo astronómico</span>
                 <Search
                   className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--texto-secundario)] pointer-events-none"
@@ -1352,17 +1352,17 @@ export function EstudioAstrofotografia() {
                   value={busquedaObjetivo}
                   onChange={(e) => setBusquedaObjetivo(e.target.value)}
                   placeholder="Filtrar (M31, M42, Luna…)"
-                  className={`foco-editorial w-full min-h-11 pl-8 pr-2.5 rounded-xl border text-xs ${claseInput}`}
+                  className={`foco-editorial w-full min-w-0 min-h-11 pl-8 pr-2.5 rounded-xl border text-xs ${claseInput}`}
                 />
               </label>
 
-              <label htmlFor={`${prefijoId}-select-astro`} className="block">
+              <label htmlFor={`${prefijoId}-select-astro`} className="block min-w-0">
                 <span className="sr-only">Seleccionar objetivo del catálogo</span>
                 <select
                   id={`${prefijoId}-select-astro`}
                   value={objetivoActivo.id}
                   onChange={(e) => setObjetivoManualId(e.target.value)}
-                  className={`foco-editorial w-full min-h-11 px-2.5 rounded-xl border text-xs ${claseInput}`}
+                  className={`foco-editorial w-full min-w-0 min-h-11 px-2.5 rounded-xl border text-xs ${claseInput}`}
                 >
                   {!objetivosFiltrados.some((o) => o.id === objetivoActivo.id) && (
                     <option value={objetivoActivo.id} className={claseOption}>
@@ -1423,7 +1423,7 @@ export function EstudioAstrofotografia() {
                       type="button"
                       aria-pressed={factorToleranciaNpf === k}
                       onClick={() => setFactorToleranciaNpf(k)}
-                      className={`foco-editorial min-h-11 sm:min-h-9 px-2 rounded-xl border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPildora(
+                      className={`foco-editorial min-h-11 px-2 rounded-xl border text-xs whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPildora(
                         tema,
                         factorToleranciaNpf === k
                       )}`}
@@ -1468,7 +1468,7 @@ export function EstudioAstrofotografia() {
                       type="button"
                       aria-pressed={mosaico.panelesX === n}
                       onClick={() => setMosaico((prev) => ({ ...prev, panelesX: n }))}
-                      className={`foco-editorial dato-tabular min-h-11 sm:min-h-9 rounded-xl border font-mono text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPildora(
+                      className={`foco-editorial dato-tabular min-h-11 rounded-xl border font-mono text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPildora(
                         tema,
                         mosaico.panelesX === n
                       )}`}
@@ -1488,7 +1488,7 @@ export function EstudioAstrofotografia() {
                       type="button"
                       aria-pressed={mosaico.panelesY === n}
                       onClick={() => setMosaico((prev) => ({ ...prev, panelesY: n }))}
-                      className={`foco-editorial dato-tabular min-h-11 sm:min-h-9 rounded-xl border font-mono text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPildora(
+                      className={`foco-editorial dato-tabular min-h-11 rounded-xl border font-mono text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPildora(
                         tema,
                         mosaico.panelesY === n
                       )}`}
@@ -1635,11 +1635,11 @@ export function EstudioAstrofotografia() {
                       <th scope="row" className="py-1.5 pr-2 text-left font-sans font-normal text-[var(--texto-secundario)]">
                         Focal efectiva / f
                       </th>
-                      <td className="py-1.5 px-2 text-right">
+                      <td className="py-1.5 px-2 text-right whitespace-nowrap">
                         {Math.round(resultadoA.distanciaFocalEfectivaMm)} mm · f/
                         {resultadoA.relacionFocal.toFixed(1)}
                       </td>
-                      <td className="py-1.5 pl-2 text-right">
+                      <td className="py-1.5 pl-2 text-right whitespace-nowrap">
                         {Math.round(resultadoB.distanciaFocalEfectivaMm)} mm · f/
                         {resultadoB.relacionFocal.toFixed(1)}
                       </td>
@@ -1648,10 +1648,10 @@ export function EstudioAstrofotografia() {
                       <th scope="row" className="py-1.5 pr-2 text-left font-sans font-normal text-[var(--texto-secundario)]">
                         FOV total mosaico
                       </th>
-                      <td className="py-1.5 px-2 text-right">
+                      <td className="py-1.5 px-2 text-right whitespace-nowrap">
                         {resultadoA.fovTotalAnchoDeg.toFixed(2)}° × {resultadoA.fovTotalAltoDeg.toFixed(2)}°
                       </td>
-                      <td className="py-1.5 pl-2 text-right">
+                      <td className="py-1.5 pl-2 text-right whitespace-nowrap">
                         {resultadoB.fovTotalAnchoDeg.toFixed(2)}° × {resultadoB.fovTotalAltoDeg.toFixed(2)}°
                       </td>
                     </tr>
@@ -1659,10 +1659,10 @@ export function EstudioAstrofotografia() {
                       <th scope="row" className="py-1.5 pr-2 text-left font-sans font-normal text-[var(--texto-secundario)]">
                         Escala de placa
                       </th>
-                      <td className="py-1.5 px-2 text-right">
+                      <td className="py-1.5 px-2 text-right whitespace-nowrap">
                         {resultadoA.escalaPlacaArcsecPx.toFixed(2)}&quot;/px
                       </td>
-                      <td className="py-1.5 pl-2 text-right">
+                      <td className="py-1.5 pl-2 text-right whitespace-nowrap">
                         {resultadoB.escalaPlacaArcsecPx.toFixed(2)}&quot;/px
                       </td>
                     </tr>
@@ -1670,10 +1670,10 @@ export function EstudioAstrofotografia() {
                       <th scope="row" className="py-1.5 pr-2 text-left font-sans font-normal text-[var(--texto-secundario)]">
                         Regla NPF (k={factorToleranciaNpf})
                       </th>
-                      <td className="py-1.5 px-2 text-right">
+                      <td className="py-1.5 px-2 text-right whitespace-nowrap">
                         {resultadoA.exposicionNpfSeg.toFixed(1)} s
                       </td>
-                      <td className="py-1.5 pl-2 text-right">
+                      <td className="py-1.5 pl-2 text-right whitespace-nowrap">
                         {resultadoB.exposicionNpfSeg.toFixed(1)} s
                       </td>
                     </tr>
@@ -1681,10 +1681,10 @@ export function EstudioAstrofotografia() {
                       <th scope="row" className="py-1.5 pr-2 text-left font-sans font-normal text-[var(--texto-secundario)]">
                         Regla del 500
                       </th>
-                      <td className="py-1.5 px-2 text-right">
+                      <td className="py-1.5 px-2 text-right whitespace-nowrap">
                         {resultadoA.exposicionRegla500Seg.toFixed(1)} s
                       </td>
-                      <td className="py-1.5 pl-2 text-right">
+                      <td className="py-1.5 pl-2 text-right whitespace-nowrap">
                         {resultadoB.exposicionRegla500Seg.toFixed(1)} s
                       </td>
                     </tr>
@@ -1800,7 +1800,7 @@ export function EstudioAstrofotografia() {
                       type="button"
                       aria-pressed={altitudMinimaDeg === alt}
                       onClick={() => setAltitudMinimaDeg(alt)}
-                      className={`foco-editorial dato-tabular min-h-11 sm:min-h-9 px-2.5 rounded-xl border font-mono text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPildora(
+                      className={`foco-editorial dato-tabular min-h-11 px-2.5 rounded-xl border font-mono text-xs whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPildora(
                         tema,
                         altitudMinimaDeg === alt
                       )}`}
@@ -1825,7 +1825,7 @@ export function EstudioAstrofotografia() {
                       type="button"
                       aria-pressed={activo}
                       onClick={() => setSubexposicionManualSeg(valor)}
-                      className={`foco-editorial dato-tabular min-h-11 sm:min-h-8 px-2.5 rounded-xl border font-mono text-[11px] cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPildora(
+                      className={`foco-editorial dato-tabular min-h-11 px-2.5 rounded-xl border font-mono text-[11px] whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPildora(
                         tema,
                         activo
                       )}`}

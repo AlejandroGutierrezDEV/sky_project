@@ -740,18 +740,18 @@ export function PanelSistemaSolar({
                   )}
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span className="font-display font-semibold tracking-tight flex items-center gap-2 text-[var(--texto-principal)]">
+                    <div className="flex items-center justify-between gap-2 mb-1.5 min-w-0">
+                      <span className="font-display font-semibold tracking-tight flex items-center gap-2 text-[var(--texto-principal)] min-w-0 truncate">
                         <span
                           className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
                           style={{
                             backgroundColor: tema === 'rojo' ? '#ef4444' : obj.color,
                           }}
                         />
-                        {obj.nombre}
+                        <span className="truncate">{obj.nombre}</span>
                       </span>
                       <span
-                        className={`font-mono text-[10px] px-2 py-0.5 rounded-full border shrink-0 ${
+                        className={`font-mono text-[10px] px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap ${
                           obj.altitud > 5
                             ? 'border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)]'
                             : 'border-[var(--borde-sutil)] text-[var(--texto-secundario)]'
@@ -883,7 +883,7 @@ export function PanelSistemaSolar({
                     </div>
 
                     {obj.tipo === 'luna' && lunarData && (
-                      <div className="mt-1.5 text-[11px] font-mono opacity-75 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <div className="dato-tabular mt-1.5 text-[11px] font-mono opacity-75 flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span>
                           Edad: <NumeroAnimado valor={lunarData.ageDays} decimales={1} sufijo=" d" />
                         </span>
@@ -909,7 +909,7 @@ export function PanelSistemaSolar({
                 </div>
 
                 {estaSeleccionado && transitoSeleccionado && (
-                  <div className="mt-2.5 pt-2 border-t border-current/15 text-xs font-mono flex flex-wrap items-center justify-between gap-2 opacity-90">
+                  <div className="dato-tabular mt-2.5 pt-2 border-t border-current/15 text-xs font-mono flex flex-wrap items-center justify-between gap-2 opacity-90">
                     <span>
                       Salida:{' '}
                       {formatearHoraEnZona(
@@ -947,7 +947,7 @@ export function PanelSistemaSolar({
                     type="button"
                     aria-pressed={estaEnPlanificador}
                     onClick={() => toggleObjetivo(objetivoPlaneta)}
-                    className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonObjetivoPlaneta(
+                    className={`min-h-11 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonObjetivoPlaneta(
                       tema,
                       estaEnPlanificador
                     )}`}
@@ -991,7 +991,7 @@ export function PanelSistemaSolar({
               onChange={cambiarEscalaOrrery}
               ariaLabel="Escala radial del Orrery 3D"
               alturaTactilCompleta
-              className="flex-1 min-w-[200px]"
+              className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px]"
             />
 
             <div className="flex items-center gap-1.5">
@@ -1318,7 +1318,7 @@ export function PanelSistemaSolar({
                     if (!puedeAbrirFichaYMapa) return;
                     seleccionarAstro(cuerpoOrrerySeleccionado.id, { abrirFicha: true });
                   }}
-                  className="foco-editorial boton-hud flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 px-3 min-h-11 rounded-xl text-xs font-medium text-[var(--texto-principal)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed motion-reduce:transition-none"
+                  className="foco-editorial boton-hud flex-1 min-w-[120px] inline-flex items-center justify-center gap-1.5 px-3 min-h-11 rounded-xl text-xs font-medium whitespace-nowrap text-[var(--texto-principal)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed motion-reduce:transition-none"
                 >
                   <FileText className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
                   <span>Ver ficha</span>
@@ -1333,7 +1333,7 @@ export function PanelSistemaSolar({
                       abrirFicha: false,
                     });
                   }}
-                  className={`foco-editorial flex-1 min-w-[140px] inline-flex items-center justify-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-medium cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none ${obtenerClaseChipOrrery(
+                  className={`foco-editorial flex-1 min-w-[120px] inline-flex items-center justify-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-medium whitespace-nowrap cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none ${obtenerClaseChipOrrery(
                     tema,
                     puedeAbrirFichaYMapa
                   )}`}

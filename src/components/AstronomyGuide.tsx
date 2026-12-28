@@ -505,7 +505,7 @@ export function AstronomyGuide({
                           {tecla}
                         </kbd>
                       </dt>
-                      <dd className="text-xs text-[var(--texto-secundario)] text-right">
+                      <dd className="text-xs text-[var(--texto-secundario)] text-right min-w-0 break-words">
                         {accion}
                       </dd>
                     </div>
@@ -643,7 +643,7 @@ export function AstronomyGuide({
                         type="button"
                         aria-pressed={activo}
                         onClick={() => setCategoriaGlosario(id)}
-                        className={`foco-editorial inline-flex items-center justify-center min-h-11 sm:min-h-9 px-3.5 rounded-full border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${
+                        className={`foco-editorial inline-flex items-center justify-center min-h-11 px-3.5 rounded-full border text-xs whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${
                           activo ? estilos.clasePildoraActiva : estilos.clasePildoraInactiva
                         }`}
                       >
@@ -693,14 +693,14 @@ export function AstronomyGuide({
                 {terminosFiltrados.map((item) => (
                   <li
                     key={item.id}
-                    className="superficie-elevada borde-fino rounded-xl p-4 flex flex-col justify-between gap-3"
+                    className="superficie-elevada borde-fino rounded-xl p-4 flex flex-col justify-between gap-3 min-w-0"
                   >
-                    <div className="space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-display text-base font-semibold text-[var(--texto-principal)]">
+                    <div className="space-y-2 min-w-0">
+                      <div className="flex items-start justify-between gap-2 min-w-0">
+                        <h3 className="font-display text-base font-semibold text-[var(--texto-principal)] min-w-0 break-words">
                           {item.termino}
                         </h3>
-                        <span className="etiqueta-telemetria shrink-0 text-[10px] px-2 py-0.5 rounded-md border border-[var(--borde-sutil)] text-[var(--acento-texto)]">
+                        <span className="etiqueta-telemetria shrink-0 whitespace-nowrap text-[10px] px-2 py-0.5 rounded-md border border-[var(--borde-sutil)] text-[var(--acento-texto)]">
                           {ETIQUETAS_CATEGORIA_GLOSARIO[item.categoria]}
                         </span>
                       </div>
@@ -757,21 +757,21 @@ export function AstronomyGuide({
               {HERRAMIENTAS_SKYPROJECT.map(({ id, nombre, donde, cuandoUsarla, clave, Icono }) => (
                 <li
                   key={id}
-                  className="superficie-elevada borde-fino rounded-xl p-4 flex flex-col justify-between gap-3"
+                  className="superficie-elevada borde-fino rounded-xl p-4 flex flex-col justify-between gap-3 min-w-0"
                 >
-                  <div className="space-y-2">
-                    <div className="flex items-start gap-3">
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex items-start gap-3 min-w-0">
                       <span
                         className={`grid place-items-center w-10 h-10 rounded-xl border border-[var(--borde-activo)] bg-[var(--acento-suave)] shrink-0 ${estilos.claseAcento}`}
                         aria-hidden="true"
                       >
                         <Icono className="w-5 h-5" />
                       </span>
-                      <div className="min-w-0">
-                        <p className="etiqueta-telemetria text-[10px] text-[var(--texto-secundario)]">
+                      <div className="min-w-0 flex-1">
+                        <p className="etiqueta-telemetria text-[10px] text-[var(--texto-secundario)] break-words">
                           {donde}
                         </p>
-                        <h3 className="font-display text-base font-semibold text-[var(--texto-principal)]">
+                        <h3 className="font-display text-base font-semibold text-[var(--texto-principal)] break-words">
                           {nombre}
                         </h3>
                       </div>
@@ -812,7 +812,7 @@ export function AstronomyGuide({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0 lg:min-w-[26rem]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0 w-full lg:w-auto lg:min-w-[26rem] min-w-0">
             {COMUNIDAD_CONSIDERA_ASTRO.canales.map((canal) => (
               <a
                 key={canal.id}
@@ -820,7 +820,7 @@ export function AstronomyGuide({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`Abrir el canal de ${canal.nombre} de ${COMUNIDAD_CONSIDERA_ASTRO.marca} en una pestaña nueva`}
-                className={`foco-editorial group flex flex-col justify-between gap-2.5 min-h-11 p-3.5 rounded-xl border transition-colors motion-reduce:transition-none ${estilos.claseEnlaceComunidad}`}
+                className={`foco-editorial group min-w-0 flex flex-col justify-between gap-2.5 min-h-11 p-3.5 rounded-xl border transition-colors motion-reduce:transition-none ${estilos.claseEnlaceComunidad}`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-2 font-display text-sm font-semibold">

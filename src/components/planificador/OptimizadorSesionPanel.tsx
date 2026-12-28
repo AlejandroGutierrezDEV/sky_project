@@ -446,7 +446,7 @@ export function OptimizadorSesionPanel({
 
         {/* Formulario de parámetros */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <label
               htmlFor={idPerfil}
               className="block etiqueta-telemetria text-[10px] opacity-80"
@@ -460,7 +460,7 @@ export function OptimizadorSesionPanel({
                 setPerfil(e.target.value as PerfilSesionAuto);
                 marcarCambioParametro();
               }}
-              className={`w-full min-h-11 px-3 py-2 rounded-xl border text-xs ${claseInput} ${claseFoco}`}
+              className={`w-full min-w-0 min-h-11 px-3 py-2 rounded-xl border text-xs ${claseInput} ${claseFoco}`}
             >
               {OPCIONES_PERFIL.map((opcion) => (
                 <option key={opcion.valor} value={opcion.valor}>
@@ -470,7 +470,7 @@ export function OptimizadorSesionPanel({
             </select>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <label
               htmlFor={idDuracion}
               className="block etiqueta-telemetria text-[10px] opacity-80"
@@ -484,7 +484,7 @@ export function OptimizadorSesionPanel({
                 setDuracionMinutos(Number(e.target.value));
                 marcarCambioParametro();
               }}
-              className={`w-full min-h-11 px-3 py-2 rounded-xl border text-xs font-mono dato-tabular ${claseInput} ${claseFoco}`}
+              className={`w-full min-w-0 min-h-11 px-3 py-2 rounded-xl border text-xs font-mono dato-tabular ${claseInput} ${claseFoco}`}
             >
               {OPCIONES_DURACION.map((opcion) => (
                 <option key={opcion.minutos} value={opcion.minutos}>
@@ -494,7 +494,7 @@ export function OptimizadorSesionPanel({
             </select>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <label
               htmlFor={idAltitud}
               className="block etiqueta-telemetria text-[10px] opacity-80"
@@ -508,7 +508,7 @@ export function OptimizadorSesionPanel({
                 setAltitudMinimaDeg(Number(e.target.value));
                 marcarCambioParametro();
               }}
-              className={`w-full min-h-11 px-3 py-2 rounded-xl border text-xs font-mono dato-tabular ${claseInput} ${claseFoco}`}
+              className={`w-full min-w-0 min-h-11 px-3 py-2 rounded-xl border text-xs font-mono dato-tabular ${claseInput} ${claseFoco}`}
             >
               {OPCIONES_ALTITUD.map((alt) => (
                 <option key={alt} value={alt}>
@@ -518,7 +518,7 @@ export function OptimizadorSesionPanel({
             </select>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <label
               htmlFor={idMaxObjetivos}
               className="block etiqueta-telemetria text-[10px] opacity-80"
@@ -532,7 +532,7 @@ export function OptimizadorSesionPanel({
                 setMaxObjetivos(Number(e.target.value));
                 marcarCambioParametro();
               }}
-              className={`w-full min-h-11 px-3 py-2 rounded-xl border text-xs font-mono dato-tabular ${claseInput} ${claseFoco}`}
+              className={`w-full min-w-0 min-h-11 px-3 py-2 rounded-xl border text-xs font-mono dato-tabular ${claseInput} ${claseFoco}`}
             >
               {OPCIONES_MAX_OBJETIVOS.map((num) => (
                 <option key={num} value={num}>
@@ -625,11 +625,11 @@ export function OptimizadorSesionPanel({
         <div className="space-y-4">
           {/* Cinta de telemetría resumen */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="superficie-elevada rounded-xl p-3 space-y-0.5">
-              <span className="block etiqueta-telemetria text-[10px] opacity-70">
+            <div className="superficie-elevada rounded-xl p-3 space-y-0.5 min-w-0">
+              <span className="block etiqueta-telemetria text-[10px] opacity-70 truncate">
                 Ventana IANA
               </span>
-              <span className="dato-telemetria-xl text-base sm:text-lg block">
+              <span className="dato-telemetria-xl text-base sm:text-lg block whitespace-nowrap">
                 {resultado.inicioVentanaLocal}–{resultado.finVentanaLocal}
               </span>
               <span className="block text-[10px] font-mono opacity-65 truncate">
@@ -637,32 +637,32 @@ export function OptimizadorSesionPanel({
               </span>
             </div>
 
-            <div className="superficie-elevada rounded-xl p-3 space-y-0.5">
-              <span className="block etiqueta-telemetria text-[10px] opacity-70">
+            <div className="superficie-elevada rounded-xl p-3 space-y-0.5 min-w-0">
+              <span className="block etiqueta-telemetria text-[10px] opacity-70 truncate">
                 Objetivos
               </span>
               <span className="dato-telemetria-xl text-base sm:text-lg block">
                 <NumeroAnimado valor={resultado.objetivos.length} />
               </span>
-              <span className="block text-[10px] font-mono opacity-65">
+              <span className="block text-[10px] font-mono opacity-65 truncate">
                 {incluyoNgcEnResultado ? 'Messier + NGC/IC' : 'Solo Messier'}
               </span>
             </div>
 
-            <div className="superficie-elevada rounded-xl p-3 space-y-0.5">
-              <span className="block etiqueta-telemetria text-[10px] opacity-70">
+            <div className="superficie-elevada rounded-xl p-3 space-y-0.5 min-w-0">
+              <span className="block etiqueta-telemetria text-[10px] opacity-70 truncate">
                 Tiempo asignado
               </span>
               <span className="dato-telemetria-xl text-base sm:text-lg block">
                 <NumeroAnimado valor={totalMinutosAsignados} sufijo=" min" />
               </span>
-              <span className="block text-[10px] font-mono opacity-65">
+              <span className="block text-[10px] font-mono opacity-65 truncate">
                 Sin solapamientos
               </span>
             </div>
 
-            <div className="superficie-elevada rounded-xl p-3 space-y-0.5">
-              <span className="block etiqueta-telemetria text-[10px] opacity-70">
+            <div className="superficie-elevada rounded-xl p-3 space-y-0.5 min-w-0">
+              <span className="block etiqueta-telemetria text-[10px] opacity-70 truncate">
                 Cielo activo
               </span>
               <span className="dato-telemetria-xl text-base sm:text-lg block">
@@ -679,7 +679,7 @@ export function OptimizadorSesionPanel({
             <button
               type="button"
               onClick={manejarCargarEnPlanificador}
-              className={`inline-flex items-center gap-1.5 px-3.5 min-h-11 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPrimario(
+              className={`inline-flex items-center gap-1.5 px-3.5 min-h-11 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPrimario(
                 tema
               )} ${claseFoco}`}
             >
@@ -693,7 +693,7 @@ export function OptimizadorSesionPanel({
             <button
               type="button"
               onClick={manejarExportarMarkdown}
-              className={`inline-flex items-center gap-1.5 px-3.5 min-h-11 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+              className={`inline-flex items-center gap-1.5 px-3.5 min-h-11 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
                 tema
               )} ${claseFoco}`}
             >
@@ -752,13 +752,13 @@ export function OptimizadorSesionPanel({
                       >
                         #{obj.orden}
                       </span>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="font-display font-bold text-sm sm:text-base">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <h4 className="font-display font-bold text-sm sm:text-base break-words min-w-0">
                             {obj.nombre}
                           </h4>
                           <span
-                            className={`text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full border ${obtenerClaseInsigniaCatalogo(
+                            className={`text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${obtenerClaseInsigniaCatalogo(
                               tema,
                               obj.catalogo
                             )}`}

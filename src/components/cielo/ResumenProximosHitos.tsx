@@ -274,7 +274,7 @@ export function ResumenProximosHitos({
           <button
             type="button"
             onClick={() => setAvisoIcs(null)}
-            className={`min-h-11 sm:min-h-7 px-2 rounded-lg text-[11px] font-mono font-semibold shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${
+            className={`min-h-11 px-3 rounded-lg text-[11px] font-mono font-semibold shrink-0 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${
               tema === 'rojo'
                 ? 'text-[#ef4444] hover:underline focus-visible:ring-[#ef4444]'
                 : tema === 'claro'
@@ -293,7 +293,7 @@ export function ResumenProximosHitos({
         maximoMs={180}
         inmediata
         aria-label="Lista de próximos hitos astronómicos"
-        className="grid grid-cols-1 lg:grid-cols-3 gap-3"
+        className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"
       >
         {resumen.hitos.map((hito) => {
           const { efemeride, diasHastaHito, etiquetaCuentaAtras, esSimulable } = hito;
@@ -316,7 +316,7 @@ export function ResumenProximosHitos({
                 {/* Fila superior: categoría y cuenta atrás en días civiles IANA */}
                 <div className="flex items-center justify-between gap-2 min-w-0">
                   <span
-                    className={`inline-flex items-center gap-1.5 etiqueta-telemetria text-[10px] leading-tight truncate ${
+                    className={`min-w-0 inline-flex items-center gap-1.5 etiqueta-telemetria text-[10px] leading-tight truncate ${
                       tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
                     }`}
                   >
@@ -369,7 +369,7 @@ export function ResumenProximosHitos({
                   </span>
 
                   <span
-                    className={`dato-tabular font-mono text-[10px] truncate ${
+                    className={`min-w-0 max-w-full dato-tabular font-mono text-[10px] truncate ${
                       tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
                     }`}
                     title={efemeride.metricaResumen}
@@ -380,11 +380,11 @@ export function ResumenProximosHitos({
               </div>
 
               {/* Acciones directas con área táctil mínima 44x44 px */}
-              <div className="print:hidden flex flex-wrap items-center gap-2 pt-1">
+              <div className="print:hidden flex flex-wrap items-center gap-2 pt-1 min-w-0">
                 <button
                   type="button"
                   onClick={() => onAbrirEfemerides(efemeride)}
-                  className={`min-h-11 min-w-11 flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 ${obtenerClaseBotonPrimario(
+                  className={`min-h-11 min-w-11 flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 ${obtenerClaseBotonPrimario(
                     tema
                   )}`}
                 >

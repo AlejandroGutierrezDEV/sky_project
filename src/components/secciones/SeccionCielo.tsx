@@ -338,7 +338,7 @@ export function SeccionCielo() {
 
   const opcionesSubpanel = useMemo<readonly OpcionSubpanel<SubpanelCielo>[]>(
     () => [
-      { id: 'meteorologia', etiqueta: 'Meteo 48h', Icono: CloudSun },
+      { id: 'meteorologia', etiqueta: 'Meteo 48 h', Icono: CloudSun },
       { id: 'sistema-solar', etiqueta: 'Sistema Solar', Icono: Orbit },
       {
         id: 'eventos',
@@ -683,7 +683,7 @@ export function SeccionCielo() {
                       B{bortleActual}
                     </span>
                     <span
-                      className={`font-mono text-xs ${
+                      className={`dato-tabular font-mono text-xs whitespace-nowrap ${
                         tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
                       }`}
                     >
@@ -691,7 +691,7 @@ export function SeccionCielo() {
                       <NumeroAnimado
                         valor={calidadCielo.magnitudLimiteVisible}
                         decimales={1}
-                        sufijo="m"
+                        sufijo=" mag"
                       />
                     </span>
                     <span
@@ -768,7 +768,7 @@ export function SeccionCielo() {
                     Mejor ventana
                   </span>
                   <span
-                    className={`mt-1 dato-telemetria-xl text-sm sm:text-base whitespace-nowrap ${
+                    className={`mt-1 dato-telemetria-xl text-sm sm:text-base leading-snug break-words ${
                       tema === 'rojo' ? 'text-[#ef4444]' : 'text-[var(--texto-principal)]'
                     }`}
                     title={ventanaObservacion.detalle}

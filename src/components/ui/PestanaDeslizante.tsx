@@ -153,7 +153,7 @@ export function PestanaDeslizante<T extends string>({
       data-desborde-der={
         dataDesbordeDer !== undefined ? (dataDesbordeDer ? 'true' : 'false') : undefined
       }
-      className={`control-segmentado-hud relative flex items-center gap-1 p-1 rounded-xl shrink-0 max-w-full overflow-x-auto ocultar-scrollbar ${className}`.trim()}
+      className={`control-segmentado-hud relative flex items-center gap-1 p-1 rounded-xl shrink-0 min-w-0 max-w-full overflow-x-auto ocultar-scrollbar ${className}`.trim()}
     >
       <span
         aria-hidden="true"
@@ -203,7 +203,7 @@ export function PestanaDeslizante<T extends string>({
             {insignia !== undefined && insignia !== null && insignia !== '' && (
               <span
                 aria-hidden="true"
-                className={`dato-tabular shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-semibold leading-none border ${
+                className={`dato-tabular shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded-md text-[10px] font-semibold leading-none border ${
                   seleccionado
                     ? 'border-[var(--borde-activo)] bg-[var(--superficie-panel)]/70 text-[var(--acento-texto)]'
                     : 'border-[var(--borde-sutil)] bg-[var(--acento-suave)] text-[var(--acento-texto)]'

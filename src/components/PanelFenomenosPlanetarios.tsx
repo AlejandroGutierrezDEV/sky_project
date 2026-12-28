@@ -630,14 +630,14 @@ export function PanelFenomenosPlanetarios({
           ariaLabel="Selector de planeta en fenómenos planetarios"
           idPanelDestino={idPanelPestana}
           alturaTactilCompleta
-          className="flex-1 min-w-[240px]"
+          className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[240px]"
         />
 
         <button
           type="button"
           aria-pressed={vistaInvertida}
           onClick={() => setVistaInvertida((prev) => !prev)}
-          className={`foco-editorial inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseChipControl(
+          className={`foco-editorial inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseChipControl(
             tema,
             vistaInvertida
           )}`}
@@ -1190,9 +1190,9 @@ export function PanelFenomenosPlanetarios({
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <p className="etiqueta-telemetria text-[10px] text-[var(--texto-secundario)]">
-                Scrubber horario (±24 h · {coordinates.timezone})
+                Control horario (±24 h · {coordinates.timezone})
               </p>
               <p className="dato-tabular font-mono text-sm font-semibold text-[var(--texto-principal)]">
                 {snapshot.horaLocalTexto}{' '}
@@ -1207,24 +1207,24 @@ export function PanelFenomenosPlanetarios({
                 type="button"
                 onClick={() => ajustarDesfase(-60)}
                 aria-label="Retroceder una hora en fenómenos planetarios"
-                className={`foco-editorial inline-flex items-center gap-1 px-2.5 min-h-11 rounded-xl border text-xs font-mono cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseChipControl(
+                className={`foco-editorial dato-tabular inline-flex items-center gap-1 px-2.5 min-h-11 rounded-xl border text-xs font-mono whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseChipControl(
                   tema,
                   false
                 )}`}
               >
-                <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>−1h</span>
+                <ChevronLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>−1 h</span>
               </button>
 
               <button
                 type="button"
                 onClick={restablecerScrubber}
-                className={`foco-editorial inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseChipControl(
+                className={`foco-editorial inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseChipControl(
                   tema,
                   false
                 )}`}
               >
-                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Ahora</span>
               </button>
 
@@ -1232,13 +1232,13 @@ export function PanelFenomenosPlanetarios({
                 type="button"
                 onClick={() => ajustarDesfase(60)}
                 aria-label="Avanzar una hora en fenómenos planetarios"
-                className={`foco-editorial inline-flex items-center gap-1 px-2.5 min-h-11 rounded-xl border text-xs font-mono cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseChipControl(
+                className={`foco-editorial dato-tabular inline-flex items-center gap-1 px-2.5 min-h-11 rounded-xl border text-xs font-mono whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseChipControl(
                   tema,
                   false
                 )}`}
               >
-                <span>+1h</span>
-                <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>+1 h</span>
+                <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -1275,9 +1275,9 @@ export function PanelFenomenosPlanetarios({
             <div
               className={`superficie-hud hud-esquinas ${claseHudTema} rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3`}
             >
-              <div>
-                <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
-                  Meridiano Central Sys II
+              <div className="min-w-0">
+                <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)] truncate">
+                  Meridiano Central (Sist. II)
                 </p>
                 <p className="dato-telemetria-xl text-xl sm:text-2xl text-[var(--texto-principal)] mt-1">
                   <NumeroAnimado
@@ -1287,16 +1287,16 @@ export function PanelFenomenosPlanetarios({
                   />
                 </p>
               </div>
-              <div>
-                <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
+              <div className="min-w-0">
+                <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)] truncate">
                   Gran Mancha Roja
                 </p>
                 <p className="dato-telemetria-xl text-xl sm:text-2xl text-[var(--texto-principal)] mt-1">
                   {snapshot.jupiter.granManchaRojaVisible ? 'Visible' : 'Cara oculta'}
                 </p>
               </div>
-              <div>
-                <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
+              <div className="min-w-0">
+                <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)] truncate">
                   Diámetro Angular
                 </p>
                 <p className="dato-telemetria-xl text-xl sm:text-2xl text-[var(--texto-principal)] mt-1">
@@ -1314,23 +1314,23 @@ export function PanelFenomenosPlanetarios({
               {snapshot.jupiter.lunas.map((luna) => (
                 <div
                   key={luna.nombre}
-                  className={`rounded-xl border p-2.5 space-y-1.5 ${
+                  className={`min-w-0 rounded-xl border p-2.5 space-y-1.5 ${
                     tema === 'rojo'
                       ? 'border-[#991b1b] bg-[#000000]'
                       : 'border-[var(--borde-sutil)] bg-[var(--superficie-elevada)]'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="font-display text-xs font-semibold text-[var(--texto-principal)] flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1 min-w-0">
+                    <span className="font-display text-xs font-semibold text-[var(--texto-principal)] flex items-center gap-1.5 min-w-0 truncate">
                       <span
                         aria-hidden="true"
                         className="w-2 h-2 rounded-full shrink-0"
                         style={{ backgroundColor: paleta.lunas[luna.nombre] }}
                       />
-                      {luna.nombre}
+                      <span className="truncate">{luna.nombre}</span>
                     </span>
                     <span
-                      className={`font-mono text-[10px] px-1.5 py-0.5 rounded-full border ${obtenerClaseBadgeEstadoLuna(
+                      className={`font-mono text-[10px] px-1.5 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${obtenerClaseBadgeEstadoLuna(
                         tema,
                         luna.estado
                       )}`}
@@ -1338,7 +1338,7 @@ export function PanelFenomenosPlanetarios({
                       {etiquetarEstadoLuna(luna.estado)}
                     </span>
                   </div>
-                  <p className="dato-tabular font-mono text-[11px] text-[var(--texto-secundario)]">
+                  <p className="dato-tabular font-mono text-[11px] text-[var(--texto-secundario)] truncate">
                     Elongación: {luna.distanciaAparenteRadios.toFixed(1)} Rj
                   </p>
                 </div>
@@ -1406,8 +1406,8 @@ export function PanelFenomenosPlanetarios({
           <div
             className={`superficie-hud hud-esquinas ${claseHudTema} rounded-2xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3`}
           >
-            <div>
-              <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
+            <div className="min-w-0">
+              <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)] truncate">
                 Apertura Anillos
               </p>
               <p className="dato-telemetria-xl text-xl sm:text-2xl text-[var(--texto-principal)] mt-1">
@@ -1418,16 +1418,16 @@ export function PanelFenomenosPlanetarios({
                 />
               </p>
             </div>
-            <div>
-              <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
+            <div className="min-w-0">
+              <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)] truncate">
                 Hemisferio Visible
               </p>
               <p className="dato-telemetria-xl text-xl sm:text-2xl text-[var(--texto-principal)] mt-1">
                 {etiquetarHemisferioSaturno(snapshot.saturno.hemisferioVisible)}
               </p>
             </div>
-            <div>
-              <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
+            <div className="min-w-0">
+              <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)] truncate">
                 Diámetro Angular
               </p>
               <p className="dato-telemetria-xl text-xl sm:text-2xl text-[var(--texto-principal)] mt-1">
@@ -1438,8 +1438,8 @@ export function PanelFenomenosPlanetarios({
                 />
               </p>
             </div>
-            <div>
-              <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)]">
+            <div className="min-w-0">
+              <p className="etiqueta-telemetria text-[9px] text-[var(--texto-secundario)] truncate">
                 Razón de Aspecto
               </p>
               <p className="dato-telemetria-xl text-xl sm:text-2xl text-[var(--texto-principal)] mt-1">
