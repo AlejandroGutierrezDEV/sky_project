@@ -122,11 +122,15 @@ export function usePerfilHorizonte(): ResultadoUsePerfilHorizonte {
   const [perfilHorizonte, setPerfilHorizonte] = useState<PerfilHorizonteLocal>(
     leerPerfilHorizonteGuardado
   );
-  const omitirGuardadoRef = useRef(true);
+  const perfilRef = useRef<PerfilHorizonteLocal>(perfilHorizonte);
+
+  useEffect(() => {
+    perfilRef.current = perfilHorizonte;
+  }, [perfilHorizonte]);
 
   useEffect(() => {
     const escuchar: EscuchaSincronizacionHorizonte = (siguiente) => {
-      omitirGuardadoRef.current = true;
+      perfilRef.current = siguiente;
       setPerfilHorizonte(siguiente);
     };
     escuchasSincronizacionHorizonte.add(escuchar);
@@ -135,59 +139,52 @@ export function usePerfilHorizonte(): ResultadoUsePerfilHorizonte {
     };
   }, []);
 
-  useEffect(() => {
-    if (omitirGuardadoRef.current) {
-      omitirGuardadoRef.current = false;
-      return;
-    }
-    guardarPerfilHorizonteEnStorage(perfilHorizonte);
-  }, [perfilHorizonte]);
+  const confirmarYPersistir = useCallback((siguiente: PerfilHorizonteLocal) => {
+    perfilRef.current = siguiente;
+    setPerfilHorizonte(siguiente);
+    guardarPerfilHorizonteEnStorage(siguiente);
+    notificarCambioHorizonte(siguiente);
+  }, []);
 
   const resumenPerfilHorizonte = useMemo<ResumenPerfilHorizonte>(
     () => resumirPerfilHorizonte(perfilHorizonte),
     [perfilHorizonte]
   );
 
-  const establecerPerfilHorizonte = useCallback((perfil: PerfilHorizonteLocal) => {
-    const normalizado = normalizarPerfilHorizonte(perfil);
-    setPerfilHorizonte(normalizado);
-    guardarPerfilHorizonteEnStorage(normalizado);
-    notificarCambioHorizonte(normalizado);
-  }, []);
+  const establecerPerfilHorizonte = useCallback(
+    (perfil: PerfilHorizonteLocal) => {
+      confirmarYPersistir(normalizarPerfilHorizonte(perfil));
+    },
+    [confirmarYPersistir]
+  );
 
   const aplicarPresetHorizonte = useCallback(
     (idPreset: Exclude<IdPresetHorizonte, 'personalizado'>) => {
-      const siguiente = construirPerfilDesdePreset(idPreset);
-      setPerfilHorizonte(siguiente);
-      guardarPerfilHorizonteEnStorage(siguiente);
-      notificarCambioHorizonte(siguiente);
+      confirmarYPersistir(construirPerfilDesdePreset(idPreset));
     },
-    []
+    [confirmarYPersistir]
   );
 
   const actualizarSectorHorizonte = useCallback(
     (acimutGrados: number, altitudGrados: number) => {
-      setPerfilHorizonte((prev) => {
-        const siguiente = actualizarSectorHorizontePuro(prev, acimutGrados, altitudGrados);
-        guardarPerfilHorizonteEnStorage(siguiente);
-        return siguiente;
-      });
+      confirmarYPersistir(
+        actualizarSectorHorizontePuro(perfilRef.current, acimutGrados, altitudGrados)
+      );
     },
-    []
+    [confirmarYPersistir]
   );
 
-  const rotarPerfilHorizonte = useCallback((desplazamientoGrados: number) => {
-    setPerfilHorizonte((prev) => {
-      const siguiente = rotarPerfilHorizontePuro(prev, desplazamientoGrados);
-      guardarPerfilHorizonteEnStorage(siguiente);
-      return siguiente;
-    });
-  }, []);
+  const rotarPerfilHorizonte = useCallback(
+    (desplazamientoGrados: number) => {
+      confirmarYPersistir(rotarPerfilHorizontePuro(perfilRef.current, desplazamientoGrados));
+    },
+    [confirmarYPersistir]
+  );
 
   const restablecerPerfilHorizonte = useCallback(() => {
     const despejado = normalizarPerfilHorizonte(PERFIL_HORIZONTE_DESPEJADO);
     limpiarPerfilHorizonteEnStorage();
-    omitirGuardadoRef.current = true;
+    perfilRef.current = despejado;
     setPerfilHorizonte(despejado);
     notificarCambioHorizonte(despejado);
   }, []);
