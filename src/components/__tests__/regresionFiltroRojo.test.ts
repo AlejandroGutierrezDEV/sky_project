@@ -44,6 +44,9 @@ const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
   'src/utils/etiquetasLienzo.ts',
   'src/utils/medicionAngular.ts',
   'src/hooks/useSecuenciaCinetica.ts',
+  'src/hooks/boveda/useGestosBoveda.ts',
+  'src/hooks/boveda/useOverlaysBoveda.ts',
+  'src/hooks/boveda/useSeleccionBoveda.ts',
   'src/components/secciones/SelectorSubpanel.tsx',
   'src/components/ui/TrazadoSvgAnimado.tsx',
   'src/components/ui/RejillaEscalonada.tsx',
@@ -431,6 +434,70 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         expect(encontrado, `falta regla [data-tema='rojo'] para ${fragmentoSelector}`).toBe(true);
       }
     });
+
+    it('sella las transiciones de la Bóveda v1.6.16 y garantiza overflow visible en @media print', () => {
+      for (const nombreKeyframes of [
+        'boveda-inmersiva-emerger',
+        'boveda-compacta-emerger',
+        'tarjeta-inferior-emerger',
+      ]) {
+        const bloque = contenidoCss.match(
+          new RegExp(`@keyframes\\s+${nombreKeyframes}\\s*\\{[\\s\\S]*?\\n\\}`)
+        );
+        expect(bloque, `falta @keyframes ${nombreKeyframes}`).toBeTruthy();
+        if (bloque) {
+          expect(detectarColoresProhibidosEnFragmentoRojo(bloque[0])).toEqual([]);
+        }
+      }
+
+      const seccionPrint = contenidoCss.slice(contenidoCss.indexOf('@media print'));
+      expect(seccionPrint).toContain('overflow: visible !important');
+    });
+  });
+
+  describe('Blindaje específico v1.6.16 en Bóveda Celeste (SkyMap y skyCanvasRenderer)', () => {
+    it('aplica url(#filtro-rojo-astronomico) con sRGB en la miniatura offline y sella el marco en #000000/rojo', () => {
+      const contenidoSkyMap = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/components/SkyMap.tsx'),
+        'utf8'
+      );
+
+      expect(contenidoSkyMap).toContain('url(#${ID_FILTRO_ROJO_ASTRONOMICO})');
+      expect(contenidoSkyMap).toContain(
+        '<filter id={ID_FILTRO_ROJO_ASTRONOMICO} colorInterpolationFilters="sRGB">'
+      );
+
+      const bloqueMiniatura = contenidoSkyMap.match(
+        /function\s+obtenerClaseMarcoMiniaturaAstro\b[\s\S]*?\n\}/
+      );
+      expect(bloqueMiniatura).toBeTruthy();
+      if (bloqueMiniatura) {
+        const ramasRojas = extraerBloquesModoRojoTsx(bloqueMiniatura[0]);
+        expect(ramasRojas.length).toBeGreaterThan(0);
+        for (const rama of ramasRojas) {
+          expect(rama).toContain('#000000');
+          expect(detectarColoresProhibidosEnFragmentoRojo(rama)).toEqual([]);
+        }
+      }
+    });
+
+    it('sella el anillo de adquisición y los corchetes de enfoque de dibujarReticulaSeleccion al espectro rojo puro', () => {
+      const contenidoRenderer = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/utils/skyCanvasRenderer.ts'),
+        'utf8'
+      );
+      const inicioFuncion = contenidoRenderer.indexOf('export function dibujarReticulaSeleccion(');
+      expect(inicioFuncion).toBeGreaterThan(-1);
+      const llaveInicio = contenidoRenderer.indexOf('{', inicioFuncion);
+      const cuerpoFuncion = extraerBloqueLlavesBalanceado(contenidoRenderer, llaveInicio);
+      expect(cuerpoFuncion.length).toBeGreaterThan(0);
+
+      const ramasRojas = extraerBloquesModoRojoTsx(cuerpoFuncion);
+      expect(ramasRojas.length).toBeGreaterThanOrEqual(4);
+      for (const rama of ramasRojas) {
+        expect(detectarColoresProhibidosEnFragmentoRojo(rama)).toEqual([]);
+      }
+    });
   });
 
   describe('Componentes críticos de campo y UI — blindaje en tema === "rojo"', () => {
@@ -601,6 +668,29 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       for (const archivo of archivosProduccion) {
         const sinComentarios = eliminarComentariosCodigo(fs.readFileSync(archivo, 'utf8'));
         const coincidencias = sinComentarios.match(patronDescargaDuplicada);
+        if (coincidencias) {
+          infracciones.push(
+            `${path.relative(RAIZ_PROYECTO, archivo)}: ${coincidencias.join(', ')}`
+          );
+        }
+      }
+
+      expect(infracciones).toEqual([]);
+    });
+
+    it('centraliza las rutas locales /astros/*.jpg exclusivamente en src/data/celestialDetails.ts (SSOT)', () => {
+      const rutaDetallesSsot = path.resolve(RAIZ_PROYECTO, 'src/data/celestialDetails.ts');
+      const archivosProduccion = archivosSrc.filter(
+        (ruta) =>
+          !ruta.includes(`${path.sep}__tests__${path.sep}`) &&
+          path.resolve(ruta) !== rutaDetallesSsot
+      );
+      const patronRutaAstro = /\/astros\/[a-z0-9_-]+\.(?:jpg|jpeg|png|webp)/gi;
+      const infracciones: string[] = [];
+
+      for (const archivo of archivosProduccion) {
+        const sinComentarios = eliminarComentariosCodigo(fs.readFileSync(archivo, 'utf8'));
+        const coincidencias = sinComentarios.match(patronRutaAstro);
         if (coincidencias) {
           infracciones.push(
             `${path.relative(RAIZ_PROYECTO, archivo)}: ${coincidencias.join(', ')}`

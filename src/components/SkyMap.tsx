@@ -3783,7 +3783,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         focusable="false"
       >
         <defs>
-          <filter id={ID_FILTRO_ROJO_ASTRONOMICO}>
+          <filter id={ID_FILTRO_ROJO_ASTRONOMICO} colorInterpolationFilters="sRGB">
             <feColorMatrix type="matrix" values={MATRIZ_FILTRO_ROJO} />
           </filter>
         </defs>
