@@ -108,12 +108,12 @@ const CANVAS_THEMES: Readonly<Record<TemaVisual, CanvasThemeColors>> = {
     gridLabel: 'rgba(239, 68, 68, 0.75)',
     constellationLine: 'rgba(239, 68, 68, 0.4)',
     constellationLabel: 'rgba(239, 68, 68, 0.72)',
-    starLabel: '#f87171',
+    starLabel: '#ef4444',
     starLabelHalo: 'rgba(0, 0, 0, 0.92)',
     cardinalText: '#ef4444',
     northAccent: '#ff3b3b',
     selectionRing: '#ff2a2a',
-    hoverRing: 'rgba(248, 113, 113, 0.78)',
+    hoverRing: 'rgba(239, 68, 68, 0.78)',
     redMode: true,
   },
 };
@@ -126,7 +126,7 @@ function formatTimeForAria(date: Date, timezone: string): string {
 }
 
 function getRedFilterStarColor(magnitude: number): string {
-  if (magnitude < 0.8) return '#ff6b6b';
+  if (magnitude < 0.8) return '#ff3b3b';
   if (magnitude < 2.2) return '#ef4444';
   return '#dc2626';
 }

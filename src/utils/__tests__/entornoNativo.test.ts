@@ -8,6 +8,7 @@ import {
   VENTANA_CONFIRMACION_SALIDA_MS,
   clasificarErrorGeolocalizacion,
   detectarCapacidadesEntornoMovil,
+  detectarEntornoMovilOTactil,
   esPlataformaNativaSegura,
   evaluarDoblePulsacionSalida,
   obtenerPlataformaSegura,
@@ -271,5 +272,11 @@ describe('detectarCapacidadesEntornoMovil y wrappers seguros de Capacitor', () =
       tieneVibracionWeb: false,
       movimientoReducido: false,
     });
+  });
+
+  it('detectarEntornoMovilOTactil reconoce punteros táctiles/lápiz y degrada de forma segura sin window', () => {
+    expect(detectarEntornoMovilOTactil('touch')).toBe(true);
+    expect(detectarEntornoMovilOTactil('pen')).toBe(true);
+    expect(typeof detectarEntornoMovilOTactil('mouse')).toBe('boolean');
   });
 });

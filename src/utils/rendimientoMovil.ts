@@ -1,4 +1,7 @@
-import { detectarCapacidadesEntornoMovil } from './entornoNativo';
+import {
+  detectarCapacidadesEntornoMovil,
+  detectarEntornoMovilOTactil,
+} from './entornoNativo';
 
 export type NivelPerfilGrafico = 'alto' | 'equilibrado' | 'ahorro';
 
@@ -28,7 +31,6 @@ export const DPR_MAXIMO_DEFECTO = 3;
 export const DPR_LIMITE_EQUILIBRADO = 2;
 export const DPR_LIMITE_AHORRO = 1.5;
 export const MAX_PIXELES_LIENZO_MOVIL = 3_000_000;
-const BREAKPOINT_MOVIL_GRAFICO_PX = 768;
 const UMBRAL_NUCLEOS_AHORRO = 4;
 const UMBRAL_MEMORIA_RAM_AHORRO_GB = 3;
 const DPR_MINIMO_SEGURO = 0.25;
@@ -141,25 +143,9 @@ export function calcularDprLienzoAdaptativo(
   };
 }
 
-function detectarMovilOTactilSeguro(esNativo: boolean, esWebViewAndroid: boolean): boolean {
-  if (esNativo || esWebViewAndroid) return true;
-  if (typeof window === 'undefined') return false;
-  if (window.innerWidth > 0 && window.innerWidth < BREAKPOINT_MOVIL_GRAFICO_PX) {
-    return true;
-  }
-  try {
-    if (typeof window.matchMedia === 'function') {
-      return Boolean(window.matchMedia('(pointer: coarse)').matches);
-    }
-  } catch {
-    return false;
-  }
-  return false;
-}
-
 /**
  * Recopila de forma defensiva las capacidades del navegador/WebView actual reutilizando
- * `detectarCapacidadesEntornoMovil` (SSOT en `src/utils/entornoNativo.ts`).
+ * `detectarCapacidadesEntornoMovil` y `detectarEntornoMovilOTactil` (SSOT en `src/utils/entornoNativo.ts`).
  */
 export function obtenerEntradasPerfilGraficoDesdeEntorno(
   dprMaximoBase: number = DPR_MAXIMO_DEFECTO
@@ -178,10 +164,10 @@ export function obtenerEntradasPerfilGraficoDesdeEntorno(
 
   return {
     dprDispositivo,
-    esMovilOTactil: detectarMovilOTactilSeguro(
-      capacidades.esNativo,
-      capacidades.esWebViewAndroid
-    ),
+    esMovilOTactil:
+      capacidades.esNativo ||
+      capacidades.esWebViewAndroid ||
+      detectarEntornoMovilOTactil(),
     esWebViewAndroid: capacidades.esWebViewAndroid,
     nucleosCpu,
     memoriaRamGb,

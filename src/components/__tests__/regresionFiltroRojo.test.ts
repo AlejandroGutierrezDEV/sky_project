@@ -33,6 +33,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/SesionGuiadaPanel.tsx',
   'src/components/cielo/ResumenProximosHitos.tsx',
   'src/components/secciones/SeccionCielo.tsx',
+  'src/components/star-chart/StarChartCanvas.tsx',
   'src/components/widgets/TodayHighlightsWidget.tsx',
   'src/components/AstronomyGuide.tsx',
   'src/components/ui/DialTelemetriaHero.tsx',
@@ -43,9 +44,14 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
 const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
   'src/utils/entornoNativo.ts',
   'src/utils/rendimientoMovil.ts',
+  'src/utils/descargaArchivo.ts',
   'src/utils/movimientoCinetico.ts',
   'src/utils/etiquetasLienzo.ts',
   'src/utils/medicionAngular.ts',
+  'src/hooks/useBotonAtrasAndroid.ts',
+  'src/hooks/usePantallaActiva.ts',
+  'src/hooks/useLocation.ts',
+  'src/hooks/useTemaVisual.ts',
   'src/hooks/useViewportMovil.ts',
   'src/hooks/useSecuenciaCinetica.ts',
   'src/hooks/boveda/useGestosBoveda.ts',
@@ -458,6 +464,23 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       const seccionPrint = contenidoCss.slice(contenidoCss.indexOf('@media print'));
       expect(seccionPrint).toContain('overflow: visible !important');
     });
+
+    it('verifica las reglas móviles v1.6.17 (viewport visible, touch-action, overscroll y max-height: 440px) sin colores prohibidos ni ruptura de @media print', () => {
+      expect(contenidoCss).toContain('--alto-viewport-visible: 100dvh;');
+      expect(contenidoCss).toContain('--offset-teclado-movil: 0px;');
+      expect(contenidoCss).toContain('.lienzo-tactil-interactivo');
+      expect(contenidoCss).toContain('touch-action: none;');
+      expect(contenidoCss).toContain('overscroll-behavior: none;');
+      expect(contenidoCss).toContain('.scroll-horizontal-tactil');
+      expect(contenidoCss).toContain('.modal-desplazable-movil');
+
+      const inicioMediaLandscape = contenidoCss.indexOf('@media (max-height: 440px)');
+      expect(inicioMediaLandscape).toBeGreaterThan(-1);
+      const llaveLandscape = contenidoCss.indexOf('{', inicioMediaLandscape);
+      const bloqueLandscape = extraerBloqueLlavesBalanceado(contenidoCss, llaveLandscape);
+      expect(bloqueLandscape).toContain('min-height: 2.75rem');
+      expect(detectarColoresProhibidosEnFragmentoRojo(bloqueLandscape)).toEqual([]);
+    });
   });
 
   describe('Blindaje específico v1.6.16 en Bóveda Celeste (SkyMap y skyCanvasRenderer)', () => {
@@ -740,6 +763,70 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
           expect(detectarColoresProhibidosEnFragmentoRojo(rama)).toEqual([]);
         }
       }
+    });
+
+    it('centraliza Capacitor.isNativePlatform/getPlatform y (pointer: coarse) exclusivamente en src/utils/entornoNativo.ts (SSOT)', () => {
+      const rutaEntornoSsot = path.resolve(RAIZ_PROYECTO, 'src/utils/entornoNativo.ts');
+      const archivosProduccion = archivosSrc.filter(
+        (ruta) =>
+          !ruta.includes(`${path.sep}__tests__${path.sep}`) &&
+          path.resolve(ruta) !== rutaEntornoSsot
+      );
+      const patronDuplicadoNativo =
+        /\bCapacitor\.(?:isNativePlatform|getPlatform)\s*\(|\(\s*pointer\s*:\s*coarse\s*\)/g;
+      const infracciones: string[] = [];
+
+      for (const archivo of archivosProduccion) {
+        const sinComentarios = eliminarComentariosCodigo(fs.readFileSync(archivo, 'utf8'));
+        const coincidencias = sinComentarios.match(patronDuplicadoNativo);
+        if (coincidencias) {
+          infracciones.push(
+            `${path.relative(RAIZ_PROYECTO, archivo)}: ${coincidencias.join(', ')}`
+          );
+        }
+      }
+
+      expect(infracciones).toEqual([]);
+    });
+
+    it('preserva áreas táctiles mínimas min-h-11 y avisos inline blindados en los componentes móviles de v1.6.17', () => {
+      for (const rutaRelativa of [
+        'src/App.tsx',
+        'src/components/PanelConfiguracionUbicacion.tsx',
+        'src/components/Navbar.tsx',
+        'src/components/boveda/DockBovedaMinimalista.tsx',
+        'src/components/CuadernoObservacionModal.tsx',
+        'src/components/PlanificadorSesionModal.tsx',
+      ]) {
+        const contenido = fs.readFileSync(path.join(RAIZ_PROYECTO, rutaRelativa), 'utf8');
+        expect(contenido, `${rutaRelativa} debe preservar áreas táctiles min-h-11`).toContain(
+          'min-h-11'
+        );
+      }
+
+      const contenidoStarChart = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/components/star-chart/StarChartCanvas.tsx'),
+        'utf8'
+      );
+      const bloqueEstrellaRoja = contenidoStarChart.match(
+        /function\s+getRedFilterStarColor\b[\s\S]*?\n\}/
+      );
+      expect(bloqueEstrellaRoja).toBeTruthy();
+      if (bloqueEstrellaRoja) {
+        expect(detectarColoresProhibidosEnFragmentoRojo(bloqueEstrellaRoja[0])).toEqual([]);
+      }
+
+      const contenidoStarfield = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/components/StarfieldBackground.tsx'),
+        'utf8'
+      );
+      expect(contenidoStarfield).toContain("tema === 'rojo'");
+      const inicioBaseRoja = contenidoStarfield.indexOf('function pintarBaseRoja(');
+      expect(inicioBaseRoja).toBeGreaterThan(-1);
+      const llaveBaseRoja = contenidoStarfield.indexOf('{', inicioBaseRoja);
+      const cuerpoBaseRoja = extraerBloqueLlavesBalanceado(contenidoStarfield, llaveBaseRoja);
+      expect(cuerpoBaseRoja).toContain('#000000');
+      expect(detectarColoresProhibidosEnFragmentoRojo(cuerpoBaseRoja)).toEqual([]);
     });
   });
 });
