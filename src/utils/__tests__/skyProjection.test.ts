@@ -9,19 +9,23 @@ import {
   ZOOM_MINIMO_BOVEDA,
   adaptarEstrellasParaCarta,
   aplicarTransformacionZoomBoveda,
+  calcularEasedOutCubico,
   calcularZoomFocalBoveda,
   convertirPunteroACoordenadasLogicas,
   equatorialToHorizontal,
+  evaluarAnimacionCamaraBoveda,
   findNearestStar,
   getLocalSiderealTimeDeg,
   getSpectralColor,
   invertirTransformacionZoomBoveda,
   isValidStarChartObserver,
+  normalizarDeltaAngularDeg,
   projectStereographic,
   proyectarCoordenadasHorizontales,
   proyectarCoordenadasHorizontalesBase,
   recortarSegmentoAlHorizonte,
   toJulianDate,
+  type EstadoAnimacionCamaraBoveda,
   type ParametrosProyeccionBoveda,
 } from '../skyProjection';
 
@@ -596,5 +600,143 @@ describe('Zoom focal de la bóveda celeste (calcularZoomFocalBoveda)', () => {
     expect(extremoNeg.nivelZoom).toBe(ZOOM_MAXIMO_BOVEDA);
     expect(extremoNeg.desplazamientoX).toBe(limiteMaxX);
     expect(extremoNeg.desplazamientoY).toBe(-limiteMaxY);
+  });
+});
+
+describe('Interpolación pura de cámara de la bóveda (normalizarDeltaAngularDeg, calcularEasedOutCubico y evaluarAnimacionCamaraBoveda)', () => {
+  it('calcula el camino angular más corto en cruces 350° → 10° (+20°) y 10° → 350° (-20°) sin NaN', () => {
+    expect(normalizarDeltaAngularDeg(350, 10)).toBe(20);
+    expect(normalizarDeltaAngularDeg(10, 350)).toBe(-20);
+    expect(normalizarDeltaAngularDeg(0, 0)).toBe(0);
+    expect(normalizarDeltaAngularDeg(45, 135)).toBe(90);
+    expect(normalizarDeltaAngularDeg(135, 45)).toBe(-90);
+    expect(normalizarDeltaAngularDeg(-10, 10)).toBe(20);
+    expect(normalizarDeltaAngularDeg(730, 350)).toBe(-20);
+    expect(normalizarDeltaAngularDeg(Number.NaN, 10)).toBe(0);
+    expect(normalizarDeltaAngularDeg(10, Number.POSITIVE_INFINITY)).toBe(0);
+  });
+
+  it('evalúa calcularEasedOutCubico acotado a [0, 1] y protegido contra NaN', () => {
+    expect(calcularEasedOutCubico(0)).toBe(0);
+    expect(calcularEasedOutCubico(0.5)).toBeCloseTo(0.875, 6);
+    expect(calcularEasedOutCubico(1)).toBe(1);
+    expect(calcularEasedOutCubico(-0.4)).toBe(0);
+    expect(calcularEasedOutCubico(2.5)).toBe(1);
+    expect(calcularEasedOutCubico(Number.NaN)).toBe(0);
+  });
+
+  it('evalúa evaluarAnimacionCamaraBoveda en t = 0, t = 0.5, t = 1, fuera de rango y con duracionMs <= 0', () => {
+    const animacionCruceNorte: EstadoAnimacionCamaraBoveda = {
+      activa: true,
+      inicioMs: 1000,
+      duracionMs: 500,
+      origenZoom: 1.0,
+      origenPanX: 0,
+      origenPanY: 0,
+      origenAzimutDeg: 350,
+      destinoZoom: 2.2,
+      destinoPanX: 80,
+      destinoPanY: -40,
+      destinoAzimutDeg: 10,
+    };
+
+    // t = 0: instante inicial exacto
+    const paso0 = evaluarAnimacionCamaraBoveda(animacionCruceNorte, 1000);
+    expect(paso0).toEqual({
+      zoom: 1.0,
+      panX: 0,
+      panY: 0,
+      azimutDeg: 350,
+      finalizada: false,
+    });
+
+    // t = 0.5: ease-out cúbica = 0.875, cruce más corto 350° → 10° (+20° * 0.875 = +17.5° → 7.5°)
+    const pasoMitad = evaluarAnimacionCamaraBoveda(animacionCruceNorte, 1250);
+    expect(pasoMitad.finalizada).toBe(false);
+    expect(pasoMitad.zoom).toBeCloseTo(1.0 + 1.2 * 0.875, 6);
+    expect(pasoMitad.panX).toBeCloseTo(80 * 0.875, 6);
+    expect(pasoMitad.panY).toBeCloseTo(-40 * 0.875, 6);
+    expect(pasoMitad.azimutDeg).toBeCloseTo(7.5, 6);
+
+    // t = 1: destino exacto y finalizada = true
+    const pasoFin = evaluarAnimacionCamaraBoveda(animacionCruceNorte, 1500);
+    expect(pasoFin).toEqual({
+      zoom: 2.2,
+      panX: 80,
+      panY: -40,
+      azimutDeg: 10,
+      finalizada: true,
+    });
+
+    // Fuera de rango: antes de inicioMs y después de inicioMs + duracionMs
+    const antesInicio = evaluarAnimacionCamaraBoveda(animacionCruceNorte, 600);
+    expect(antesInicio.zoom).toBe(1.0);
+    expect(antesInicio.azimutDeg).toBe(350);
+    expect(antesInicio.finalizada).toBe(false);
+
+    const trasFinal = evaluarAnimacionCamaraBoveda(animacionCruceNorte, 2600);
+    expect(trasFinal).toEqual({
+      zoom: 2.2,
+      panX: 80,
+      panY: -40,
+      azimutDeg: 10,
+      finalizada: true,
+    });
+
+    // Cruce inverso 10° → 350° (-20° * 0.875 = -17.5° → 352.5°)
+    const pasoInverso = evaluarAnimacionCamaraBoveda(
+      {
+        ...animacionCruceNorte,
+        origenAzimutDeg: 10,
+        destinoAzimutDeg: 350,
+      },
+      1250
+    );
+    expect(pasoInverso.azimutDeg).toBeCloseTo(352.5, 6);
+
+    // duracionMs <= 0 o activa = false: aplica destino inmediatamente sin división por cero
+    for (const duracionInvalida of [0, -250, Number.NaN]) {
+      const salto = evaluarAnimacionCamaraBoveda(
+        { ...animacionCruceNorte, duracionMs: duracionInvalida },
+        1100
+      );
+      expect(salto).toEqual({
+        zoom: 2.2,
+        panX: 80,
+        panY: -40,
+        azimutDeg: 10,
+        finalizada: true,
+      });
+    }
+
+    const inactiva = evaluarAnimacionCamaraBoveda(
+      { ...animacionCruceNorte, activa: false },
+      1100
+    );
+    expect(inactiva.finalizada).toBe(true);
+    expect(inactiva.zoom).toBe(2.2);
+
+    // Protección ante NaN en ahoraMs y campos numéricos
+    const conNaN = evaluarAnimacionCamaraBoveda(
+      {
+        activa: true,
+        inicioMs: Number.NaN,
+        duracionMs: 500,
+        origenZoom: Number.NaN,
+        origenPanX: Number.NaN,
+        origenPanY: Number.NaN,
+        origenAzimutDeg: Number.NaN,
+        destinoZoom: Number.NaN,
+        destinoPanX: Number.NaN,
+        destinoPanY: Number.NaN,
+        destinoAzimutDeg: Number.NaN,
+      },
+      Number.NaN
+    );
+    expect(Number.isFinite(conNaN.zoom)).toBe(true);
+    expect(Number.isFinite(conNaN.panX)).toBe(true);
+    expect(Number.isFinite(conNaN.panY)).toBe(true);
+    expect(Number.isFinite(conNaN.azimutDeg)).toBe(true);
+    expect(conNaN.finalizada).toBe(true);
   });
 });

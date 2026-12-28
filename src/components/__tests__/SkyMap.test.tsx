@@ -1100,4 +1100,87 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     expect(screen.queryByRole('region', { name: /Regla de medición angular/i })).toBeNull();
     expect(screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeTruthy();
   });
+
+  it('muestra miniatura real offline con filtro rojo en la tarjeta inferior de astro, respaldo onError, transición suave y botón Centrar / Acercar (min-h-11)', () => {
+    const ctxMock = crearMockContextoCanvasSkyMap();
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      writable: true,
+      value: vi.fn(() => ctxMock),
+    });
+
+    window.localStorage.setItem('skyproject_tema', 'rojo');
+
+    const jupiterEnCenit: CuerpoCeleste = {
+      id: 'Jupiter',
+      nombre: 'Júpiter',
+      tipo: 'planeta',
+      altitud: 90,
+      acimut: 180,
+      direccion: 'S',
+      magnitud: -2.4,
+      constelacionIAU: 'TAU',
+      visible: true,
+      color: '#f59e0b',
+    };
+
+    const { container } = render(
+      <ObservatoryProvider fechaInicial={new Date('2026-12-01T21:00:00Z')}>
+        <SkyMap
+          bovedaExpandida
+          cuerpos={[jupiterEnCenit]}
+          estrellas={[]}
+          messier={[]}
+          constelaciones={[]}
+        />
+      </ObservatoryProvider>
+    );
+
+    const dialogo = screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i });
+    expect(dialogo.className).toContain('boveda-inmersiva-entrada');
+    expect(container.querySelector('filter#filtro-rojo-astronomico')).toBeTruthy();
+
+    const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 640,
+      height: 480,
+      right: 640,
+      bottom: 480,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 320, clientY: 240 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 320, clientY: 240 });
+
+    const tarjeta = screen.getByRole('region', { name: /Tarjeta de astro seleccionado/i });
+    expect(tarjeta.className).toContain('tarjeta-inferior-boveda-entrada');
+
+    // Miniatura offline real con filtro SVG monocromático rojo
+    const imgJupiter = screen.getByRole('img', {
+      name: 'Fotografía real de Júpiter',
+    }) as HTMLImageElement;
+    expect(imgJupiter.getAttribute('src')).toBe('/astros/jupiter.jpg');
+    expect(imgJupiter.style.filter).toMatch(/^url\(["']?#filtro-rojo-astronomico["']?\)$/);
+
+    // Botones táctiles min-h-11 presentes (Centrar / Acercar, Ver ficha completa y cerrar ×)
+    const btnCentrar = screen.getByRole('button', {
+      name: /Centrar y acercar Júpiter en la bóveda/i,
+    });
+    const btnFicha = screen.getByRole('button', { name: /Ver ficha técnica de Júpiter/i });
+    const btnCerrar = screen.getByRole('button', { name: /Deseleccionar astro/i });
+    expect(btnCentrar.className).toContain('min-h-11');
+    expect(btnFicha.className).toContain('min-h-11');
+    expect(btnCerrar.className).toContain('min-h-11');
+    expect(btnCerrar.className).toContain('min-w-11');
+
+    fireEvent.click(btnCentrar);
+
+    // Respaldo limpio ante onError de la fotografía
+    fireEvent.error(imgJupiter);
+    expect(screen.queryByRole('img', { name: 'Fotografía real de Júpiter' })).toBeNull();
+    expect(container.querySelector('[data-respaldo-miniatura="Jupiter"]')).toBeTruthy();
+  });
 });

@@ -967,6 +967,25 @@
     animation: hoja-capas-emerger 200ms var(--curva-resorte-preciso, cubic-bezier(0.16, 1, 0.3, 1));
   }
 
+  /* Transición fluida de expansión inmersiva (100vw × 100dvh) y retorno compacto (~260 ms) */
+  .boveda-inmersiva-entrada {
+    animation: boveda-inmersiva-emerger 260ms
+      var(--curva-desaceleracion-orbital, cubic-bezier(0.22, 1, 0.36, 1));
+    transform-origin: center center;
+  }
+
+  .boveda-compacta-transicion {
+    animation: boveda-compacta-emerger 260ms
+      var(--curva-desaceleracion-orbital, cubic-bezier(0.22, 1, 0.36, 1));
+    transform-origin: center center;
+  }
+
+  /* Entrada suave desde abajo de la tarjeta inferior exclusiva de astro/constelación/satélite */
+  .tarjeta-inferior-boveda-entrada {
+    animation: tarjeta-inferior-emerger 240ms
+      var(--curva-resorte-preciso, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  }
+
   /* ── Micro-interacciones minimalistas nativas (0 KB extra) ────────── */
   /* Tarjeta con halo radial sutil controlado por --spotlight-x / --spotlight-y (sin re-render) */
   .tarjeta-spotlight {
@@ -1468,6 +1487,39 @@
   }
 }
 
+@keyframes boveda-inmersiva-emerger {
+  from {
+    opacity: 0;
+    transform: scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes boveda-compacta-emerger {
+  from {
+    opacity: 0.82;
+    transform: scale(1.015);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes tarjeta-inferior-emerger {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 @keyframes corona-eclipse-respirar {
   0%,
   100% {
@@ -1552,6 +1604,9 @@
   .ocular-seeing-activo,
   .cargador-orbital-giro,
   .vista-observatorio-activa,
+  .boveda-inmersiva-entrada,
+  .boveda-compacta-transicion,
+  .tarjeta-inferior-boveda-entrada,
   [data-hoja-capas='abierta'] {
     animation: none;
     filter: none;
@@ -1657,7 +1712,10 @@
     display: none !important;
   }
 
-  .vista-observatorio-activa {
+  .vista-observatorio-activa,
+  .boveda-inmersiva-entrada,
+  .boveda-compacta-transicion,
+  .tarjeta-inferior-boveda-entrada {
     animation: none !important;
     filter: none !important;
     transform: none !important;

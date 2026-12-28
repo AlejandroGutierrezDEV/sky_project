@@ -351,4 +351,203 @@ describe('useGestosBoveda', () => {
     expect(capturas.has(9)).toBe(false);
     expect(releasePointerCapture).toHaveBeenCalledWith(9);
   });
+
+  it('vuela suavemente con volarHaciaObjetivoBoveda (zoom >= 2.2x, encuadre despejado y camino angular corto) y cancela al instante ante arrastre, rueda, AR o desmontaje', () => {
+    // Desactivamos prefers-reduced-motion para probar la interpolación rAF real
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    const { canvas } = crearCanvasMock(640, 480);
+    const canvasRef = { current: canvas };
+    const callbacksRaf = new Map<number, FrameRequestCallback>();
+    let siguienteRafId = 1;
+
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = siguienteRafId++;
+      callbacksRaf.set(id, cb);
+      return id;
+    });
+    const cancelRafSpy = vi
+      .spyOn(window, 'cancelAnimationFrame')
+      .mockImplementation((id: number) => {
+        callbacksRaf.delete(id);
+      });
+
+    const { result, rerender, unmount } = renderHook(
+      (props: OpcionesGestosBoveda) => useGestosBoveda(props),
+      {
+        initialProps: {
+          canvasRef,
+          modoProyeccion: '2d',
+          orientacionARActiva: false,
+          estaExpandido: true,
+          anchoLogico: 640,
+          altoLogico: 480,
+          onTapEnLienzo: vi.fn(),
+        },
+      }
+    );
+
+    const alCompletar = vi.fn();
+
+    // 1. Vuelo desde 0° hacia azimut 20° y altitud 90° (cenit)
+    act(() => {
+      result.current.volarHaciaObjetivoBoveda({
+        acimutDeg: 20,
+        altitudDeg: 90,
+        zoomObjetivo: 2.2,
+        duracionMs: 500,
+        alCompletar,
+      });
+    });
+
+    expect(callbacksRaf.size).toBe(1);
+    const primerId = Array.from(callbacksRaf.keys())[0];
+    const primerCb = callbacksRaf.get(primerId)!;
+
+    // t = 0 ms
+    act(() => {
+      callbacksRaf.delete(primerId);
+      primerCb(1000);
+    });
+    expect(result.current.estadoZoom.nivelZoom).toBeCloseTo(1.0, 2);
+    expect(alCompletar).not.toHaveBeenCalled();
+
+    // t = 250 ms (mitad -> ease-out cúbico 0.875)
+    const segundoId = Array.from(callbacksRaf.keys())[0];
+    const segundoCb = callbacksRaf.get(segundoId)!;
+    act(() => {
+      callbacksRaf.delete(segundoId);
+      segundoCb(1250);
+    });
+    expect(result.current.estadoZoom.nivelZoom).toBeGreaterThan(1.9);
+    expect(result.current.estadoZoom.desplazamientoY).toBeLessThan(0);
+    expect(result.current.azimutCamaraDeg).toBeCloseTo(17.5, 1);
+
+    // t = 500 ms (fin exacto)
+    const tercerId = Array.from(callbacksRaf.keys())[0];
+    const tercerCb = callbacksRaf.get(tercerId)!;
+    act(() => {
+      callbacksRaf.delete(tercerId);
+      tercerCb(1500);
+    });
+    expect(result.current.estadoZoom.nivelZoom).toBeCloseTo(2.2, 2);
+    expect(result.current.azimutCamaraDeg).toBeCloseTo(20, 4);
+    expect(alCompletar).toHaveBeenCalledTimes(1);
+
+    // 2. Si el usuario ya hizo más zoom (p. ej. 3.2×), el vuelo NO lo reduce
+    act(() => {
+      result.current.aplicarZoomDesdeBoton(1.0);
+    });
+    expect(result.current.estadoZoom.nivelZoom).toBeGreaterThanOrEqual(3.0);
+    const zoomAntesDeVuelo = result.current.estadoZoom.nivelZoom;
+
+    act(() => {
+      result.current.volarHaciaObjetivoBoveda({
+        acimutDeg: 350,
+        altitudDeg: 45,
+        zoomObjetivo: 2.2,
+        duracionMs: 500,
+      });
+    });
+
+    // 3. Interrupción inmediata con rueda de ratón: cancela rAF sin luchar contra el usuario
+    expect(callbacksRaf.size).toBe(1);
+    const idEnVueloRueda = Array.from(callbacksRaf.keys())[0];
+    act(() => {
+      result.current.manejadoresPuntero.onWheel(crearEventoRueda(canvas, { deltaY: -120 }));
+    });
+    expect(cancelRafSpy).toHaveBeenCalledWith(idEnVueloRueda);
+    expect(callbacksRaf.size).toBe(0);
+    expect(result.current.estadoZoom.nivelZoom).toBeGreaterThanOrEqual(zoomAntesDeVuelo);
+
+    // 4. Interrupción inmediata al activar Apuntar al cielo AR
+    act(() => {
+      result.current.volarHaciaObjetivoBoveda({
+        acimutDeg: 180,
+        altitudDeg: 60,
+        duracionMs: 500,
+      });
+    });
+    expect(callbacksRaf.size).toBe(1);
+    const idEnVueloAR = Array.from(callbacksRaf.keys())[0];
+    rerender({
+      canvasRef,
+      modoProyeccion: '3d',
+      orientacionARActiva: true,
+      estaExpandido: true,
+      anchoLogico: 640,
+      altoLogico: 480,
+      onTapEnLienzo: vi.fn(),
+    });
+    expect(cancelRafSpy).toHaveBeenCalledWith(idEnVueloAR);
+    expect(callbacksRaf.size).toBe(0);
+
+    // 5. Interrupción inmediata al desmontar durante un vuelo activo
+    rerender({
+      canvasRef,
+      modoProyeccion: '2d',
+      orientacionARActiva: false,
+      estaExpandido: true,
+      anchoLogico: 640,
+      altoLogico: 480,
+      onTapEnLienzo: vi.fn(),
+    });
+    act(() => {
+      result.current.volarHaciaObjetivoBoveda({
+        acimutDeg: 90,
+        altitudDeg: 30,
+        duracionMs: 500,
+      });
+    });
+    expect(callbacksRaf.size).toBe(1);
+    const idEnVueloUnmount = Array.from(callbacksRaf.keys())[0];
+    unmount();
+    expect(cancelRafSpy).toHaveBeenCalledWith(idEnVueloUnmount);
+  });
+
+  it('aplica volarHaciaObjetivoBoveda en un único paso inmediato cuando prefers-reduced-motion está activo', () => {
+    const { canvas } = crearCanvasMock(640, 480);
+    const canvasRef = { current: canvas };
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame');
+    const alCompletar = vi.fn();
+
+    const { result } = renderHook(() =>
+      useGestosBoveda({
+        canvasRef,
+        modoProyeccion: '2d',
+        orientacionARActiva: false,
+        estaExpandido: true,
+        anchoLogico: 640,
+        altoLogico: 480,
+        onTapEnLienzo: vi.fn(),
+      })
+    );
+
+    act(() => {
+      result.current.volarHaciaObjetivoBoveda({
+        acimutDeg: 145,
+        altitudDeg: 90,
+        zoomObjetivo: 2.2,
+        alCompletar,
+      });
+    });
+
+    expect(rafSpy).not.toHaveBeenCalled();
+    expect(result.current.estadoZoom.nivelZoom).toBeCloseTo(2.2, 2);
+    expect(result.current.estadoZoom.desplazamientoY).toBeLessThan(0);
+    expect(result.current.azimutCamaraDeg).toBe(145);
+    expect(alCompletar).toHaveBeenCalledTimes(1);
+  });
 });

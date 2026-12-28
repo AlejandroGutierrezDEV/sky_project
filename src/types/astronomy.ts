@@ -555,6 +555,30 @@ export interface PuntoProyectadoBoveda {
   escala?: number;
 }
 
+/** Estado inmutable de una animación fluida de cámara (vuelo orbital) en la bóveda celeste. */
+export interface EstadoAnimacionCamaraBoveda {
+  activa: boolean;
+  inicioMs: number;
+  duracionMs: number;
+  origenZoom: number;
+  origenPanX: number;
+  origenPanY: number;
+  origenAzimutDeg: number;
+  destinoZoom: number;
+  destinoPanX: number;
+  destinoPanY: number;
+  destinoAzimutDeg: number;
+}
+
+/** Fotograma evaluado de una animación de cámara de la bóveda celeste. */
+export interface ResultadoPasoAnimacionCamara {
+  zoom: number;
+  panX: number;
+  panY: number;
+  azimutDeg: number;
+  finalizada: boolean;
+}
+
 export type CategoriaAstroObjetivo = 'messier' | 'estrella' | 'planeta' | 'ngc_ic';
 
 export type EstadoVisibilidadObjetivo = 'optimo_noche' | 'visible_parcial' | 'nunca_sale';
