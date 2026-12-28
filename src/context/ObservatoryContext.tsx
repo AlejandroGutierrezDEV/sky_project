@@ -26,6 +26,7 @@ import {
 } from '../hooks/useFiltrosCatalogo';
 import { useLocation } from '../hooks/useLocation';
 import { useLunarData } from '../hooks/useLunarData';
+import { useMaletinOptico } from '../hooks/useMaletinOptico';
 import { usePantallaActiva } from '../hooks/usePantallaActiva';
 import { usePerfilHorizonte } from '../hooks/usePerfilHorizonte';
 import {
@@ -221,6 +222,28 @@ export function ObservatoryProvider({
     rotarPerfilHorizonte,
     restablecerPerfilHorizonte,
   } = usePerfilHorizonte();
+
+  const {
+    maletinOptico,
+    resumenTrenOpticoActivo,
+    errorAlmacenamientoMaletin,
+    limpiarErrorAlmacenamientoMaletin,
+    agregarTelescopioMaletin,
+    actualizarTelescopioMaletin,
+    eliminarTelescopioMaletin,
+    agregarOcularMaletin,
+    actualizarOcularMaletin,
+    eliminarOcularMaletin,
+    agregarBarlowMaletin,
+    actualizarBarlowMaletin,
+    eliminarBarlowMaletin,
+    agregarCamaraMaletin,
+    actualizarCamaraMaletin,
+    eliminarCamaraMaletin,
+    seleccionarEquipoActivoMaletin,
+    intercambiarOcularesActivosMaletin,
+    restablecerMaletinOptico,
+  } = useMaletinOptico();
 
   const {
     favoritos,
@@ -947,6 +970,7 @@ export function ObservatoryProvider({
     limpiarSesion();
     restablecerFavoritos();
     restablecerPerfilHorizonte();
+    restablecerMaletinOptico();
     setAvisoBortleGPS(null);
     setFiltrosCatalogo(FILTROS_CATALOGO_POR_DEFECTO);
     const defecto = restablecerUbicacion();
@@ -958,6 +982,7 @@ export function ObservatoryProvider({
     limpiarSesion,
     restablecerFavoritos,
     restablecerPerfilHorizonte,
+    restablecerMaletinOptico,
     restablecerUbicacion,
     restablecerTema,
   ]);
@@ -1031,6 +1056,25 @@ export function ObservatoryProvider({
       actualizarSectorHorizonte,
       rotarPerfilHorizonte,
       restablecerPerfilHorizonte,
+      maletinOptico,
+      resumenTrenOpticoActivo,
+      errorAlmacenamientoMaletin,
+      limpiarErrorAlmacenamientoMaletin,
+      agregarTelescopioMaletin,
+      actualizarTelescopioMaletin,
+      eliminarTelescopioMaletin,
+      agregarOcularMaletin,
+      actualizarOcularMaletin,
+      eliminarOcularMaletin,
+      agregarBarlowMaletin,
+      actualizarBarlowMaletin,
+      eliminarBarlowMaletin,
+      agregarCamaraMaletin,
+      actualizarCamaraMaletin,
+      eliminarCamaraMaletin,
+      seleccionarEquipoActivoMaletin,
+      intercambiarOcularesActivosMaletin,
+      restablecerMaletinOptico,
       pantallaActiva,
       pantallaActivaSoportada,
       errorPantallaActiva,
@@ -1163,6 +1207,25 @@ export function ObservatoryProvider({
       actualizarSectorHorizonte,
       rotarPerfilHorizonte,
       restablecerPerfilHorizonte,
+      maletinOptico,
+      resumenTrenOpticoActivo,
+      errorAlmacenamientoMaletin,
+      limpiarErrorAlmacenamientoMaletin,
+      agregarTelescopioMaletin,
+      actualizarTelescopioMaletin,
+      eliminarTelescopioMaletin,
+      agregarOcularMaletin,
+      actualizarOcularMaletin,
+      eliminarOcularMaletin,
+      agregarBarlowMaletin,
+      actualizarBarlowMaletin,
+      eliminarBarlowMaletin,
+      agregarCamaraMaletin,
+      actualizarCamaraMaletin,
+      eliminarCamaraMaletin,
+      seleccionarEquipoActivoMaletin,
+      intercambiarOcularesActivosMaletin,
+      restablecerMaletinOptico,
       pantallaActiva,
       pantallaActivaSoportada,
       errorPantallaActiva,

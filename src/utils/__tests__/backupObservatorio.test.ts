@@ -15,9 +15,18 @@ import {
   useFavoritosUbicacion,
 } from '../../hooks/useFavoritosUbicacion';
 import {
+  guardarMaletinOpticoEnStorage,
+  leerMaletinOpticoGuardado,
+} from '../../hooks/useMaletinOptico';
+import {
   guardarPerfilHorizonteEnStorage,
   leerPerfilHorizonteGuardado,
 } from '../../hooks/usePerfilHorizonte';
+import {
+  MALETIN_OPTICO_VACIO,
+  agregarOcular,
+  agregarTelescopio,
+} from '../astronomia/maletinOptico';
 import { CLAVE_CONFIGURACION_TELESCOPIO } from '../../data/presetsTelescopio';
 import type {
   ConfiguracionTelescopio,
@@ -413,5 +422,49 @@ describe('backupObservatorio', () => {
     expect(resLegacy.ok).toBe(true);
     expect(esHorizonteDespejado(leerPerfilHorizonteGuardado())).toBe(true);
     expect(leerPerfilHorizonteGuardado()).toEqual(PERFIL_HORIZONTE_DESPEJADO);
+  });
+
+  it('hace round-trip con maletinOptico, fusiona sin duplicados y preserva el maletín actual ante respaldos v1 sin maletinOptico', () => {
+    let maletinOriginal = agregarTelescopio(MALETIN_OPTICO_VACIO, {
+      id: 't-propio',
+      nombre: 'APO 80/480',
+      aperturaMm: 80,
+      focalMm: 480,
+    }).maletin;
+    maletinOriginal = agregarOcular(maletinOriginal, {
+      id: 'o-propio',
+      nombre: 'Ocular 10 mm 68°',
+      focalMm: 10,
+      campoAparenteGrados: 68,
+    }).maletin;
+    guardarMaletinOpticoEnStorage(maletinOriginal);
+
+    // 1. Round-trip completo
+    const copiaConMaletin = construirCopiaSeguridadObservatorio(
+      new Date('2026-12-28T20:00:00.000Z')
+    );
+    expect(copiaConMaletin.maletinOptico?.telescopios).toHaveLength(1);
+    expect(copiaConMaletin.maletinOptico?.oculares).toHaveLength(1);
+
+    localStorage.clear();
+    const resRoundTrip = restaurarCopiaSeguridadJson(JSON.stringify(copiaConMaletin));
+    expect(resRoundTrip.ok).toBe(true);
+    expect(leerMaletinOpticoGuardado().telescopios[0]?.id).toBe('t-propio');
+    expect(leerMaletinOpticoGuardado().oculares[0]?.id).toBe('o-propio');
+
+    // 2. Respaldo v1 antiguo sin campo maletinOptico -> NO borra el maletín actual
+    const copiaSinMaletin = {
+      version: 1,
+      aplicacion: 'SkyProject',
+      exportadoEnIso: '2026-12-03T10:00:00.000Z',
+      favoritos: [],
+      registrosCuaderno: [],
+      configuracionTelescopio: CONFIG_OPTICA_EJEMPLO,
+    };
+
+    const resSinMaletin = restaurarCopiaSeguridadJson(JSON.stringify(copiaSinMaletin));
+    expect(resSinMaletin.ok).toBe(true);
+    expect(leerMaletinOpticoGuardado().telescopios).toHaveLength(1);
+    expect(leerMaletinOpticoGuardado().telescopios[0]?.id).toBe('t-propio');
   });
 });

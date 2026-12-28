@@ -14,6 +14,11 @@ import {
   sincronizarFavoritosDesdeStorage,
 } from '../hooks/useFavoritosUbicacion';
 import {
+  guardarMaletinOpticoEnStorage,
+  leerMaletinOpticoGuardado,
+  sincronizarMaletinOpticoDesdeStorage,
+} from '../hooks/useMaletinOptico';
+import {
   guardarPerfilHorizonteEnStorage,
   leerPerfilHorizonteGuardado,
   sincronizarPerfilHorizonteDesdeStorage,
@@ -26,6 +31,7 @@ import type {
   ResultadoRestauracionBackup,
   UbicacionFavorita,
 } from '../types/astronomy';
+import { fusionarMaletinesOpticos } from './astronomia/maletinOptico';
 import {
   esConfiguracionTelescopioValida,
   guardarConfiguracionTelescopio,
@@ -108,6 +114,7 @@ export function construirCopiaSeguridadObservatorio(
     registrosCuaderno: leerRegistrosCuadernoGuardados(),
     configuracionTelescopio: leerConfiguracionTelescopioGuardada(),
     perfilHorizonte: leerPerfilHorizonteGuardado(),
+    maletinOptico: leerMaletinOpticoGuardado(),
   };
 }
 
@@ -291,6 +298,14 @@ export function restaurarCopiaSeguridadJson(contenidoCrudo: string): ResultadoRe
       : normalizarPerfilHorizonte(PERFIL_HORIZONTE_DESPEJADO);
   guardarPerfilHorizonteEnStorage(perfilHorizonteRestaurado);
   sincronizarPerfilHorizonteDesdeStorage();
+
+  // Maletín óptico propio: opcional y retrocompatible; fusiona por id sin borrar el actual si falta en el backup
+  if (parsed.maletinOptico !== undefined) {
+    const maletinActual = leerMaletinOpticoGuardado();
+    const maletinFusionado = fusionarMaletinesOpticos(maletinActual, parsed.maletinOptico);
+    guardarMaletinOpticoEnStorage(maletinFusionado);
+    sincronizarMaletinOpticoDesdeStorage();
+  }
 
   const partesResumen: string[] = [
     `${favoritosImportados} ${favoritosImportados === 1 ? 'favorito' : 'favoritos'}`,
