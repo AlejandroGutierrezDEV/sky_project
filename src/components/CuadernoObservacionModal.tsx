@@ -22,6 +22,7 @@ import { useObservatorio } from '../context/ObservatoryContext';
 import { CONSTELACIONES_IAU, obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
 import { CATALOGO_ESTRELLAS } from '../data/estrellasMag4';
 import { CATALOGO_MESSIER } from '../data/messier110';
+import { CATALOGO_NGC_IC_CURADO, obtenerObjetoNgcIcPorId } from '../data/ngcIcCurado';
 import { CLAVE_CONFIGURACION_TELESCOPIO } from '../data/presetsTelescopio';
 import {
   MAX_LONGITUD_EQUIPO_CUADERNO,
@@ -39,6 +40,10 @@ import type {
   ValoracionSeeing,
 } from '../types/astronomy';
 import { extraerIdsMessierObservados } from '../utils/astronomia/maratonMessier';
+import {
+  calcularResumenProgresoNgcIc,
+  formatearEtiquetaTipoNgcIc,
+} from '../utils/astronomia/progresoNgcIc';
 import {
   esConfiguracionTelescopioValida,
   formatearResumenEquipoOptico,
@@ -61,6 +66,7 @@ import {
 } from '../utils/filtrosCuaderno';
 import { MAX_BYTES_CSV_IMPORTACION } from '../utils/importarCuadernoCsv';
 import { MaratonMessierPanel } from './MaratonMessierPanel';
+import { ResumenProgresoNgcIcPanel } from './cuaderno/ResumenProgresoNgcIcPanel';
 import { NumeroAnimado } from './ui/NumeroAnimado';
 import {
   PestanaDeslizante,
@@ -466,6 +472,18 @@ function resolverOpcionDesdeCatalogos(
     };
   }
 
+  const objNgc = obtenerObjetoNgcIcPorId(id);
+  if (objNgc) {
+    return {
+      id: objNgc.designacion,
+      nombre: `${objNgc.designacion} · ${objNgc.nombreComun}`,
+      categoria: 'estrella',
+      subtitulo: `${formatearEtiquetaTipoNgcIc(objNgc.tipo)} · ${obtenerNombreConstelacionIAU(
+        objNgc.constelacion
+      )}`,
+    };
+  }
+
   return null;
 }
 
@@ -501,6 +519,23 @@ function buscarOpcionesCatalogoSSOT(
         nombre,
         categoria: 'messier',
         subtitulo: `${obj.tipo} (${obj.nombreNGC}) · ${constEs}`,
+      });
+      if (resultados.length >= MAX_SUGERENCIAS_CATALOGO) return resultados;
+    }
+  }
+
+  for (const obj of CATALOGO_NGC_IC_CURADO) {
+    const constEs = obtenerNombreConstelacionIAU(obj.constelacion);
+    const tipoEs = formatearEtiquetaTipoNgcIc(obj.tipo);
+    const texto = normalizarTextoBusqueda(
+      `${obj.designacion} ${obj.id} ${obj.nombreComun} ${obj.caldwell ?? ''} ${constEs} ${tipoEs}`
+    );
+    if (!consulta || texto.includes(consulta)) {
+      resultados.push({
+        id: obj.designacion,
+        nombre: `${obj.designacion} · ${obj.nombreComun}`,
+        categoria: 'estrella',
+        subtitulo: `${tipoEs} (${obj.designacion}) · ${constEs}`,
       });
       if (resultados.length >= MAX_SUGERENCIAS_CATALOGO) return resultados;
     }
@@ -557,6 +592,7 @@ export function CuadernoObservacionModal({
     tema,
     ubicacion,
     bortleActual,
+    claveDiaCivil,
     cuerpos,
     astroSeleccionadoId,
     cerrarCuaderno,
@@ -633,6 +669,11 @@ export function CuadernoObservacionModal({
     ContextoRegistroCuaderno | undefined
   >(contextoInicial);
 
+  const [criteriosFiltro, setCriteriosFiltro] = useState<CriteriosFiltroCuaderno>(() => ({
+    ...FILTROS_CUADERNO_INICIALES,
+    texto: contextoInicial?.filtroTextoInicial?.trim() ?? '',
+  }));
+
   if (contextoInicial !== ultimoContextoAplicado) {
     setUltimoContextoAplicado(contextoInicial);
     if (contextoInicial) {
@@ -646,13 +687,15 @@ export function CuadernoObservacionModal({
       if (typeof contextoInicial.notasIniciales === 'string') {
         setNotas(contextoInicial.notasIniciales.slice(0, MAX_LONGITUD_NOTAS_CUADERNO));
       }
+      if (typeof contextoInicial.filtroTextoInicial === 'string') {
+        setCriteriosFiltro({
+          ...FILTROS_CUADERNO_INICIALES,
+          texto: contextoInicial.filtroTextoInicial.trim(),
+        });
+      }
       setVistaActiva('bitacora');
     }
   }
-
-  const [criteriosFiltro, setCriteriosFiltro] = useState<CriteriosFiltroCuaderno>(
-    FILTROS_CUADERNO_INICIALES
-  );
   const [ambitoEstadisticas, setAmbitoEstadisticas] = useState<AmbitoEstadisticas>('total');
   const [avisoExportacion, setAvisoExportacion] = useState<string | null>(null);
   const [avisoImportacion, setAvisoImportacion] = useState<AvisoImportacionCsv | null>(null);
@@ -707,6 +750,11 @@ export function CuadernoObservacionModal({
   const totalMessierUnicos = useMemo(
     () => extraerIdsMessierObservados(registros).size,
     [registros]
+  );
+
+  const resumenNgcIc = useMemo(
+    () => calcularResumenProgresoNgcIc(registros, claveDiaCivil),
+    [registros, claveDiaCivil]
   );
 
   const opcionesVistaCuaderno = useMemo<ReadonlyArray<OpcionPestanaDeslizante<VistaCuaderno>>>(
@@ -1025,7 +1073,7 @@ export function CuadernoObservacionModal({
 
           {/* Resumen de contadores y acciones globales */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="grid grid-cols-3 gap-2 sm:gap-3 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[260px]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[260px]">
               <div className={`min-w-0 px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
                 <span className="block text-[10px] uppercase tracking-wider opacity-70 truncate">
                   Observaciones
@@ -1049,6 +1097,17 @@ export function CuadernoObservacionModal({
                 <span className="dato-tabular font-mono text-base sm:text-lg font-bold whitespace-nowrap">
                   {totalMessierUnicos}{' '}
                   <span className="text-xs font-normal opacity-70">/ 110</span>
+                </span>
+              </div>
+              <div className={`min-w-0 px-3 py-2 rounded-xl border ${obtenerClaseTarjetaInterna(tema)}`}>
+                <span className="block text-[10px] uppercase tracking-wider opacity-70 truncate">
+                  NGC/IC
+                </span>
+                <span className="dato-tabular font-mono text-base sm:text-lg font-bold whitespace-nowrap">
+                  {resumenNgcIc.observadosTotal}{' '}
+                  <span className="text-xs font-normal opacity-70">
+                    / {resumenNgcIc.totalCatalogo}
+                  </span>
                 </span>
               </div>
             </div>
@@ -1241,6 +1300,13 @@ export function CuadernoObservacionModal({
               </p>
             )}
           </section>
+
+          {/* Progreso completo del catálogo curado NGC/IC (/76) */}
+          <ResumenProgresoNgcIcPanel
+            resumen={resumenNgcIc}
+            tema={tema}
+            variante="detalle"
+          />
 
           {/* Formulario de nueva observación */}
           <form
