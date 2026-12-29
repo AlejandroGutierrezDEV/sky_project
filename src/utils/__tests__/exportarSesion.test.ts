@@ -71,7 +71,7 @@ describe('Exportación de sesión nocturna (exportarSesion.ts)', () => {
   it('genera tabla Markdown limpia con casillas - [x] / - [ ], metadatos y escape de caracteres', () => {
     const md = generarMarkdownSesion(OBJETIVOS_EJEMPLO, METADATOS);
 
-    expect(md).toContain('# Hoja de Observación Nocturna — SkyProject');
+    expect(md).toContain('# Hoja de Observación Nocturna — ConSidera Astro');
     expect(md).toContain('Observatorio del Teide');
     expect(md).toContain('Bortle 2');
     expect(md).toContain('Luna Nueva');

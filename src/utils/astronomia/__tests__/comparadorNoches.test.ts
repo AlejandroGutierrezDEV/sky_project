@@ -293,7 +293,7 @@ describe('comparadorNoches — lógica pura SSOT de comparación de noches y obs
     });
 
     const md = formatearComparativaMarkdown(resultado);
-    expect(md).toContain('# Comparativa de Planificación Nocturna — SkyProject');
+    expect(md).toContain('# Comparativa de Planificación Nocturna — ConSidera Astro');
     expect(md).toContain('## Resumen de escenarios');
     expect(md).toContain('## Comparativa por objetivo');
     expect(md).toContain('Observatorio \\| Norte');

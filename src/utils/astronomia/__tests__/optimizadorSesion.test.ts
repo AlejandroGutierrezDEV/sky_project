@@ -304,7 +304,7 @@ describe('Optimizador automático de sesiones nocturnas', () => {
       bortle: 4,
     });
 
-    expect(md).toContain('# Secuencia Óptima de Observación — SkyProject');
+    expect(md).toContain('# Secuencia Óptima de Observación — ConSidera Astro');
     expect(md).toContain('Europe/Madrid');
     expect(md).toContain('Astrofoto banda estrecha');
     expect(md).toContain('| # | Objeto | Catálogo |');

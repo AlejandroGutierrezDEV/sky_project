@@ -12,6 +12,7 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react';
+import { IDENTIDAD_MARCA } from '../data/marca';
 import { useObservatorio } from '../context/ObservatoryContext';
 import type {
   CategoriaEfemeride,
@@ -450,7 +451,7 @@ export function EfemeridesAnualesPanel() {
       nombreObservatorio: ubicacion.nombre,
       zonaHorariaIana: zonaHorariaActiva,
       incluirAlarma: true,
-      nombreCalendario: `SkyProject · Efemérides (${ubicacion.nombre || zonaHorariaActiva})`,
+      nombreCalendario: `${IDENTIDAD_MARCA.nombreVisible} · Efemérides (${ubicacion.nombre || zonaHorariaActiva})`,
     });
     const sufijo = mesEfectivo !== 'todos' ? mesEfectivo : claveDiaCivil;
     const nombreArchivo = construirNombreArchivoIcs(

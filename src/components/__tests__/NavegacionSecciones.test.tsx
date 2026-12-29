@@ -42,7 +42,7 @@ import { ObservatoryProvider } from '../../context/ObservatoryContext';
 
 function obtenerBarraEscritorio(): HTMLElement {
   const navPrincipal = screen.getByRole('navigation', { name: 'Navegación principal' });
-  return within(navPrincipal).getByRole('tablist', { name: 'Secciones de SkyProject' });
+  return within(navPrincipal).getByRole('tablist', { name: 'Secciones de ConSidera Astro' });
 }
 
 describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
@@ -255,9 +255,12 @@ describe('Navegación por secciones, atajos 1–4 y acciones cruzadas', () => {
 
     const navPrincipal = screen.getByRole('navigation', { name: 'Navegación principal' });
     expect(within(navPrincipal).queryByText(/Consola Orbital/i)).toBeNull();
+    expect(within(navPrincipal).queryByText(/Sky\s?Project/i)).toBeNull();
+    expect(within(navPrincipal).getByText('ConSidera Astro')).toBeTruthy();
 
-    // Pulsar la marca SkyProject estando ya en "cielo" hace scroll suave al inicio
-    const botonMarca = within(navPrincipal).getByRole('button', { name: /SkyProject/i });
+    // Pulsar la marca ConSidera Astro estando ya en "cielo" hace scroll suave al inicio
+    const botonMarca = within(navPrincipal).getByRole('button', { name: /ConSidera Astro/i });
+    expect(botonMarca.className).toContain('min-h-11');
     fireEvent.click(botonMarca);
     expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
 

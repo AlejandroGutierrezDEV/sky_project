@@ -339,11 +339,35 @@ export type SubpanelHerramientas =
 /** Identificadores heredados de la navegación anterior (v1.3.0), migrados al vuelo. */
 export type SeccionHeredada = 'observatorio' | 'carta';
 
+/** Identidad visual única (SSOT) de la aplicación visible al usuario. */
+export interface IdentidadMarcaApp {
+  readonly nombreVisible: 'ConSidera Astro';
+  readonly nombreCorto: 'ConSidera';
+  readonly lemaCorto: string;
+  readonly descripcionWeb: string;
+  readonly prefijoTecnicoConservado: 'skyproject_';
+}
+
+/** Propiedades del emblema vectorial minimalista de marca. */
+export interface PropsEmblemaMarca {
+  tamanoPx?: number;
+  className?: string;
+  decorativo?: boolean;
+}
+
+/** Contrato base de descripción y atajo de cada sección principal. */
+export interface DescripcionNavegacionSeccion {
+  readonly etiqueta: string;
+  readonly descripcionCorta: string;
+  readonly atajoTeclado: '1' | '2' | '3' | '4';
+}
+
 /** Configuración declarativa de cada pestaña de la navegación principal. */
-export interface ConfiguracionNavegacion {
+export interface ConfiguracionNavegacion extends DescripcionNavegacionSeccion {
   id: SeccionActiva;
   etiqueta: string;
   etiquetaCorta: string;
+  descripcionCorta: string;
   atajoTeclado: '1' | '2' | '3' | '4';
 }
 

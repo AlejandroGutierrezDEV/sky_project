@@ -15,6 +15,7 @@ import {
 import { useObservatorio } from '../../context/ObservatoryContext';
 import type { SubpanelHerramientas } from '../../types/astronomy';
 import { exportarCopiaSeguridadJson } from '../../utils/backupObservatorio';
+import { obtenerConfiguracionSeccion } from '../../utils/navegacion';
 import { CargadorDiferido } from '../ui/CargadorDiferido';
 import { RejillaEscalonada } from '../ui/RejillaEscalonada';
 import { SelectorSubpanel, type OpcionSubpanel } from './SelectorSubpanel';
@@ -207,9 +208,18 @@ export function SeccionHerramientas({
     },
   ];
 
+  const infoSeccion = obtenerConfiguracionSeccion('herramientas');
+
   return (
-    <div className="flex flex-col gap-3.5 lg:h-full lg:min-h-0">
-      <h1 className="sr-only">SkyProject · Herramientas de campo</h1>
+    <div className="flex flex-col gap-4 lg:h-full lg:min-h-0">
+      <header className="cabecera-seccion-limpia shrink-0">
+        <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--texto-principal)]">
+          {infoSeccion.etiqueta}
+        </h1>
+        <p className="text-xs sm:text-sm text-[var(--texto-secundario)]">
+          {infoSeccion.descripcionCorta}
+        </p>
+      </header>
 
       {/* Cabecera fija con selector de herramienta y utilidades de campo */}
       <div className="panel-observatorio borde-fino rounded-2xl p-2.5 sm:p-3 shrink-0 flex flex-wrap items-center justify-between gap-3">
@@ -268,10 +278,10 @@ export function SeccionHerramientas({
             type="button"
             onClick={onAccion}
             aria-pressed={id !== 'backup' ? activa : undefined}
-            className={`group text-left rounded-2xl border p-3 min-h-11 flex flex-col justify-between gap-2 cursor-pointer transition-colors duration-200 motion-reduce:transition-none ${
+            className={`group text-left rounded-2xl p-3.5 min-h-11 flex flex-col justify-between gap-2 cursor-pointer transition-colors duration-200 motion-reduce:transition-none ${
               activa
-                ? 'panel-observatorio border-[var(--borde-activo)] shadow-[inset_0_0_0_1px_var(--borde-activo)]'
-                : 'superficie-elevada borde-fino hover:border-[var(--borde-activo)]'
+                ? 'panel-observatorio border border-[var(--borde-activo)] shadow-[inset_0_0_0_1px_var(--borde-activo)]'
+                : 'superficie-elevada hover:border-[var(--borde-activo)]'
             }`}
           >
             <div className="flex items-start justify-between gap-2">

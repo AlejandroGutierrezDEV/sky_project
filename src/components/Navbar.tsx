@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
+import { IDENTIDAD_MARCA } from '../data/marca';
 import { useViewportMovil } from '../hooks/useViewportMovil';
 import type { SeccionActiva, TemaVisual } from '../types/astronomy';
 import { detectarMovimientoReducido } from '../utils/movimientoCinetico';
@@ -27,6 +28,7 @@ import {
   calcularIndicePestanaDestino,
   resolverAtajoSeccion,
 } from '../utils/navegacion';
+import { EmblemaMarca } from './ui/EmblemaMarca';
 
 interface NavbarProps {
   panelUbicacionAbierto: boolean;
@@ -280,90 +282,108 @@ export function Navbar({
   };
 
   const renderizarPestanas = (variante: VarianteListaPestanas) =>
-    CONFIGURACION_NAVEGACION.map(({ id, etiqueta, etiquetaCorta, atajoTeclado }, indice) => {
-      const activa = seccionActiva === id;
-      const Icono = ICONOS_SECCION[id];
-      const esHerramientas = id === 'herramientas';
-      const comun = {
-        type: 'button' as const,
-        role: 'tab',
-        'aria-selected': activa,
-        'aria-controls': ID_PANEL_SECCION,
-        'aria-label': describirPestana(id, etiqueta),
-        'aria-keyshortcuts': atajoTeclado,
-        tabIndex: activa ? 0 : -1,
-        title: `${etiqueta} (tecla ${atajoTeclado})`,
-        onClick: () => irASeccion(id),
-        onKeyDown: (evento: EventoTecladoReact<HTMLButtonElement>) =>
-          manejarTeclaPestanas(evento, indice, variante),
-        ref: (nodo: HTMLButtonElement | null) => {
-          refsPestanas.current[variante][indice] = nodo;
-        },
-      };
+    CONFIGURACION_NAVEGACION.map(
+      ({ id, etiqueta, etiquetaCorta, descripcionCorta, atajoTeclado }, indice) => {
+        const activa = seccionActiva === id;
+        const Icono = ICONOS_SECCION[id];
+        const esHerramientas = id === 'herramientas';
+        const tieneInsigniaHerramientas =
+          esHerramientas && (totalInsigniaHerramientas > 0 || sesionMeteorosActiva);
+        const comun = {
+          type: 'button' as const,
+          role: 'tab',
+          'aria-selected': activa,
+          'aria-controls': ID_PANEL_SECCION,
+          'aria-label': describirPestana(id, etiqueta),
+          'aria-keyshortcuts': atajoTeclado,
+          tabIndex: activa ? 0 : -1,
+          title: `${etiqueta} — ${descripcionCorta} (tecla ${atajoTeclado})`,
+          onClick: () => irASeccion(id),
+          onKeyDown: (evento: EventoTecladoReact<HTMLButtonElement>) =>
+            manejarTeclaPestanas(evento, indice, variante),
+          ref: (nodo: HTMLButtonElement | null) => {
+            refsPestanas.current[variante][indice] = nodo;
+          },
+        };
 
-      if (variante === 'movil') {
+        if (variante === 'movil') {
+          return (
+            <button
+              key={id}
+              {...comun}
+              className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-medium cursor-pointer transition-colors duration-150 motion-reduce:transition-none ${
+                activa
+                  ? 'bg-[var(--acento-suave)] text-[var(--acento-texto)] font-semibold'
+                  : 'text-[var(--texto-secundario)] hover:text-[var(--texto-principal)] hover:bg-[var(--superficie-elevada)]'
+              }`}
+            >
+              {activa && (
+                <span
+                  aria-hidden="true"
+                  className="indicador-hud top-0 left-1/2 -translate-x-1/2 w-10"
+                />
+              )}
+              <span className="relative">
+                <Icono className="w-5 h-5" aria-hidden="true" />
+                {tieneInsigniaHerramientas && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-[var(--acento-principal)] ring-2 ring-[var(--superficie-lienzo)]"
+                  />
+                )}
+              </span>
+              <span className="max-w-full truncate">{etiquetaCorta}</span>
+            </button>
+          );
+        }
+
         return (
           <button
             key={id}
+            id={`${PREFIJO_ID_PESTANA}${id}`}
             {...comun}
-            className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-medium cursor-pointer transition-colors duration-150 motion-reduce:transition-none ${
+            className={`relative z-10 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 xl:px-3.5 text-[13px] whitespace-nowrap cursor-pointer transition-colors duration-150 motion-reduce:transition-none ${
               activa
-                ? 'bg-[var(--acento-suave)] text-[var(--acento-texto)]'
-                : 'text-[var(--texto-secundario)] hover:text-[var(--texto-principal)] hover:bg-[var(--superficie-elevada)]'
+                ? 'text-[var(--texto-principal)] font-semibold'
+                : 'text-[var(--texto-secundario)] font-medium hover:text-[var(--texto-principal)]'
             }`}
           >
-            {activa && (
+            <Icono
+              className={`w-3.5 h-3.5 shrink-0 ${
+                activa ? 'text-[var(--acento-texto)]' : 'opacity-80'
+              }`}
+              aria-hidden="true"
+            />
+            <span className="xl:hidden">{etiquetaCorta}</span>
+            <span className="hidden xl:inline">{etiqueta}</span>
+            {esHerramientas && totalInsigniaHerramientas > 0 && (
+              <Insignia valor={totalInsigniaHerramientas} />
+            )}
+            {esHerramientas && sesionMeteorosActiva && (
               <span
                 aria-hidden="true"
-                className="indicador-hud top-0 left-1/2 -translate-x-1/2 w-10"
-              />
+                className="dato-tabular inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--acento-texto)]"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--acento-principal)]" />
+                {totalMeteorosSesion}
+              </span>
             )}
-            <span className="relative">
-              <Icono className="w-5 h-5" aria-hidden="true" />
-              {esHerramientas && (totalInsigniaHerramientas > 0 || sesionMeteorosActiva) && (
-                <span
-                  aria-hidden="true"
-                  className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-[var(--acento-principal)] ring-2 ring-[var(--superficie-lienzo)]"
-                />
-              )}
-            </span>
-            <span className="max-w-full truncate">{etiquetaCorta}</span>
+            {!tieneInsigniaHerramientas && (
+              <kbd
+                aria-hidden="true"
+                className={`dato-tabular hidden xl:inline-flex items-center justify-center min-w-4 h-4 px-1 rounded border font-mono text-[10px] leading-none ${
+                  activa
+                    ? 'border-[var(--borde-activo)] text-[var(--acento-texto)]'
+                    : 'border-[var(--borde-sutil)] text-[var(--texto-secundario)] opacity-70'
+                }`}
+              >
+                {atajoTeclado}
+              </kbd>
+            )}
           </button>
         );
       }
-
-      return (
-        <button
-          key={id}
-          id={`${PREFIJO_ID_PESTANA}${id}`}
-          {...comun}
-          className={`relative z-10 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 xl:px-3 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 motion-reduce:transition-none ${
-            activa
-              ? 'text-[var(--texto-principal)] font-semibold'
-              : 'text-[var(--texto-secundario)] hover:text-[var(--texto-principal)]'
-          }`}
-        >
-          <Icono
-            className={`w-3.5 h-3.5 shrink-0 ${activa ? 'text-[var(--acento-texto)]' : ''}`}
-            aria-hidden="true"
-          />
-          <span className="xl:hidden">{etiquetaCorta}</span>
-          <span className="hidden xl:inline">{etiqueta}</span>
-          {esHerramientas && totalInsigniaHerramientas > 0 && (
-            <Insignia valor={totalInsigniaHerramientas} />
-          )}
-          {esHerramientas && sesionMeteorosActiva && (
-            <span
-              aria-hidden="true"
-              className="dato-tabular inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--acento-texto)]"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--acento-principal)]" />
-              {totalMeteorosSesion}
-            </span>
-          )}
-        </button>
-      );
-    });
+    );
 
   const selectorTemaMovil = (
     <div
@@ -402,49 +422,27 @@ export function Navbar({
         aria-label="Navegación principal"
         className="barra-mando sticky top-0 z-30 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] border-b border-[var(--borde-sutil)] bg-[var(--superficie-lienzo)]/85 backdrop-blur-2xl text-[var(--texto-principal)] shadow-[0_6px_28px_-14px_var(--brillo-hud)] transition-colors duration-300 motion-reduce:transition-none"
       >
-        <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 h-14 flex items-center justify-between gap-2 lg:gap-4">
-          {/* Elemento 1: Emblema y marca SkyProject */}
-          <div className="flex min-w-0 items-center gap-2 lg:gap-0">
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 h-14 lg:h-[60px] flex items-center justify-between gap-2 lg:gap-5">
+          {/* Elemento 1: Emblema y marca protagonista ConSidera Astro */}
+          <div className="flex shrink-0 items-center">
             <button
               type="button"
               onClick={manejarClickMarca}
-              className="group flex shrink-0 items-center justify-center sm:justify-start gap-2.5 min-w-11 lg:min-w-0 min-h-11 lg:min-h-8 cursor-pointer rounded-md"
+              className="group flex shrink-0 items-center gap-2 sm:gap-2.5 min-h-11 lg:min-h-9 pr-1 cursor-pointer rounded-lg"
               aria-label={
                 seccionActiva === 'cielo'
-                  ? 'SkyProject, volver al inicio de Cielo en Vivo'
-                  : 'SkyProject, ir a Cielo en Vivo'
+                  ? `${IDENTIDAD_MARCA.nombreVisible}, volver al inicio de Cielo en Vivo`
+                  : `${IDENTIDAD_MARCA.nombreVisible}, ir a Cielo en Vivo`
               }
             >
-              {/* Emblema orbital con núcleo luminoso y pulso de estado en vivo */}
               <span
-                className="boton-hud relative grid place-items-center w-8 h-8 shrink-0 rounded-lg border-[var(--borde-activo)] text-[var(--acento-texto)] shadow-[0_0_16px_-5px_var(--brillo-hud)]"
+                className="boton-hud relative grid place-items-center w-8 h-8 lg:w-9 lg:h-9 shrink-0 rounded-lg border-[var(--borde-activo)] text-[var(--acento-texto)] shadow-[0_0_16px_-5px_var(--brillo-hud)]"
                 aria-hidden="true"
               >
-                <svg viewBox="0 0 32 32" className="w-5 h-5" fill="none" stroke="currentColor">
-                  <circle cx="16" cy="16" r="10.5" strokeWidth="0.9" strokeOpacity="0.28" />
-                  <ellipse
-                    cx="16"
-                    cy="16"
-                    rx="12.5"
-                    ry="5"
-                    strokeWidth="1.6"
-                    strokeOpacity="0.72"
-                    transform="rotate(-28 16 16)"
-                  />
-                  <path
-                    d="M16 2.5v3.5M16 26v3.5M2.5 16h3.5M26 16h3.5"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeOpacity="0.65"
-                  />
-                  <circle cx="16" cy="16" r="5" fill="currentColor" fillOpacity="0.22" stroke="none" />
-                  <circle cx="16" cy="16" r="2.9" fill="currentColor" stroke="none" />
-                  <circle cx="26.8" cy="10.2" r="2" fill="currentColor" stroke="none" />
-                </svg>
-                <span className="hud-pulso-vivo absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[var(--superficie-lienzo)] bg-[var(--acento-principal)]" />
+                <EmblemaMarca tamanoPx={24} decorativo />
               </span>
-              <span className="hidden sm:inline font-display text-[15px] font-semibold tracking-tight leading-none whitespace-nowrap">
-                SkyProject
+              <span className="marca-considera text-base sm:text-[17px] lg:text-lg xl:text-[19px]">
+                {IDENTIDAD_MARCA.nombreVisible}
               </span>
             </button>
           </div>
@@ -453,13 +451,13 @@ export function Navbar({
           <div
             ref={contenedorTabsEscritorioRef}
             role="tablist"
-            aria-label="Secciones de SkyProject"
-            className="control-segmentado-hud relative hidden lg:flex items-center gap-0.5 p-0.5 rounded-lg shrink-0"
+            aria-label={`Secciones de ${IDENTIDAD_MARCA.nombreVisible}`}
+            className="control-segmentado-hud relative hidden lg:flex items-center gap-1 p-1 rounded-xl shrink-0"
           >
             <span
               aria-hidden="true"
               data-pildora-navbar="true"
-              className="pildora-deslizante !top-0.5 !bottom-0.5 !rounded-md"
+              className="pildora-deslizante !top-1 !bottom-1 !rounded-lg"
               style={{
                 transform: `translateX(${pildoraEscritorio.x}px)`,
                 width: `${pildoraEscritorio.ancho}px`,
@@ -481,16 +479,19 @@ export function Navbar({
               aria-controls="panel-ubicacion"
               aria-label={`Punto de observación: ${ubicacion.nombre}, Bortle ${bortleActual}. Editar ubicación y favoritos`}
               title="Configurar punto de observación, GPS y favoritos"
-              className="capsula-telemetria inline-flex min-w-0 max-w-[175px] sm:max-w-[220px] xl:max-w-[250px] items-center gap-1.5 min-h-11 lg:min-h-8 lg:h-8 px-2.5 rounded-full border-[var(--borde-activo)] text-[11px] cursor-pointer motion-reduce:transition-none"
+              className="capsula-telemetria inline-flex min-w-0 max-w-[96px] min-[400px]:max-w-[136px] sm:max-w-[210px] xl:max-w-[245px] items-center gap-1.5 min-h-11 lg:min-h-9 lg:h-9 px-2 sm:px-2.5 rounded-full border-[var(--borde-activo)] text-[11px] cursor-pointer motion-reduce:transition-none"
             >
               <MapPin className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
-              <span className="truncate font-medium text-[var(--texto-principal)]">
+              <span className="min-w-0 truncate font-medium text-[var(--texto-principal)]">
                 {ubicacion.nombre}
               </span>
-              <span aria-hidden="true" className="text-[var(--texto-secundario)] shrink-0">
+              <span
+                aria-hidden="true"
+                className="hidden sm:inline text-[var(--texto-secundario)] shrink-0"
+              >
                 ·
               </span>
-              <span className="shrink-0 whitespace-nowrap font-semibold text-[var(--acento-texto)] dato-tabular">
+              <span className="hidden sm:inline shrink-0 whitespace-nowrap font-semibold text-[var(--acento-texto)] dato-tabular">
                 Bortle {bortleActual}
               </span>
             </button>
@@ -504,7 +505,7 @@ export function Navbar({
               aria-haspopup="dialog"
               aria-label="Abrir la Brújula Astronómica 3D"
               title="Brújula Astronómica 3D"
-              className={`${CLASE_BOTON_UTILIDAD} min-w-11 min-h-11 lg:min-w-8 lg:min-h-8 lg:h-8 lg:px-2 xl:px-2.5 text-[13px] font-medium`}
+              className={`${CLASE_BOTON_UTILIDAD} min-w-11 min-h-11 lg:min-w-9 lg:min-h-9 lg:h-9 lg:px-2.5 text-[13px] font-medium`}
             >
               <Compass className="w-4 h-4 brujula-icono-animada" aria-hidden="true" />
               <span className="hidden xl:inline">Brújula 3D</span>
@@ -515,7 +516,7 @@ export function Navbar({
               onClick={alternarCicloTema}
               aria-label={`Tema visual: ${infoTemaActual.etiqueta}. Siguiente: ${infoTemaSiguiente.etiqueta} (${infoTemaSiguiente.descripcion})`}
               title={`Tema ${infoTemaActual.etiqueta} · Siguiente: ${infoTemaSiguiente.etiqueta}`}
-              className={`${CLASE_BOTON_UTILIDAD} hidden lg:inline-flex min-h-8 h-8 px-2.5 text-[12px] font-medium`}
+              className={`${CLASE_BOTON_UTILIDAD} hidden lg:inline-flex min-h-9 h-9 px-2.5 text-[12px] font-medium`}
             >
               <IconoTemaActual
                 className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]"
@@ -602,7 +603,11 @@ export function Navbar({
           tecladoVirtualAbierto ? 'hidden' : 'lg:hidden'
         } fixed left-[max(0.5rem,env(safe-area-inset-left))] right-[max(0.5rem,env(safe-area-inset-right))] bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 max-w-xl mx-auto rounded-2xl select-none`}
       >
-        <div role="tablist" aria-label="Secciones de SkyProject" className="grid grid-cols-4 gap-1 p-1">
+        <div
+          role="tablist"
+          aria-label={`Secciones de ${IDENTIDAD_MARCA.nombreVisible}`}
+          className="grid grid-cols-4 gap-1 p-1"
+        >
           {renderizarPestanas('movil')}
         </div>
       </nav>

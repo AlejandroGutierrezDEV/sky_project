@@ -1,3 +1,4 @@
+import { IDENTIDAD_MARCA } from '../data/marca';
 import type {
   CategoriaAstroObjetivo,
   MetadatosExportacionSesion,
@@ -179,7 +180,7 @@ export function generarMarkdownSesion(
   const observados = objetivos.filter((o) => o.observado).length;
 
   const lineas: string[] = [
-    '# Hoja de Observación Nocturna — SkyProject',
+    `# Hoja de Observación Nocturna — ${IDENTIDAD_MARCA.nombreVisible}`,
     '',
     `- **Fecha:** ${fechaLegible}`,
     `- **Fecha civil:** ${claveDiaEfectiva}`,
@@ -431,7 +432,7 @@ export function generarMarkdownCuaderno(
   }
 
   const lineas: string[] = [
-    '# Cuaderno de Campo Astronómico — SkyProject',
+    `# Cuaderno de Campo Astronómico — ${IDENTIDAD_MARCA.nombreVisible}`,
     '',
     `- **Total de observaciones:** ${registros.length}`,
     `- **Objetos distintos observados:** ${unicos.size}`,

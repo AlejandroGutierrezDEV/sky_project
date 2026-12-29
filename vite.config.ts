@@ -12,8 +12,8 @@ export default defineConfig({
       injectRegister: 'script',
       includeAssets: ['favicon.svg', 'icon-192.png', 'icon-512.png', 'astros/*.jpg'],
       manifest: {
-        name: 'SkyProject — Observatorio Personal',
-        short_name: 'SkyProject',
+        name: 'ConSidera Astro — Observatorio Personal',
+        short_name: 'ConSidera Astro',
         description: 'Mapa celeste interactivo, efemérides y meteorología astronómica offline-first.',
         theme_color: '#020617',
         background_color: '#020617',
