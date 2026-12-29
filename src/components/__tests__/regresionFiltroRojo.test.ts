@@ -900,6 +900,8 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         'src/components/secciones/SeccionExplorar.tsx',
         'src/components/secciones/SeccionHerramientas.tsx',
         'src/components/PlanificadorSesionModal.tsx',
+        'src/components/EstudioAstrofotografia.tsx',
+        'src/utils/importarCuadernoCsv.ts',
       ];
 
       for (const rutaRel of archivosVisibles) {

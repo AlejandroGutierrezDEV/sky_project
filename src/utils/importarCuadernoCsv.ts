@@ -524,7 +524,7 @@ export function importarRegistrosDesdeCsv(
       filasInvalidas: 0,
       recortadosPorLimite: 0,
       erroresDetalle: [
-        'Cabecera CSV incompatible: se requieren columnas de Astro y Fecha compatibles con SkyProject.',
+        'Cabecera CSV incompatible: se requieren columnas de Astro y Fecha compatibles con ConSidera Astro.',
       ],
     };
   }

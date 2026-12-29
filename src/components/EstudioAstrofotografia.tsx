@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
 import { obtenerUrlFotografiaAstro } from '../data/celestialDetails';
+import { IDENTIDAD_MARCA } from '../data/marca';
 import { obtenerCatalogoObjetivosTelescopio } from '../data/presetsTelescopio';
 import {
   CATALOGO_SENSORES_ASTROFOTO,
@@ -1177,7 +1178,7 @@ export function EstudioAstrofotografia() {
   const manejarExportarJson = () => {
     const carga = {
       version: 1,
-      aplicacion: 'SkyProject',
+      aplicacion: IDENTIDAD_MARCA.nombreVisible,
       claveDiaCivil,
       zonaHorariaIana: timezoneActiva,
       observatorio: ubicacion.nombre,
