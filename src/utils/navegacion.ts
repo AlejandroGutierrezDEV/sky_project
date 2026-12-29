@@ -2,11 +2,43 @@ import type { ConfiguracionNavegacion, SeccionActiva } from '../types/astronomy'
 
 /** Configuración única (SSOT) de las 4 secciones de la navegación principal. */
 export const CONFIGURACION_NAVEGACION: readonly ConfiguracionNavegacion[] = [
-  { id: 'cielo', etiqueta: 'Cielo en Vivo', etiquetaCorta: 'Cielo', atajoTeclado: '1' },
-  { id: 'explorar', etiqueta: 'Explorar', etiquetaCorta: 'Explorar', atajoTeclado: '2' },
-  { id: 'herramientas', etiqueta: 'Herramientas', etiquetaCorta: 'Útiles', atajoTeclado: '3' },
-  { id: 'guia', etiqueta: 'Guía', etiquetaCorta: 'Guía', atajoTeclado: '4' },
+  {
+    id: 'cielo',
+    etiqueta: 'Cielo en Vivo',
+    etiquetaCorta: 'Cielo',
+    descripcionCorta: 'Bóveda interactiva, índice nocturno y meteorología en vivo',
+    atajoTeclado: '1',
+  },
+  {
+    id: 'explorar',
+    etiqueta: 'Explorar',
+    etiquetaCorta: 'Explorar',
+    descripcionCorta: 'Catálogos celestes, carta cenital y planificador nocturno',
+    atajoTeclado: '2',
+  },
+  {
+    id: 'herramientas',
+    etiqueta: 'Herramientas',
+    etiquetaCorta: 'Útiles',
+    descripcionCorta: 'Sesión guiada, simulador óptico, astrofoto, efemérides y cuaderno',
+    atajoTeclado: '3',
+  },
+  {
+    id: 'guia',
+    etiqueta: 'Guía',
+    etiquetaCorta: 'Guía',
+    descripcionCorta: 'Primeros pasos, diccionario astronómico y mapa de herramientas',
+    atajoTeclado: '4',
+  },
 ];
+
+/** Devuelve la configuración SSOT correspondiente a una sección principal. */
+export function obtenerConfiguracionSeccion(id: SeccionActiva): ConfiguracionNavegacion {
+  return (
+    CONFIGURACION_NAVEGACION.find((elemento) => elemento.id === id) ??
+    CONFIGURACION_NAVEGACION[0]
+  );
+}
 
 /** Identificador del panel (`role="tabpanel"`) que muestra la sección activa. */
 export const ID_PANEL_SECCION = 'panel-seccion-principal';

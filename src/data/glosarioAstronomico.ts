@@ -80,7 +80,7 @@ export const GLOSARIO_ASTRONOMICO: ReadonlyArray<TerminoGlosarioAstronomico> = [
     resumenSimple:
       'Técnica clásica para encontrar galaxias y nebulosas tenues saltando de una estrella brillante fácil de ver a otra más cercana al objetivo.',
     comoTeAfectaHoy:
-      'Al tocar un objeto Messier en la Bóveda Celeste, SkyProject dibuja automáticamente la ruta discontinua con flechas y grados para que lo localices sin montura robotizada.',
+      'Al tocar un objeto Messier en la Bóveda Celeste, ConSidera Astro dibuja automáticamente la ruta discontinua con flechas y grados para que lo localices sin montura robotizada.',
     ejemploPractico: 'Desde Alpheratz salta a Mirach y sube unos grados para dar con la galaxia de Andrómeda (M31).',
   },
   {

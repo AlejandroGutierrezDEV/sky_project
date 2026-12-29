@@ -64,6 +64,8 @@ const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
   'src/hooks/boveda/useSeleccionBoveda.ts',
   'src/components/Navbar.tsx',
   'src/components/secciones/SelectorSubpanel.tsx',
+  'src/components/secciones/SeccionHerramientas.tsx',
+  'src/components/ui/EmblemaMarca.tsx',
   'src/components/ui/TrazadoSvgAnimado.tsx',
   'src/components/ui/RejillaEscalonada.tsx',
   'src/components/ui/DialTelemetriaHero.tsx',
@@ -431,6 +433,8 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       const selectoresEsperados = [
         '.superficie-elevada',
         '.superficie-hud',
+        '.marca-considera',
+        '.cabecera-seccion-limpia',
         '.dock-boveda-flotante',
         '.barra-telemetria',
         '.ayuda-glosario-boton',
@@ -882,6 +886,48 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       const cuerpoBaseRoja = extraerBloqueLlavesBalanceado(contenidoStarfield, llaveBaseRoja);
       expect(cuerpoBaseRoja).toContain('#000000');
       expect(detectarColoresProhibidosEnFragmentoRojo(cuerpoBaseRoja)).toEqual([]);
+    });
+
+    it('renombra la identidad visible a ConSidera Astro sin alterar claves técnicas skyproject_* de localStorage', () => {
+      const archivosVisibles = [
+        'index.html',
+        'vite.config.ts',
+        'src/components/Navbar.tsx',
+        'src/components/AstronomyGuide.tsx',
+        'src/components/secciones/SeccionCielo.tsx',
+        'src/components/secciones/SeccionExplorar.tsx',
+        'src/components/secciones/SeccionHerramientas.tsx',
+        'src/components/PlanificadorSesionModal.tsx',
+      ];
+
+      for (const rutaRel of archivosVisibles) {
+        const contenido = fs.readFileSync(path.join(RAIZ_PROYECTO, rutaRel), 'utf8');
+        const sinClavesTecnicas = contenido.replace(/skyproject_[a-z0-9_]+/gi, '');
+        const sinComentarios = eliminarComentariosCodigo(sinClavesTecnicas);
+        expect(
+          sinComentarios,
+          `${rutaRel} no debe contener la marca antigua SkyProject en texto visible`
+        ).not.toMatch(/\bSky\s?Project\b/i);
+      }
+
+      const indexHtml = fs.readFileSync(path.join(RAIZ_PROYECTO, 'index.html'), 'utf8');
+      expect(indexHtml).toContain('<title>ConSidera Astro — Mapa Celeste</title>');
+
+      // Verifica que las claves persistentes skyproject_* siguen intactas
+      const clavesPersistentes: Array<[string, string]> = [
+        ['src/hooks/useTemaVisual.ts', 'skyproject_tema'],
+        ['src/hooks/useLocation.ts', 'skyproject_ubicacion'],
+        ['src/hooks/useCuadernoObservacion.ts', 'skyproject_cuaderno_v1'],
+        ['src/hooks/useFavoritosUbicacion.ts', 'skyproject_favoritos_v1'],
+        ['src/hooks/usePerfilHorizonte.ts', 'skyproject_horizonte_v1'],
+        ['src/hooks/useMaletinOptico.ts', 'skyproject_maletin_optico_v1'],
+        ['src/components/secciones/SeccionCielo.tsx', 'skyproject_onboarding_cielo_v1'],
+      ];
+
+      for (const [rutaRel, clave] of clavesPersistentes) {
+        const contenido = fs.readFileSync(path.join(RAIZ_PROYECTO, rutaRel), 'utf8');
+        expect(contenido, `${rutaRel} debe conservar la clave ${clave}`).toContain(clave);
+      }
     });
   });
 });

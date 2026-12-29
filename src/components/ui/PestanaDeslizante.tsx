@@ -153,7 +153,7 @@ export function PestanaDeslizante<T extends string>({
       data-desborde-der={
         dataDesbordeDer !== undefined ? (dataDesbordeDer ? 'true' : 'false') : undefined
       }
-      className={`control-segmentado-hud scroll-horizontal-tactil relative flex items-center gap-1 p-1 rounded-xl shrink-0 min-w-0 max-w-full overflow-x-auto ocultar-scrollbar ${className}`.trim()}
+      className={`control-segmentado-hud scroll-horizontal-tactil relative flex items-center gap-1 p-1 scroll-px-3 rounded-xl shrink-0 min-w-0 max-w-full overflow-x-auto ocultar-scrollbar ${className}`.trim()}
     >
       <span
         aria-hidden="true"
@@ -183,7 +183,7 @@ export function PestanaDeslizante<T extends string>({
             tabIndex={seleccionado ? 0 : -1}
             onClick={() => onChange(id)}
             onKeyDown={(evento) => manejarTecla(evento, indice)}
-            className={`foco-editorial relative z-10 shrink-0 sm:flex-1 sm:min-w-0 inline-flex items-center justify-center gap-2 min-h-11 ${alturaTactilCompleta ? '' : 'lg:min-h-9'} px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer transition-colors duration-200 motion-reduce:transition-none ${
+            className={`foco-editorial-interno relative z-10 shrink-0 sm:flex-1 sm:min-w-0 inline-flex items-center justify-center gap-2 min-h-11 ${alturaTactilCompleta ? '' : 'lg:min-h-9'} px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer transition-colors duration-200 motion-reduce:transition-none ${
               seleccionado
                 ? 'text-[var(--texto-principal)] font-semibold'
                 : 'text-[var(--texto-secundario)] hover:text-[var(--texto-principal)]'

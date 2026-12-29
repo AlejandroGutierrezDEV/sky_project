@@ -30,6 +30,7 @@ import {
   formatearEtiquetaTipoNgcIc,
   normalizarIdNgcIc,
 } from '../../utils/astronomia/progresoNgcIc';
+import { obtenerConfiguracionSeccion } from '../../utils/navegacion';
 import { BarraFiltrosCatalogo } from '../BarraFiltrosCatalogo';
 import { BuscadorAstrosCombobox } from '../BuscadorAstrosCombobox';
 import { ResumenProgresoNgcIcPanel } from '../cuaderno/ResumenProgresoNgcIcPanel';
@@ -267,10 +268,19 @@ export function SeccionExplorar() {
       : 'border-slate-600/50 bg-slate-800/50 text-slate-400';
   };
 
+  const infoSeccion = obtenerConfiguracionSeccion('explorar');
+
   if (cartaAbierta) {
     return (
-      <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
-        <h1 className="sr-only">SkyProject · Carta Astronómica</h1>
+      <div className="flex flex-col gap-4 lg:h-full lg:min-h-0">
+        <header className="cabecera-seccion-limpia shrink-0">
+          <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--texto-principal)]">
+            Carta Astronómica
+          </h1>
+          <p className="text-xs text-[var(--texto-secundario)]">
+            Planisferio cenital sincronizado con {ubicacion.nombre}
+          </p>
+        </header>
         <div className="panel-observatorio borde-fino rounded-2xl p-2.5 sm:p-3 shrink-0 flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
@@ -281,7 +291,7 @@ export function SeccionExplorar() {
             Volver a Explorar
           </button>
           <span className="text-xs text-[var(--texto-secundario)] font-mono">
-            Carta cenital sincronizada con {ubicacion.nombre}
+            {coordinates.timezone}
           </span>
         </div>
 
@@ -295,8 +305,15 @@ export function SeccionExplorar() {
   }
 
   return (
-    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
-      <h1 className="sr-only">SkyProject · Explorar catálogos, carta y planificador</h1>
+    <div className="flex flex-col gap-4 lg:h-full lg:min-h-0">
+      <header className="cabecera-seccion-limpia shrink-0">
+        <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--texto-principal)]">
+          {infoSeccion.etiqueta}
+        </h1>
+        <p className="text-xs sm:text-sm text-[var(--texto-secundario)]">
+          {infoSeccion.descripcionCorta}
+        </p>
+      </header>
 
       {/* Cabecera de control de Explorar */}
       <div className="panel-observatorio borde-fino rounded-2xl p-2.5 sm:p-3 shrink-0 flex flex-wrap items-center justify-between gap-3">
@@ -480,7 +497,7 @@ export function SeccionExplorar() {
                     return (
                       <li
                         key={obj.id}
-                        className="superficie-elevada borde-fino rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3"
+                        className="superficie-elevada rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3"
                       >
                         <div className="min-w-0 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">
@@ -568,7 +585,7 @@ export function SeccionExplorar() {
                     return (
                       <li
                         key={obj.id}
-                        className="superficie-elevada borde-fino rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3"
+                        className="superficie-elevada rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3"
                       >
                         <div className="min-w-0 flex-1 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -651,7 +668,7 @@ export function SeccionExplorar() {
                     return (
                       <li
                         key={est.id}
-                        className="superficie-elevada borde-fino rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3"
+                        className="superficie-elevada rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3"
                       >
                         <div className="min-w-0 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">
@@ -707,7 +724,7 @@ export function SeccionExplorar() {
                     return (
                       <li
                         key={constelacion.codigo}
-                        className="superficie-elevada borde-fino rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3"
+                        className="superficie-elevada rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3"
                       >
                         <div className="min-w-0 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">

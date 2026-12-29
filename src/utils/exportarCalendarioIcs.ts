@@ -1,3 +1,4 @@
+import { IDENTIDAD_MARCA } from '../data/marca';
 import type { CategoriaEfemeride, EfemerideAnual } from '../types/astronomy';
 import {
   descargarArchivoTextoLocal,
@@ -184,7 +185,7 @@ function construirBloqueVeventLineas(
       'BEGIN:VALARM',
       'TRIGGER:-PT60M',
       'ACTION:DISPLAY',
-      `DESCRIPTION:${escaparTextoIcs(`Recordatorio SkyProject: ${evento.titulo} (${evento.horarioLocalTexto})`)}`,
+      `DESCRIPTION:${escaparTextoIcs(`Recordatorio ${IDENTIDAD_MARCA.nombreVisible}: ${evento.titulo} (${evento.horarioLocalTexto})`)}`,
       'END:VALARM'
     );
   }
@@ -203,7 +204,8 @@ export function generarContenidoIcsEvento(
 ): string {
   return generarContenidoIcsLista([evento], {
     ...opciones,
-    nombreCalendario: opciones.nombreCalendario ?? `SkyProject · ${evento.titulo}`,
+    nombreCalendario:
+      opciones.nombreCalendario ?? `${IDENTIDAD_MARCA.nombreVisible} · ${evento.titulo}`,
   });
 }
 
@@ -227,7 +229,7 @@ export function generarContenidoIcsLista(
   const nombreCalendario =
     opciones.nombreCalendario && opciones.nombreCalendario.trim().length > 0
       ? opciones.nombreCalendario.trim()
-      : 'SkyProject — Efemérides Astronómicas';
+      : `${IDENTIDAD_MARCA.nombreVisible} — Efemérides Astronómicas`;
 
   const lineasCabecera = [
     'BEGIN:VCALENDAR',

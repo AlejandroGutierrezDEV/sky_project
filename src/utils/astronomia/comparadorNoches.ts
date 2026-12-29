@@ -1,4 +1,5 @@
 import * as Astronomy from 'astronomy-engine';
+import { IDENTIDAD_MARCA } from '../../data/marca';
 import type {
   CategoriaAstroObjetivo,
   EscenarioComparacionInput,
@@ -626,7 +627,7 @@ export function formatearComparativaMarkdown(
       : `Escenario ${recomendado} (${recomendado === 'A' ? a.etiqueta : b.etiqueta})`;
 
   const lineas: string[] = [
-    '# Comparativa de Planificación Nocturna — SkyProject',
+    `# Comparativa de Planificación Nocturna — ${IDENTIDAD_MARCA.nombreVisible}`,
     '',
     `- **Modo:** ${etiquetaModo}`,
     `- **Recomendación:** ${textoRecomendado}`,

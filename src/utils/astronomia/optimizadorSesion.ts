@@ -1,5 +1,6 @@
 import * as Astronomy from 'astronomy-engine';
 import { esEntradaAstronomicaValida } from '../../core/skyCalculator';
+import { IDENTIDAD_MARCA } from '../../data/marca';
 import { CATALOGO_MESSIER } from '../../data/messier110';
 import { CATALOGO_NGC_IC_CURADO } from '../../data/ngcIcCurado';
 import type {
@@ -1011,7 +1012,7 @@ export function formatearSecuenciaOptimizadaMarkdown(
   metadatos?: MetadatosMarkdownOptimizador
 ): string {
   const lineas: string[] = [
-    '# Secuencia Óptima de Observación — SkyProject',
+    `# Secuencia Óptima de Observación — ${IDENTIDAD_MARCA.nombreVisible}`,
     '',
     `- **Fecha civil:** ${resultado.claveDiaCivil}`,
     `- **Zona horaria IANA:** ${resultado.zonaHorariaIana}`,

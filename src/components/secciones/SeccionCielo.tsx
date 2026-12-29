@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useObservatorio } from '../../context/ObservatoryContext';
 import { precargarFotografiasPlanetarias } from '../../data/celestialDetails';
+import { IDENTIDAD_MARCA } from '../../data/marca';
 import type {
   CalidadCieloCalculada,
   EfemerideAnual,
@@ -496,8 +497,8 @@ export function SeccionCielo() {
     CIRCUNFERENCIA_ANILLO_SVG * (1 - indiceNocturno.puntuacion / 100);
 
   return (
-    <div className="flex flex-col gap-4 lg:h-full lg:min-h-0 lg:overflow-y-auto pb-4">
-      <h1 className="sr-only">SkyProject · Cielo en Vivo</h1>
+    <div className="flex flex-col gap-4 lg:gap-5 lg:h-full lg:min-h-0 lg:overflow-y-auto pb-4">
+      <h1 className="sr-only">{IDENTIDAD_MARCA.nombreVisible} · Cielo en Vivo</h1>
 
       {/* Onboarding contextual de primera visita: plano elevado sereno, descartable y no bloqueante */}
       {onboardingVisible && (

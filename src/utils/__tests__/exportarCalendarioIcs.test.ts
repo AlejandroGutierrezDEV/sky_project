@@ -134,6 +134,9 @@ describe('Exportador de calendario RFC 5545 (.ics) offline', () => {
     expect(desplegado).toContain('BEGIN:VCALENDAR\r\n');
     expect(desplegado).toContain('VERSION:2.0\r\n');
     expect(desplegado).toContain('UID:skyproject-eclipse-solar-2026-08-12@skyproject.app\r\n');
+    expect(desplegado).toContain('PRODID:-//SkyProject//Observatorio Astronomico Offline//ES\r\n');
+    expect(desplegado).toContain('X-WR-CALNAME:ConSidera Astro ·');
+    expect(desplegado).toContain('Recordatorio ConSidera Astro:');
     expect(desplegado).toContain('DTSTAMP:20260101T120000Z\r\n');
     expect(desplegado).toContain('DTSTART:20260812T173415Z\r\n');
     expect(desplegado).toContain('DTEND:20260812T192105Z\r\n');

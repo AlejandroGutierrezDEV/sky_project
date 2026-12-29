@@ -17,6 +17,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import { IDENTIDAD_MARCA } from '../data/marca';
 import type {
   ClaveDiaCivil,
   EstadoVisibilidadObjetivo,
@@ -1042,7 +1043,7 @@ export function HojaImpresionSesion({
     >
       <header className="hoja-impresion-cabecera">
         <div>
-          <h1>Hoja de Observación Nocturna — SkyProject</h1>
+          <h1>Hoja de Observación Nocturna — {IDENTIDAD_MARCA.nombreVisible}</h1>
           <p className="hoja-impresion-subtitulo">
             Orden sugerido por ventana óptima nocturna ({metadatos.timezone}) · {claveDiaImpresion}
           </p>

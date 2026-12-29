@@ -24,6 +24,7 @@ import {
   COMUNIDAD_CONSIDERA_ASTRO,
   type PlataformaComunidad,
 } from '../data/comunidad';
+import { IDENTIDAD_MARCA } from '../data/marca';
 import {
   ETIQUETAS_CATEGORIA_GLOSARIO,
   GLOSARIO_ASTRONOMICO,
@@ -31,6 +32,7 @@ import {
   type CategoriaGlosario,
 } from '../data/glosarioAstronomico';
 import type { TemaVisual } from '../types/astronomy';
+import { obtenerConfiguracionSeccion } from '../utils/navegacion';
 import {
   PestanaDeslizante,
   type OpcionPestanaDeslizante,
@@ -136,8 +138,7 @@ const PASOS_PRINCIPIANTE: ReadonlyArray<{
     titulo: 'Usa Apuntar AR',
     resumen:
       'Si estás con móvil o tableta, pulsa «Apuntar al cielo» en el dock de la bóveda para mover el dispositivo y orientar el cielo en 1:1.',
-    consejo:
-      'SkyProject aplica declinación magnética WMM2025 automáticamente. Si la brújula oscila, aleja el móvil de metales y traza un «8» en el aire.',
+    consejo: `${IDENTIDAD_MARCA.nombreVisible} aplica declinación magnética WMM2025 automáticamente. Si la brújula oscila, aleja el móvil de metales y traza un «8» en el aire.`,
     Icono: Smartphone,
   },
   {
@@ -191,7 +192,7 @@ const TEMAS_VISUALES: ReadonlyArray<{
   },
 ];
 
-const HERRAMIENTAS_SKYPROJECT: ReadonlyArray<{
+const HERRAMIENTAS_CONSIDERA_ASTRO: ReadonlyArray<{
   id: string;
   nombre: string;
   donde: string;
@@ -379,30 +380,32 @@ export function AstronomyGuide({
     setCategoriaGlosario('todas');
   };
 
+  const infoSeccionGuia = obtenerConfiguracionSeccion('guia');
+
   return (
     <article className="space-y-6 pb-2" aria-labelledby={tituloGuiaId}>
-      {/* Cabecera clara y orientada a principiantes */}
-      <header className={`p-5 md:p-6 rounded-2xl border hud-rejilla ${claseTarjeta}`}>
+      {/* Cabecera contextual compacta */}
+      <header className="cabecera-seccion-limpia">
+        <h1
+          id={tituloGuiaId}
+          className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--texto-principal)] flex items-center gap-2"
+        >
+          <BookOpen className={`w-5 h-5 shrink-0 ${estilos.claseAcento}`} aria-hidden="true" />
+          <span>Guía del Observatorio</span>
+        </h1>
+        <p className="text-xs sm:text-sm text-[var(--texto-secundario)]">
+          {infoSeccionGuia.descripcionCorta}
+        </p>
+      </header>
+
+      {/* Cabecera de introducción y selector de pestañas de la guía */}
+      <div className={`p-5 md:p-6 rounded-2xl border hud-rejilla ${claseTarjeta}`}>
         <div className="flex flex-col gap-4">
-          <div>
-            <p
-              className={`flex items-center gap-2 text-[11px] uppercase tracking-[0.22em] font-mono ${estilos.claseAcento}`}
-            >
-              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-              Guía para principiantes · 100 % offline
-            </p>
-            <h1
-              id={tituloGuiaId}
-              className="mt-2 font-display text-2xl md:text-3xl font-bold tracking-tight text-[var(--texto-principal)]"
-            >
-              Guía del Observatorio
-            </h1>
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[var(--texto-secundario)]">
-              Todo lo esencial para salir a mirar el cielo desde el primer minuto sin tecnicismos:
-              una ruta rápida en 4 pasos, un diccionario astronómico con buscador instantáneo y el
-              mapa claro de cuándo usar cada herramienta de SkyProject.
-            </p>
-          </div>
+          <p className="max-w-3xl text-sm leading-relaxed text-[var(--texto-secundario)]">
+            Todo lo esencial para salir a mirar el cielo desde el primer minuto sin tecnicismos:
+            una ruta rápida en 4 pasos, un diccionario astronómico con buscador instantáneo y el
+            mapa claro de cuándo usar cada herramienta de {IDENTIDAD_MARCA.nombreVisible}.
+          </p>
 
           <PestanaDeslizante
             opciones={opcionesPestanas}
@@ -414,7 +417,7 @@ export function AstronomyGuide({
             className="w-full sm:w-auto sm:self-start"
           />
         </div>
-      </header>
+      </div>
 
       {/* Contenido de la pestaña activa */}
       <div id={idPanelPestana} role="tabpanel" className="space-y-6">
@@ -445,7 +448,7 @@ export function AstronomyGuide({
                 {PASOS_PRINCIPIANTE.map(({ numero, titulo, resumen, consejo, Icono }) => (
                   <li
                     key={numero}
-                    className="superficie-elevada borde-fino rounded-xl p-4 flex flex-col gap-2.5"
+                    className="superficie-elevada rounded-xl p-4 flex flex-col gap-2.5"
                   >
                     <div className="flex items-start gap-3">
                       <span
@@ -498,7 +501,7 @@ export function AstronomyGuide({
                   {ATAJOS_TECLADO.map(({ tecla, accion }) => (
                     <div
                       key={tecla}
-                      className="superficie-elevada borde-fino px-3 py-2 rounded-xl flex items-center justify-between gap-3"
+                      className="superficie-elevada px-3 py-2 rounded-xl flex items-center justify-between gap-3"
                     >
                       <dt className="shrink-0">
                         <kbd className="dato-tabular font-mono text-xs font-semibold px-2 py-0.5 rounded-md border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--texto-principal)]">
@@ -537,7 +540,7 @@ export function AstronomyGuide({
                   {TEMAS_VISUALES.map(({ orden, nombre, uso }) => (
                     <div
                       key={orden}
-                      className="superficie-elevada borde-fino p-3 rounded-xl space-y-1"
+                      className="superficie-elevada p-3 rounded-xl space-y-1"
                     >
                       <p className="text-xs font-display font-semibold text-[var(--texto-principal)] flex items-center justify-between gap-2">
                         <span>{nombre}</span>
@@ -745,7 +748,7 @@ export function AstronomyGuide({
                 id="titulo-mapa-herramientas"
                 className="font-display text-lg md:text-xl font-semibold text-[var(--texto-principal)] mt-0.5"
               >
-                Cuándo usar cada herramienta de SkyProject
+                Cuándo usar cada herramienta de {IDENTIDAD_MARCA.nombreVisible}
               </h2>
             </div>
 
@@ -754,10 +757,10 @@ export function AstronomyGuide({
               inmediata
               className="grid grid-cols-1 md:grid-cols-2 gap-4"
             >
-              {HERRAMIENTAS_SKYPROJECT.map(({ id, nombre, donde, cuandoUsarla, clave, Icono }) => (
+              {HERRAMIENTAS_CONSIDERA_ASTRO.map(({ id, nombre, donde, cuandoUsarla, clave, Icono }) => (
                 <li
                   key={id}
-                  className="superficie-elevada borde-fino rounded-xl p-4 flex flex-col justify-between gap-3 min-w-0"
+                  className="superficie-elevada rounded-xl p-4 flex flex-col justify-between gap-3 min-w-0"
                 >
                   <div className="space-y-2 min-w-0">
                     <div className="flex items-start gap-3 min-w-0">

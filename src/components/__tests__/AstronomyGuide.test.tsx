@@ -46,7 +46,7 @@ describe('AstronomyGuide — 3 pestañas, glosario interactivo y Comunidad ConSi
     fireEvent.click(tabHerramientas);
     expect(tabHerramientas.getAttribute('aria-selected')).toBe('true');
     expect(
-      screen.getByRole('heading', { name: /Cuándo usar cada herramienta de SkyProject/i })
+      screen.getByRole('heading', { name: /Cuándo usar cada herramienta de ConSidera Astro/i })
     ).toBeTruthy();
 
     // Acciones finales siguen activas
