@@ -53,6 +53,7 @@ const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
   'src/utils/movimientoCinetico.ts',
   'src/utils/etiquetasLienzo.ts',
   'src/utils/medicionAngular.ts',
+  'src/utils/astronomia/lodBoveda.ts',
   'src/hooks/useBotonAtrasAndroid.ts',
   'src/hooks/usePantallaActiva.ts',
   'src/hooks/useLocation.ts',
@@ -824,6 +825,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         'src/utils/astronomia/ventanaOptimaOffline.ts',
         'src/utils/astronomia/progresoNgcIc.ts',
         'src/utils/astronomia/perfilHorizonte.ts',
+        'src/utils/astronomia/lodBoveda.ts',
       ]) {
         const sinComentarios = eliminarComentariosCodigo(
           fs.readFileSync(path.join(RAIZ_PROYECTO, rutaMotor), 'utf8')
@@ -921,6 +923,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         ['src/hooks/useFavoritosUbicacion.ts', 'skyproject_favoritos_v1'],
         ['src/hooks/usePerfilHorizonte.ts', 'skyproject_horizonte_v1'],
         ['src/hooks/useMaletinOptico.ts', 'skyproject_maletin_optico_v1'],
+        ['src/utils/astronomia/lodBoveda.ts', 'skyproject_densidad_boveda_v1'],
         ['src/components/secciones/SeccionCielo.tsx', 'skyproject_onboarding_cielo_v1'],
       ];
 
@@ -928,6 +931,51 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         const contenido = fs.readFileSync(path.join(RAIZ_PROYECTO, rutaRel), 'utf8');
         expect(contenido, `${rutaRel} debe conservar la clave ${clave}`).toContain(clave);
       }
+    });
+
+    it('blinda los módulos de Bóveda Realista y LOD (lodBoveda, skyCanvasRenderer, etiquetasLienzo, SkyMap, useOverlaysBoveda y DockBovedaMinimalista) en tema rojo', () => {
+      const contenidoRenderer = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/utils/skyCanvasRenderer.ts'),
+        'utf8'
+      );
+
+      for (const firma of [
+        'export function dibujarMicroCampoEstelar(',
+        'function dibujarMorfologiaDsoSutil(',
+        'export function dibujarSiluetaHorizonteLocal(',
+      ]) {
+        const inicio = contenidoRenderer.indexOf(firma);
+        expect(inicio, `falta ${firma} en skyCanvasRenderer.ts`).toBeGreaterThan(-1);
+        const llave = contenidoRenderer.indexOf('{', inicio);
+        const cuerpo = extraerBloqueLlavesBalanceado(contenidoRenderer, llave);
+        const ramasRojas = extraerBloquesModoRojoTsx(cuerpo);
+        expect(ramasRojas.length, `${firma} debe sellar rama tema === "rojo"`).toBeGreaterThan(0);
+        for (const rama of ramasRojas) {
+          expect(detectarColoresProhibidosEnFragmentoRojo(rama)).toEqual([]);
+        }
+      }
+
+      const contenidoDock = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/components/boveda/DockBovedaMinimalista.tsx'),
+        'utf8'
+      );
+      expect(contenidoDock).toContain('role="radiogroup"');
+      expect(contenidoDock).toContain('Densidad de detalle de la bóveda');
+
+      const contenidoOverlays = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/hooks/boveda/useOverlaysBoveda.ts'),
+        'utf8'
+      );
+      expect(contenidoOverlays).toContain('CLAVE_DENSIDAD_BOVEDA_STORAGE');
+      expect(contenidoOverlays).toContain('normalizarDensidadBoveda');
+
+      const contenidoSkyMap = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/components/SkyMap.tsx'),
+        'utf8'
+      );
+      expect(contenidoSkyMap).toContain('limpiarCacheViaLacteaOffscreen');
+      expect(contenidoSkyMap).toContain('limpiarCacheMicroCampoEstelar');
+      expect(contenidoSkyMap).toContain('calcularPerfilLodBoveda');
     });
   });
 });

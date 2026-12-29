@@ -12,6 +12,12 @@ import type {
 } from '../../types/astronomy';
 import { obtenerPaletaCeleste } from '../../theme/celestialPalettes';
 import {
+  calcularPerfilLodBoveda,
+  generarMicroCampoEstelar,
+  limpiarCacheMicroCampoEstelar,
+} from '../astronomia/lodBoveda';
+import { construirPerfilDesdePreset } from '../astronomia/perfilHorizonte';
+import {
   NODOS_VIA_LACTEA_J2000,
   OPACIDAD_MAXIMA_VIA_LACTEA,
   RADIO_CAPTURA_HOVER_PX,
@@ -19,6 +25,7 @@ import {
   UMBRAL_ZOOM_OCULTAR_OBSERVADOR,
   adaptarPuntoProyectado,
   calcularEscalaFuenteZoom,
+  calcularMicroCampoHorizontal,
   calcularNodosViaLacteaHorizontales,
   calcularOpacidadIconoObservador,
   calcularParametrosCupulaBortle,
@@ -33,10 +40,12 @@ import {
   dibujarIndicadorHover,
   dibujarMarcadorObservador,
   dibujarMessier,
+  dibujarMicroCampoEstelar,
   dibujarReglaAngularBoveda,
   dibujarReticulaEncuadreBoveda,
   dibujarReticulaSeleccion,
   dibujarRutaStarHopping,
+  dibujarSiluetaHorizonteLocal,
   dibujarTrayectoria,
   dibujarViaLacteaSutil,
   limpiarCacheViaLacteaOffscreen,
@@ -1445,6 +1454,228 @@ describe('skyCanvasRenderer', () => {
     expect(regAdquisicionRojo.llamadasSave).toBe(regAdquisicionRojo.llamadasRestore);
     for (const color of regAdquisicionRojo.coloresUsados) {
       expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
+  });
+
+  it('aplica LOD progresivo en base 2D/3D: limpia a 1.0x oculta 30°/60° e intercardinales, completa los muestra todos', () => {
+    const perfilLimpio = calcularPerfilLodBoveda('limpia', 1.0, false);
+    const perfilCompleto = calcularPerfilLodBoveda('completa', 1.0, false);
+
+    const reg2DLimpio = crearMockContexto2D();
+    dibujarBaseMapa2D(
+      reg2DLimpio.ctx,
+      640,
+      640,
+      PARAMETROS_2D,
+      obtenerPaletaCeleste('oscuro'),
+      'oscuro',
+      false,
+      1,
+      undefined,
+      4,
+      perfilLimpio
+    );
+    expect(reg2DLimpio.textosDibujados).toEqual(['N', 'E', 'S', 'O']);
+
+    const reg2DCompleto = crearMockContexto2D();
+    dibujarBaseMapa2D(
+      reg2DCompleto.ctx,
+      640,
+      640,
+      PARAMETROS_2D,
+      obtenerPaletaCeleste('oscuro'),
+      'oscuro',
+      false,
+      1,
+      undefined,
+      4,
+      perfilCompleto
+    );
+    expect(reg2DCompleto.textosDibujados).toEqual([
+      '30°',
+      '60°',
+      'N',
+      'NE',
+      'E',
+      'SE',
+      'S',
+      'SO',
+      'O',
+      'NO',
+    ]);
+
+    const reg3DLimpioRojo = crearMockContexto2D();
+    dibujarBaseMapa3D(
+      reg3DLimpioRojo.ctx,
+      640,
+      640,
+      PARAMETROS_3D,
+      obtenerPaletaCeleste('rojo'),
+      'rojo',
+      1,
+      undefined,
+      4,
+      perfilLimpio
+    );
+    expect(reg3DLimpioRojo.textosDibujados).toEqual(['N', 'E', 'S', 'O']);
+    for (const color of reg3DLimpioRojo.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
+  });
+
+  it('proyecta y dibuja el micro-campo estelar girando con la esfera celeste, atenuado en crepúsculo y sellado en Filtro Rojo', () => {
+    const micro = generarMicroCampoEstelar(80);
+    const t1 = calcularMicroCampoHorizontal(micro, 40.4168, -3.7038, new Date('2026-08-15T22:00:00Z'));
+    const t2 = calcularMicroCampoHorizontal(micro, 40.4168, -3.7038, new Date('2026-08-16T01:00:00Z'));
+    expect(t1).toHaveLength(80);
+    expect(t2).toHaveLength(80);
+    expect(t2[0].acimut).not.toBeCloseTo(t1[0].acimut, 2);
+
+    const proyectar = (alt: number, az: number): PuntoProyectado =>
+      adaptarPuntoProyectado(proyectarCoordenadasHorizontalesBase(alt, az, PARAMETROS_2D));
+
+    // En noche cerrada bajo Bortle 2 en Filtro Rojo dibuja solo en espectro rojo
+    const regRojo = crearMockContexto2D();
+    dibujarMicroCampoEstelar(
+      regRojo.ctx,
+      t1,
+      proyectar,
+      'rojo',
+      true,
+      2,
+      1,
+      { altitudSolDeg: -22, azimutSolDeg: 320 }
+    );
+    expect(regRojo.arcosDibujados).toBeGreaterThan(0);
+    expect(regRojo.llamadasSave).toBe(regRojo.llamadasRestore);
+    for (const color of regRojo.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
+
+    // De día (Sol sobre el horizonte) no dibuja micro-campo ni Vía Láctea
+    const regDia = crearMockContexto2D();
+    dibujarMicroCampoEstelar(
+      regDia.ctx,
+      t1,
+      proyectar,
+      'oscuro',
+      true,
+      2,
+      1,
+      { altitudSolDeg: 10, azimutSolDeg: 180 }
+    );
+    expect(regDia.arcosDibujados).toBe(0);
+
+    const nodosVia = calcularNodosViaLacteaHorizontales(
+      40.4168,
+      -3.7038,
+      new Date('2026-08-15T22:00:00Z')
+    );
+    const regViaDia = crearMockContexto2D();
+    dibujarViaLacteaSutil(regViaDia.ctx, nodosVia, PARAMETROS_2D, 'oscuro', 1, 2, {
+      altitudSolDeg: 12,
+      azimutSolDeg: 180,
+    });
+    expect(regViaDia.ctx.createRadialGradient).not.toHaveBeenCalled();
+
+    limpiarCacheMicroCampoEstelar();
+  });
+
+  it('renderiza morfología DSO diferenciada (galaxia, nebulosa, globular, abierto) y relieve de horizonte local sellados en Filtro Rojo', () => {
+    const proyectar = (alt: number, az: number): PuntoProyectado =>
+      adaptarPuntoProyectado(proyectarCoordenadasHorizontalesBase(alt, az, PARAMETROS_2D));
+
+    const objetosDso: MessierCalculado[] = [
+      {
+        id: 'M31',
+        nombreNGC: 'NGC 224',
+        nombreComun: 'Galaxia de Andrómeda',
+        tipo: 'Galaxia',
+        magnitud: 3.4,
+        raHoras: 0.712,
+        decGrados: 41.27,
+        constelacionIAU: 'AND',
+        instrumentoMinimo: 'Ojo desnudo',
+        tamanoArcmin: '178×63',
+        altitud: 55,
+        acimut: 90,
+        visible: true,
+      },
+      {
+        id: 'M42',
+        nombreNGC: 'NGC 1976',
+        nombreComun: 'Nebulosa de Orión',
+        tipo: 'Nebulosa',
+        magnitud: 4.0,
+        raHoras: 5.588,
+        decGrados: -5.39,
+        constelacionIAU: 'ORI',
+        instrumentoMinimo: 'Ojo desnudo',
+        tamanoArcmin: '85×60',
+        altitud: 38,
+        acimut: 180,
+        visible: true,
+      },
+      {
+        id: 'M13',
+        nombreNGC: 'NGC 6205',
+        nombreComun: 'Gran Cúmulo de Hércules',
+        tipo: 'CumuloGlobular',
+        magnitud: 5.8,
+        raHoras: 16.695,
+        decGrados: 36.46,
+        constelacionIAU: 'HER',
+        instrumentoMinimo: 'Ojo desnudo',
+        tamanoArcmin: '20',
+        altitud: 62,
+        acimut: 250,
+        visible: true,
+      },
+      {
+        id: 'M45',
+        nombreNGC: 'Mel 22',
+        nombreComun: 'Las Pléyades',
+        tipo: 'CumuloAbierto',
+        magnitud: 1.6,
+        raHoras: 3.783,
+        decGrados: 24.12,
+        constelacionIAU: 'TAU',
+        instrumentoMinimo: 'Ojo desnudo',
+        tamanoArcmin: '110',
+        altitud: 48,
+        acimut: 130,
+        visible: true,
+      },
+    ];
+
+    const regDsoRojo = crearMockContexto2D();
+    dibujarMessier(
+      regDsoRojo.ctx,
+      objetosDso,
+      'rojo',
+      proyectar,
+      [],
+      true,
+      1,
+      calcularPerfilLodBoveda('estandar', 1, false)
+    );
+    expect(regDsoRojo.elipsesDibujadas).toBeGreaterThanOrEqual(2);
+    expect(regDsoRojo.ctx.createRadialGradient).toHaveBeenCalled();
+    expect(regDsoRojo.llamadasSave).toBe(regDsoRojo.llamadasRestore);
+    for (const color of regDsoRojo.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
+
+    // Relieve de horizonte local en 2D y 3D sellado en Filtro Rojo
+    const perfilMontana = construirPerfilDesdePreset('montana_valle');
+    for (const params of [PARAMETROS_2D, PARAMETROS_3D]) {
+      const regHorRojo = crearMockContexto2D();
+      dibujarSiluetaHorizonteLocal(regHorRojo.ctx, perfilMontana, params, 'rojo', 1);
+      expect(regHorRojo.llamadasSave).toBe(regHorRojo.llamadasRestore);
+      expect(regHorRojo.coloresUsados.length).toBeGreaterThan(0);
+      for (const color of regHorRojo.coloresUsados) {
+        expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+      }
     }
   });
 });

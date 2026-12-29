@@ -383,4 +383,68 @@ describe('DockBovedaMinimalista', () => {
         'Capas y herramientas (3 activas: Satélites, Time-Lapse, Encuadre astrofoto)',
     });
   });
+
+  it('ofrece selector segmentado Limpia / Estándar / Completa con radiogroup, min-h-11, navegación por teclado y sellado en Filtro Rojo', () => {
+    const onCambiarDensidadBoveda = vi.fn();
+    const { container, rerender } = render(
+      <DockBovedaMinimalista
+        {...crearPropsBase({
+          panelCapasAbierto: true,
+          densidadBoveda: 'limpia',
+          onCambiarDensidadBoveda,
+        })}
+      />
+    );
+
+    const grupoDensidad = screen.getByRole('radiogroup', {
+      name: /Densidad de detalle de la bóveda/i,
+    });
+    const radios = within(grupoDensidad).getAllByRole('radio');
+    expect(radios).toHaveLength(3);
+    expect(radios[0].textContent).toBe('Limpia');
+    expect(radios[1].textContent).toBe('Estándar');
+    expect(radios[2].textContent).toBe('Completa');
+
+    expect(radios[0].getAttribute('aria-checked')).toBe('true');
+    expect(radios[0].getAttribute('tabindex')).toBe('0');
+    expect(radios[1].getAttribute('aria-checked')).toBe('false');
+    expect(radios[1].getAttribute('tabindex')).toBe('-1');
+
+    for (const radio of radios) {
+      expect(radio.className).toContain('min-h-11');
+      expect(radio.className).toContain('foco-editorial');
+    }
+
+    // Navegación por teclado (ArrowRight -> Estándar, End -> Completa)
+    fireEvent.keyDown(radios[0], { key: 'ArrowRight' });
+    expect(onCambiarDensidadBoveda).toHaveBeenCalledWith('estandar');
+
+    fireEvent.keyDown(radios[0], { key: 'End' });
+    expect(onCambiarDensidadBoveda).toHaveBeenCalledWith('completa');
+
+    fireEvent.click(radios[2]);
+    expect(onCambiarDensidadBoveda).toHaveBeenLastCalledWith('completa');
+
+    // Blindaje estricto en tema === 'rojo'
+    rerender(
+      <DockBovedaMinimalista
+        {...crearPropsBase({
+          tema: 'rojo',
+          panelCapasAbierto: true,
+          densidadBoveda: 'completa',
+          onCambiarDensidadBoveda,
+        })}
+      />
+    );
+
+    const patronProhibido =
+      /\b(?:text-white|bg-white|border-white|sky-|blue-|cyan-|emerald-|green-|amber-|yellow-|slate-)\b/;
+    const grupoRojo = screen.getByRole('radiogroup', {
+      name: /Densidad de detalle de la bóveda/i,
+    });
+    for (const el of [grupoRojo, ...Array.from(grupoRojo.querySelectorAll('[class]'))]) {
+      expect(el.getAttribute('class') ?? '').not.toMatch(patronProhibido);
+    }
+    expect(container.querySelector('[data-descripcion-densidad="completa"]')).toBeTruthy();
+  });
 });
