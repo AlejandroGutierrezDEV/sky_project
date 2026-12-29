@@ -79,9 +79,9 @@
     --spotlight-color: rgb(56 189 248 / 0.11);
     --haz-borde-color: rgb(56 189 248 / 0.78);
     --haz-borde-secundario: rgb(99 102 241 / 0.35);
-    --dock-fondo: rgb(6 11 22 / 0.78);
-    --dock-borde: rgb(125 211 252 / 0.18);
-    --dock-sombra: 0 14px 34px -14px rgb(2 6 23 / 0.88), inset 0 1px 0 0 rgb(148 163 184 / 0.12);
+    --dock-fondo: rgb(6 11 22 / 0.66);
+    --dock-borde: rgb(148 184 232 / 0.14);
+    --dock-sombra: 0 10px 28px -16px rgb(2 6 23 / 0.78), inset 0 1px 0 0 rgb(148 163 184 / 0.09);
     --curva-resorte-preciso: cubic-bezier(0.16, 1, 0.3, 1);
     --curva-desaceleracion-orbital: cubic-bezier(0.22, 1, 0.36, 1);
     --alto-viewport-visible: 100dvh;
@@ -142,9 +142,9 @@
     --spotlight-color: rgb(2 132 199 / 0.085);
     --haz-borde-color: rgb(2 132 199 / 0.68);
     --haz-borde-secundario: rgb(29 78 216 / 0.28);
-    --dock-fondo: rgb(255 255 255 / 0.88);
-    --dock-borde: rgb(2 132 199 / 0.2);
-    --dock-sombra: 0 10px 28px -12px rgb(15 23 42 / 0.18), inset 0 1px 0 0 rgb(255 255 255 / 0.95);
+    --dock-fondo: rgb(255 255 255 / 0.82);
+    --dock-borde: rgb(2 132 199 / 0.18);
+    --dock-sombra: 0 8px 24px -14px rgb(15 23 42 / 0.14), inset 0 1px 0 0 rgb(255 255 255 / 0.92);
     accent-color: #0284c7;
   }
 
@@ -1192,8 +1192,8 @@
     background-color: var(--dock-fondo);
     border: 1px solid var(--dock-borde);
     box-shadow: var(--dock-sombra);
-    -webkit-backdrop-filter: blur(12px) saturate(1.12);
-    backdrop-filter: blur(12px) saturate(1.12);
+    -webkit-backdrop-filter: blur(10px) saturate(1.08);
+    backdrop-filter: blur(10px) saturate(1.08);
     transition: opacity 260ms ease, border-color 200ms ease, box-shadow 220ms ease;
   }
 
@@ -1208,18 +1208,18 @@
 
   /* Tipografía flotante editorial para reloj IANA y telemetría solar sobre la bóveda */
   .reloj-boveda-flotante {
-    color: var(--texto-principal);
-    text-shadow: 0 1px 10px rgb(2 6 23 / 0.86), 0 1px 2px rgb(2 6 23 / 0.92);
+    color: color-mix(in srgb, var(--texto-principal) 90%, transparent);
+    text-shadow: 0 1px 8px rgb(2 6 23 / 0.82), 0 1px 2px rgb(2 6 23 / 0.9);
   }
 
   [data-tema='claro'] .reloj-boveda-flotante {
     color: #0b1220;
-    text-shadow: 0 1px 8px rgb(255 255 255 / 0.92), 0 0 2px rgb(255 255 255 / 0.96);
+    text-shadow: 0 1px 7px rgb(255 255 255 / 0.9), 0 0 2px rgb(255 255 255 / 0.96);
   }
 
   [data-tema='rojo'] .reloj-boveda-flotante {
     color: #ef4444;
-    text-shadow: 0 0 8px rgb(153 27 27 / 0.55);
+    text-shadow: 0 0 8px rgb(153 27 27 / 0.52);
   }
 
   /* Píldora indicadora deslizante para pestañas segmentadas (transform + width, sin layout thrashing) */

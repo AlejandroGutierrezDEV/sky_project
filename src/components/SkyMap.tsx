@@ -12,6 +12,7 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { esPlataformaNativaSegura } from '../utils/entornoNativo';
 import {
   calcularDprLienzoAdaptativo,
+  clasificarPerfilGraficoMovil,
   obtenerEntradasPerfilGraficoDesdeEntorno,
 } from '../utils/rendimientoMovil';
 import {
@@ -96,6 +97,13 @@ import {
 } from '../hooks/useTourConstelaciones';
 import { obtenerPaletaCeleste } from '../theme/celestialPalettes';
 import {
+  CONTEO_MICRO_CAMPO_ESCRITORIO,
+  CONTEO_MICRO_CAMPO_MOVIL,
+  calcularPerfilLodBoveda,
+  generarMicroCampoEstelar,
+  limpiarCacheMicroCampoEstelar,
+} from '../utils/astronomia/lodBoveda';
+import {
   calcularProximosPasosSatelites,
   interpolarPosicionSateliteEnPase,
 } from '../utils/astronomia/pasosSatelites';
@@ -110,6 +118,7 @@ import {
   ETIQUETA_TIPO_MESSIER,
   adaptarPuntoProyectado,
   calcularEscalaFuenteZoom,
+  calcularMicroCampoHorizontal,
   calcularNodosViaLacteaHorizontales,
   convertirRutaStarHoppingAHorizontal,
   dibujarBaseMapa2D,
@@ -122,6 +131,7 @@ import {
   dibujarIndicadorHover,
   dibujarMarcadorObservador,
   dibujarMessier,
+  dibujarMicroCampoEstelar,
   dibujarPaseSatelite,
   dibujarReglaAngularBoveda,
   dibujarReticulaEncuadreBoveda,
@@ -409,15 +419,15 @@ function obtenerClaseTarjetaAstro(tema: TemaVisual): string {
     return 'bg-[#000000] border-[#991b1b] text-[#ef4444] shadow-[0_0_0_1px_#450a0a]';
   }
   if (tema === 'claro') {
-    return 'bg-white/95 backdrop-blur-md border-sky-700/35 text-slate-950 shadow-[0_14px_32px_-14px_rgba(15,23,42,0.28),inset_0_1px_0_rgba(255,255,255,0.96)]';
+    return 'bg-white/92 backdrop-blur-md border-slate-300/80 text-slate-950 shadow-[0_10px_28px_-14px_rgba(15,23,42,0.2),inset_0_1px_0_rgba(255,255,255,0.95)]';
   }
-  return 'bg-slate-950/88 backdrop-blur-md border-sky-400/35 text-slate-50 shadow-[0_18px_38px_-16px_rgba(2,6,23,0.9),inset_0_1px_0_rgba(255,255,255,0.08)]';
+  return 'bg-slate-950/80 backdrop-blur-md border-slate-700/65 text-slate-50 shadow-[0_14px_34px_-16px_rgba(2,6,23,0.85),inset_0_1px_0_rgba(255,255,255,0.06)]';
 }
 
 function obtenerClaseMetricaTarjeta(tema: TemaVisual): string {
-  if (tema === 'rojo') return 'border-red-800/90 bg-red-950/55 text-red-400';
-  if (tema === 'claro') return 'border-sky-700/25 bg-sky-50/90 text-sky-950';
-  return 'border-sky-400/30 bg-sky-500/12 text-sky-100';
+  if (tema === 'rojo') return 'border-red-900 bg-red-950/50 text-red-400';
+  if (tema === 'claro') return 'border-sky-700/18 bg-sky-50/75 text-sky-950';
+  return 'border-sky-400/20 bg-sky-500/10 text-sky-100';
 }
 
 function obtenerClaseBotonPrimarioTarjeta(tema: TemaVisual): string {
@@ -1046,6 +1056,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     alternarPanelCapas: manejarAlternarPanelCapas,
     registrarInteraccionHud,
     mostrarHudPersistente,
+    densidadBoveda,
+    setDensidadBoveda,
   } = useOverlaysBoveda({
     estaExpandido: bovedaExpandida,
     tieneSateliteActivo: paseSateliteSeleccionado !== null,
@@ -1147,6 +1159,46 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     obtenerFocoZoomDefecto,
     onHoverPuntero: inspeccionarPuntero,
   });
+
+  const esMovilGrafico = useMemo(() => {
+    const entradasPerfil = obtenerEntradasPerfilGraficoDesdeEntorno(DPR_MAXIMO);
+    return (
+      esEntornoMovilOTactil() || clasificarPerfilGraficoMovil(entradasPerfil) !== 'alto'
+    );
+  }, []);
+
+  const zoomDiscretizadoLod = Math.round(zoomActivo.nivelZoom * 10) / 10;
+  const perfilLod = useMemo(
+    () => calcularPerfilLodBoveda(densidadBoveda, zoomDiscretizadoLod, esMovilGrafico),
+    [densidadBoveda, zoomDiscretizadoLod, esMovilGrafico]
+  );
+
+  // Micro-campo estelar ecuatorial generado una única vez de forma determinista (desacoplado de Date)
+  const microCampoEcuatorial = useMemo(
+    () =>
+      generarMicroCampoEstelar(
+        esMovilGrafico ? CONTEO_MICRO_CAMPO_MOVIL : CONTEO_MICRO_CAMPO_ESCRITORIO
+      ),
+    [esMovilGrafico]
+  );
+
+  // Proyección horizontal del micro-campo agrupada cada 2 minutos simulados para girar solidariamente con la esfera
+  const bloqueTiempoMicroCampoMs = Math.floor(timestampActualMs / 120_000) * 120_000;
+  const microCampoHorizontal = useMemo(
+    () =>
+      calcularMicroCampoHorizontal(
+        microCampoEcuatorial,
+        obs.ubicacion.latitud,
+        obs.ubicacion.longitud,
+        new Date(bloqueTiempoMicroCampoMs)
+      ),
+    [
+      microCampoEcuatorial,
+      obs.ubicacion.latitud,
+      obs.ubicacion.longitud,
+      bloqueTiempoMicroCampoMs,
+    ]
+  );
 
   useEffect(() => {
     precargarFotografiasPlanetarias();
@@ -1295,6 +1347,7 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         escenaBaseRef.current = null;
       }
       limpiarCacheViaLacteaOffscreen();
+      limpiarCacheMicroCampoEstelar();
     };
   }, []);
 
@@ -1816,7 +1869,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         incluirBajoHorizonte,
         nivelZoom,
         estadoCrepusculo,
-        bortle
+        bortle,
+        perfilLod
       );
       ctxBase.save();
       ctxBase.beginPath();
@@ -1832,12 +1886,13 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         tema,
         nivelZoom,
         estadoCrepusculo,
-        bortle
+        bortle,
+        perfilLod
       );
       ctxBase.save();
     }
 
-    // Banda sutil de la Vía Láctea con buffer procedural offscreen bajo asterismos y estrellas
+    // Banda multicapa de la Vía Láctea con buffer procedural offscreen bajo asterismos y estrellas
     if (focusedBodyId === null) {
       dibujarViaLacteaSutil(
         ctxBase,
@@ -1845,13 +1900,29 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         parametrosProyeccion,
         tema,
         nivelZoom,
-        bortle
+        bortle,
+        estadoCrepusculo
       );
+      if (mostrarEstrellas) {
+        dibujarMicroCampoEstelar(
+          ctxBase,
+          microCampoHorizontal,
+          proyectarFn,
+          tema,
+          soloPorEncimaHorizonte,
+          bortle,
+          nivelZoom,
+          estadoCrepusculo,
+          perfilLod
+        );
+      }
     }
 
-    // Referencia discreta del observador: oculta en 3D sin AR, zoom > 1.35× o con interacción activa
+    // Referencia discreta del observador: en 2D respeta LOD cenital (oculta en 'limpia' a 1.0x),
+    // oculta en 3D sin AR, con zoom > 1.35× o con interacción activa
     const opcionesIconoObservador: OpcionesIconoObservador = {
-      visibleEnContexto: modoMapa === '2D' || orientacionCielo.activo,
+      visibleEnContexto:
+        (modoMapa === '2D' && perfilLod.mostrarAnillosCenitales) || orientacionCielo.activo,
       zoom: nivelZoom,
       hayInteraccionActiva:
         hayAstroSeleccionado || Boolean(encuadreBoveda?.activa) || reglaAngular.activa,
@@ -2032,7 +2103,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             false,
             nivelZoom,
             constelacionesMapaInteractivas,
-            messierPorConstelacion
+            messierPorConstelacion,
+            perfilLod
           )
         : [];
 
@@ -2063,7 +2135,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             interactivos,
             soloPorEncimaHorizonte,
             limiteMagnitudEstrellas,
-            nivelZoom
+            nivelZoom,
+            perfilLod
           )
         : [];
 
@@ -2075,7 +2148,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             proyectarFn,
             interactivos,
             soloPorEncimaHorizonte,
-            nivelZoom
+            nivelZoom,
+            perfilLod
           )
         : [];
 
@@ -2263,6 +2337,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     messierPorConstelacion,
     focusedBodyId,
     nodosViaLactea,
+    microCampoHorizontal,
+    perfilLod,
     estadoCrepusculo,
     paseSateliteRenderizado,
     puntoSateliteActual,
@@ -2945,6 +3021,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       onToggleEstrellas={(activa) => obs.toggleCapa('estrellas', activa)}
       mostrarMessier={obs.preferencias.capas.messier}
       onToggleMessier={(activa) => obs.toggleCapa('messier', activa)}
+      densidadBoveda={densidadBoveda}
+      onCambiarDensidadBoveda={setDensidadBoveda}
       onCentrarVista={centrarVista}
       onAbrirBrujula={obs.abrirBrujula}
       encuadreActivo={Boolean(encuadreBoveda?.activa)}

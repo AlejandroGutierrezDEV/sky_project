@@ -1815,6 +1815,46 @@ export interface ResumenTrenOpticoActivo {
   etiquetaAstrofotoCuaderno: string | null;
 }
 
+export type DensidadBoveda = 'limpia' | 'estandar' | 'completa';
+
+export interface PerfilLodBoveda {
+  readonly densidad: DensidadBoveda;
+  readonly zoomActual: number;
+  readonly magnitudLimiteEstrellas: number;
+  readonly mostrarMicroCampoFondo: boolean;
+  readonly mostrarAnillosCenitales: boolean;
+  readonly mostrarGraduacionFinaAzimutal: boolean;
+  readonly opacidadConstelaciones: number; // [0, 1]
+  readonly opacidadEtiquetasEstrellas: number; // [0, 1]
+  readonly opacidadEtiquetasConstelaciones: number; // [0, 1]
+  readonly maxEtiquetasEstrellas: number;
+  readonly maxEtiquetasMessier: number;
+  readonly maxEtiquetasConstelaciones: number;
+  readonly escalaDetalleMessier: number; // [0.6, 1.3]
+}
+
+export interface EstrellaMicroFondo {
+  readonly raHoras: number; // [0, 24)
+  readonly decGrados: number; // [-90, 90]
+  readonly magnitudAparente: number; // [4.2, 6.2]
+  readonly indiceColorBV: number; // [-0.3, 1.8]
+}
+
+export type TipoMorfologiaDso =
+  | 'galaxia'
+  | 'nebulosa'
+  | 'cumulo_abierto'
+  | 'cumulo_globular'
+  | 'generico';
+
+export interface ParametrosMorfologiaDso {
+  readonly tipo: TipoMorfologiaDso;
+  readonly radioPx: number;
+  readonly anguloPosicionRad: number;
+  readonly elipticidad: number; // [0.35, 1.0]
+  readonly opacidad: number; // [0, 1]
+}
+
 export type {
   EstadoObservatorio,
   ItemResultadoBuscadorAstros,

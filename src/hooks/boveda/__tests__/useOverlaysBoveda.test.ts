@@ -3,6 +3,10 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  CLAVE_DENSIDAD_BOVEDA_STORAGE,
+  DENSIDAD_BOVEDA_POR_DEFECTO,
+} from '../../../utils/astronomia/lodBoveda';
+import {
   TIEMPO_AUTO_OCULTAR_HUD_MS,
   useOverlaysBoveda,
   type OpcionesOverlaysBoveda,
@@ -195,5 +199,34 @@ describe('useOverlaysBoveda', () => {
 
     expect(espiaClearTimeout).toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('persiste densidadBoveda bajo skyproject_densidad_boveda_v1 y sanea valores corruptos a "limpia"', () => {
+    window.localStorage.clear();
+
+    // Sin clave previa arranca en "limpia"
+    const { result, unmount } = renderHook(() => useOverlaysBoveda(crearOpcionesBase()));
+    expect(result.current.densidadBoveda).toBe(DENSIDAD_BOVEDA_POR_DEFECTO);
+
+    // Cambiar a "completa" actualiza estado y localStorage
+    act(() => {
+      result.current.setDensidadBoveda('completa');
+    });
+    expect(result.current.densidadBoveda).toBe('completa');
+    expect(window.localStorage.getItem(CLAVE_DENSIDAD_BOVEDA_STORAGE)).toBe('completa');
+    unmount();
+
+    // Al remontar lee el valor persistido
+    const remonte1 = renderHook(() => useOverlaysBoveda(crearOpcionesBase()));
+    expect(remonte1.result.current.densidadBoveda).toBe('completa');
+    remonte1.unmount();
+
+    // Ante dato corrupto en localStorage sanea defensivamente a "limpia"
+    window.localStorage.setItem(CLAVE_DENSIDAD_BOVEDA_STORAGE, 'valor_corrupto_xyz');
+    const remonteCorrupto = renderHook(() => useOverlaysBoveda(crearOpcionesBase()));
+    expect(remonteCorrupto.result.current.densidadBoveda).toBe('limpia');
+    expect(window.localStorage.getItem(CLAVE_DENSIDAD_BOVEDA_STORAGE)).toBe('limpia');
+    remonteCorrupto.unmount();
+    window.localStorage.clear();
   });
 });

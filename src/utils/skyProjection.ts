@@ -224,6 +224,47 @@ export function equatorialToHorizontal(
   return { altitudeDeg, azimuthDeg };
 }
 
+/**
+ * Transforma un lote de coordenadas ecuatoriales J2000 a horizontales reutilizando una
+ * única instancia `Astronomy.Observer` y matriz `Rotation_EQJ_HOR` para todo el lote.
+ * Preserva exactamente la misma precisión de `equatorialToHorizontal` (`astronomy-engine`).
+ */
+export function proyectarLoteEcuatorialAHorizontal(
+  puntos: ReadonlyArray<{ readonly raHoras: number; readonly decGrados: number }>,
+  observer: StarChartObserver
+): HorizontalCoordinates[] {
+  if (puntos.length === 0 || !isValidStarChartObserver(observer)) {
+    return [];
+  }
+
+  const latAcotada = clamp(observer.latitude, -90, 90);
+  const lonAcotada = clamp(observer.longitude, -180, 180);
+  const observador = new Astronomy.Observer(latAcotada, lonAcotada, 0);
+  const rotacion = Astronomy.Rotation_EQJ_HOR(observer.date, observador);
+
+  const resultado: HorizontalCoordinates[] = new Array(puntos.length);
+  for (let i = 0; i < puntos.length; i += 1) {
+    const punto = puntos[i];
+    if (!Number.isFinite(punto.raHoras) || !Number.isFinite(punto.decGrados)) {
+      resultado[i] = { altitudeDeg: -90, azimuthDeg: 0 };
+      continue;
+    }
+    const decAcotada = clamp(punto.decGrados, -90, 90);
+    const raNormalizadaGrados = normalizeDegrees(punto.raHoras * 15);
+    const esferaJ2000 = new Astronomy.Spherical(decAcotada, raNormalizadaGrados, 1);
+    const vectorJ2000 = Astronomy.VectorFromSphere(esferaJ2000, observer.date);
+    const vectorHor = Astronomy.RotateVector(rotacion, vectorJ2000);
+    const horizontal = Astronomy.HorizonFromVector(vectorHor, 'normal');
+
+    resultado[i] = {
+      altitudeDeg: Number.isFinite(horizontal.lat) ? clamp(horizontal.lat, -90, 90) : 0,
+      azimuthDeg: Number.isFinite(horizontal.lon) ? normalizeDegrees(horizontal.lon) : 0,
+    };
+  }
+
+  return resultado;
+}
+
 export interface PuntoHorizontal {
   altitud: number;
   acimut: number;

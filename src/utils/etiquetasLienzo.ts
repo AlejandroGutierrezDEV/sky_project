@@ -51,6 +51,8 @@ export interface OpcionesResolucionEtiquetas {
   permitirReubicacion?: boolean;
   /** Desplazamiento horizontal base para candidatos alternativos (px lógicos). */
   desplazamientoCandidatoPx?: number;
+  /** Límite máximo opcional de etiquetas resueltas (sin límite cuando se omite). */
+  maxEtiquetas?: number;
 }
 
 export interface EtiquetaResueltaLienzo extends CajaEtiquetaLienzo {
@@ -236,6 +238,12 @@ export function resolverColisionesEtiquetas(
     opciones.desplazamientoCandidatoPx > 0
       ? opciones.desplazamientoCandidatoPx
       : 8;
+  const maxEtiquetas =
+    typeof opciones.maxEtiquetas === 'number' &&
+    Number.isFinite(opciones.maxEtiquetas) &&
+    opciones.maxEtiquetas >= 0
+      ? Math.floor(opciones.maxEtiquetas)
+      : Number.POSITIVE_INFINITY;
 
   const obstaculosFijos = opciones.obstaculos ?? [];
   const cajasOcupadas: RectanguloObstaculoLienzo[] = [...obstaculosFijos];
@@ -265,6 +273,9 @@ export function resolverColisionesEtiquetas(
   const resueltas: EtiquetaResueltaLienzo[] = [];
 
   for (const { etiqueta } of ordenadas) {
+    if (resueltas.length >= maxEtiquetas) {
+      break;
+    }
     const anclaBloqueadaPorObstaculo = obstaculosFijos.some((obs) =>
       puntoDentroDeCaja(etiqueta.x, etiqueta.y, obs)
     );

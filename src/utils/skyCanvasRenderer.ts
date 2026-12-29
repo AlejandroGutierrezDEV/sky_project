@@ -10,6 +10,7 @@ import type {
   EscalaBortle,
   EstadoReglaAngularBoveda,
   EstrellaCalculada,
+  EstrellaMicroFondo,
   InstrumentoObservacion,
   MessierCalculado,
   OpcionesIconoObservador,
@@ -17,6 +18,7 @@ import type {
   PasoStarHopping,
   PasoVisibleSatelite,
   PerfilHorizonteLocal,
+  PerfilLodBoveda,
   PuntoProyectadoBoveda,
   PuntoTrayectoria,
   PuntoTrayectoriaSatelite,
@@ -27,6 +29,10 @@ import type {
 import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
 import { obtenerEtiquetaCortaSatelite } from '../data/satelitesBrillantes';
 import { BORTLE_POR_DEFECTO, normalizarEscalaBortle } from './astronomia/calidadCielo';
+import {
+  calcularFactorExtincionAtmosferica,
+  calcularParametrosMorfologiaDso,
+} from './astronomia/lodBoveda';
 import {
   esHorizonteDespejado,
   limpiarCacheMuestrasHorizonte,
@@ -53,6 +59,7 @@ import {
   normalizeDegrees,
   proyectarCoordenadasHorizontales,
   proyectarCoordenadasHorizontalesBase,
+  proyectarLoteEcuatorialAHorizontal,
   recortarSegmentoAlHorizonte,
   type PuntoHorizontal,
 } from './skyProjection';
@@ -524,6 +531,8 @@ export interface EtiquetaPendiente {
   prioridad?: number;
   lineaBase?: CanvasTextBaseline;
   sombraContraste?: boolean;
+  /** Opacidad opcional en `[0, 1]` modulada por el perfil LOD. */
+  opacidad?: number;
 }
 
 export const ETIQUETA_TIPO_MESSIER: Readonly<Record<TipoObjetoMessier, string>> = {
@@ -1020,6 +1029,8 @@ export function dibujarHaloAtmosferico(
 /**
  * Dibuja el doble anillo azimutal graduado alrededor del horizonte 2D:
  * aro exterior calibrado y marcas radiales cada 15° (finas) y 45°/90° (destacadas).
+ * Cuando `mostrarGraduacionFina` es `false` (modo LOD limpio), mantiene únicamente
+ * las 4 marcas cardinales discretas cada 90° para despejar el perímetro celeste.
  */
 function dibujarAnilloAzimutal2D(
   ctx: CanvasRenderingContext2D,
@@ -1029,7 +1040,8 @@ function dibujarAnilloAzimutal2D(
   paleta: CelestialThemePalette,
   tema: TemaVisual,
   factorTrazo: number,
-  azimutCamaraDeg = 0
+  azimutCamaraDeg = 0,
+  mostrarGraduacionFina = true
 ): void {
   const separacionAro = 4.5 * factorTrazo;
   const radioExterior = radio + separacionAro;
@@ -1051,41 +1063,46 @@ function dibujarAnilloAzimutal2D(
 
   ctx.save();
 
-  // Segundo anillo concéntrico exterior de instrumento óptico
-  ctx.beginPath();
-  ctx.arc(cx, cy, radioExterior, 0, Math.PI * 2);
-  ctx.lineWidth = 1 * factorTrazo;
-  ctx.strokeStyle = colorAroExterior;
-  ctx.stroke();
+  if (mostrarGraduacionFina) {
+    // Segundo anillo concéntrico exterior de instrumento óptico
+    ctx.beginPath();
+    ctx.arc(cx, cy, radioExterior, 0, Math.PI * 2);
+    ctx.lineWidth = 1 * factorTrazo;
+    ctx.strokeStyle = colorAroExterior;
+    ctx.stroke();
 
-  // Marcas finas cada 15° (excluyendo múltiplos de 45°) sincronizadas con la rotación 2D
-  ctx.beginPath();
-  for (let az = 0; az < 360; az += 15) {
-    if (az % 45 === 0) continue;
-    const rad = ((az - azimutSeguro) * Math.PI) / 180;
-    const sinA = Math.sin(rad);
-    const cosA = Math.cos(rad);
-    const rFin = radioExterior + 2.6 * factorTrazo;
-    ctx.moveTo(cx - radio * sinA, cy - radio * cosA);
-    ctx.lineTo(cx - rFin * sinA, cy - rFin * cosA);
+    // Marcas finas cada 15° (excluyendo múltiplos de 45°) sincronizadas con la rotación 2D
+    ctx.beginPath();
+    for (let az = 0; az < 360; az += 15) {
+      if (az % 45 === 0) continue;
+      const rad = ((az - azimutSeguro) * Math.PI) / 180;
+      const sinA = Math.sin(rad);
+      const cosA = Math.cos(rad);
+      const rFin = radioExterior + 2.6 * factorTrazo;
+      ctx.moveTo(cx - radio * sinA, cy - radio * cosA);
+      ctx.lineTo(cx - rFin * sinA, cy - rFin * cosA);
+    }
+    ctx.lineWidth = 0.9 * factorTrazo;
+    ctx.strokeStyle = colorMarcaFina;
+    ctx.stroke();
   }
-  ctx.lineWidth = 0.9 * factorTrazo;
-  ctx.strokeStyle = colorMarcaFina;
-  ctx.stroke();
 
-  // Marcas destacadas cada 45° y 90° sincronizadas con la rotación 2D
+  // Marcas destacadas cada 45°/90° (o solo cardinales 90° en modo LOD limpio)
+  const pasoDestacado = mostrarGraduacionFina ? 45 : 90;
   ctx.beginPath();
-  for (let az = 0; az < 360; az += 45) {
+  for (let az = 0; az < 360; az += pasoDestacado) {
     const rad = ((az - azimutSeguro) * Math.PI) / 180;
     const sinA = Math.sin(rad);
     const cosA = Math.cos(rad);
     const esPrincipal = az % 90 === 0;
     const rInicio = radio - (esPrincipal ? 2.5 : 1.2) * factorTrazo;
-    const rFin = radioExterior + (esPrincipal ? 5.2 : 3.6) * factorTrazo;
+    const rFin = mostrarGraduacionFina
+      ? radioExterior + (esPrincipal ? 5.2 : 3.6) * factorTrazo
+      : radio + 4.4 * factorTrazo;
     ctx.moveTo(cx - rInicio * sinA, cy - rInicio * cosA);
     ctx.lineTo(cx - rFin * sinA, cy - rFin * cosA);
   }
-  ctx.lineWidth = 1.5 * factorTrazo;
+  ctx.lineWidth = (mostrarGraduacionFina ? 1.5 : 1.25) * factorTrazo;
   ctx.strokeStyle = colorMarcaDestacada;
   ctx.stroke();
 
@@ -1102,7 +1119,8 @@ export function dibujarBaseMapa2D(
   incluirBajoHorizonte = false,
   nivelZoom = 1,
   estadoCrepusculo?: EstadoCrepusculoBoveda,
-  bortle: EscalaBortle = BORTLE_POR_DEFECTO
+  bortle: EscalaBortle = BORTLE_POR_DEFECTO,
+  perfilLod?: PerfilLodBoveda
 ): void {
   const { centroX: cx, centroY: cy, radioHorizonte: radio } = parametros;
   const factorTrazo = 1 / Math.sqrt(nivelZoom);
@@ -1113,6 +1131,8 @@ export function dibujarBaseMapa2D(
       ? estadoCrepusculo.altitudSolDeg
       : -24;
   const cupulaBortle = calcularParametrosCupulaBortle(bortle, altSolActual);
+  const mostrarAnillos = perfilLod ? perfilLod.mostrarAnillosCenitales : true;
+  const mostrarGraduacionFina = perfilLod ? perfilLod.mostrarGraduacionFinaAzimutal : true;
 
   ctx.fillStyle = paleta.background;
   ctx.fillRect(0, 0, ancho, alto);
@@ -1133,6 +1153,7 @@ export function dibujarBaseMapa2D(
       grad.addColorStop(0, cupulaBortle.esCieloOscuro ? '#cfe2fa' : '#d5e6fb');
       grad.addColorStop(0.56, paleta.domeSurface);
       grad.addColorStop(0.84, hazeUrbana ? '#f1f5f9' : '#eef6ff');
+      grad.addColorStop(0.94, hazeUrbana ? '#e2ebf6' : '#dceafb');
       grad.addColorStop(1, hazeUrbana ? '#dbe6f4' : '#c6dff9');
     }
   } else if (tema === 'rojo') {
@@ -1141,6 +1162,11 @@ export function dibujarBaseMapa2D(
       : cupulaBortle.esCieloOscuro
         ? '#0f0101'
         : '#1a0202';
+    const rojoExtincion = cupulaBortle.esCupulaUrbana
+      ? '#3a0606'
+      : cupulaBortle.esCieloOscuro
+        ? '#160202'
+        : '#240303';
     const rojoBorde = cupulaBortle.esCupulaUrbana
       ? '#450a0a'
       : cupulaBortle.esCieloOscuro
@@ -1156,6 +1182,7 @@ export function dibujarBaseMapa2D(
       grad.addColorStop(0, '#000000');
       grad.addColorStop(0.56, cupulaBortle.esCieloOscuro ? '#040000' : '#090000');
       grad.addColorStop(0.76, rojoBajo);
+      grad.addColorStop(0.91, rojoExtincion);
       grad.addColorStop(1, rojoBorde);
     }
   } else if (incluirBajoHorizonte && paletaCrepusculo) {
@@ -1168,7 +1195,8 @@ export function dibujarBaseMapa2D(
     grad.addColorStop(0, paletaCrepusculo.cenit);
     grad.addColorStop(0.48, paletaCrepusculo.medio);
     grad.addColorStop(0.73, paletaCrepusculo.bajo);
-    grad.addColorStop(0.91, paletaCrepusculo.horizonte);
+    grad.addColorStop(0.88, paletaCrepusculo.horizonte);
+    grad.addColorStop(0.95, paletaCrepusculo.borde);
     grad.addColorStop(1, paletaCrepusculo.borde);
   }
 
@@ -1201,7 +1229,17 @@ export function dibujarBaseMapa2D(
   const azimutCamaraSeguro = Number.isFinite(parametros.azimutCamaraDeg)
     ? parametros.azimutCamaraDeg
     : 0;
-  dibujarAnilloAzimutal2D(ctx, cx, cy, radio, paleta, tema, factorTrazo, azimutCamaraSeguro);
+  dibujarAnilloAzimutal2D(
+    ctx,
+    cx,
+    cy,
+    radio,
+    paleta,
+    tema,
+    factorTrazo,
+    azimutCamaraSeguro,
+    mostrarGraduacionFina
+  );
 
   if (incluirBajoHorizonte) {
     // Línea sólida del horizonte real (altitud = 0°) a mitad de radio en vista de esfera completa
@@ -1216,61 +1254,63 @@ export function dibujarBaseMapa2D(
     ctx.restore();
   }
 
-  // Círculos concéntricos ultra-tenues de elevación (30° y 60° + negativos bajo horizonte)
-  ctx.strokeStyle =
-    tema === 'rojo'
-      ? 'rgba(220, 38, 38, 0.24)'
-      : tema === 'claro'
-        ? 'rgba(2, 132, 199, 0.24)'
-        : 'rgba(125, 211, 252, 0.18)';
-  ctx.lineWidth = (tema === 'claro' ? 0.95 : 0.85) * factorTrazo;
-  ctx.setLineDash([4 * factorTrazo, 4 * factorTrazo]);
+  if (mostrarAnillos) {
+    // Círculos concéntricos ultra-tenues de elevación (30° y 60° + negativos bajo horizonte)
+    ctx.strokeStyle =
+      tema === 'rojo'
+        ? 'rgba(220, 38, 38, 0.24)'
+        : tema === 'claro'
+          ? 'rgba(2, 132, 199, 0.24)'
+          : 'rgba(125, 211, 252, 0.18)';
+    ctx.lineWidth = (tema === 'claro' ? 0.95 : 0.85) * factorTrazo;
+    ctx.setLineDash([4 * factorTrazo, 4 * factorTrazo]);
 
-  const anillos = incluirBajoHorizonte
-    ? ANILLOS_ALTITUD_2D_CON_BAJO_HORIZONTE
-    : ANILLOS_ALTITUD_2D_SOBRE_HORIZONTE;
-  const divisorAnillos = incluirBajoHorizonte ? 180 : 90;
-  for (const alt of anillos) {
-    const rAnillo = radio * ((90 - alt) / divisorAnillos);
+    const anillos = incluirBajoHorizonte
+      ? ANILLOS_ALTITUD_2D_CON_BAJO_HORIZONTE
+      : ANILLOS_ALTITUD_2D_SOBRE_HORIZONTE;
+    const divisorAnillos = incluirBajoHorizonte ? 180 : 90;
+    for (const alt of anillos) {
+      const rAnillo = radio * ((90 - alt) / divisorAnillos);
+      ctx.beginPath();
+      ctx.arc(cx, cy, rAnillo, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    const anguloMeridianoRad = (-azimutCamaraSeguro * Math.PI) / 180;
+    const sinMer = Math.sin(anguloMeridianoRad);
+    const cosMer = Math.cos(anguloMeridianoRad);
+    ctx.strokeStyle = paleta.gridSecondary;
     ctx.beginPath();
-    ctx.arc(cx, cy, rAnillo, 0, Math.PI * 2);
+    ctx.moveTo(cx - radio * sinMer, cy - radio * cosMer);
+    ctx.lineTo(cx + radio * sinMer, cy + radio * cosMer);
+    ctx.moveTo(cx - radio * cosMer, cy + radio * sinMer);
+    ctx.lineTo(cx + radio * cosMer, cy - radio * sinMer);
     ctx.stroke();
-  }
+    ctx.setLineDash([]);
 
-  const anguloMeridianoRad = (-azimutCamaraSeguro * Math.PI) / 180;
-  const sinMer = Math.sin(anguloMeridianoRad);
-  const cosMer = Math.cos(anguloMeridianoRad);
-  ctx.strokeStyle = paleta.gridSecondary;
-  ctx.beginPath();
-  ctx.moveTo(cx - radio * sinMer, cy - radio * cosMer);
-  ctx.lineTo(cx + radio * sinMer, cy + radio * cosMer);
-  ctx.moveTo(cx - radio * cosMer, cy + radio * sinMer);
-  ctx.lineTo(cx + radio * cosMer, cy - radio * sinMer);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Etiquetas tabulares discretas de elevación (30°, 60°) sincronizadas con zoom y encuadre
-  ctx.save();
-  const tamanoEtiquetaAlt = (9.2 * escalaFuente).toFixed(2);
-  ctx.font = `500 ${tamanoEtiquetaAlt}px ui-monospace, SFMono-Regular, monospace`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'bottom';
-  const colorEtiquetaAlt =
-    tema === 'rojo'
-      ? 'rgba(239, 68, 68, 0.56)'
-      : tema === 'claro'
-        ? 'rgba(12, 74, 110, 0.58)'
-        : 'rgba(148, 163, 184, 0.58)';
-  for (const alt of ANILLOS_ALTITUD_2D_SOBRE_HORIZONTE) {
-    const posEtiqueta = proyectarCoordenadasHorizontalesBase(alt, azimutCamaraSeguro, parametros);
-    ctx.fillStyle = colorEtiquetaAlt;
-    ctx.fillText(
-      `${alt}°`,
-      posEtiqueta.x + 4 * escalaFuente,
-      posEtiqueta.y - 2.5 * escalaFuente
-    );
+    // Etiquetas tabulares discretas de elevación (30°, 60°) sincronizadas con zoom y encuadre
+    ctx.save();
+    const tamanoEtiquetaAlt = (9.2 * escalaFuente).toFixed(2);
+    ctx.font = `500 ${tamanoEtiquetaAlt}px ui-monospace, SFMono-Regular, monospace`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    const colorEtiquetaAlt =
+      tema === 'rojo'
+        ? 'rgba(239, 68, 68, 0.56)'
+        : tema === 'claro'
+          ? 'rgba(12, 74, 110, 0.58)'
+          : 'rgba(148, 163, 184, 0.58)';
+    for (const alt of ANILLOS_ALTITUD_2D_SOBRE_HORIZONTE) {
+      const posEtiqueta = proyectarCoordenadasHorizontalesBase(alt, azimutCamaraSeguro, parametros);
+      ctx.fillStyle = colorEtiquetaAlt;
+      ctx.fillText(
+        `${alt}°`,
+        posEtiqueta.x + 4 * escalaFuente,
+        posEtiqueta.y - 2.5 * escalaFuente
+      );
+    }
+    ctx.restore();
   }
-  ctx.restore();
 
   ctx.font = `bold ${tamanoCardinal}px ui-monospace, SFMono-Regular, monospace`;
   ctx.textAlign = 'center';
@@ -1281,6 +1321,7 @@ export function dibujarBaseMapa2D(
     incluirBajoHorizonte: false,
   };
   for (const { label, az, destacar } of CARDINALES) {
+    if (!mostrarGraduacionFina && az % 90 !== 0) continue;
     const pos = proyectarCoordenadasHorizontalesBase(-7, az, parametrosCardinales);
     const colorTexto = destacar ? paleta.highlightAccent : paleta.labelText;
     if (tema === 'claro') {
@@ -1309,7 +1350,8 @@ export function dibujarBaseMapa3D(
   tema: TemaVisual,
   nivelZoom = 1,
   estadoCrepusculo?: EstadoCrepusculoBoveda,
-  bortle: EscalaBortle = BORTLE_POR_DEFECTO
+  bortle: EscalaBortle = BORTLE_POR_DEFECTO,
+  perfilLod?: PerfilLodBoveda
 ): void {
   const { centroX: cx, centroY: cy, azimutCamaraDeg } = parametros;
   const factorTrazo = 1 / Math.sqrt(nivelZoom);
@@ -1321,6 +1363,8 @@ export function dibujarBaseMapa3D(
       ? estadoCrepusculo.altitudSolDeg
       : -24;
   const cupulaBortle = calcularParametrosCupulaBortle(bortle, altSolActual);
+  const mostrarAnillos = perfilLod ? perfilLod.mostrarAnillosCenitales : true;
+  const mostrarGraduacionFina = perfilLod ? perfilLod.mostrarGraduacionFinaAzimutal : true;
 
   ctx.fillStyle = paleta.background;
   ctx.fillRect(0, 0, ancho, alto);
@@ -1417,53 +1461,55 @@ export function dibujarBaseMapa3D(
   ctx.stroke();
   ctx.restore();
 
-  // Segundo anillo exterior calibrado en el plano del horizonte 3D
-  const parametrosAroExterior: ParametrosProyeccionBoveda = {
-    ...parametros,
-    factorRadio: 1.038,
-  };
+  // Graduación azimutal exterior 3D: completa o minimalista (solo 90°) según perfil LOD
   ctx.save();
-  ctx.beginPath();
-  for (let i = 0; i <= pasos; i++) {
-    const az = (i / pasos) * 360;
-    const p = proyectarCoordenadasHorizontalesBase(0, az, parametrosAroExterior);
-    if (i === 0) ctx.moveTo(p.x, p.y);
-    else ctx.lineTo(p.x, p.y);
-  }
-  ctx.closePath();
-  ctx.lineWidth = 1 * factorTrazo;
-  ctx.strokeStyle =
-    tema === 'rojo'
-      ? 'rgba(220, 38, 38, 0.48)'
-      : tema === 'claro'
-        ? 'rgba(2, 132, 199, 0.42)'
-        : 'rgba(56, 189, 248, 0.36)';
-  ctx.stroke();
-
-  // Marcas radiales finas cada 15° y destacadas cada 45°/90° en el perímetro 3D
-  const parametrosMarca15: ParametrosProyeccionBoveda = { ...parametros, factorRadio: 1.045 };
   const parametrosMarca45: ParametrosProyeccionBoveda = { ...parametros, factorRadio: 1.058 };
   const parametrosMarca90: ParametrosProyeccionBoveda = { ...parametros, factorRadio: 1.072 };
 
-  ctx.beginPath();
-  for (let az = 0; az < 360; az += 15) {
-    if (az % 45 === 0) continue;
-    const p0 = proyectarCoordenadasHorizontalesBase(0, az, parametros);
-    const p1 = proyectarCoordenadasHorizontalesBase(0, az, parametrosMarca15);
-    ctx.moveTo(p0.x, p0.y);
-    ctx.lineTo(p1.x, p1.y);
-  }
-  ctx.lineWidth = 0.9 * factorTrazo;
-  ctx.strokeStyle =
-    tema === 'rojo'
-      ? 'rgba(220, 38, 38, 0.5)'
-      : tema === 'claro'
-        ? 'rgba(2, 132, 199, 0.5)'
-        : 'rgba(125, 211, 252, 0.45)';
-  ctx.stroke();
+  if (mostrarGraduacionFina) {
+    const parametrosAroExterior: ParametrosProyeccionBoveda = {
+      ...parametros,
+      factorRadio: 1.038,
+    };
+    ctx.beginPath();
+    for (let i = 0; i <= pasos; i++) {
+      const az = (i / pasos) * 360;
+      const p = proyectarCoordenadasHorizontalesBase(0, az, parametrosAroExterior);
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    }
+    ctx.closePath();
+    ctx.lineWidth = 1 * factorTrazo;
+    ctx.strokeStyle =
+      tema === 'rojo'
+        ? 'rgba(220, 38, 38, 0.48)'
+        : tema === 'claro'
+          ? 'rgba(2, 132, 199, 0.42)'
+          : 'rgba(56, 189, 248, 0.36)';
+    ctx.stroke();
 
+    const parametrosMarca15: ParametrosProyeccionBoveda = { ...parametros, factorRadio: 1.045 };
+    ctx.beginPath();
+    for (let az = 0; az < 360; az += 15) {
+      if (az % 45 === 0) continue;
+      const p0 = proyectarCoordenadasHorizontalesBase(0, az, parametros);
+      const p1 = proyectarCoordenadasHorizontalesBase(0, az, parametrosMarca15);
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+    }
+    ctx.lineWidth = 0.9 * factorTrazo;
+    ctx.strokeStyle =
+      tema === 'rojo'
+        ? 'rgba(220, 38, 38, 0.5)'
+        : tema === 'claro'
+          ? 'rgba(2, 132, 199, 0.5)'
+          : 'rgba(125, 211, 252, 0.45)';
+    ctx.stroke();
+  }
+
+  const pasoDestacado3D = mostrarGraduacionFina ? 45 : 90;
   ctx.beginPath();
-  for (let az = 0; az < 360; az += 45) {
+  for (let az = 0; az < 360; az += pasoDestacado3D) {
     const p0 = proyectarCoordenadasHorizontalesBase(0, az, parametros);
     const p1 = proyectarCoordenadasHorizontalesBase(
       0,
@@ -1473,43 +1519,45 @@ export function dibujarBaseMapa3D(
     ctx.moveTo(p0.x, p0.y);
     ctx.lineTo(p1.x, p1.y);
   }
-  ctx.lineWidth = 1.45 * factorTrazo;
+  ctx.lineWidth = (mostrarGraduacionFina ? 1.45 : 1.25) * factorTrazo;
   ctx.strokeStyle =
     tema === 'rojo' ? '#ef4444' : tema === 'claro' ? '#0c4a6e' : paleta.horizonLine;
   ctx.stroke();
   ctx.restore();
 
-  // Anillos de altitud 30° y 60° en 3D
-  ctx.strokeStyle = paleta.gridPrimary;
-  ctx.lineWidth = (tema === 'claro' ? 1.15 : 1) * factorTrazo;
-  ctx.setLineDash([4 * factorTrazo, 4 * factorTrazo]);
+  if (mostrarAnillos) {
+    // Anillos de altitud 30° y 60° en 3D
+    ctx.strokeStyle = paleta.gridPrimary;
+    ctx.lineWidth = (tema === 'claro' ? 1.15 : 1) * factorTrazo;
+    ctx.setLineDash([4 * factorTrazo, 4 * factorTrazo]);
 
-  for (const alt of [30, 60]) {
-    ctx.beginPath();
-    for (let i = 0; i <= pasos; i++) {
-      const az = (i / pasos) * 360;
-      const p = proyectarCoordenadasHorizontalesBase(alt, az, parametros);
-      if (i === 0) ctx.moveTo(p.x, p.y);
-      else ctx.lineTo(p.x, p.y);
+    for (const alt of [30, 60]) {
+      ctx.beginPath();
+      for (let i = 0; i <= pasos; i++) {
+        const az = (i / pasos) * 360;
+        const p = proyectarCoordenadasHorizontalesBase(alt, az, parametros);
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
-  }
 
-  // Meridianos principales (N-S y E-O) sobre la cúpula
-  ctx.strokeStyle = paleta.gridSecondary;
-  for (const azBase of [0, 90]) {
-    ctx.beginPath();
-    for (let i = 0; i <= 36; i++) {
-      const ang = (i / 36) * 180;
-      const alt = ang <= 90 ? ang : 180 - ang;
-      const az = ang <= 90 ? azBase : azBase + 180;
-      const p = proyectarCoordenadasHorizontalesBase(alt, az, parametros);
-      if (i === 0) ctx.moveTo(p.x, p.y);
-      else ctx.lineTo(p.x, p.y);
+    // Meridianos principales (N-S y E-O) sobre la cúpula
+    ctx.strokeStyle = paleta.gridSecondary;
+    for (const azBase of [0, 90]) {
+      ctx.beginPath();
+      for (let i = 0; i <= 36; i++) {
+        const ang = (i / 36) * 180;
+        const alt = ang <= 90 ? ang : 180 - ang;
+        const az = ang <= 90 ? azBase : azBase + 180;
+        const p = proyectarCoordenadasHorizontalesBase(alt, az, parametros);
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
+    ctx.setLineDash([]);
   }
-  ctx.setLineDash([]);
 
   // Puntos cardinales en el perímetro del horizonte 3D
   ctx.font = `bold ${tamanoCardinal}px ui-monospace, SFMono-Regular, monospace`;
@@ -1521,6 +1569,7 @@ export function dibujarBaseMapa3D(
     factorRadio: 1.12,
   };
   for (const { label, az, destacar } of CARDINALES) {
+    if (!mostrarGraduacionFina && az % 90 !== 0) continue;
     const p = proyectarCoordenadasHorizontalesBase(0, az, parametrosCardinales);
     const profundidad = p.profundidad ?? 0;
     const alpha =
@@ -1649,30 +1698,31 @@ export function obtenerBufferViaLacteaOffscreen(
             polvo: '30, 41, 78',
           };
 
-  // Capa 1: halo galáctico elíptico base
+  // Capa 1: halo galáctico difuso a lo largo del plano galáctico
   const gradBase = ctxOff.createRadialGradient(cx, cy, 0, cx, cy, radioMax);
-  gradBase.addColorStop(0, `rgba(${paletaNebula.bruma}, 0.24)`);
-  gradBase.addColorStop(0.45, `rgba(${paletaNebula.bruma}, 0.11)`);
-  gradBase.addColorStop(0.8, `rgba(${paletaNebula.polvo}, 0.04)`);
+  gradBase.addColorStop(0, `rgba(${paletaNebula.bruma}, 0.28)`);
+  gradBase.addColorStop(0.36, `rgba(${paletaNebula.bruma}, 0.16)`);
+  gradBase.addColorStop(0.68, `rgba(${paletaNebula.polvo}, 0.06)`);
   gradBase.addColorStop(1, `rgba(${paletaNebula.bruma}, 0)`);
   ctxOff.beginPath();
   ctxOff.arc(cx, cy, radioMax, 0, Math.PI * 2);
   ctxOff.fillStyle = gradBase;
   ctxOff.fill();
 
-  // Capa 2: nubes estelares y motas procedurales deterministas dentro del disco suavizado
+  // Capa 2: grumos suaves de nubes estelares más densas hacia el eje galáctico + motas finas
   const prng = crearPrngDeterminista(anchoBucket * 73856093 + altoBucket * 19349663);
-  const totalNubes = 26;
+  const totalNubes = 28;
   for (let i = 0; i < totalNubes; i += 1) {
-    const angulo = prng() * Math.PI * 2;
-    const dist = Math.sqrt(prng()) * radioMax * 0.62;
-    const nx = cx + Math.cos(angulo) * dist;
-    const ny = cy + Math.sin(angulo) * dist;
+    const uX = (prng() * 2 - 1) * radioMax * 0.72;
+    const uY = (prng() * 2 - 1) * radioMax * 0.42;
+    const nx = cx + uX;
+    const ny = cy + uY;
+    const distNorm = Math.min(1, Math.hypot(uX, uY) / radioMax);
     const rn = radioMax * (0.14 + prng() * 0.24);
-    const alfa = (0.045 + prng() * 0.065) * (1 - dist / radioMax);
+    const alfa = (0.055 + prng() * 0.075) * (1 - distNorm * 0.75);
     const gradNube = ctxOff.createRadialGradient(nx, ny, 0, nx, ny, rn);
     gradNube.addColorStop(0, `rgba(${paletaNebula.mota}, ${alfa.toFixed(4)})`);
-    gradNube.addColorStop(0.6, `rgba(${paletaNebula.bruma}, ${(alfa * 0.4).toFixed(4)})`);
+    gradNube.addColorStop(0.55, `rgba(${paletaNebula.bruma}, ${(alfa * 0.42).toFixed(4)})`);
     gradNube.addColorStop(1, `rgba(${paletaNebula.bruma}, 0)`);
     ctxOff.beginPath();
     ctxOff.arc(nx, ny, rn, 0, Math.PI * 2);
@@ -1680,20 +1730,44 @@ export function obtenerBufferViaLacteaOffscreen(
     ctxOff.fill();
   }
 
-  // Capa 3: motas finas de polvo estelar difuso (estrictamente en espectro rojo cuando tema === 'rojo')
-  const totalMotas = 64;
+  const totalMotas = 58;
   for (let i = 0; i < totalMotas; i += 1) {
-    const angulo = prng() * Math.PI * 2;
-    const dist = Math.sqrt(prng()) * radioMax * 0.78;
-    const mx = cx + Math.cos(angulo) * dist;
-    const my = cy + Math.sin(angulo) * dist;
-    const rMota = 0.7 + prng() * 1.4;
-    const alfaMota = (0.08 + prng() * 0.14) * (1 - dist / radioMax);
+    const uX = (prng() * 2 - 1) * radioMax * 0.78;
+    const uY = (prng() * 2 - 1) * radioMax * 0.56;
+    const mx = cx + uX;
+    const my = cy + uY;
+    const distNorm = Math.min(1, Math.hypot(uX, uY) / radioMax);
+    const rMota = 0.65 + prng() * 1.25;
+    const alfaMota = (0.08 + prng() * 0.14) * (1 - distNorm * 0.8);
     ctxOff.beginPath();
     ctxOff.arc(mx, my, rMota, 0, Math.PI * 2);
     ctxOff.fillStyle = `rgba(${paletaNebula.mota}, ${alfaMota.toFixed(4)})`;
     ctxOff.fill();
   }
+
+  // Capa 3: Gran Grieta central de polvo oscuro mediante atenuación orgánica determinista
+  ctxOff.save();
+  if ('globalCompositeOperation' in ctxOff) {
+    ctxOff.globalCompositeOperation = 'destination-out';
+  }
+  const segmentosGrieta = 14;
+  for (let i = 0; i < segmentosGrieta; i += 1) {
+    const t = i / (segmentosGrieta - 1);
+    const gx = cx + (t - 0.5) * radioMax * 1.38;
+    const gy = cy + Math.sin(t * Math.PI * 2.2) * radioMax * 0.08 + (prng() - 0.5) * radioMax * 0.06;
+    const radioGrieta = radioMax * (0.08 + prng() * 0.09);
+    const fuerzaCentro = 1 - Math.abs(t - 0.5) * 1.45;
+    const alfaRecorte = Math.max(0.08, Math.min(0.42, (0.24 + prng() * 0.18) * fuerzaCentro));
+    const gradGrieta = ctxOff.createRadialGradient(gx, gy, 0, gx, gy, radioGrieta);
+    gradGrieta.addColorStop(0, `rgba(0, 0, 0, ${alfaRecorte.toFixed(4)})`);
+    gradGrieta.addColorStop(0.6, `rgba(0, 0, 0, ${(alfaRecorte * 0.45).toFixed(4)})`);
+    gradGrieta.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctxOff.beginPath();
+    ctxOff.arc(gx, gy, radioGrieta, 0, Math.PI * 2);
+    ctxOff.fillStyle = gradGrieta;
+    ctxOff.fill();
+  }
+  ctxOff.restore();
 
   cacheBufferViaLactea = {
     clave,
@@ -1703,11 +1777,42 @@ export function obtenerBufferViaLacteaOffscreen(
 }
 
 /**
- * Dibuja una bruma galáctica difusa de la Vía Láctea mediante una cadena de gradientes radiales
- * suaves (`createRadialGradient`) y capas procedurales cacheadas en buffer offscreen
- * por `(tema, anchoBucket, altoBucket)` proyectadas con `proyectarCoordenadasHorizontales`.
- * Atenúa gradualmente la opacidad cerca del horizonte (`alt > 4°`) y por contaminación lumínica Bortle,
- * y recorta siempre al interior de la bóveda (`ctx.clip()`) preservando el sellado en Filtro Rojo.
+ * Calcula un factor `[0, 1]` de contraste crepuscular para estructuras tenues (Vía Láctea y micro-campo):
+ * - Noche astronómica cerrada (`altSol <= -15°`): `1.0`.
+ * - Crepúsculo náutico/civil (`-15° < altSol < 0°`): caída suave hasta `0.06`.
+ * - Día (`altSol >= 0°`): `0`.
+ */
+function calcularFactorCrepusculoCieloProfundo(estadoCrepusculo?: EstadoCrepusculoBoveda): number {
+  if (!estadoCrepusculo || !Number.isFinite(estadoCrepusculo.altitudSolDeg)) {
+    return 1;
+  }
+  const alt = estadoCrepusculo.altitudSolDeg;
+  if (alt <= -15) return 1;
+  if (alt >= 0) return 0;
+  const t = (alt + 15) / 15; // 0 en -15°, 1 en 0°
+  const factor = Math.pow(1 - t, 1.8) * 0.94 + 0.06 * (1 - t);
+  return Math.max(0, Math.min(1, factor));
+}
+
+/**
+ * Factor de densidad natural a lo largo del plano galáctico:
+ * acentúa las nubes estelares hacia Sagitario (centro galáctico) y Cisne
+ * frente al anticentro galáctico (Tauro/Auriga).
+ */
+function calcularFactorBrazoGalactico(indiceNodo: number): number {
+  // Nodos 0..3 y 21..24: Sagitario/Escorpio/Carina; 4..7: Águila/Cisne
+  if (indiceNodo <= 3 || indiceNodo >= 21) return 1.0;
+  if (indiceNodo <= 7) return 0.9;
+  if (indiceNodo >= 17) return 0.84;
+  return 0.64;
+}
+
+/**
+ * Dibuja una bruma galáctica difusa multicapa de la Vía Láctea mediante gradientes radiales
+ * suaves (`createRadialGradient`) y buffer offscreen procedural con nubes estelares y Gran Grieta
+ * por `(tema, ladoBucket)` proyectados con `proyectarCoordenadasHorizontales`.
+ * Modula su intensidad por contaminación lumínica Bortle y fase crepuscular, y recorta
+ * siempre al interior de la bóveda (`ctx.clip()`) preservando el sellado en Filtro Rojo.
  */
 export function dibujarViaLacteaSutil(
   ctx: CanvasRenderingContext2D,
@@ -1715,9 +1820,13 @@ export function dibujarViaLacteaSutil(
   parametros: ParametrosProyeccionBoveda,
   tema: TemaVisual,
   nivelZoom = 1,
-  bortle: EscalaBortle = BORTLE_POR_DEFECTO
+  bortle: EscalaBortle = BORTLE_POR_DEFECTO,
+  estadoCrepusculo?: EstadoCrepusculoBoveda
 ): void {
   if (nodosHorizontales.length < 2 || !(parametros.radioHorizonte > 0)) return;
+
+  const factorCrepusculo = calcularFactorCrepusculoCieloProfundo(estadoCrepusculo);
+  if (factorCrepusculo <= 0.01) return;
 
   // Comprobación rápida sin asignar memoria: si ningún nodo supera 4°, no hay bruma visible
   let hayTramoVisible = false;
@@ -1739,7 +1848,13 @@ export function dibujarViaLacteaSutil(
 
   const bortleSeguro = normalizarEscalaBortle(bortle);
   const factorBortleViaLactea =
-    bortleSeguro <= 3 ? 1 : bortleSeguro <= 5 ? 0.85 : bortleSeguro <= 7 ? 0.58 : 0.34;
+    bortleSeguro <= 3
+      ? 1
+      : bortleSeguro <= 5
+        ? 0.78
+        : bortleSeguro <= 7
+          ? 0.38
+          : 0.12;
 
   const rgb =
     tema === 'rojo'
@@ -1747,7 +1862,7 @@ export function dibujarViaLacteaSutil(
       : tema === 'claro'
         ? '71, 85, 105'
         : '165, 195, 235';
-  const escalaTema = tema === 'claro' ? 0.7 : 1;
+  const escalaTema = tema === 'claro' ? 0.52 : tema === 'rojo' ? 0.88 : 1;
   const factorZoom = 1 / Math.pow(Math.max(1, nivelZoom), 0.2);
   const radioBase = parametros.radioHorizonte * 0.16 * factorZoom;
   const bufferNebulosidad = obtenerBufferViaLacteaOffscreen(
@@ -1757,6 +1872,8 @@ export function dibujarViaLacteaSutil(
   );
   const puedeEstamparBuffer =
     bufferNebulosidad !== null && typeof ctx.drawImage === 'function';
+  const soportaRotacionSprite =
+    typeof ctx.translate === 'function' && typeof ctx.rotate === 'function';
 
   ctx.save();
 
@@ -1799,6 +1916,7 @@ export function dibujarViaLacteaSutil(
       continue;
     }
 
+    const factorBrazo = calcularFactorBrazoGalactico(i);
     const deltaAz = normalizarDeltaAngularDeg(desde.acimut, hasta.acimut);
     for (let paso = 0; paso < SUBDIVISIONES_VIA_LACTEA; paso++) {
       const t = paso / SUBDIVISIONES_VIA_LACTEA;
@@ -1820,9 +1938,10 @@ export function dibujarViaLacteaSutil(
           ? Math.max(0.75, Math.min(1.25, punto.escala ?? 1))
           : 1;
       const radio = radioBase * escalaPerspectiva;
-      const alfaCentro =
-        OPACIDAD_MAXIMA_VIA_LACTEA * factorHorizonte * escalaTema * factorBortleViaLactea;
-      const alfaMedio = 0.009 * factorHorizonte * escalaTema * factorBortleViaLactea;
+      const intensidadLocal =
+        factorHorizonte * escalaTema * factorBortleViaLactea * factorCrepusculo * factorBrazo;
+      const alfaCentro = Math.min(OPACIDAD_MAXIMA_VIA_LACTEA, OPACIDAD_MAXIMA_VIA_LACTEA * intensidadLocal);
+      const alfaMedio = Math.min(OPACIDAD_MAXIMA_VIA_LACTEA, 0.009 * intensidadLocal);
 
       const grad = ctx.createRadialGradient(punto.x, punto.y, 0, punto.x, punto.y, radio);
       grad.addColorStop(0, `rgba(${rgb}, ${alfaCentro.toFixed(4)})`);
@@ -1834,25 +1953,174 @@ export function dibujarViaLacteaSutil(
       ctx.fillStyle = grad;
       ctx.fill();
 
-      // Estampado ligero del buffer offscreen procedural de nebulosidad/polvo en el nodo principal del tramo
+      // Estampado orientado del buffer offscreen multicapa (nubes estelares + Gran Grieta)
       if (puedeEstamparBuffer && paso === 0) {
-        const diametroSprite = radio * 2.15;
-        ctx.save();
-        ctx.globalAlpha = Number(
-          (0.11 * factorHorizonte * escalaTema * factorBortleViaLactea).toFixed(4)
-        );
-        ctx.drawImage(
-          bufferNebulosidad,
-          punto.x - diametroSprite / 2,
-          punto.y - diametroSprite / 2,
-          diametroSprite,
-          diametroSprite
-        );
-        ctx.restore();
+        const diametroSprite = radio * 2.25;
+        const alfaSprite = Number((0.15 * intensidadLocal).toFixed(4));
+        if (alfaSprite > 0.003) {
+          ctx.save();
+          ctx.globalAlpha = alfaSprite;
+          if (soportaRotacionSprite) {
+            const puntoSiguiente = proyectarCoordenadasHorizontales(
+              hasta.altitud,
+              hasta.acimut,
+              parametrosEnLienzo
+            );
+            const anguloTangente =
+              puntoSiguiente.visible &&
+              Number.isFinite(puntoSiguiente.x) &&
+              Number.isFinite(puntoSiguiente.y)
+                ? Math.atan2(puntoSiguiente.y - punto.y, puntoSiguiente.x - punto.x)
+                : 0;
+            ctx.translate(punto.x, punto.y);
+            ctx.rotate(anguloTangente);
+            ctx.drawImage(
+              bufferNebulosidad,
+              -diametroSprite / 2,
+              -diametroSprite / 2,
+              diametroSprite,
+              diametroSprite
+            );
+          } else {
+            ctx.drawImage(
+              bufferNebulosidad,
+              punto.x - diametroSprite / 2,
+              punto.y - diametroSprite / 2,
+              diametroSprite,
+              diametroSprite
+            );
+          }
+          ctx.restore();
+        }
       }
     }
   }
 
+  ctx.restore();
+}
+
+/** Estrella del micro-campo de fondo ya transformada a coordenadas horizontales. */
+export interface EstrellaMicroHorizontal {
+  readonly altitud: number;
+  readonly acimut: number;
+  readonly magnitudAparente: number;
+  readonly indiceColorBV: number;
+}
+
+/**
+ * Transforma un micro-campo estelar ecuatorial (`generarMicroCampoEstelar`) a coordenadas
+ * horizontales reutilizando una única matriz `Rotation_EQJ_HOR` de `astronomy-engine`.
+ * Garantiza que las estrellas de fondo giren solidariamente con la esfera celeste.
+ */
+export function calcularMicroCampoHorizontal(
+  estrellasMicro: readonly EstrellaMicroFondo[],
+  latitud: number,
+  longitud: number,
+  fecha: Date
+): EstrellaMicroHorizontal[] {
+  if (
+    estrellasMicro.length === 0 ||
+    !Number.isFinite(latitud) ||
+    !Number.isFinite(longitud) ||
+    !(fecha instanceof Date) ||
+    Number.isNaN(fecha.getTime())
+  ) {
+    return [];
+  }
+
+  const proyectadas = proyectarLoteEcuatorialAHorizontal(estrellasMicro, {
+    latitude: latitud,
+    longitude: longitud,
+    date: fecha,
+  });
+
+  const resultado: EstrellaMicroHorizontal[] = [];
+  for (let i = 0; i < proyectadas.length; i += 1) {
+    const est = estrellasMicro[i];
+    const hor = proyectadas[i];
+    resultado.push({
+      altitud: hor.altitudeDeg,
+      acimut: hor.azimuthDeg,
+      magnitudAparente: est.magnitudAparente,
+      indiceColorBV: est.indiceColorBV,
+    });
+  }
+  return resultado;
+}
+
+/**
+ * Renderiza el micro-campo estelar ecuatorial de fondo con atenuación realista por Bortle,
+ * fase crepuscular y extinción atmosférica cerca del horizonte (`0°–12°`).
+ * Sin animación de centelleo continua para ahorrar CPU/batería; sellado a rojo puro en Filtro Rojo.
+ */
+export function dibujarMicroCampoEstelar(
+  ctx: CanvasRenderingContext2D,
+  microEstrellas: readonly EstrellaMicroHorizontal[],
+  proyectarFn: (alt: number, az: number) => PuntoProyectado,
+  tema: TemaVisual,
+  soloPorEncimaHorizonte: boolean,
+  bortle: EscalaBortle = BORTLE_POR_DEFECTO,
+  nivelZoom = 1,
+  estadoCrepusculo?: EstadoCrepusculoBoveda,
+  perfilLod?: PerfilLodBoveda
+): void {
+  if (microEstrellas.length === 0) return;
+  if (perfilLod && !perfilLod.mostrarMicroCampoFondo) return;
+
+  const factorCrepusculo = calcularFactorCrepusculoCieloProfundo(estadoCrepusculo);
+  if (factorCrepusculo <= 0.02) return;
+
+  const bortleSeguro = normalizarEscalaBortle(bortle);
+  // Cielos oscuros (Bortle 1–3) revelan el micro-campo con claridad natural; urbanos (8–9) lo atenúan mucho
+  const factorBortle =
+    bortleSeguro <= 3
+      ? 1
+      : bortleSeguro <= 5
+        ? 0.72
+        : bortleSeguro <= 7
+          ? 0.42
+          : 0.2;
+  const factorZoom = Math.min(1.25, 0.85 + Math.max(0, nivelZoom - 1) * 0.12);
+  const escalaRadio = 1 / Math.sqrt(Math.max(1, nivelZoom));
+  const factorTema = tema === 'claro' ? 0.36 : tema === 'rojo' ? 0.72 : 0.84;
+
+  // Límite de magnitud efectiva del micro-campo según Bortle y zoom
+  const magCorteBortle =
+    bortleSeguro <= 3 ? 6.2 : bortleSeguro <= 5 ? 5.85 : bortleSeguro <= 7 ? 5.3 : 4.85;
+  const magCorte = Math.min(6.2, magCorteBortle + Math.max(0, nivelZoom - 1) * 0.22);
+
+  ctx.save();
+  for (let i = 0; i < microEstrellas.length; i += 1) {
+    const est = microEstrellas[i];
+    if (soloPorEncimaHorizonte && est.altitud < 1) continue;
+    if (est.magnitudAparente > magCorte) continue;
+
+    const factorExtincion =
+      est.altitud >= 0 ? calcularFactorExtincionAtmosferica(est.altitud) : 0.18;
+    const brilloNorm = Math.max(0.18, Math.min(1, (6.35 - est.magnitudAparente) / 2.2));
+    const alfa = Math.min(
+      0.72,
+      brilloNorm * factorExtincion * factorBortle * factorCrepusculo * factorZoom * factorTema
+    );
+    if (alfa < 0.03) continue;
+
+    const pos = proyectarFn(est.altitud, est.acimut);
+    if (!Number.isFinite(pos.x) || !Number.isFinite(pos.y)) continue;
+
+    const radio = (0.55 + brilloNorm * 0.5) * Math.max(0.8, Math.min(1.15, pos.escala)) * escalaRadio;
+    ctx.globalAlpha = Number(alfa.toFixed(3));
+    if (tema === 'rojo') {
+      ctx.fillStyle = brilloNorm > 0.6 ? '#dc2626' : '#991b1b';
+    } else if (tema === 'claro') {
+      ctx.fillStyle = '#475569';
+    } else {
+      ctx.fillStyle = obtenerColorEstrellaBV(est.indiceColorBV, 'oscuro', '#cbd5e1');
+    }
+
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, radio, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -1870,12 +2138,25 @@ export function dibujarConstelaciones(
   messierPorConstelacion?: ReadonlyMap<
     string,
     ReadonlyArray<{ id: string; nombre: string; magnitud: number }>
-  >
+  >,
+  perfilLod?: PerfilLodBoveda
 ): EtiquetaPendiente[] {
-  const etiquetas: EtiquetaPendiente[] = [];
+  const candidatasEtiquetas: Array<{ altitud: number; etiqueta: EtiquetaPendiente }> = [];
   const factorTrazo = 1 / Math.sqrt(nivelZoom);
   const escalaFuente = calcularEscalaFuenteZoom(nivelZoom);
   const tamanoFuenteConst = ((destacada ? 12 : 9) * escalaFuente).toFixed(2);
+  const opacidadLineaBase = destacada
+    ? 1
+    : perfilLod
+      ? Math.max(0.08, Math.min(1, perfilLod.opacidadConstelaciones))
+      : 1;
+  const opacidadEtiquetaConst = destacada
+    ? 1
+    : perfilLod
+      ? Math.max(0.15, Math.min(1, perfilLod.opacidadEtiquetasConstelaciones))
+      : 1;
+  const maxEtiquetasConst =
+    !destacada && perfilLod ? perfilLod.maxEtiquetasConstelaciones : Number.POSITIVE_INFINITY;
 
   ctx.save();
   ctx.strokeStyle = destacada
@@ -1884,7 +2165,7 @@ export function dibujarConstelaciones(
       : paleta.highlightAccent
     : paleta.constellationLine;
   ctx.lineWidth =
-    (destacada ? (tema === 'claro' ? 2.4 : 2.1) : tema === 'claro' ? 1.25 : 1.0) *
+    (destacada ? (tema === 'claro' ? 2.4 : 2.1) : tema === 'claro' ? 1.15 : 0.92) *
     factorTrazo;
   ctx.lineCap = 'round';
 
@@ -1911,7 +2192,9 @@ export function dibujarConstelaciones(
       const p1 = proyectarFn(desde.altitud, desde.acimut);
       const p2 = proyectarFn(hasta.altitud, hasta.acimut);
 
-      ctx.globalAlpha = esBajoHorizonte ? (destacada ? 0.55 : 0.4) : 1;
+      ctx.globalAlpha = esBajoHorizonte
+        ? (destacada ? 0.55 : 0.4) * opacidadLineaBase
+        : opacidadLineaBase;
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
@@ -1955,36 +2238,46 @@ export function dibujarConstelaciones(
         });
       }
 
-      if (destacada || (!soloPorEncimaHorizonte || constelacion.centroAltitud >= 5)) {
-        etiquetas.push({
-          id: `const-${constelacion.codigo}`,
-          texto: constelacion.nombreEs,
-          x: posCentro.x,
-          y: posCentro.y,
-          color: destacada
-            ? tema === 'rojo'
-              ? '#ef4444'
-              : paleta.highlightAccent
-            : tema === 'claro'
-              ? '#1e3a8a'
-              : paleta.labelText,
-          fuente: destacada
-            ? `bold ${tamanoFuenteConst}px system-ui, sans-serif`
-            : tema === 'claro'
-              ? `600 ${tamanoFuenteConst}px system-ui, sans-serif`
-              : `${tamanoFuenteConst}px system-ui, sans-serif`,
-          alineacion: 'center',
-          altura: (destacada ? 12 : 9) * escalaFuente,
-          prioridad: destacada
-            ? PRIORIDAD_ETIQUETA_LIENZO.ASTRO_SELECCIONADO
-            : PRIORIDAD_ETIQUETA_LIENZO.CONSTELACION,
+      const umbralAltitudEtiqueta =
+        !destacada && perfilLod && perfilLod.densidad === 'limpia' && nivelZoom < 1.6 ? 18 : 5;
+      if (destacada || (!soloPorEncimaHorizonte || constelacion.centroAltitud >= umbralAltitudEtiqueta)) {
+        candidatasEtiquetas.push({
+          altitud: constelacion.centroAltitud,
+          etiqueta: {
+            id: `const-${constelacion.codigo}`,
+            texto: constelacion.nombreEs,
+            x: posCentro.x,
+            y: posCentro.y,
+            color: destacada
+              ? tema === 'rojo'
+                ? '#ef4444'
+                : paleta.highlightAccent
+              : tema === 'claro'
+                ? '#1e3a8a'
+                : paleta.labelText,
+            fuente: destacada
+              ? `bold ${tamanoFuenteConst}px system-ui, sans-serif`
+              : tema === 'claro'
+                ? `600 ${tamanoFuenteConst}px system-ui, sans-serif`
+                : `${tamanoFuenteConst}px system-ui, sans-serif`,
+            alineacion: 'center',
+            altura: (destacada ? 12 : 9) * escalaFuente,
+            prioridad: destacada
+              ? PRIORIDAD_ETIQUETA_LIENZO.ASTRO_SELECCIONADO
+              : PRIORIDAD_ETIQUETA_LIENZO.CONSTELACION,
+            opacidad: opacidadEtiquetaConst,
+          },
         });
       }
     }
   }
 
   ctx.restore();
-  return etiquetas;
+  if (!destacada && perfilLod && candidatasEtiquetas.length > maxEtiquetasConst) {
+    candidatasEtiquetas.sort((a, b) => b.altitud - a.altitud);
+    return candidatasEtiquetas.slice(0, maxEtiquetasConst).map((item) => item.etiqueta);
+  }
+  return candidatasEtiquetas.map((item) => item.etiqueta);
 }
 
 /**
@@ -2474,17 +2767,30 @@ export function dibujarEstrellas(
   interactivos: ObjetoHover[],
   soloPorEncimaHorizonte: boolean,
   magnitudLimiteVisible?: number,
-  nivelZoom = 1
+  nivelZoom = 1,
+  perfilLod?: PerfilLodBoveda
 ): EtiquetaPendiente[] {
   const escalaFuente = calcularEscalaFuenteZoom(nivelZoom);
   const tamanoFuenteEstrella = (11.5 * escalaFuente).toFixed(2);
-  const magMaxEtiqueta = nivelZoom > 2.5 ? 4.0 : nivelZoom > 1.5 ? 3.2 : 2.1;
-  const maxEtiquetas = nivelZoom > 2.5 ? 72 : nivelZoom > 1.5 ? 48 : 24;
+  const magMaxEtiquetaBase = nivelZoom > 2.5 ? 4.0 : nivelZoom > 1.5 ? 3.2 : 2.1;
+  const magMaxEtiqueta = perfilLod
+    ? perfilLod.densidad === 'limpia' && nivelZoom < 1.5
+      ? 1.55
+      : Math.min(magMaxEtiquetaBase, perfilLod.magnitudLimiteEstrellas - 0.6)
+    : magMaxEtiquetaBase;
+  const maxEtiquetasBase = nivelZoom > 2.5 ? 72 : nivelZoom > 1.5 ? 48 : 24;
+  const maxEtiquetas = perfilLod ? perfilLod.maxEtiquetasEstrellas : maxEtiquetasBase;
+  const opacidadEtiquetaEstrella = perfilLod
+    ? Math.max(0.2, Math.min(1, perfilLod.opacidadEtiquetasEstrellas))
+    : 1;
   const factorRadioEstrella = 1 / Math.sqrt(nivelZoom);
-  const limiteMagnitud =
+
+  const limiteExterno =
     typeof magnitudLimiteVisible === 'number' && Number.isFinite(magnitudLimiteVisible)
       ? magnitudLimiteVisible
       : Number.POSITIVE_INFINITY;
+  const limiteLod = perfilLod ? perfilLod.magnitudLimiteEstrellas : Number.POSITIVE_INFINITY;
+  const limiteMagnitud = Math.min(limiteExterno, limiteLod);
 
   const visibles = estrellas
     .filter((est) => (!soloPorEncimaHorizonte || est.altitud >= 0) && est.magnitud <= limiteMagnitud)
@@ -2494,48 +2800,52 @@ export function dibujarEstrellas(
   const candidatasEtiquetas: { mag: number; etiqueta: EtiquetaPendiente }[] = [];
 
   for (const { pos, data } of visibles) {
-    const tamanoBase = Math.max(1.0, 3.6 - data.magnitud * 0.62);
+    // Óptica refinada: núcleos puntuales más nítidos evitando discos "de pegatina"
+    const tamanoBase = Math.max(0.85, 3.05 - data.magnitud * 0.54);
     const tamano =
-      tamanoBase * Math.max(0.75, Math.min(1.25, pos.escala)) * factorRadioEstrella;
+      tamanoBase * Math.max(0.75, Math.min(1.22, pos.escala)) * factorRadioEstrella;
     const colorEstrella = obtenerColorEstrellaBV(
       data.indiceColorBV,
       tema,
       paleta.starDefault
     );
     const esBajoHorizonte = data.altitud < 0;
+    const factorExtincion = esBajoHorizonte
+      ? 0.4
+      : calcularFactorExtincionAtmosferica(data.altitud);
 
     ctx.save();
-    if (esBajoHorizonte) {
-      ctx.globalAlpha = 0.4;
+    if (factorExtincion < 0.999) {
+      ctx.globalAlpha = Number(factorExtincion.toFixed(3));
     }
 
-    // Difracción sutil y halo radial suave para estrellas brillantes (mag < 1.6)
+    // Difracción sutil y halo radial gradual según B-V y magnitud para estrellas brillantes (mag < 1.6)
     if (data.magnitud < 1.6) {
-      const factorBrillo = Math.min(1, Math.max(0.35, (1.6 - data.magnitud) / 3.0));
-      const radioHalo = tamano * (2.9 + factorBrillo * 1.45);
+      const factorBrillo = Math.min(1, Math.max(0.32, (1.6 - data.magnitud) / 3.0));
+      const radioHalo = tamano * (3.15 + factorBrillo * 1.55);
       const halo = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, radioHalo);
       const rgbEstrella = obtenerRgbHaloEspectralBV(data.indiceColorBV, tema, colorEstrella);
       if (tema === 'rojo') {
-        const alfaCentro = (0.3 + factorBrillo * 0.14).toFixed(3);
-        const alfaMedio = (0.12 + factorBrillo * 0.07).toFixed(3);
-        const alfaBorde = (0.04 + factorBrillo * 0.03).toFixed(3);
+        const alfaCentro = (0.28 + factorBrillo * 0.14).toFixed(3);
+        const alfaMedio = (0.11 + factorBrillo * 0.06).toFixed(3);
+        const alfaBorde = (0.035 + factorBrillo * 0.025).toFixed(3);
         halo.addColorStop(0, `rgba(239, 68, 68, ${alfaCentro})`);
-        halo.addColorStop(0.35, `rgba(220, 38, 38, ${alfaMedio})`);
-        halo.addColorStop(0.7, `rgba(153, 27, 27, ${alfaBorde})`);
+        halo.addColorStop(0.32, `rgba(220, 38, 38, ${alfaMedio})`);
+        halo.addColorStop(0.68, `rgba(153, 27, 27, ${alfaBorde})`);
         halo.addColorStop(1, 'rgba(153, 27, 27, 0)');
       } else if (tema === 'claro') {
-        const alfaCentro = (0.2 + factorBrillo * 0.12).toFixed(3);
-        const alfaMedio = (0.08 + factorBrillo * 0.05).toFixed(3);
+        const alfaCentro = (0.16 + factorBrillo * 0.1).toFixed(3);
+        const alfaMedio = (0.06 + factorBrillo * 0.04).toFixed(3);
         halo.addColorStop(0, `rgba(${rgbEstrella}, ${alfaCentro})`);
         halo.addColorStop(0.42, `rgba(${rgbEstrella}, ${alfaMedio})`);
         halo.addColorStop(1, `rgba(${rgbEstrella}, 0)`);
       } else {
-        const alfaCentro = (0.42 + factorBrillo * 0.22).toFixed(3);
-        const alfaMedio = (0.18 + factorBrillo * 0.11).toFixed(3);
-        const alfaBorde = (0.05 + factorBrillo * 0.04).toFixed(3);
+        const alfaCentro = (0.38 + factorBrillo * 0.22).toFixed(3);
+        const alfaMedio = (0.15 + factorBrillo * 0.1).toFixed(3);
+        const alfaBorde = (0.045 + factorBrillo * 0.035).toFixed(3);
         halo.addColorStop(0, `rgba(${rgbEstrella}, ${alfaCentro})`);
-        halo.addColorStop(0.34, `rgba(${rgbEstrella}, ${alfaMedio})`);
-        halo.addColorStop(0.68, `rgba(${rgbEstrella}, ${alfaBorde})`);
+        halo.addColorStop(0.32, `rgba(${rgbEstrella}, ${alfaMedio})`);
+        halo.addColorStop(0.66, `rgba(${rgbEstrella}, ${alfaBorde})`);
         halo.addColorStop(1, `rgba(${rgbEstrella}, 0)`);
       }
       ctx.beginPath();
@@ -2543,22 +2853,24 @@ export function dibujarEstrellas(
       ctx.fillStyle = halo;
       ctx.fill();
 
-      // 4 puntas de difracción finas con degradado transparente en los extremos para estrellas más brillantes (mag < 0.8)
+      // 4 puntas de difracción muy finas y sutiles limitadas a mag < 0.8 (atenuadas en claro y bajo zoom < 1.2x)
       if (data.magnitud < 0.8) {
-        const escalaZoomEspiga = 1 + Math.min(0.45, Math.max(0, nivelZoom - 1) * 0.12);
-        const largoEspiga = tamano * (2.5 + factorBrillo * 1.35) * escalaZoomEspiga;
+        const factorAtenuacionZoom = nivelZoom < 1.2 ? 0.56 : 1;
+        const escalaZoomEspiga = 1 + Math.min(0.4, Math.max(0, nivelZoom - 1) * 0.1);
+        const largoEspiga =
+          tamano * (2.25 + factorBrillo * 1.15) * escalaZoomEspiga * (nivelZoom < 1.2 ? 0.82 : 1);
         const rgbDifraccion = tema === 'rojo' ? '239, 68, 68' : rgbEstrella;
-        const alfaPico =
+        const alfaBaseEspiga =
           tema === 'rojo'
-            ? (0.42 + factorBrillo * 0.14).toFixed(3)
+            ? (0.34 + factorBrillo * 0.12) * factorAtenuacionZoom
             : tema === 'claro'
-              ? (0.28 + factorBrillo * 0.12).toFixed(3)
-              : (0.48 + factorBrillo * 0.18).toFixed(3);
-        const colorCentroEspiga = `rgba(${rgbDifraccion}, ${alfaPico})`;
+              ? (0.16 + factorBrillo * 0.08) * factorAtenuacionZoom
+              : (0.38 + factorBrillo * 0.16) * factorAtenuacionZoom;
+        const colorCentroEspiga = `rgba(${rgbDifraccion}, ${alfaBaseEspiga.toFixed(3)})`;
         const colorExtremoEspiga = `rgba(${rgbDifraccion}, 0)`;
 
         ctx.lineCap = 'round';
-        ctx.lineWidth = 0.75 * factorRadioEstrella;
+        ctx.lineWidth = 0.58 * factorRadioEstrella;
 
         const soportaGradienteLineal = typeof ctx.createLinearGradient === 'function';
 
@@ -2609,11 +2921,11 @@ export function dibujarEstrellas(
     ctx.fillStyle = colorEstrella;
     ctx.fill();
 
-    // Núcleo estelar nítido en estrellas brillantes (solo en oscuro; en rojo se preserva espectro rojo puro)
-    if (data.magnitud < 1.6 && tema === 'oscuro') {
+    // Núcleo estelar puntual nítido en estrellas brillantes (solo en oscuro; en rojo se preserva espectro rojo puro)
+    if (data.magnitud < 1.8 && tema === 'oscuro') {
       ctx.beginPath();
-      ctx.arc(pos.x, pos.y, tamano * 0.48, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(248, 250, 252, 0.88)';
+      ctx.arc(pos.x, pos.y, Math.max(0.5, tamano * 0.44), 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.9)';
       ctx.fill();
     }
     ctx.restore();
@@ -2637,6 +2949,7 @@ export function dibujarEstrellas(
             data.magnitud < 1.5
               ? PRIORIDAD_ETIQUETA_LIENZO.ESTRELLA_BRILLANTE
               : PRIORIDAD_ETIQUETA_LIENZO.ESTRELLA_SECUNDARIA,
+          opacidad: opacidadEtiquetaEstrella,
         },
       });
     }
@@ -2660,6 +2973,155 @@ export function dibujarEstrellas(
     .sort((a, b) => a.mag - b.mag)
     .slice(0, maxEtiquetas)
     .map((item) => item.etiqueta);
+}
+
+/**
+ * Renderiza la morfología sutil y realista de un objeto de cielo profundo (DSO):
+ * - `'galaxia'`: elipse inclinada difusa suave + núcleo tenue + contorno delicado.
+ * - `'nebulosa'`: halo suave multicapa orgánico + contorno fino.
+ * - `'cumulo_abierto'`: micro-agrupación puntual determinista + aro discontinuo sutil.
+ * - `'cumulo_globular'`: núcleo denso con halo circular gradual + cruz fina.
+ * - `'generico'`: marca discreta limpia.
+ * En `tema === 'rojo'` utiliza exclusivamente espectro rojo calibrado.
+ */
+function dibujarMorfologiaDsoSutil(
+  ctx: CanvasRenderingContext2D,
+  obj: MessierCalculado,
+  x: number,
+  y: number,
+  escalaPerspectiva: number,
+  escalaDetalle: number,
+  factorTrazo: number,
+  tema: TemaVisual,
+  colorContorno: string
+): number {
+  const params = calcularParametrosMorfologiaDso(
+    obj.id,
+    obj.tipo,
+    obj.magnitud,
+    escalaDetalle,
+    factorTrazo
+  );
+  const r = params.radioPx * escalaPerspectiva;
+
+  const rgbRelleno =
+    tema === 'rojo'
+      ? '220, 38, 38'
+      : tema === 'claro'
+        ? '4, 120, 87'
+        : params.tipo === 'galaxia'
+          ? '226, 232, 240'
+          : params.tipo === 'nebulosa'
+            ? '110, 231, 183'
+            : params.tipo === 'cumulo_globular'
+              ? '253, 230, 138'
+              : '147, 197, 253';
+
+  const rgbNucleo =
+    tema === 'rojo'
+      ? '239, 68, 68'
+      : tema === 'claro'
+        ? '6, 95, 70'
+        : params.tipo === 'cumulo_globular'
+          ? '254, 243, 199'
+          : '241, 245, 249';
+
+  ctx.save();
+  ctx.strokeStyle = colorContorno;
+  ctx.lineWidth = 1.05 * factorTrazo;
+
+  if (params.tipo === 'galaxia') {
+    const rx = r * 1.35;
+    const ry = rx * params.elipticidad;
+    if (typeof ctx.ellipse === 'function') {
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, params.anguloPosicionRad, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${rgbRelleno}, ${(params.opacidad * 0.24).toFixed(3)})`;
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx * 0.42, ry * 0.46, params.anguloPosicionRad, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${rgbNucleo}, ${(params.opacidad * 0.5).toFixed(3)})`;
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else if (params.tipo === 'nebulosa') {
+    const radioHalo = r * 1.5;
+    const gradNeb = ctx.createRadialGradient(x, y, 0, x, y, radioHalo);
+    gradNeb.addColorStop(0, `rgba(${rgbRelleno}, ${(params.opacidad * 0.36).toFixed(3)})`);
+    gradNeb.addColorStop(0.55, `rgba(${rgbRelleno}, ${(params.opacidad * 0.14).toFixed(3)})`);
+    gradNeb.addColorStop(1, `rgba(${rgbRelleno}, 0)`);
+    ctx.beginPath();
+    ctx.arc(x, y, radioHalo, 0, Math.PI * 2);
+    ctx.fillStyle = gradNeb;
+    ctx.fill();
+
+    // Segunda nube desplazada sutilmente para perfil orgánico multicapa
+    const dxNeb = Math.cos(params.anguloPosicionRad) * r * 0.38;
+    const dyNeb = Math.sin(params.anguloPosicionRad) * r * 0.38;
+    const gradNeb2 = ctx.createRadialGradient(x + dxNeb, y + dyNeb, 0, x + dxNeb, y + dyNeb, r * 1.05);
+    gradNeb2.addColorStop(0, `rgba(${rgbRelleno}, ${(params.opacidad * 0.24).toFixed(3)})`);
+    gradNeb2.addColorStop(1, `rgba(${rgbRelleno}, 0)`);
+    ctx.beginPath();
+    ctx.arc(x + dxNeb, y + dyNeb, r * 1.05, 0, Math.PI * 2);
+    ctx.fillStyle = gradNeb2;
+    ctx.fill();
+
+    // Contorno romboidal fino y sutil
+    ctx.globalAlpha *= 0.72;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r * 0.9);
+    ctx.lineTo(x + r * 0.9, y);
+    ctx.lineTo(x, y + r * 0.9);
+    ctx.lineTo(x - r * 0.9, y);
+    ctx.closePath();
+    ctx.stroke();
+  } else if (params.tipo === 'cumulo_globular') {
+    const radioHalo = r * 1.3;
+    const gradGlob = ctx.createRadialGradient(x, y, 0, x, y, radioHalo);
+    gradGlob.addColorStop(0, `rgba(${rgbNucleo}, ${(params.opacidad * 0.68).toFixed(3)})`);
+    gradGlob.addColorStop(0.45, `rgba(${rgbRelleno}, ${(params.opacidad * 0.26).toFixed(3)})`);
+    gradGlob.addColorStop(1, `rgba(${rgbRelleno}, 0)`);
+    ctx.beginPath();
+    ctx.arc(x, y, radioHalo, 0, Math.PI * 2);
+    ctx.fillStyle = gradGlob;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.85, 0, Math.PI * 2);
+    ctx.moveTo(x - r * 0.85, y);
+    ctx.lineTo(x + r * 0.85, y);
+    ctx.moveTo(x, y - r * 0.85);
+    ctx.lineTo(x, y + r * 0.85);
+    ctx.stroke();
+  } else if (params.tipo === 'cumulo_abierto') {
+    // Micro-agrupación puntual determinista de 6 miembros estelares dentro del cúmulo
+    ctx.fillStyle = `rgba(${rgbNucleo}, ${(params.opacidad * 0.82).toFixed(3)})`;
+    for (let k = 0; k < 6; k += 1) {
+      const ang = params.anguloPosicionRad + k * 1.0472 + (k % 2) * 0.22;
+      const dist = r * (0.24 + ((k * 37) % 10) * 0.065);
+      const px = x + Math.cos(ang) * dist;
+      const py = y + Math.sin(ang) * dist;
+      ctx.beginPath();
+      ctx.arc(px, py, Math.max(0.65, 0.9 * factorTrazo), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.setLineDash([2 * factorTrazo, 2 * factorTrazo]);
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else {
+    dibujarSimboloMessier(ctx, obj.tipo, x, y, r, colorContorno, factorTrazo);
+  }
+
+  ctx.restore();
+  return r;
 }
 
 export function dibujarSimboloMessier(
@@ -2719,13 +3181,21 @@ export function dibujarMessier(
   proyectarFn: (alt: number, az: number) => PuntoProyectado,
   interactivos: ObjetoHover[],
   soloPorEncimaHorizonte: boolean,
-  nivelZoom = 1
+  nivelZoom = 1,
+  perfilLod?: PerfilLodBoveda
 ): EtiquetaPendiente[] {
   const factorTrazo = 1 / Math.sqrt(nivelZoom);
   const escalaFuente = calcularEscalaFuenteZoom(nivelZoom);
   const tamanoFuenteMessier = (11 * escalaFuente).toFixed(2);
-  const magMaxMessier = nivelZoom > 2.5 ? 11.0 : nivelZoom > 1.5 ? 9.5 : 8.0;
-  const maxEtiquetasMessier = nivelZoom > 2.5 ? 90 : nivelZoom > 1.5 ? 55 : 28;
+  const magMaxMessierBase = nivelZoom > 2.5 ? 11.0 : nivelZoom > 1.5 ? 9.5 : 8.0;
+  const magMaxMessier = perfilLod
+    ? perfilLod.densidad === 'limpia' && nivelZoom < 1.5
+      ? 6.5
+      : magMaxMessierBase
+    : magMaxMessierBase;
+  const maxEtiquetasBase = nivelZoom > 2.5 ? 90 : nivelZoom > 1.5 ? 55 : 28;
+  const maxEtiquetasMessier = perfilLod ? perfilLod.maxEtiquetasMessier : maxEtiquetasBase;
+  const escalaDetalle = perfilLod ? perfilLod.escalaDetalleMessier : 1;
   const colorMessier =
     tema === 'rojo' ? '#dc2626' : tema === 'claro' ? '#047857' : '#34d399';
   const visibles = messier
@@ -2733,17 +3203,29 @@ export function dibujarMessier(
     .sort((a, b) => a.magnitud - b.magnitud);
 
   const etiquetas: EtiquetaPendiente[] = [];
-  const mostrarTodosEtiquetados = visibles.length <= 25;
+  const mostrarTodosEtiquetados = visibles.length <= 25 && !perfilLod;
 
   for (const obj of visibles) {
     const pos = proyectarFn(obj.altitud, obj.acimut);
-    const r = 5.5 * Math.max(0.8, Math.min(1.2, pos.escala)) * factorTrazo;
+    const escalaPersp = Math.max(0.8, Math.min(1.2, pos.escala));
+    const factorExtincion =
+      obj.altitud < 0 ? 0.42 : calcularFactorExtincionAtmosferica(obj.altitud);
 
     ctx.save();
-    if (obj.altitud < 0) {
-      ctx.globalAlpha = 0.42;
+    if (factorExtincion < 0.999) {
+      ctx.globalAlpha = Number(factorExtincion.toFixed(3));
     }
-    dibujarSimboloMessier(ctx, obj.tipo, pos.x, pos.y, r, colorMessier, factorTrazo);
+    const r = dibujarMorfologiaDsoSutil(
+      ctx,
+      obj,
+      pos.x,
+      pos.y,
+      escalaPersp,
+      escalaDetalle,
+      factorTrazo,
+      tema,
+      colorMessier
+    );
     ctx.restore();
 
     if (
@@ -2760,6 +3242,7 @@ export function dibujarMessier(
         alineacion: 'left',
         altura: 11 * escalaFuente,
         prioridad: PRIORIDAD_ETIQUETA_LIENZO.MESSIER,
+        opacidad: perfilLod ? perfilLod.opacidadEtiquetasEstrellas : 1,
       });
     }
 
@@ -2832,32 +3315,40 @@ export function dibujarCuerpos(
         )
       : 0;
 
-    // Resplandor atmosférico extendido para la Luna sobre el horizonte, proporcional a su fracción iluminada
+    // Resplandor atmosférico orgánico multi-parada para la Luna sobre el horizonte,
+    // proporcional a su iluminación y transparencia atmosférica (sin bandas ni bordes duros)
     if (esLuna && cuerpo.altitud > 0) {
-      const radioAtmosferaLuna = rCuerpo * (3.6 + fraccionIluminadaLuna * 4.2) + 4 * factorTrazo;
+      const transparenciaAtm = 0.65 + 0.35 * calcularFactorExtincionAtmosferica(cuerpo.altitud);
+      const radioAtmosferaLuna = rCuerpo * (3.8 + fraccionIluminadaLuna * 4.4) + 4 * factorTrazo;
       const haloAtmLuna = ctx.createRadialGradient(
         pos.x,
         pos.y,
-        rCuerpo * 0.9,
+        rCuerpo * 0.85,
         pos.x,
         pos.y,
         radioAtmosferaLuna
       );
       if (tema === 'rojo') {
-        const a0 = (0.08 + fraccionIluminadaLuna * 0.18).toFixed(3);
-        const a1 = (0.03 + fraccionIluminadaLuna * 0.08).toFixed(3);
+        const a0 = ((0.08 + fraccionIluminadaLuna * 0.16) * transparenciaAtm).toFixed(3);
+        const a1 = ((0.045 + fraccionIluminadaLuna * 0.09) * transparenciaAtm).toFixed(3);
+        const a2 = ((0.018 + fraccionIluminadaLuna * 0.04) * transparenciaAtm).toFixed(3);
         haloAtmLuna.addColorStop(0, `rgba(220, 38, 38, ${a0})`);
-        haloAtmLuna.addColorStop(0.5, `rgba(153, 27, 27, ${a1})`);
+        haloAtmLuna.addColorStop(0.28, `rgba(185, 28, 28, ${a1})`);
+        haloAtmLuna.addColorStop(0.62, `rgba(153, 27, 27, ${a2})`);
         haloAtmLuna.addColorStop(1, 'rgba(153, 27, 27, 0)');
       } else if (tema === 'claro') {
-        const a0 = (0.06 + fraccionIluminadaLuna * 0.14).toFixed(3);
+        const a0 = ((0.055 + fraccionIluminadaLuna * 0.12) * transparenciaAtm).toFixed(3);
+        const a1 = ((0.024 + fraccionIluminadaLuna * 0.05) * transparenciaAtm).toFixed(3);
         haloAtmLuna.addColorStop(0, `rgba(71, 85, 105, ${a0})`);
+        haloAtmLuna.addColorStop(0.45, `rgba(71, 85, 105, ${a1})`);
         haloAtmLuna.addColorStop(1, 'rgba(71, 85, 105, 0)');
       } else {
-        const a0 = (0.1 + fraccionIluminadaLuna * 0.24).toFixed(3);
-        const a1 = (0.04 + fraccionIluminadaLuna * 0.11).toFixed(3);
+        const a0 = ((0.09 + fraccionIluminadaLuna * 0.22) * transparenciaAtm).toFixed(3);
+        const a1 = ((0.048 + fraccionIluminadaLuna * 0.12) * transparenciaAtm).toFixed(3);
+        const a2 = ((0.018 + fraccionIluminadaLuna * 0.045) * transparenciaAtm).toFixed(3);
         haloAtmLuna.addColorStop(0, `rgba(226, 232, 240, ${a0})`);
-        haloAtmLuna.addColorStop(0.45, `rgba(148, 163, 184, ${a1})`);
+        haloAtmLuna.addColorStop(0.28, `rgba(186, 210, 236, ${a1})`);
+        haloAtmLuna.addColorStop(0.62, `rgba(148, 163, 184, ${a2})`);
         haloAtmLuna.addColorStop(1, 'rgba(148, 163, 184, 0)');
       }
       ctx.beginPath();
@@ -2867,7 +3358,7 @@ export function dibujarCuerpos(
     }
 
     const radioHaloCuerpo =
-      (esPlanetaDestacado ? rCuerpo * 3.05 : rCuerpo * 2.3) + 2.5 * factorTrazo;
+      (esPlanetaDestacado ? rCuerpo * 3.15 : rCuerpo * 2.35) + 2.5 * factorTrazo;
     const haloCuerpo = ctx.createRadialGradient(
       pos.x,
       pos.y,
@@ -2877,20 +3368,21 @@ export function dibujarCuerpos(
       radioHaloCuerpo
     );
     if (tema === 'rojo') {
-      haloCuerpo.addColorStop(0, esPlanetaDestacado ? 'rgba(239, 68, 68, 0.36)' : 'rgba(220, 38, 38, 0.26)');
-      haloCuerpo.addColorStop(0.45, 'rgba(220, 38, 38, 0.14)');
-      haloCuerpo.addColorStop(0.78, 'rgba(153, 27, 27, 0.04)');
+      haloCuerpo.addColorStop(0, esPlanetaDestacado ? 'rgba(239, 68, 68, 0.34)' : 'rgba(220, 38, 38, 0.24)');
+      haloCuerpo.addColorStop(0.35, 'rgba(220, 38, 38, 0.15)');
+      haloCuerpo.addColorStop(0.68, 'rgba(153, 27, 27, 0.05)');
       haloCuerpo.addColorStop(1, 'rgba(153, 27, 27, 0)');
     } else if (tema === 'claro') {
       const rgb = hexARgbTriplet(colorCuerpo, '15, 23, 42');
-      haloCuerpo.addColorStop(0, esPlanetaDestacado ? `rgba(${rgb}, 0.3)` : 'rgba(15, 23, 42, 0.18)');
-      haloCuerpo.addColorStop(0.55, 'rgba(15, 23, 42, 0.09)');
+      haloCuerpo.addColorStop(0, esPlanetaDestacado ? `rgba(${rgb}, 0.28)` : 'rgba(15, 23, 42, 0.16)');
+      haloCuerpo.addColorStop(0.45, 'rgba(15, 23, 42, 0.08)');
+      haloCuerpo.addColorStop(0.78, 'rgba(15, 23, 42, 0.025)');
       haloCuerpo.addColorStop(1, 'rgba(15, 23, 42, 0)');
     } else {
       const rgb = hexARgbTriplet(colorCuerpo, '248, 250, 252');
-      haloCuerpo.addColorStop(0, esPlanetaDestacado ? `rgba(${rgb}, 0.44)` : `rgba(${rgb}, 0.28)`);
-      haloCuerpo.addColorStop(0.42, esPlanetaDestacado ? `rgba(${rgb}, 0.2)` : `rgba(${rgb}, 0.11)`);
-      haloCuerpo.addColorStop(0.75, `rgba(${rgb}, 0.05)`);
+      haloCuerpo.addColorStop(0, esPlanetaDestacado ? `rgba(${rgb}, 0.42)` : `rgba(${rgb}, 0.26)`);
+      haloCuerpo.addColorStop(0.34, esPlanetaDestacado ? `rgba(${rgb}, 0.2)` : `rgba(${rgb}, 0.11)`);
+      haloCuerpo.addColorStop(0.66, esPlanetaDestacado ? `rgba(${rgb}, 0.065)` : `rgba(${rgb}, 0.035)`);
       haloCuerpo.addColorStop(1, `rgba(${rgb}, 0)`);
     }
     ctx.beginPath();
@@ -2965,7 +3457,7 @@ export function dibujarEtiquetasPrioritarias(
 ): void {
   const escalaFuente = calcularEscalaFuenteZoom(nivelZoom);
   const candidatas: CajaEtiquetaLienzo[] = [];
-  const metadatosPorId = new Map<string, { sombraContraste?: boolean }>();
+  const metadatosPorId = new Map<string, { sombraContraste?: boolean; opacidad?: number }>();
 
   ctx.save();
 
@@ -2978,7 +3470,10 @@ export function dibujarEtiquetasPrioritarias(
       ctx.font = etiqueta.fuente;
       const anchoMedido = ctx.measureText(etiqueta.texto).width;
       const idUnico = etiqueta.id ?? `g${g}-i${i}-${etiqueta.texto}`;
-      metadatosPorId.set(idUnico, { sombraContraste: etiqueta.sombraContraste });
+      metadatosPorId.set(idUnico, {
+        sombraContraste: etiqueta.sombraContraste,
+        opacidad: etiqueta.opacidad,
+      });
       candidatas.push({
         id: idUnico,
         texto: etiqueta.texto,
@@ -3009,9 +3504,14 @@ export function dibujarEtiquetasPrioritarias(
 
   for (const resuelta of resueltas) {
     const meta = metadatosPorId.get(resuelta.id);
+    const opacidadEtiqueta =
+      typeof meta?.opacidad === 'number' && Number.isFinite(meta.opacidad)
+        ? Math.max(0.05, Math.min(1, meta.opacidad))
+        : 1;
     ctx.font = resuelta.fuente;
     ctx.textAlign = resuelta.alineacionFinal;
     ctx.textBaseline = resuelta.lineaBase;
+    ctx.globalAlpha = opacidadEtiqueta;
 
     if (tema === 'claro') {
       dibujarTextoConHalo(
@@ -3035,6 +3535,7 @@ export function dibujarEtiquetasPrioritarias(
       ctx.fillText(resuelta.texto, resuelta.xFinal, resuelta.yFinal);
     }
   }
+  ctx.globalAlpha = 1;
 
   ctx.restore();
 }
@@ -4221,17 +4722,23 @@ export function dibujarSiluetaHorizonteLocal(
   const colores =
     tema === 'rojo'
       ? {
-          relleno: 'rgba(69, 10, 10, 0.62)',
+          rellenoCresta: 'rgba(69, 10, 10, 0.48)',
+          rellenoBase: 'rgba(0, 0, 0, 0.84)',
           trazo: '#991b1b',
+          brilloCresta: 'rgba(220, 38, 38, 0.28)',
         }
       : tema === 'claro'
         ? {
-            relleno: 'rgba(51, 65, 85, 0.2)',
-            trazo: 'rgba(51, 65, 85, 0.72)',
+            rellenoCresta: 'rgba(51, 65, 85, 0.14)',
+            rellenoBase: 'rgba(30, 41, 59, 0.3)',
+            trazo: 'rgba(51, 65, 85, 0.68)',
+            brilloCresta: 'rgba(148, 163, 184, 0.32)',
           }
         : {
-            relleno: 'rgba(15, 23, 42, 0.62)',
-            trazo: 'rgba(148, 163, 184, 0.68)',
+            rellenoCresta: 'rgba(15, 23, 42, 0.56)',
+            rellenoBase: 'rgba(2, 6, 23, 0.86)',
+            trazo: 'rgba(148, 163, 184, 0.62)',
+            brilloCresta: 'rgba(125, 211, 252, 0.18)',
           };
 
   ctx.save();
@@ -4243,7 +4750,7 @@ export function dibujarSiluetaHorizonteLocal(
       ? parametros.radioHorizonte * 0.5
       : parametros.radioHorizonte;
 
-    // Relleno anular entre el horizonte 0° y la silueta interior mediante regla evenodd
+    // Relleno anular con degradado radial de profundidad entre la cresta y el borde del horizonte 0°
     ctx.beginPath();
     ctx.arc(parametros.centroX, parametros.centroY, radioHorizonteCero, 0, Math.PI * 2);
 
@@ -4264,10 +4771,24 @@ export function dibujarSiluetaHorizonteLocal(
       }
     }
     ctx.closePath();
-    ctx.fillStyle = colores.relleno;
+    if (typeof ctx.createRadialGradient === 'function') {
+      const gradTerreno2D = ctx.createRadialGradient(
+        parametros.centroX,
+        parametros.centroY,
+        radioHorizonteCero * 0.35,
+        parametros.centroX,
+        parametros.centroY,
+        radioHorizonteCero
+      );
+      gradTerreno2D.addColorStop(0, colores.rellenoCresta);
+      gradTerreno2D.addColorStop(1, colores.rellenoBase);
+      ctx.fillStyle = gradTerreno2D;
+    } else {
+      ctx.fillStyle = colores.rellenoBase;
+    }
     ctx.fill('evenodd');
 
-    // Trazo nítido del perfil de obstáculo
+    // Trazo delicado con halo sutil de relieve sobre el perfil de obstáculo
     ctx.beginPath();
     let iniciadoTrazo = false;
     for (let i = 0; i <= muestras.length; i += 1) {
@@ -4288,18 +4809,22 @@ export function dibujarSiluetaHorizonteLocal(
         ctx.lineTo(p.x, p.y);
       }
     }
-    ctx.lineWidth = 1.5 * factorTrazo;
+    ctx.lineWidth = 3.0 * factorTrazo;
+    ctx.strokeStyle = colores.brilloCresta;
+    ctx.stroke();
+
+    ctx.lineWidth = 1.25 * factorTrazo;
     ctx.strokeStyle = colores.trazo;
     ctx.stroke();
     ctx.restore();
     return;
   }
 
-  // Proyección 3D: banda por segmentos contiguos válidos sin líneas cruzando el lienzo
+  // Proyección 3D: banda con sombreado vertical suave por segmentos contiguos válidos
   const maxSaltoPx = Math.max(parametros.tamanoLogico, parametros.radioHorizonte * 2) * 0.9;
   const total = muestras.length;
+  const soportaGradienteLineal = typeof ctx.createLinearGradient === 'function';
 
-  ctx.fillStyle = colores.relleno;
   for (let i = 0; i < total; i += 1) {
     const m1 = muestras[i];
     const m2 = muestras[(i + 1) % total];
@@ -4348,10 +4873,22 @@ export function dibujarSiluetaHorizonteLocal(
     ctx.lineTo(top2.x, top2.y);
     ctx.lineTo(base2.x, base2.y);
     ctx.closePath();
+
+    if (soportaGradienteLineal) {
+      const yCresta = Math.min(top1.y, top2.y);
+      const yBase = Math.max(base1.y, base2.y);
+      const xMedio = (base1.x + base2.x) / 2;
+      const gradVertical = ctx.createLinearGradient(xMedio, yCresta, xMedio, yBase);
+      gradVertical.addColorStop(0, colores.rellenoCresta);
+      gradVertical.addColorStop(1, colores.rellenoBase);
+      ctx.fillStyle = gradVertical;
+    } else {
+      ctx.fillStyle = colores.rellenoBase;
+    }
     ctx.fill();
   }
 
-  // Contorno superior del perfil 3D
+  // Contorno superior delicado del perfil 3D con ligero halo de relieve
   ctx.beginPath();
   let ultimoX = Number.NaN;
   let ultimoY = Number.NaN;
@@ -4379,7 +4916,11 @@ export function dibujarSiluetaHorizonteLocal(
     ultimoX = p.x;
     ultimoY = p.y;
   }
-  ctx.lineWidth = 1.5 * factorTrazo;
+  ctx.lineWidth = 2.8 * factorTrazo;
+  ctx.strokeStyle = colores.brilloCresta;
+  ctx.stroke();
+
+  ctx.lineWidth = 1.25 * factorTrazo;
   ctx.strokeStyle = colores.trazo;
   ctx.stroke();
 

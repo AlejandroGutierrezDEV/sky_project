@@ -1,4 +1,4 @@
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent as EventoTecladoReact } from 'react';
 import {
   Camera,
   Clock,
@@ -15,15 +15,19 @@ import {
   Satellite,
   SlidersHorizontal,
   Smartphone,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { calcularResumenBadgeCapasDock } from '../../hooks/boveda/useOverlaysBoveda';
 import type {
   AccionesDockBovedaProps,
+  DensidadBoveda,
   EstadoCapasActivasDock,
   ResumenBadgeCapasDock,
   TemaVisual,
 } from '../../types/astronomy';
+import { DENSIDAD_BOVEDA_POR_DEFECTO } from '../../utils/astronomia/lodBoveda';
+import { calcularIndicePestanaDestino } from '../../utils/navegacion';
 
 export type { EstadoCapasActivasDock, ResumenBadgeCapasDock };
 
@@ -38,6 +42,9 @@ export interface DockBovedaMinimalistaProps extends AccionesDockBovedaProps {
   onToggleEstrellas?: (activa: boolean) => void;
   mostrarMessier?: boolean;
   onToggleMessier?: (activa: boolean) => void;
+  /** Nivel de densidad progresiva (LOD) de la bóveda celeste */
+  densidadBoveda?: DensidadBoveda;
+  onCambiarDensidadBoveda?: (densidad: DensidadBoveda) => void;
   /** Metadatos y acciones secundarias opcionales para la hoja */
   totalPasosSatelites?: number;
   tourDeshabilitado?: boolean;
@@ -53,6 +60,29 @@ export interface DockBovedaMinimalistaProps extends AccionesDockBovedaProps {
   /** Clases adicionales para el contenedor raíz del dock */
   className?: string;
 }
+
+/** Opciones ordenadas del selector de densidad progresiva (LOD) de la bóveda. */
+const OPCIONES_DENSIDAD_BOVEDA: ReadonlyArray<{
+  readonly valor: DensidadBoveda;
+  readonly etiqueta: string;
+  readonly descripcion: string;
+}> = [
+  {
+    valor: 'limpia',
+    etiqueta: 'Limpia',
+    descripcion: 'Planetario despejado con guías mínimas',
+  },
+  {
+    valor: 'estandar',
+    etiqueta: 'Estándar',
+    descripcion: 'Equilibrio entre constelaciones, etiquetas y cielo profundo',
+  },
+  {
+    valor: 'completa',
+    etiqueta: 'Completa',
+    descripcion: 'Máximo detalle técnico, rejillas y etiquetas',
+  },
+];
 
 /** Micro-etiquetas de descubrimiento de una línea para la hoja de capas y herramientas. */
 const MICRO_ETIQUETAS_DOCK = {
@@ -167,6 +197,8 @@ export function DockBovedaMinimalista({
   onToggleEstrellas,
   mostrarMessier,
   onToggleMessier,
+  densidadBoveda = DENSIDAD_BOVEDA_POR_DEFECTO,
+  onCambiarDensidadBoveda,
   totalPasosSatelites = 0,
   tourDeshabilitado = false,
   onCentrarVista,
@@ -185,7 +217,27 @@ export function DockBovedaMinimalista({
   const idMicroSatelites = useId();
   const idMicroTimeLapse = useId();
   const idMicroReglaAngular = useId();
+  const idDescDensidad = useId();
+  const refsRadiosDensidad = useRef<Array<HTMLButtonElement | null>>([]);
   const claseSeparadorSeccion = obtenerClaseSeparadorSeccion(tema);
+
+  const manejarTecladoDensidad = (
+    evento: EventoTecladoReact<HTMLButtonElement>,
+    indiceActual: number
+  ) => {
+    if (!onCambiarDensidadBoveda) return;
+    const indiceDestino = calcularIndicePestanaDestino(
+      evento.key,
+      indiceActual,
+      OPCIONES_DENSIDAD_BOVEDA.length
+    );
+    if (indiceDestino === null) return;
+    evento.preventDefault();
+    const opcionDestino = OPCIONES_DENSIDAD_BOVEDA[indiceDestino];
+    if (!opcionDestino) return;
+    onCambiarDensidadBoveda(opcionDestino.valor);
+    refsRadiosDensidad.current[indiceDestino]?.focus();
+  };
 
   useEffect(() => {
     if (!panelCapasAbierto) return;
@@ -335,6 +387,59 @@ export function DockBovedaMinimalista({
               </button>
             </div>
           </div>
+
+          {/* Nivel de detalle / densidad progresiva (LOD) */}
+          {onCambiarDensidadBoveda && (
+            <div className={`space-y-1.5 ${claseSeparadorSeccion}`}>
+              <div className="min-w-0">
+                <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] opacity-80">
+                  <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>Densidad del cielo</span>
+                </span>
+                <span
+                  id={idDescDensidad}
+                  data-descripcion-densidad={densidadBoveda}
+                  className="micro-etiqueta-editorial"
+                >
+                  {OPCIONES_DENSIDAD_BOVEDA.find((o) => o.valor === densidadBoveda)?.descripcion ??
+                    OPCIONES_DENSIDAD_BOVEDA[0].descripcion}
+                </span>
+              </div>
+              <div
+                role="radiogroup"
+                aria-label="Densidad de detalle de la bóveda"
+                aria-describedby={idDescDensidad}
+                className={`grid grid-cols-3 gap-1 p-1 rounded-xl border ${obtenerClaseSegmentoGrupo(
+                  tema
+                )}`}
+              >
+                {OPCIONES_DENSIDAD_BOVEDA.map((opcion, indice) => {
+                  const seleccionado = densidadBoveda === opcion.valor;
+                  return (
+                    <button
+                      key={opcion.valor}
+                      ref={(el) => {
+                        refsRadiosDensidad.current[indice] = el;
+                      }}
+                      type="button"
+                      role="radio"
+                      aria-checked={seleccionado}
+                      aria-label={`Densidad ${opcion.etiqueta}: ${opcion.descripcion}`}
+                      tabIndex={seleccionado ? 0 : -1}
+                      onClick={() => onCambiarDensidadBoveda(opcion.valor)}
+                      onKeyDown={(e) => manejarTecladoDensidad(e, indice)}
+                      className={`min-h-11 min-w-0 inline-flex items-center justify-center px-2 py-1.5 rounded-lg border font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                        tema,
+                        seleccionado
+                      )}`}
+                    >
+                      <span className="truncate">{opcion.etiqueta}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Herramientas nocturnas: Tour, Satélites, Time-Lapse */}
           <div className={`space-y-1.5 ${claseSeparadorSeccion}`}>
