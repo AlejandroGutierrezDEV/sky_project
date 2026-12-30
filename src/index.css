@@ -1593,12 +1593,10 @@
 
 @keyframes boveda-compacta-emerger {
   from {
-    opacity: 0.82;
-    transform: scale(1.015);
+    opacity: 0.88;
   }
   to {
     opacity: 1;
-    transform: scale(1);
   }
 }
 

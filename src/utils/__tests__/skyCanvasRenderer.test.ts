@@ -1678,4 +1678,164 @@ describe('skyCanvasRenderer', () => {
       }
     }
   });
+
+  it('recorta la atmósfera diurna 3D dentro de la cúpula con ctx.clip() y suprime DSO/halos a pleno día salvo selección activa', () => {
+    const ordenOperaciones: string[] = [];
+    const reg3DDia = crearMockContexto2D();
+    vi.spyOn(reg3DDia.ctx, 'clip').mockImplementation(() => {
+      ordenOperaciones.push('clip');
+    });
+    vi.spyOn(reg3DDia.ctx, 'fillRect').mockImplementation(() => {
+      ordenOperaciones.push('fillRect');
+    });
+
+    dibujarBaseMapa3D(
+      reg3DDia.ctx,
+      800,
+      600,
+      PARAMETROS_3D,
+      obtenerPaletaCeleste('oscuro'),
+      'oscuro',
+      1,
+      { altitudSolDeg: 27, azimutSolDeg: 185 },
+      4
+    );
+
+    // 1er fillRect: fondo oscuro exterior; luego clip() de cúpula 3D; luego 2º fillRect: atmósfera diurna recortada
+    expect(reg3DDia.ctx.clip).toHaveBeenCalledTimes(1);
+    expect(ordenOperaciones.slice(0, 3)).toEqual(['fillRect', 'clip', 'fillRect']);
+    expect(reg3DDia.llamadasSave).toBe(reg3DDia.llamadasRestore);
+
+    // En Filtro Rojo a pleno día en 3D tampoco hay fugas fuera de negro/rojo
+    const reg3DDiaRojo = crearMockContexto2D();
+    dibujarBaseMapa3D(
+      reg3DDiaRojo.ctx,
+      800,
+      600,
+      PARAMETROS_3D,
+      obtenerPaletaCeleste('rojo'),
+      'rojo',
+      1,
+      { altitudSolDeg: 27, azimutSolDeg: 185 },
+      4
+    );
+    expect(reg3DDiaRojo.ctx.clip).toHaveBeenCalledTimes(1);
+    expect(reg3DDiaRojo.llamadasSave).toBe(reg3DDiaRojo.llamadasRestore);
+    for (const color of reg3DDiaRojo.coloresUsados) {
+      expect(esColorValidoEnFiltroRojo(color)).toBe(true);
+    }
+
+    const proyectar = (alt: number, az: number): PuntoProyectado =>
+      adaptarPuntoProyectado(proyectarCoordenadasHorizontalesBase(alt, az, PARAMETROS_3D));
+
+    const objetosDso: MessierCalculado[] = [
+      {
+        id: 'M42',
+        nombreNGC: 'NGC 1976',
+        nombreComun: 'Nebulosa de Orión',
+        tipo: 'Nebulosa',
+        magnitud: 4.0,
+        raHoras: 5.588,
+        decGrados: -5.39,
+        constelacionIAU: 'ORI',
+        instrumentoMinimo: 'Ojo desnudo',
+        tamanoArcmin: '85×60',
+        altitud: 45,
+        acimut: 180,
+        visible: true,
+      },
+      {
+        id: 'M31',
+        nombreNGC: 'NGC 224',
+        nombreComun: 'Galaxia de Andrómeda',
+        tipo: 'Galaxia',
+        magnitud: 3.4,
+        raHoras: 0.712,
+        decGrados: 41.27,
+        constelacionIAU: 'AND',
+        instrumentoMinimo: 'Ojo desnudo',
+        tamanoArcmin: '178×63',
+        altitud: 52,
+        acimut: 110,
+        visible: true,
+      },
+    ];
+
+    // A pleno día (+27°) incluso en densidad 'completa' no se dibujan manchas DSO si no hay selección activa
+    const regMessierDia = crearMockContexto2D();
+    const etiqMessierDia = dibujarMessier(
+      regMessierDia.ctx,
+      objetosDso,
+      'oscuro',
+      proyectar,
+      [],
+      true,
+      1,
+      calcularPerfilLodBoveda('completa', 1, false),
+      { altitudSolDeg: 27, azimutSolDeg: 185 }
+    );
+    expect(etiqMessierDia).toEqual([]);
+    expect(regMessierDia.ctx.createRadialGradient).not.toHaveBeenCalled();
+    expect(regMessierDia.elipsesDibujadas).toBe(0);
+
+    // Con selección explícita (M31 forzado), solo se dibuja su indicador geométrico sin manchas difusas
+    const regMessierForzado = crearMockContexto2D();
+    const etiqMessierForzado = dibujarMessier(
+      regMessierForzado.ctx,
+      objetosDso,
+      'oscuro',
+      proyectar,
+      [],
+      true,
+      1,
+      calcularPerfilLodBoveda('completa', 1, false),
+      { altitudSolDeg: 27, azimutSolDeg: 185 },
+      new Set(['M31'])
+    );
+    expect(etiqMessierForzado.map((e) => e.texto)).toEqual(['M31']);
+    expect(regMessierForzado.ctx.createRadialGradient).not.toHaveBeenCalled();
+    expect(regMessierForzado.elipsesDibujadas).toBe(1);
+
+    // Estrellas a pleno día: suprime halos y puntas de difracción y oculta estrellas débiles
+    const regEstrellasDia = crearMockContexto2D();
+    const interactivosDia: ObjetoHover[] = [];
+    dibujarEstrellas(
+      regEstrellasDia.ctx,
+      [
+        {
+          id: 'alf CMa',
+          nombre: 'Sirio',
+          magnitud: -1.46,
+          raHoras: 6.75,
+          decGrados: -16.7,
+          indiceColorBV: 0.0,
+          altitud: 38,
+          acimut: 185,
+          visible: true,
+        },
+        {
+          id: 'debil-1',
+          nombre: 'Débil',
+          magnitud: 3.8,
+          raHoras: 7.0,
+          decGrados: 10,
+          altitud: 42,
+          acimut: 140,
+          visible: true,
+        },
+      ],
+      proyectar,
+      obtenerPaletaCeleste('oscuro'),
+      'oscuro',
+      interactivosDia,
+      true,
+      undefined,
+      1,
+      undefined,
+      { altitudSolDeg: 27, azimutSolDeg: 185 }
+    );
+    expect(interactivosDia.map((i) => i.id)).toEqual(['alf CMa']);
+    expect(regEstrellasDia.ctx.createRadialGradient).not.toHaveBeenCalled();
+    expect(regEstrellasDia.ctx.createLinearGradient).not.toHaveBeenCalled();
+  });
 });

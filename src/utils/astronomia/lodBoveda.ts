@@ -1,6 +1,7 @@
 import type {
   DensidadBoveda,
   EstrellaMicroFondo,
+  FactoresVisibilidadSolarBoveda,
   ParametrosMorfologiaDso,
   PerfilLodBoveda,
   TipoMorfologiaDso,
@@ -9,6 +10,7 @@ import type {
 export type {
   DensidadBoveda,
   EstrellaMicroFondo,
+  FactoresVisibilidadSolarBoveda,
   ParametrosMorfologiaDso,
   PerfilLodBoveda,
   TipoMorfologiaDso,
@@ -401,7 +403,7 @@ export function calcularParametrosMorfologiaDso(
   const trazoSeguro = Number.isFinite(factorTrazo) && factorTrazo > 0 ? factorTrazo : 1;
 
   const factorBrillo = acotar((11.2 - magSegura) / 7.5, 0.25, 1);
-  const radioBase = (4.2 + factorBrillo * 3.1) * escalaSegura * trazoSeguro;
+  const radioBase = (3.1 + factorBrillo * 2.1) * escalaSegura * trazoSeguro;
   const anguloPosicionRad = redondear(((hash % 180) * Math.PI) / 180, 4);
 
   let elipticidad = 1;
@@ -424,10 +426,70 @@ export function calcularParametrosMorfologiaDso(
 
   return {
     tipo,
-    radioPx: redondear(Math.max(2.6, radioBase), 3),
+    radioPx: redondear(Math.max(2.4, radioBase), 3),
     anguloPosicionRad,
     elipticidad: acotar(elipticidad, 0.35, 1.0),
     opacidad: redondear(acotar(opacidadBase + factorBrillo * 0.26, 0, 1), 3),
+  };
+}
+
+/**
+ * Calcula los factores continuos de visibilidad solar/crepuscular de la bóveda celeste
+ * a partir de la altitud solar en grados (sin depender de `Date.now()`):
+ * - Noche astronómica (`Sol <= -18°`): todos los factores a `1`, `esDia = false`.
+ * - Crepúsculo (`-18° < Sol < 0°`): transición suave y monótona.
+ * - Día (`Sol > 0°`): `esDia = true`, `factorCieloProfundo = 0`, `factorHalosEstelares = 0`
+ *   y `factorEstrellasDebiles` degradado hasta `0` en día brillante (`>= 6°`).
+ */
+export function calcularFactoresVisibilidadSolarBoveda(
+  altitudSolGrados: number
+): FactoresVisibilidadSolarBoveda {
+  if (!Number.isFinite(altitudSolGrados)) {
+    return {
+      factorCieloProfundo: 1,
+      factorEstrellasDebiles: 1,
+      factorHalosEstelares: 1,
+      esDia: false,
+    };
+  }
+
+  const esDia = altitudSolGrados > 0;
+
+  let factorCieloProfundo: number;
+  if (altitudSolGrados <= -18) {
+    factorCieloProfundo = 1;
+  } else if (altitudSolGrados >= 0) {
+    factorCieloProfundo = 0;
+  } else {
+    const progreso = acotar((altitudSolGrados + 18) / 18, 0, 1);
+    factorCieloProfundo = redondear(acotar(Math.pow(1 - progreso, 1.75), 0, 1), 4);
+  }
+
+  let factorEstrellasDebiles: number;
+  if (altitudSolGrados <= -12) {
+    factorEstrellasDebiles = 1;
+  } else if (altitudSolGrados >= 6) {
+    factorEstrellasDebiles = 0;
+  } else {
+    const progreso = acotar((altitudSolGrados + 12) / 18, 0, 1);
+    factorEstrellasDebiles = redondear(acotar(Math.pow(1 - progreso, 1.5), 0, 1), 4);
+  }
+
+  let factorHalosEstelares: number;
+  if (altitudSolGrados <= -12) {
+    factorHalosEstelares = 1;
+  } else if (altitudSolGrados >= 0) {
+    factorHalosEstelares = 0;
+  } else {
+    const progreso = acotar((altitudSolGrados + 12) / 12, 0, 1);
+    factorHalosEstelares = redondear(acotar(Math.pow(1 - progreso, 1.4), 0, 1), 4);
+  }
+
+  return {
+    factorCieloProfundo,
+    factorEstrellasDebiles,
+    factorHalosEstelares,
+    esDia,
   };
 }
 

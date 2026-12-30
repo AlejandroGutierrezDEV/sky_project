@@ -85,6 +85,26 @@ describe('rendimientoMovil — clasificación térmica y DPR adaptativo de lienz
     expect(calcularDprLienzoAdaptativo(400, 600, porRam).dprEfectivo).toBe(DPR_LIMITE_AHORRO);
   });
 
+  it('no recorta indebidamente el DPR en escritorio no táctil (1.5x, 2x, 3x) aunque reporte pocos núcleos o pantalla grande', () => {
+    for (const dpr of [1.5, 2, 3]) {
+      const entradasEscritorio = crearEntradasBase({
+        dprDispositivo: dpr,
+        esMovilOTactil: false,
+        esWebViewAndroid: false,
+        nucleosCpu: 4,
+        memoriaRamGb: 3,
+      });
+      expect(clasificarPerfilGraficoMovil(entradasEscritorio)).toBe('alto');
+
+      const res = calcularDprLienzoAdaptativo(1440, 900, entradasEscritorio);
+      expect(res.perfil).toBe('alto');
+      expect(res.dprEfectivo).toBe(dpr);
+      expect(res.anchoBufferPx).toBe(Math.round(1440 * dpr));
+      expect(res.altoBufferPx).toBe(Math.round(900 * dpr));
+      expect(res.fueLimitadoPorArea).toBe(false);
+    }
+  });
+
   it('reduce proporcionalmente dprEfectivo sin distorsionar el aspecto cuando el buffer móvil supera 3 MP', () => {
     const entradas = crearEntradasBase({
       dprDispositivo: 3,
