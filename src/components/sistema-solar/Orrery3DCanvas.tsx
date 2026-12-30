@@ -343,17 +343,28 @@ export function Orrery3DCanvas({
     };
   }, []);
 
-  // Observación responsiva de tamaño lógico del contenedor (con debounce en redimensionado)
+  // Observación responsiva de la caja CSS real del <canvas> (excluye el borde del contenedor padre)
   useEffect(() => {
     const contenedor = contenedorRef.current;
+    const canvas = canvasRef.current;
     if (!contenedor) return undefined;
 
     const actualizarDimensiones = () => {
-      const rect = contenedor.getBoundingClientRect();
-      const ancho = Math.max(240, Math.round(rect.width || 360));
-      const alto = Math.max(260, Math.round(rect.height || 320));
+      const rectCanvas = canvas ? canvas.getBoundingClientRect() : null;
+      const anchoMedido =
+        rectCanvas && rectCanvas.width > 0
+          ? rectCanvas.width
+          : contenedor.clientWidth;
+      const altoMedido =
+        rectCanvas && rectCanvas.height > 0
+          ? rectCanvas.height
+          : contenedor.clientHeight;
+      const ancho = anchoMedido > 0 ? anchoMedido : 360;
+      const alto = altoMedido > 0 ? altoMedido : 320;
       setDimensiones((prev) =>
-        prev.ancho === ancho && prev.alto === alto ? prev : { ancho, alto }
+        Math.abs(prev.ancho - ancho) < 0.01 && Math.abs(prev.alto - alto) < 0.01
+          ? prev
+          : { ancho, alto }
       );
     };
 
@@ -372,7 +383,7 @@ export function Orrery3DCanvas({
 
     if (typeof ResizeObserver !== 'undefined') {
       const observador = new ResizeObserver(programarActualizacion);
-      observador.observe(contenedor);
+      observador.observe(canvas ?? contenedor);
       return () => {
         if (timerDebounce !== null) {
           window.clearTimeout(timerDebounce);
@@ -431,11 +442,13 @@ export function Orrery3DCanvas({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const paleta = obtenerPaletaOrrery(tema);
+    const anchoRelleno = Math.ceil(anchoFisico / dpr);
+    const altoRelleno = Math.ceil(altoFisico / dpr);
 
     // 1. Fondo del lienzo (negro OLED puro #000000 en Filtro Rojo)
     if (tema === 'rojo') {
       ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, ancho, alto);
+      ctx.fillRect(0, 0, anchoRelleno, altoRelleno);
     } else {
       const gradFondo = ctx.createRadialGradient(
         ancho * 0.5,
@@ -448,7 +461,7 @@ export function Orrery3DCanvas({
       gradFondo.addColorStop(0, paleta.fondoInicio);
       gradFondo.addColorStop(1, paleta.fondoFin);
       ctx.fillStyle = gradFondo;
-      ctx.fillRect(0, 0, ancho, alto);
+      ctx.fillRect(0, 0, anchoRelleno, altoRelleno);
     }
 
     // 2. Retícula eclíptica de referencia sutil (eje equinoccio vernal ♈)
@@ -956,7 +969,7 @@ export function Orrery3DCanvas({
         aria-hidden="true"
         className={`pointer-events-none absolute bottom-2 left-2.5 font-mono text-[10px] px-2 py-0.5 rounded-md border ${
           tema === 'rojo'
-            ? 'bg-[#000000] border-red-900 text-[#dc2626]'
+            ? 'bg-black/95 border-red-900 text-[#dc2626]'
             : 'barra-telemetria text-[var(--texto-secundario)]'
         }`}
       >
