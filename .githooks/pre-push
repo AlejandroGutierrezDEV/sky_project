@@ -1,0 +1,20 @@
+#!/usr/bin/env sh
+set -eu
+
+# Evita bloquear el borrado de ramas remotas (local_sha todo ceros)
+solo_borrados=1
+hay_refs=0
+while read -r _local_ref local_sha _remote_ref _remote_sha; do
+  hay_refs=1
+  if [ "$local_sha" != "0000000000000000000000000000000000000000" ]; then
+    solo_borrados=0
+    break
+  fi
+done
+
+if [ "$hay_refs" -eq 1 ] && [ "$solo_borrados" -eq 1 ]; then
+  exit 0
+fi
+
+echo "Ejecutando verificación completa previa al push (npm run verificar)..."
+npm run verificar
