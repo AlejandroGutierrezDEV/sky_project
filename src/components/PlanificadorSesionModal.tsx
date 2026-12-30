@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Clock,
   Download,
+  FileText,
   LocateFixed,
   Moon,
   Mountain,
@@ -68,10 +69,13 @@ import {
 import { OptimizadorSesionPanel } from './planificador/OptimizadorSesionPanel';
 import { PerfilHorizontePanel } from './planificador/PerfilHorizontePanel';
 import { AyudaGlosario } from './ui/AyudaGlosario';
+import { CargadorDiferido } from './ui/CargadorDiferido';
 import {
   PestanaDeslizante,
   type OpcionPestanaDeslizante,
 } from './ui/PestanaDeslizante';
+
+const HojaCampoModal = lazy(() => import('./planificador/HojaCampoModal'));
 
 interface PlanificadorSesionModalProps {
   tema?: TemaVisual;
@@ -284,6 +288,7 @@ export function PlanificadorSesionModal({
   const idDescripcion = useId();
   const botonCerrarRef = useRef<HTMLButtonElement | null>(null);
   const [confirmandoLimpiar, setConfirmandoLimpiar] = useState(false);
+  const [hojaCampoAbierta, setHojaCampoAbierta] = useState(false);
   const [objetivoCurvaId, setObjetivoCurvaId] = useState<string | null>(null);
   const [vistaActiva, setVistaActiva] = useState<
     'hoja' | 'ventanas' | 'optimizador' | 'comparador' | 'horizonte'
@@ -473,7 +478,7 @@ export function PlanificadorSesionModal({
     document.body.style.overflow = 'hidden';
 
     const manejarTecla = (evento: globalThis.KeyboardEvent) => {
-      if (evento.key === 'Escape') {
+      if (evento.key === 'Escape' && !hojaCampoAbierta) {
         onCerrar();
       }
     };
@@ -486,7 +491,7 @@ export function PlanificadorSesionModal({
         window.clearTimeout(timeoutConfirmarRef.current);
       }
     };
-  }, [embebido, onCerrar]);
+  }, [embebido, onCerrar, hojaCampoAbierta]);
 
   const manejarClickLimpiar = () => {
     if (!confirmandoLimpiar) {
@@ -626,6 +631,16 @@ export function PlanificadorSesionModal({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={() => setHojaCampoAbierta(true)}
+                className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPrimario(
+                  tema
+                )} ${claseFoco}`}
+              >
+                <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                Hoja de campo
+              </button>
+              <button
+                type="button"
                 disabled={total === 0}
                 onClick={() =>
                   descargarSesionMarkdown(
@@ -636,7 +651,7 @@ export function PlanificadorSesionModal({
                     claveDiaPlanificador
                   )
                 }
-                className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonPrimario(
+                className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonSecundario(
                   tema
                 )} ${claseFoco}`}
               >
@@ -983,24 +998,50 @@ export function PlanificadorSesionModal({
       </div>
   );
 
+  const modalHojaCampo = hojaCampoAbierta ? (
+    <Suspense
+      fallback={<CargadorDiferido modal etiqueta="Preparando hoja de campo A4…" />}
+    >
+      <HojaCampoModal
+        tema={tema}
+        objetivos={objetivosOrdenados}
+        ubicacion={ubicacionPlanificador}
+        claveDiaCivil={claveDiaPlanificador}
+        bortle={obs.bortleActual}
+        datosLunares={obs.datosLunares}
+        perfilHorizonte={obs.perfilHorizonte}
+        maletinOptico={obs.maletinOptico}
+        onCerrar={() => setHojaCampoAbierta(false)}
+      />
+    </Suspense>
+  ) : null;
+
   if (embebido) {
-    return contenidoPanel;
+    return (
+      <>
+        {contenidoPanel}
+        {modalHojaCampo}
+      </>
+    );
   }
 
   return (
-    <div
-      data-modal-superior="true"
-      className={`no-imprimir fixed inset-0 z-[60] flex ${
-        tecladoVirtualAbierto ? 'items-start' : 'items-center'
-      } justify-center overscroll-contain pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-5 bg-black/70 backdrop-blur-sm`}
-      onPointerDown={(e) => {
-        if (e.target === e.currentTarget) {
-          onCerrar();
-        }
-      }}
-    >
-      {contenidoPanel}
-    </div>
+    <>
+      <div
+        data-modal-superior="true"
+        className={`no-imprimir fixed inset-0 z-[60] flex ${
+          tecladoVirtualAbierto ? 'items-start' : 'items-center'
+        } justify-center overscroll-contain pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-5 bg-black/70 backdrop-blur-sm`}
+        onPointerDown={(e) => {
+          if (e.target === e.currentTarget) {
+            onCerrar();
+          }
+        }}
+      >
+        {contenidoPanel}
+      </div>
+      {modalHojaCampo}
+    </>
   );
 }
 
