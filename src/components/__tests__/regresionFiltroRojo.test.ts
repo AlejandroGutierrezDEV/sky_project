@@ -815,7 +815,9 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         'src/components/boveda/DockBovedaMinimalista.tsx',
         'src/components/CuadernoObservacionModal.tsx',
         'src/components/PlanificadorSesionModal.tsx',
+        'src/components/planificador/HojaCampoModal.tsx',
         'src/components/planificador/PerfilHorizontePanel.tsx',
+        'src/components/explorar/BarraObservabilidadCatalogo.tsx',
         'src/components/cielo/AlertaVentanaOptima.tsx',
         'src/components/cuaderno/ResumenProgresoNgcIcPanel.tsx',
       ]) {
@@ -830,6 +832,8 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         'src/utils/astronomia/progresoNgcIc.ts',
         'src/utils/astronomia/perfilHorizonte.ts',
         'src/utils/astronomia/lodBoveda.ts',
+        'src/utils/astronomia/hojaCampo.ts',
+        'src/utils/astronomia/observabilidadReal.ts',
       ]) {
         const sinComentarios = eliminarComentariosCodigo(
           fs.readFileSync(path.join(RAIZ_PROYECTO, rutaMotor), 'utf8')
@@ -982,6 +986,26 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(contenidoSkyMap).toContain('limpiarCacheViaLacteaOffscreen');
       expect(contenidoSkyMap).toContain('limpiarCacheMicroCampoEstelar');
       expect(contenidoSkyMap).toContain('calcularPerfilLodBoveda');
+    });
+
+    it('blinda la Hoja de Campo imprimible (A4 portrait @media print) y la observabilidad real SSOT en v1.6.21', () => {
+      const contenidoCss = fs.readFileSync(path.join(RAIZ_PROYECTO, 'src/index.css'), 'utf8');
+      const seccionPrint = contenidoCss.slice(contenidoCss.indexOf('@media print'));
+      expect(seccionPrint).toContain('@page hoja-campo-a4');
+      expect(seccionPrint).toContain('size: A4 portrait;');
+      expect(seccionPrint).toContain("body[data-imprimiendo-hoja-campo='true']");
+      expect(seccionPrint).toContain('.hoja-campo-tarjeta');
+      expect(seccionPrint).toContain('break-inside: avoid');
+
+      const contenidoObservabilidad = eliminarComentariosCodigo(
+        fs.readFileSync(
+          path.join(RAIZ_PROYECTO, 'src/utils/astronomia/observabilidadReal.ts'),
+          'utf8'
+        )
+      );
+      expect(contenidoObservabilidad).toContain('calcularMagnitudLimiteObservacion');
+      expect(contenidoObservabilidad).toContain('calcularPenalizacionExtensionObjetoMag');
+      expect(contenidoObservabilidad).not.toMatch(/Math\.log10\s*\(/);
     });
   });
 });
