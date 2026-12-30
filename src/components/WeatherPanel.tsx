@@ -5,6 +5,7 @@ import type {
   EscalaBortle,
   TemaVisual,
 } from '../types/astronomy';
+import { formatearEtiquetaHoraCompacta } from '../utils/formatoCieloUi';
 
 interface WeatherPanelProps {
   meteo: CondicionesMeteo | null;
@@ -97,6 +98,16 @@ function obtenerEstiloCalidad(
   if (tema === 'rojo') return ESTILOS_CALIDAD_ROJO[veredicto];
   if (tema === 'claro') return ESTILOS_CALIDAD_CLARO[veredicto];
   return ESTILOS_CALIDAD_OSCURO[veredicto];
+}
+
+function obtenerClaseFocoFranja(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ef4444]';
+  }
+  if (tema === 'claro') {
+    return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600';
+  }
+  return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400';
 }
 
 function obtenerColorBarraFranja(
@@ -333,11 +344,12 @@ export function WeatherPanel({
                 <span className="text-[var(--texto-secundario)] opacity-80">Claridad · clic para saltar</span>
               </div>
 
-              <div className="overflow-x-auto pb-1 -mx-1 px-1">
-                <div className="grid grid-cols-12 gap-1.5 min-w-[456px] sm:min-w-0">
+              <div className="overflow-x-auto scroll-horizontal-tactil py-1.5 px-1 -mx-1">
+                <div className="flex items-stretch gap-1.5 min-w-full w-max">
                   {meteo.proximasHoras.map((franja, indice) => {
                     const claridad = Math.min(100, Math.max(0, 100 - franja.nubesTotal));
                     const colorBarraFranja = obtenerColorBarraFranja(tema, franja.veredicto);
+                    const etiquetaHoraCompacta = formatearEtiquetaHoraCompacta(franja.horaLocal);
                     const esHoraActual = indice === 0;
                     const claseFranjaActiva = esHoraActual
                       ? 'border-[var(--borde-activo)] bg-[var(--acento-suave)]'
@@ -355,7 +367,9 @@ export function WeatherPanel({
                         }}
                         title={`${franja.horaLocal} · Claridad ${claridad}% (Nubes ${franja.nubesTotal}%) · Viento ${franja.vientoKmh} km/h · ${franja.veredicto} · ${franja.esNoche ? 'Noche' : 'Día'}`}
                         aria-label={`Ver cielo a las ${franja.horaLocal}, claridad ${claridad}%, ${franja.veredicto}, ${franja.esNoche ? 'noche' : 'día'}`}
-                        className={`flex flex-col items-center gap-1.5 py-2 px-0.5 rounded-xl border cursor-pointer transition-colors duration-200 motion-reduce:transition-none ${claseFranjaActiva}`}
+                        className={`min-w-[44px] min-h-11 shrink-0 flex-1 flex flex-col items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border cursor-pointer transition-colors duration-200 motion-reduce:transition-none ${obtenerClaseFocoFranja(
+                          tema
+                        )} ${claseFranjaActiva}`}
                       >
                         <div className="w-2.5 h-11 rounded-full bg-[var(--barra-pista)] flex items-end overflow-hidden border border-[var(--borde-sutil)]">
                           <div
@@ -364,12 +378,12 @@ export function WeatherPanel({
                           />
                         </div>
                         {franja.esNoche ? (
-                          <Moon className="w-2.5 h-2.5 text-[var(--acento-texto)]" aria-hidden="true" />
+                          <Moon className="w-2.5 h-2.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
                         ) : (
-                          <Sun className="w-2.5 h-2.5 text-[var(--texto-secundario)] opacity-70" aria-hidden="true" />
+                          <Sun className="w-2.5 h-2.5 shrink-0 text-[var(--texto-secundario)] opacity-70" aria-hidden="true" />
                         )}
-                        <span className="dato-tabular text-[9px] font-mono leading-none text-[var(--texto-principal)]">
-                          {franja.horaLocal}
+                        <span className="dato-tabular text-[11px] font-mono tabular-nums tracking-tight whitespace-nowrap leading-none text-[var(--texto-principal)]">
+                          {etiquetaHoraCompacta}
                         </span>
                       </button>
                     );

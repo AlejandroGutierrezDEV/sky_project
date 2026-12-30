@@ -29,6 +29,7 @@ import {
   descargarArchivoIcs,
   generarContenidoIcsEvento,
 } from '../../utils/exportarCalendarioIcs';
+import { construirSubtituloVentanaSinDuplicados } from '../../utils/formatoCieloUi';
 import { obtenerFechaReferenciaDiaCivil } from '../../utils/lunarCalculations';
 
 export interface AlertaVentanaOptimaProps {
@@ -38,6 +39,8 @@ export interface AlertaVentanaOptimaProps {
   modo: 'resumen' | 'lista';
   onVerSieteNoches?: () => void;
 }
+
+const AVISO_OFFLINE_ASTRONOMICO = 'Cálculo astronómico offline (sin previsión de nubes)';
 
 const ETIQUETA_NIVEL: Readonly<Record<NivelRecomendacionVentana, string>> = {
   optima: 'Óptima',
@@ -221,6 +224,15 @@ export function AlertaVentanaOptima({
       resumen.zonaHorariaIANA
     );
     const esOpenMeteo = mejor.fuenteNubes === 'open_meteo_48h';
+    const subtituloInformativo =
+      !resumen.alertaRecomendada && resumen.motivoSinAlerta
+        ? construirSubtituloVentanaSinDuplicados([resumen.motivoSinAlerta])
+        : esOpenMeteo
+          ? construirSubtituloVentanaSinDuplicados([mejor.factorLimitanteTexto])
+          : construirSubtituloVentanaSinDuplicados([
+              AVISO_OFFLINE_ASTRONOMICO,
+              mejor.factorLimitanteTexto,
+            ]);
 
     return (
       <section
@@ -313,26 +325,24 @@ export function AlertaVentanaOptima({
             </div>
 
             {/* Explicación o motivo cuando no hay alerta recomendada / nota offline */}
-            <p
-              className={`text-xs leading-snug break-words ${
-                tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
-              }`}
-            >
-              {!resumen.alertaRecomendada && resumen.motivoSinAlerta
-                ? resumen.motivoSinAlerta
-                : esOpenMeteo
-                  ? mejor.factorLimitanteTexto
-                  : `Cálculo astronómico offline (sin previsión de nubes) · ${mejor.factorLimitanteTexto}`}
-            </p>
+            {subtituloInformativo && (
+              <p
+                className={`text-xs leading-snug break-words ${
+                  tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
+                }`}
+              >
+                {subtituloInformativo}
+              </p>
+            )}
           </div>
 
           {/* Acciones compactas min-h-11 */}
-          <div className="print:hidden flex flex-wrap items-center gap-2 shrink-0">
+          <div className="print:hidden flex flex-wrap items-center gap-2 shrink-0 min-w-0 max-w-full">
             <button
               type="button"
               onClick={() => exportarRecordatorioVentana(mejor)}
               aria-label={`Agendar aviso .ics para la noche ${mejor.claveDiaCivil}`}
-              className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 ${obtenerClaseBotonPrimario(
+              className={`min-h-11 min-w-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 ${obtenerClaseBotonPrimario(
                 tema
               )}`}
             >
@@ -344,7 +354,7 @@ export function AlertaVentanaOptima({
               <button
                 type="button"
                 onClick={onVerSieteNoches}
-                className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 ${obtenerClaseBotonSecundario(
+                className={`min-h-11 min-w-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 ${obtenerClaseBotonSecundario(
                   tema
                 )}`}
               >
@@ -616,7 +626,7 @@ export function AlertaVentanaOptima({
                     tema === 'rojo' ? 'text-[#dc2626]' : 'opacity-80'
                   }`}
                 >
-                  {ventana.factorLimitanteTexto}
+                  {construirSubtituloVentanaSinDuplicados([ventana.factorLimitanteTexto])}
                 </p>
 
                 <button

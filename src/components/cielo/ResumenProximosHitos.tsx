@@ -37,7 +37,24 @@ export interface ResumenProximosHitosProps {
   onVerEnBoveda: (efemeride: EfemerideAnual) => void;
 }
 
+export type OpcionesAccionHito = {
+  tieneEfemerides: boolean;
+  tieneBoveda: boolean;
+  tieneIcs: boolean;
+};
+
 const ETIQUETA_CATEGORIA_CORTA: Readonly<Record<CategoriaEfemeride, string>> = {
+  eclipse_lunar: 'Eclipse lunar',
+  eclipse_solar: 'Eclipse solar',
+  oposicion: 'Oposición',
+  elongacion: 'Elongación',
+  fase_lunar: 'Fase lunar',
+  apside_lunar: 'Ápside lunar',
+  estacion: 'Estación',
+  lluvia_meteoros: 'Meteoros',
+};
+
+const ETIQUETA_CATEGORIA_COMPLETA: Readonly<Record<CategoriaEfemeride, string>> = {
   eclipse_lunar: 'Eclipse lunar',
   eclipse_solar: 'Eclipse solar',
   oposicion: 'Oposición',
@@ -299,12 +316,19 @@ export function ResumenProximosHitos({
           const { efemeride, diasHastaHito, etiquetaCuentaAtras, esSimulable } = hito;
           const fechaPico = new Date(efemeride.instantePicoIsoUtc);
           const fechaCorta = formatearFechaCortaIana(fechaPico, zonaHorariaIana);
+          const opcionesAccion: OpcionesAccionHito = {
+            tieneEfemerides: true,
+            tieneBoveda: Boolean(efemeride.astroIdBoveda),
+            tieneIcs: true,
+          };
+          const etiquetaCategoriaVisual = ETIQUETA_CATEGORIA_CORTA[efemeride.categoria];
+          const etiquetaCategoriaCompleta = ETIQUETA_CATEGORIA_COMPLETA[efemeride.categoria];
 
           return (
             <TarjetaSpotlight
               key={efemeride.id}
               como="article"
-              className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 min-w-0 transition-colors motion-reduce:transition-none ${
+              className={`rounded-xl border p-3.5 flex h-full min-w-0 flex-col transition-colors motion-reduce:transition-none ${
                 tema === 'rojo'
                   ? 'bg-[#000000] border-[#7f1d1d] hover:border-[#dc2626]'
                   : tema === 'claro'
@@ -313,17 +337,17 @@ export function ResumenProximosHitos({
               }`}
             >
               <div className="flex flex-col gap-2 min-w-0">
-                {/* Fila superior: categoría y cuenta atrás en días civiles IANA */}
-                <div className="flex items-center justify-between gap-2 min-w-0">
+                {/* Fila superior: categoría breve y cuenta atrás en días civiles IANA */}
+                <div className="flex items-start justify-between gap-2 min-w-0">
                   <span
-                    className={`min-w-0 inline-flex items-center gap-1.5 etiqueta-telemetria text-[10px] leading-tight truncate ${
+                    title={etiquetaCategoriaCompleta}
+                    aria-label={etiquetaCategoriaCompleta}
+                    className={`min-w-0 inline-flex items-center gap-1.5 etiqueta-telemetria text-[10px] leading-tight ${
                       tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
                     }`}
                   >
                     <IconoCategoriaHito categoria={efemeride.categoria} tema={tema} />
-                    <span className="truncate">
-                      {ETIQUETA_CATEGORIA_CORTA[efemeride.categoria]}
-                    </span>
+                    <span className="min-w-0 break-words">{etiquetaCategoriaVisual}</span>
                   </span>
 
                   <span
@@ -348,7 +372,7 @@ export function ResumenProximosHitos({
 
                 {/* Fecha y horario local en zona horaria IANA */}
                 <p
-                  className={`dato-tabular font-mono text-[11px] leading-snug break-words ${
+                  className={`dato-tabular font-mono text-[11px] leading-snug break-words min-w-0 ${
                     tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
                   }`}
                 >
@@ -360,7 +384,7 @@ export function ResumenProximosHitos({
                 {/* Insignia de visibilidad local + métrica compacta */}
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                   <span
-                    className={`font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${obtenerClaseInsigniaVisibilidad(
+                    className={`font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap ${obtenerClaseInsigniaVisibilidad(
                       tema,
                       efemeride.visibilidadLocal
                     )}`}
@@ -369,7 +393,7 @@ export function ResumenProximosHitos({
                   </span>
 
                   <span
-                    className={`min-w-0 max-w-full dato-tabular font-mono text-[10px] truncate ${
+                    className={`min-w-0 max-w-full dato-tabular font-mono text-[10px] break-words ${
                       tema === 'rojo' ? 'text-[#dc2626]' : 'text-[var(--texto-secundario)]'
                     }`}
                     title={efemeride.metricaResumen}
@@ -379,48 +403,58 @@ export function ResumenProximosHitos({
                 </div>
               </div>
 
-              {/* Acciones directas con área táctil mínima 44x44 px */}
-              <div className="print:hidden flex flex-wrap items-center gap-2 pt-1 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => onAbrirEfemerides(efemeride)}
-                  className={`min-h-11 min-w-11 flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 ${obtenerClaseBotonPrimario(
-                    tema
-                  )}`}
-                >
-                  {esSimulable ? (
-                    <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <CalendarRange className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{esSimulable ? 'Simular eclipse' : 'Ver en Efemérides'}</span>
-                </button>
-
-                {efemeride.astroIdBoveda && (
+              {/* Acciones directas en 2 filas alineadas con área táctil mínima 44x44 px */}
+              <div className="print:hidden mt-auto flex w-full min-w-0 flex-col gap-2 pt-3">
+                {opcionesAccion.tieneEfemerides && (
                   <button
                     type="button"
-                    onClick={() => onVerEnBoveda(efemeride)}
-                    aria-label={`Ver ${efemeride.titulo} en la Bóveda Celeste`}
-                    className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 ${obtenerClaseBotonSecundario(
+                    onClick={() => onAbrirEfemerides(efemeride)}
+                    className={`w-full min-w-0 min-h-11 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 ${obtenerClaseBotonPrimario(
                       tema
                     )}`}
                   >
-                    <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Ver en Bóveda</span>
+                    {esSimulable ? (
+                      <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <CalendarRange className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="truncate">
+                      {esSimulable ? 'Simular eclipse' : 'Ver en Efemérides'}
+                    </span>
                   </button>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => manejarExportarIcs(efemeride)}
-                  aria-label={`Exportar ${efemeride.titulo} a calendario .ics`}
-                  className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl border text-xs font-mono font-medium cursor-pointer whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 ${obtenerClaseBotonSecundario(
-                    tema
-                  )}`}
-                >
-                  <CalendarPlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>.ics</span>
-                </button>
+                <div className="flex w-full min-w-0 items-stretch gap-2">
+                  {opcionesAccion.tieneBoveda && (
+                    <button
+                      type="button"
+                      onClick={() => onVerEnBoveda(efemeride)}
+                      aria-label={`Ver ${efemeride.titulo} en la Bóveda Celeste`}
+                      className={`flex-1 min-w-0 min-h-11 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-medium cursor-pointer whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 ${obtenerClaseBotonSecundario(
+                        tema
+                      )}`}
+                    >
+                      <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">Ver en Bóveda</span>
+                    </button>
+                  )}
+
+                  {opcionesAccion.tieneIcs && (
+                    <button
+                      type="button"
+                      onClick={() => manejarExportarIcs(efemeride)}
+                      aria-label={`Exportar ${efemeride.titulo} a calendario .ics`}
+                      className={`${
+                        opcionesAccion.tieneBoveda ? 'shrink-0 px-3' : 'w-full px-3'
+                      } min-h-11 min-w-11 inline-flex items-center justify-center gap-1 py-2 rounded-xl border text-xs font-mono font-medium cursor-pointer whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 ${obtenerClaseBotonSecundario(
+                        tema
+                      )}`}
+                    >
+                      <CalendarPlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>.ics</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </TarjetaSpotlight>
           );

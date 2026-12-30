@@ -214,6 +214,11 @@ describe('Componente ResumenProximosHitos', () => {
     expect(screen.getByText('Mañana')).toBeTruthy();
     expect(screen.getByText('En 14 días')).toBeTruthy();
 
+    // Categoría breve legible para lluvia de meteoros con descripción completa accesible
+    const insigniaMeteoros = screen.getByLabelText('Lluvia de meteoros');
+    expect(insigniaMeteoros.textContent).toBe('Meteoros');
+    expect(insigniaMeteoros.getAttribute('title')).toBe('Lluvia de meteoros');
+
     // No debe incluir haz perimetral duplicado (reservado al bloque hero principal)
     expect(container.querySelectorAll('.haz-borde-activo')).toHaveLength(0);
 
@@ -223,6 +228,21 @@ describe('Componente ResumenProximosHitos', () => {
     for (const boton of botones) {
       expect(boton.className).toContain('min-h-11');
     }
+
+    // Disposición limpia en 2 filas: acción principal w-full min-w-0, .ics ocupa toda la fila si no hay Bóveda
+    const botonSimular = screen.getByRole('button', { name: /Simular eclipse/i });
+    expect(botonSimular.className).toContain('w-full');
+    expect(botonSimular.className).toContain('min-w-0');
+
+    const botonIcsPerseidas = screen.getByRole('button', {
+      name: 'Exportar Máximo de Perseidas a calendario .ics',
+    });
+    expect(botonIcsPerseidas.className).toContain('w-full');
+
+    const botonIcsSaturno = screen.getByRole('button', {
+      name: 'Exportar Oposición de Saturno a calendario .ics',
+    });
+    expect(botonIcsSaturno.className).toContain('shrink-0');
 
     // Navegación a Efemérides / Simulador
     fireEvent.click(screen.getByRole('button', { name: /Simular eclipse/i }));

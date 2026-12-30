@@ -37,6 +37,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/SesionGuiadaPanel.tsx',
   'src/components/cielo/AlertaVentanaOptima.tsx',
   'src/components/cielo/ResumenProximosHitos.tsx',
+  'src/components/WeatherPanel.tsx',
   'src/components/secciones/SeccionCielo.tsx',
   'src/components/secciones/SeccionExplorar.tsx',
   'src/components/explorar/BarraObservabilidadCatalogo.tsx',
