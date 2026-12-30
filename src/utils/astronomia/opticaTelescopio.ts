@@ -244,6 +244,100 @@ export function calcularMetricasOpticas(config: ConfiguracionTelescopio): Metric
 export const PUPILA_SALIDA_MIN_RECOMENDADA_MM = 0.5;
 export const PUPILA_SALIDA_MAX_RECOMENDADA_MM = 7;
 
+const PUPILA_ADAPTADA_REFERENCIA_MM = 7;
+const NELM_MIN_SEGURA = 1;
+const NELM_MAX_SEGURA = 7.5;
+const NELM_RESPALDO_SEGURA = 5.5;
+const MAGNITUD_LIMITE_OPTICA_MAX = 18;
+const PENALIZACION_EXTENSION_MAX_MAG = 3.0;
+const EJE_MAYOR_UMBRAL_EXTENSION_ARCMIN = 10;
+
+const TIPOS_OBJETO_COMPACTO_O_ESTELAR = new Set([
+  'cumuloglobular',
+  'cumuloabierto',
+  'cumulo_globular',
+  'cumulo_abierto',
+  'asterismo',
+  'nebulosa_planetaria',
+]);
+
+const TIPOS_OBJETO_DIFUSO_EXTENSO = new Set([
+  'galaxia',
+  'nebulosa',
+  'nebulosa_emision',
+  'nebulosa_reflexion',
+  'nebulosa_oscura',
+  'remanentesupernova',
+  'remanente_supernova',
+]);
+
+/**
+ * Estima de forma orientativa la magnitud límite observable combinando la magnitud
+ * límite a simple vista del cielo (NELM) y la apertura del telescopio activo.
+ * - Si `aperturaMm` es `null` o `<= 7 mm` (pupila adaptada de referencia), devuelve `nelmBase` acotada a `[1, 7.5]`.
+ * - Si `aperturaMm > 7 mm`, aplica `nelmBase + 5 * log10(aperturaMm / 7)` acotada defensivamente a `[1, 18]`.
+ */
+export function calcularMagnitudLimiteObservacion(
+  aperturaMm: number | null,
+  nelmBase: number
+): number {
+  const nelmSegura =
+    typeof nelmBase === 'number' && Number.isFinite(nelmBase)
+      ? acotarRango(nelmBase, NELM_MIN_SEGURA, NELM_MAX_SEGURA)
+      : NELM_RESPALDO_SEGURA;
+
+  if (
+    aperturaMm === null ||
+    typeof aperturaMm !== 'number' ||
+    !Number.isFinite(aperturaMm) ||
+    aperturaMm <= PUPILA_ADAPTADA_REFERENCIA_MM
+  ) {
+    return Number(nelmSegura.toFixed(2));
+  }
+
+  const gananciaApertura = 5 * Math.log10(aperturaMm / PUPILA_ADAPTADA_REFERENCIA_MM);
+  const magnitudLimite = acotarRango(
+    nelmSegura + gananciaApertura,
+    NELM_MIN_SEGURA,
+    MAGNITUD_LIMITE_OPTICA_MAX
+  );
+  return Number(magnitudLimite.toFixed(2));
+}
+
+/**
+ * Calcula una penalización conservadora de magnitud (en `[0, 3.0]`) para objetos
+ * difusos extensos (galaxias y nebulosas de bajo brillo superficial con `ejeMayorArcmin > 10'`),
+ * devolviendo `0` para cúmulos estelares compactos o entradas sin tamaño angular válido.
+ */
+export function calcularPenalizacionExtensionObjetoMag(
+  ejeMayorArcmin: number | null,
+  tipoObjeto?: string
+): number {
+  if (
+    ejeMayorArcmin === null ||
+    typeof ejeMayorArcmin !== 'number' ||
+    !Number.isFinite(ejeMayorArcmin) ||
+    ejeMayorArcmin <= EJE_MAYOR_UMBRAL_EXTENSION_ARCMIN
+  ) {
+    return 0;
+  }
+
+  const tipoNormalizado =
+    typeof tipoObjeto === 'string' ? tipoObjeto.trim().toLowerCase() : '';
+
+  if (tipoNormalizado.length > 0 && TIPOS_OBJETO_COMPACTO_O_ESTELAR.has(tipoNormalizado)) {
+    return 0;
+  }
+
+  const factorEscala =
+    tipoNormalizado.length === 0 || TIPOS_OBJETO_DIFUSO_EXTENSO.has(tipoNormalizado)
+      ? 1.8
+      : 1.2;
+
+  const penalizacion = factorEscala * Math.log10(ejeMayorArcmin / EJE_MAYOR_UMBRAL_EXTENSION_ARCMIN);
+  return Number(acotarRango(penalizacion, 0, PENALIZACION_EXTENSION_MAX_MAG).toFixed(2));
+}
+
 export interface AlertaOpticaOcular {
   codigo: 'aumento_excesivo' | 'pupila_pequena' | 'pupila_grande';
   mensaje: string;
