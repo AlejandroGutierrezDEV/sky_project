@@ -8,7 +8,10 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:visual": "playwright test",
+    "test:visual:ui": "playwright test --ui",
+    "verificar": "npm run lint && npx tsc --noEmit && npm test && npm run build && npm run test:visual"
   },
   "dependencies": {
     "@capacitor-community/keep-awake": "^8.0.1",
@@ -29,6 +32,7 @@
   "devDependencies": {
     "@capacitor/cli": "^8.6.2",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
