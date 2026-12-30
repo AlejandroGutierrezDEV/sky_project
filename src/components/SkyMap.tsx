@@ -27,7 +27,6 @@ import {
   Focus,
   Globe,
   Layers,
-  Maximize2,
   Pause,
   Play,
   RotateCcw,
@@ -45,6 +44,7 @@ import type {
   ConstelacionInteractivaMapa,
   ControlBovedaExpandidaProps,
   CuerpoCeleste,
+  DimensionesBufferBoveda,
   EscalaBortle,
   EstadoCalibracionSensorAR,
   EstadoReglaAngularBoveda,
@@ -207,21 +207,18 @@ interface TamanoVisualLienzo {
   alto: number;
 }
 
-interface DimensionesLienzoHiDPI {
+interface DimensionesLienzoHiDPI extends DimensionesBufferBoveda {
   anchoVisualCss: number;
   altoVisualCss: number;
   anchoLogicoDibujo: number;
   altoLogicoDibujo: number;
   tamanoLogicoBase: number;
-  dprEfectivo: number;
   anchoBufferPx: number;
   altoBufferPx: number;
 }
 
 const TAMANO_CANVAS_DEFECTO: TamanoVisualLienzo = { ancho: 640, alto: 480 };
 const TAMANO_CANVAS_MINIMO = 260;
-const TAMANO_LOGICO_MINIMO = 640;
-const TAMANO_LOGICO_MINIMO_EXPANDIDO = 840;
 const BUFFER_MAXIMO_PX = 4096;
 const DPR_MAXIMO = 3;
 const DEBOUNCE_REDIMENSION_LIENZO_MS = 120;
@@ -349,48 +346,42 @@ function esElementoEditable(target: EventTarget | null): boolean {
 }
 
 function calcularDimensionesLienzo(
-  tamanoVisual: TamanoVisualLienzo,
-  bovedaExpandida: boolean
+  tamanoVisual: TamanoVisualLienzo
 ): DimensionesLienzoHiDPI {
-  const anchoVisualCss = Math.max(TAMANO_CANVAS_MINIMO, Math.round(tamanoVisual.ancho));
-  const altoVisualCss = Math.max(TAMANO_CANVAS_MINIMO, Math.round(tamanoVisual.alto));
-  const ladoMenorVisual = Math.min(anchoVisualCss, altoVisualCss);
-  const ladoMinimoLogico = bovedaExpandida
-    ? TAMANO_LOGICO_MINIMO_EXPANDIDO
-    : TAMANO_LOGICO_MINIMO;
-  const escalaLogica = ladoMenorVisual < ladoMinimoLogico ? ladoMinimoLogico / ladoMenorVisual : 1;
-
-  const anchoLogicoDibujo = Math.round(anchoVisualCss * escalaLogica);
-  const altoLogicoDibujo = Math.round(altoVisualCss * escalaLogica);
-  const tamanoLogicoBase = Math.min(anchoLogicoDibujo, altoLogicoDibujo);
+  const anchoCss = Math.max(TAMANO_CANVAS_MINIMO, Math.round(tamanoVisual.ancho));
+  const altoCss = Math.max(TAMANO_CANVAS_MINIMO, Math.round(tamanoVisual.alto));
+  // Paridad 1:1 entre espacio lógico y píxeles CSS reales: evita reescalado fraccionario borroso
+  const anchoLogicoDibujo = anchoCss;
+  const altoLogicoDibujo = altoCss;
+  const tamanoLogicoBase = Math.min(anchoCss, altoCss);
 
   const entradasPerfil = obtenerEntradasPerfilGraficoDesdeEntorno(DPR_MAXIMO);
-  const resultadoDpr = calcularDprLienzoAdaptativo(
-    anchoLogicoDibujo,
-    altoLogicoDibujo,
-    entradasPerfil
-  );
-  const ladoMayorLogico = Math.max(anchoLogicoDibujo, altoLogicoDibujo);
-  const limitePorEje = BUFFER_MAXIMO_PX / ladoMayorLogico;
+  const resultadoDpr = calcularDprLienzoAdaptativo(anchoCss, altoCss, entradasPerfil);
+  const ladoMayorCss = Math.max(anchoCss, altoCss);
+  const limitePorEje = BUFFER_MAXIMO_PX / ladoMayorCss;
   const dprEfectivo = Math.min(resultadoDpr.dprEfectivo, limitePorEje);
 
   const usaCalculoDirecto = dprEfectivo === resultadoDpr.dprEfectivo;
-  const anchoBufferPx = usaCalculoDirecto
+  const anchoFisico = usaCalculoDirecto
     ? resultadoDpr.anchoBufferPx
-    : Math.max(1, Math.round(anchoLogicoDibujo * dprEfectivo));
-  const altoBufferPx = usaCalculoDirecto
+    : Math.max(1, Math.round(anchoCss * dprEfectivo));
+  const altoFisico = usaCalculoDirecto
     ? resultadoDpr.altoBufferPx
-    : Math.max(1, Math.round(altoLogicoDibujo * dprEfectivo));
+    : Math.max(1, Math.round(altoCss * dprEfectivo));
 
   return {
-    anchoVisualCss,
-    altoVisualCss,
+    anchoCss,
+    altoCss,
+    anchoVisualCss: anchoCss,
+    altoVisualCss: altoCss,
     anchoLogicoDibujo,
     altoLogicoDibujo,
     tamanoLogicoBase,
     dprEfectivo,
-    anchoBufferPx,
-    altoBufferPx,
+    anchoFisico,
+    altoFisico,
+    anchoBufferPx: anchoFisico,
+    altoBufferPx: altoFisico,
   };
 }
 
@@ -739,8 +730,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
   const [tamanoLienzo, setTamanoLienzo] = useState<TamanoVisualLienzo>(TAMANO_CANVAS_DEFECTO);
   const dimensionesLienzo = useMemo(
-    () => calcularDimensionesLienzo(tamanoLienzo, bovedaExpandida),
-    [tamanoLienzo, bovedaExpandida]
+    () => calcularDimensionesLienzo(tamanoLienzo),
+    [tamanoLienzo]
   );
   const bovedaExpandidaAnteriorRef = useRef(bovedaExpandida);
 
@@ -1698,8 +1689,6 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     } = estadoComposicionRef.current;
 
     const {
-      anchoLogicoDibujo,
-      altoLogicoDibujo,
       dprEfectivo,
       anchoBufferPx,
       altoBufferPx,
@@ -1709,11 +1698,15 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       canvas.height = altoBufferPx;
     }
 
+    // Copia 1:1 en coordenadas físicas de píxel (identidad) para evitar remuestreo borroso
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, anchoBufferPx, altoBufferPx);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(base.canvas, 0, 0);
+
+    // Restaura transformación DPR exacta para trazos vectoriales dinámicos (hover y retícula)
     ctx.setTransform(dprEfectivo, 0, 0, dprEfectivo, 0, 0);
-    ctx.clearRect(0, 0, anchoLogicoDibujo, altoLogicoDibujo);
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(base.canvas, 0, 0, anchoLogicoDibujo, altoLogicoDibujo);
 
     const hoverActual = hoverCanvasRef.current;
     if (hoverActual || astroActual) {
@@ -2091,6 +2084,19 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         );
       }
     } else {
+      const idsMessierForzados = new Set<string>();
+      if (astroSeleccionado?.categoria === 'messier') {
+        idsMessierForzados.add(astroSeleccionado.id);
+      }
+      if (rutaStarHoppingActiva && mostrarGuiaStarHopping) {
+        idsMessierForzados.add(rutaStarHoppingActiva.objetivoId);
+      }
+      if (encuadreBoveda?.activa && encuadreBoveda.astroId) {
+        idsMessierForzados.add(encuadreBoveda.astroId.trim().toUpperCase());
+      }
+      const idEstrellaSeleccionada =
+        astroSeleccionado?.categoria === 'estrella' ? astroSeleccionado.id : null;
+
       etiquetasConstelaciones = mostrarConstelaciones
         ? dibujarConstelaciones(
             ctxBase,
@@ -2104,7 +2110,8 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             nivelZoom,
             constelacionesMapaInteractivas,
             messierPorConstelacion,
-            perfilLod
+            perfilLod,
+            estadoCrepusculo
           )
         : [];
 
@@ -2136,7 +2143,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             soloPorEncimaHorizonte,
             limiteMagnitudEstrellas,
             nivelZoom,
-            perfilLod
+            perfilLod,
+            estadoCrepusculo,
+            idEstrellaSeleccionada
           )
         : [];
 
@@ -2149,7 +2158,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             interactivos,
             soloPorEncimaHorizonte,
             nivelZoom,
-            perfilLod
+            perfilLod,
+            estadoCrepusculo,
+            idsMessierForzados
           )
         : [];
 
@@ -2934,8 +2945,17 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     return 'border-sky-400/75 bg-sky-500/20 text-sky-100 hover:bg-sky-500/30 shadow-[0_0_12px_-4px_rgb(56_189_248/0.55)]';
   };
 
-  const etiquetaNelm =
-    typeof magnitudLimiteVisible === 'number' && Number.isFinite(magnitudLimiteVisible)
+  const esCieloDiurno = Boolean(
+    obs.estadoSolar && Number.isFinite(obs.estadoSolar.altitudSol) && obs.estadoSolar.altitudSol > 0
+  );
+  const altitudSolEntera =
+    obs.estadoSolar && Number.isFinite(obs.estadoSolar.altitudSol)
+      ? Math.round(obs.estadoSolar.altitudSol)
+      : null;
+
+  const etiquetaNelm = esCieloDiurno && altitudSolEntera !== null
+    ? `Día (Sol ${altitudSolEntera}°)${bortle !== undefined ? ` · B${bortle}` : ''}`
+    : typeof magnitudLimiteVisible === 'number' && Number.isFinite(magnitudLimiteVisible)
       ? instrumentoActivo !== 'Todos'
         ? `Límite ≤ ${magnitudLimiteVisible.toFixed(1)} mag · ${
             ETIQUETA_INSTRUMENTO[instrumentoActivo]
@@ -2944,6 +2964,15 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             bortle !== undefined ? ` · B${bortle}` : ''
           }`
       : null;
+
+  const tituloNelm =
+    esCieloDiurno && altitudSolEntera !== null
+      ? typeof magnitudLimiteVisible === 'number' && Number.isFinite(magnitudLimiteVisible)
+        ? `Cielo diurno (Sol a ${altitudSolEntera}° sobre el horizonte). La magnitud límite nocturna (NELM ≤ ${magnitudLimiteVisible.toFixed(1)} mag${
+            bortle !== undefined ? ` · Bortle ${bortle}` : ''
+          }) aplica tras el crepúsculo.`
+        : `Cielo diurno (Sol a ${altitudSolEntera}° sobre el horizonte).`
+      : 'Magnitud límite visible estimada según escala Bortle, brillo lunar e instrumento';
 
   const manejarCerrarPanelCapas = useCallback(() => {
     setPanelCapasAbierto(false);
@@ -4174,14 +4203,15 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             </div>
 
             <div className="flex flex-wrap items-center justify-between lg:justify-end gap-1.5 sm:gap-2 min-w-0 flex-1 lg:flex-initial">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <BuscadorAstrosCombobox className="w-36 sm:w-52" />
+              <div className="flex items-center gap-1.5 min-w-0 flex-1 sm:flex-initial">
+                <BuscadorAstrosCombobox className="min-w-0 flex-1 sm:flex-initial sm:w-60 max-w-full" />
                 {pildoraCalibracionAR}
               </div>
 
               {etiquetaNelm && (
                 <span
-                  title="Magnitud límite visible estimada según escala Bortle, brillo lunar e instrumento"
+                  data-pildora-calidad-cielo={esCieloDiurno ? 'diurno' : 'nocturno'}
+                  title={tituloNelm}
                   className={`dato-tabular shrink-0 hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-semibold ${obtenerClaseMetricaTarjeta(
                     tema
                   )}`}
@@ -4591,12 +4621,13 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <BuscadorAstrosCombobox className="w-36 sm:w-52" />
+        <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 flex-1 sm:flex-initial">
+          <BuscadorAstrosCombobox className="min-w-0 flex-1 sm:flex-initial sm:w-64 max-w-full" />
 
           {etiquetaNelm && (
             <span
-              title="Magnitud límite visible estimada según escala Bortle, brillo lunar e instrumento"
+              data-pildora-calidad-cielo={esCieloDiurno ? 'diurno' : 'nocturno'}
+              title={tituloNelm}
               className="dato-tabular shrink-0 hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--borde-luminoso)] bg-[var(--acento-suave)] font-mono text-[11px] font-semibold text-[var(--acento-texto)]"
             >
               <span
@@ -4671,18 +4702,6 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             <Clock className="w-3 h-3 shrink-0 opacity-85" />
             <span>{horaSimulada}</span>
           </div>
-
-          {/* Botón explícito en la esquina superior derecha para abrir la Bóveda Inmersiva */}
-          <button
-            type="button"
-            onClick={() => alternarBovedaExpandida(true)}
-            aria-label="Expandir bóveda"
-            title="Expandir bóveda a pantalla completa"
-            className={`absolute top-2.5 right-2.5 z-10 inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-medium tracking-wide cursor-pointer transition-colors motion-reduce:transition-none ${CLASES_TOOLTIP[tema]}`}
-          >
-            <Maximize2 className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
-            <span className="hidden sm:inline">Expandir bóveda</span>
-          </button>
 
           {/* Zona inferior: tarjeta exclusiva (satélite > astro > constelación > tour) y dock flotante minimalista */}
           <div

@@ -59,13 +59,17 @@ function redondearDprSeguro(valor: number, haciaAbajo: boolean): number {
 /**
  * Clasifica el perfil térmico/gráfico del dispositivo a partir de sus capacidades
  * de hardware y entorno de ejecución:
- * - `'ahorro'`: dispositivos con `nucleosCpu <= 4` o `memoriaRamGb <= 3` (DPR <= 1.5).
+ * - `'alto'`: escritorio no táctil (ni móvil ni WebView Android), preservando el DPR real hasta la base.
+ * - `'ahorro'`: dispositivos móviles/táctiles o WebView Android con `nucleosCpu <= 4` o `memoriaRamGb <= 3` (DPR <= 1.5).
  * - `'equilibrado'`: dispositivos móviles, táctiles o WebView Android estándar (DPR <= 2).
- * - `'alto'`: escritorio o entornos de alta capacidad sin restricciones térmicas (DPR <= base).
  */
 export function clasificarPerfilGraficoMovil(
   entradas: Readonly<EntradasPerfilGrafico>
 ): NivelPerfilGrafico {
+  if (!entradas.esMovilOTactil && !entradas.esWebViewAndroid) {
+    return 'alto';
+  }
+
   const nucleos = leerNumeroCapacidad(entradas.nucleosCpu);
   const memoriaRam = leerNumeroCapacidad(entradas.memoriaRamGb);
 
@@ -76,11 +80,7 @@ export function clasificarPerfilGraficoMovil(
     return 'ahorro';
   }
 
-  if (entradas.esMovilOTactil || entradas.esWebViewAndroid) {
-    return 'equilibrado';
-  }
-
-  return 'alto';
+  return 'equilibrado';
 }
 
 /**

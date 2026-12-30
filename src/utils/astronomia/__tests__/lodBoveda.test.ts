@@ -5,6 +5,7 @@ import {
   CONTEO_MICRO_CAMPO_MOVIL,
   DENSIDAD_BOVEDA_POR_DEFECTO,
   calcularFactorExtincionAtmosferica,
+  calcularFactoresVisibilidadSolarBoveda,
   calcularParametrosMorfologiaDso,
   calcularPerfilLodBoveda,
   clasificarMorfologiaDso,
@@ -180,5 +181,42 @@ describe('lodBoveda — motor puro de niveles de detalle, micro-campo y morfolog
     expect(p1.elipticidad).toBeLessThanOrEqual(1);
     expect(p1.opacidad).toBeGreaterThan(0);
     expect(p1.opacidad).toBeLessThanOrEqual(1);
+  });
+
+  it('calcula factores continuos de visibilidad solar (día, crepúsculo, noche astronómica y valores no finitos)', () => {
+    const dia = calcularFactoresVisibilidadSolarBoveda(27);
+    expect(dia.esDia).toBe(true);
+    expect(dia.factorCieloProfundo).toBe(0);
+    expect(dia.factorEstrellasDebiles).toBe(0);
+    expect(dia.factorHalosEstelares).toBe(0);
+
+    const crepusculoCivil = calcularFactoresVisibilidadSolarBoveda(-3);
+    const crepusculoNautico = calcularFactoresVisibilidadSolarBoveda(-9);
+    expect(crepusculoCivil.esDia).toBe(false);
+    expect(crepusculoNautico.esDia).toBe(false);
+    expect(crepusculoCivil.factorCieloProfundo).toBeGreaterThan(0);
+    expect(crepusculoCivil.factorCieloProfundo).toBeLessThan(1);
+    expect(crepusculoNautico.factorCieloProfundo).toBeGreaterThan(
+      crepusculoCivil.factorCieloProfundo
+    );
+    expect(crepusculoNautico.factorEstrellasDebiles).toBeGreaterThan(
+      crepusculoCivil.factorEstrellasDebiles
+    );
+    expect(crepusculoNautico.factorHalosEstelares).toBeGreaterThan(
+      crepusculoCivil.factorHalosEstelares
+    );
+
+    const noche = calcularFactoresVisibilidadSolarBoveda(-25);
+    expect(noche).toEqual({
+      factorCieloProfundo: 1,
+      factorEstrellasDebiles: 1,
+      factorHalosEstelares: 1,
+      esDia: false,
+    });
+
+    // Protección defensiva ante entradas no finitas
+    expect(calcularFactoresVisibilidadSolarBoveda(Number.NaN)).toEqual(noche);
+    expect(calcularFactoresVisibilidadSolarBoveda(Number.POSITIVE_INFINITY)).toEqual(noche);
+    expect(calcularFactoresVisibilidadSolarBoveda(Number.NEGATIVE_INFINITY)).toEqual(noche);
   });
 });

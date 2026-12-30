@@ -1855,6 +1855,25 @@ export interface ParametrosMorfologiaDso {
   readonly opacidad: number; // [0, 1]
 }
 
+export interface FactoresVisibilidadSolarBoveda {
+  /** 1 en noche astronómica (Sol <= -18°), degradado progresivo hasta 0 en pleno día (Sol >= 0°). */
+  readonly factorCieloProfundo: number;
+  /** 1 en noche/crepúsculo oscuro, degradado progresivo hasta 0 en día brillante. */
+  readonly factorEstrellasDebiles: number;
+  /** 1 en noche cerrada, degradado para halos/difracción durante el día. */
+  readonly factorHalosEstelares: number;
+  /** Indica si la bóveda se encuentra en cielo diurno (Sol > 0°). */
+  readonly esDia: boolean;
+}
+
+export interface DimensionesBufferBoveda {
+  readonly anchoCss: number;
+  readonly altoCss: number;
+  readonly dprEfectivo: number;
+  readonly anchoFisico: number;
+  readonly altoFisico: number;
+}
+
 export type ModoImpresionHojaCampo = 'tinta_ahorro' | 'fiel_tema';
 
 export type EstadoVisibilidadHojaCampo =

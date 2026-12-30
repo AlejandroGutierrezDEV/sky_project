@@ -159,7 +159,7 @@ export function BuscadorAstrosCombobox({ className }: BuscadorAstrosComboboxProp
             setIndiceResultadoActivo(0);
           }}
           onKeyDown={manejarTeclaBuscador}
-          placeholder="Buscar planeta, estrella, M31, Orión..."
+          placeholder="Buscar astro o constelación…"
           className={`w-full min-h-11 sm:min-h-9 pl-8 pr-8 py-1.5 rounded-xl border border-current/25 bg-transparent text-xs focus:outline-none focus:border-current/60 ${claseEsquemaInput}`}
         />
         {busquedaAstro && (

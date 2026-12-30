@@ -186,21 +186,42 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     });
   });
 
-  it('muestra el botón explícito Expandir bóveda (min-h-11 min-w-11) en la esquina superior derecha del mapa compacto', () => {
+  it('expone un único botón de expansión visible en el dock minimalista (min-h-11 min-w-11), buscador conciso sin truncar y estado diurno coherente', () => {
     renderizarSkyMap();
 
-    const botonExpandir = screen.getByRole('button', { name: /Expandir bóveda/i });
-    expect(botonExpandir).toBeTruthy();
+    // Un único botón de expansión visible en modo compacto (sin duplicado superior derecho)
+    const botonesExpandir = screen.getAllByRole('button', { name: /Expandir/i });
+    expect(botonesExpandir).toHaveLength(1);
+    const botonExpandir = botonesExpandir[0];
     expect(botonExpandir.className).toContain('min-h-11');
     expect(botonExpandir.className).toContain('min-w-11');
-    expect(botonExpandir.className).toContain('top-2.5');
-    expect(botonExpandir.className).toContain('right-2.5');
+    expect(screen.queryByRole('button', { name: /Expandir bóveda/i })).toBeNull();
+
+    // Placeholder conciso y completo en el buscador de cabecera
+    const buscador = screen.getByRole('combobox', { name: /Buscar astro en el catálogo/i });
+    expect(buscador.getAttribute('placeholder')).toBe('Buscar astro o constelación…');
+
+    // En noche (21:00 UTC en Madrid), muestra píldora NELM
+    const pildoraNocturna = document.querySelector('[data-pildora-calidad-cielo="nocturno"]');
+    expect(pildoraNocturna?.textContent).toMatch(/NELM ≤/);
 
     const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
     expect(canvas.getAttribute('title')).toMatch(/vista inmersiva/i);
 
     const textosAyuda = screen.getAllByText(/Pulsa sobre la bóveda para abrir la vista inmersiva/i);
     expect(textosAyuda).toHaveLength(1);
+
+    // A mediodía solar (Sol sobre el horizonte), la píldora muestra estado diurno en lugar de NELM
+    cleanup();
+    render(
+      <ObservatoryProvider fechaInicial={new Date('2026-06-21T12:00:00Z')}>
+        <SkyMap />
+      </ObservatoryProvider>
+    );
+    const pildoraDiurna = document.querySelector('[data-pildora-calidad-cielo="diurno"]');
+    expect(pildoraDiurna).toBeTruthy();
+    expect(pildoraDiurna?.textContent).toMatch(/Día \(Sol \d+°\)/);
+    expect(pildoraDiurna?.textContent).not.toContain('NELM');
   });
 
   it('abre el modal inmersivo a pantalla completa (100vw × 100dvh) con un clic limpio en el lienzo, bloquea el scroll y cierra con Escape o botón Salir', () => {
@@ -394,19 +415,20 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     expect(screen.queryByRole('dialog', { name: /Bóveda Celeste Expandida/i })).toBeNull();
   });
 
-  it('muestra el botón Expandir bóveda en modo compacto y la telemetría horaria con velocidades en el modal inmersivo', () => {
+  it('muestra un único botón Expandir en modo compacto y la telemetría horaria con velocidades en el modal inmersivo', () => {
     renderizarSkyMap();
 
-    // Botón explícito visible en vista compacta
-    expect(screen.getByRole('button', { name: /Expandir bóveda/i })).toBeTruthy();
+    // Un único botón de expansión visible en vista compacta (en el dock)
+    expect(screen.getAllByRole('button', { name: /Expandir/i })).toHaveLength(1);
 
     // Abrir la Bóveda Inmersiva
     const canvas = screen.getByRole('img', { name: /celeste interactiv/i });
     fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 110, clientY: 110 });
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 110, clientY: 110 });
 
-    // El botón compacto desaparece al estar expandida
-    expect(screen.queryByRole('button', { name: /Expandir bóveda/i })).toBeNull();
+    // En modo inmersivo el dock cambia a Contraer y no existe ningún botón Expandir
+    expect(screen.queryByRole('button', { name: /Expandir/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /Contraer vista inmersiva/i })).toBeTruthy();
 
     // Reloj local simulado y estado solar visibles en la franja inferior
     const telemetriaInicial = screen.getByLabelText(/Hora local simulada y estado solar/i);
@@ -929,9 +951,9 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
       expect(barraSup?.className).toContain('pt-[max(0.75rem,env(safe-area-inset-top))]');
       expect(barraInf?.className).toContain('pb-[max(0.75rem,env(safe-area-inset-bottom))]');
 
-      // Cerrar y abrir mediante el botón explícito Expandir bóveda
+      // Cerrar y abrir mediante el botón único Expandir del dock
       fireEvent.click(screen.getByRole('button', { name: /Cerrar bóveda inmersiva/i }));
-      fireEvent.click(screen.getByRole('button', { name: /Expandir bóveda/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Expandir vista inmersiva/i }));
       expect(
         screen.getByRole('dialog', { name: /Bóveda Celeste Expandida/i })
       ).toBeTruthy();
