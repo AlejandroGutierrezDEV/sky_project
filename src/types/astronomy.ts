@@ -1936,6 +1936,74 @@ export interface DocumentoHojaCampo {
   readonly generadoClaveDiaCivil: string;
 }
 
+export type CatalogoObservabilidad = 'messier' | 'ngc_ic';
+
+export type ModoEquipoObservabilidad = 'telescopio_maletin' | 'simple_vista';
+
+export type EstadoObservabilidadReal =
+  | 'facil'
+  | 'moderada'
+  | 'reto_cielo_equipo'
+  | 'parcial_horizonte'
+  | 'oculta_horizonte'
+  | 'no_alcanza_horizonte'
+  | 'sin_datos';
+
+export type FiltroObservabilidadCatalogo =
+  | 'todos'
+  | 'observables_noche'
+  | 'facil_o_moderada'
+  | 'bloqueados_horizonte'
+  | 'reto_apertura';
+
+export interface ContextoObservabilidadReal {
+  readonly claveDiaCivil: string;
+  readonly zonaHorariaIana: string;
+  readonly latitud: number;
+  readonly longitud: number;
+  readonly escalaBortle: number;
+  readonly nelmEstimada: number;
+  readonly iluminacionLunarPorcentaje: number;
+  readonly aperturaMm: number | null; // null => evaluación a simple vista (7 mm)
+  readonly nombreEquipoActivo: string | null;
+  readonly firmaPerfilHorizonte: string;
+  readonly horizonteEsDespejado: boolean;
+}
+
+export interface EvaluacionObservabilidadObjeto {
+  readonly id: string;
+  readonly catalogo: CatalogoObservabilidad;
+  readonly estado: EstadoObservabilidadReal;
+  readonly etiquetaCorta: string;
+  readonly motivoPrincipal: string;
+  readonly observableEstaNoche: boolean;
+  readonly altitudMaximaGrados: number;
+  readonly altitudHorizonteEnCulminacionGrados: number;
+  readonly horaCulminacion: string | null;
+  readonly ventanaInicioHora: string | null;
+  readonly ventanaFinHora: string | null;
+  readonly magnitudAparente: number | null;
+  readonly magnitudLimiteEstimada: number;
+  readonly margenMagnitud: number | null; // positivo => holgura estimada
+  readonly penalizacionExtensionMag: number; // >= 0 para objetos extensos
+  readonly riesgoLunarEtiqueta: string;
+}
+
+export interface ResumenObservabilidadCatalogo {
+  readonly catalogo: CatalogoObservabilidad;
+  readonly contexto: ContextoObservabilidadReal;
+  readonly modoEquipo: ModoEquipoObservabilidad;
+  readonly magnitudLimiteBase: number;
+  readonly totalCatalogo: number;
+  readonly totalObservablesNoche: number;
+  readonly totalFacilOModerada: number;
+  readonly totalRetoApertura: number;
+  readonly totalParcialHorizonte: number;
+  readonly totalBloqueadosHorizonte: number;
+  readonly totalNoAlcanzaHorizonte: number;
+  readonly evaluacionesPorId: Readonly<Record<string, EvaluacionObservabilidadObjeto>>;
+}
+
 export type {
   EstadoObservatorio,
   ItemResultadoBuscadorAstros,

@@ -16,14 +16,21 @@ import {
 } from 'lucide-react';
 import { useObservatorio } from '../../context/ObservatoryContext';
 import { obtenerNombreConstelacionIAU } from '../../data/constelacionesIAU';
+import { CATALOGO_MESSIER } from '../../data/messier110';
 import { CATALOGO_NGC_IC_CURADO } from '../../data/ngcIcCurado';
 import { useCuadernoObservacion } from '../../hooks/useCuadernoObservacion';
 import type {
   FiltroEstadoCatalogoNgcIc,
+  FiltroObservabilidadCatalogo,
   FiltroPrefijoNgcIc,
   SubpanelExplorar,
 } from '../../types/astronomy';
 import { extraerIdsMessierObservados } from '../../utils/astronomia/maratonMessier';
+import {
+  construirContextoObservabilidadReal,
+  cumpleFiltroObservabilidad,
+  evaluarObservabilidadCatalogo,
+} from '../../utils/astronomia/observabilidadReal';
 import {
   calcularResumenProgresoNgcIc,
   filtrarCatalogoNgcIc,
@@ -34,6 +41,10 @@ import { obtenerConfiguracionSeccion } from '../../utils/navegacion';
 import { BarraFiltrosCatalogo } from '../BarraFiltrosCatalogo';
 import { BuscadorAstrosCombobox } from '../BuscadorAstrosCombobox';
 import { ResumenProgresoNgcIcPanel } from '../cuaderno/ResumenProgresoNgcIcPanel';
+import {
+  BarraObservabilidadCatalogo,
+  InsigniaObservabilidadObjeto,
+} from '../explorar/BarraObservabilidadCatalogo';
 import { EventsPanel } from '../EventsPanel';
 import { CargadorDiferido } from '../ui/CargadorDiferido';
 import { RejillaEscalonada } from '../ui/RejillaEscalonada';
@@ -63,11 +74,17 @@ export function SeccionExplorar() {
   const {
     coordinates,
     ubicacion,
+    bortleActual,
+    datosLunares,
+    perfilHorizonte,
+    resumenPerfilHorizonte,
+    resumenTrenOpticoActivo,
     tema,
     claveDiaCivil,
     subpanelExplorar,
     setSubpanelExplorar,
     irACieloConAstro,
+    irASimuladorTelescopio,
     seleccionarAstro,
     abrirCuadernoConContexto,
     filtrosCatalogo,
@@ -97,8 +114,75 @@ export function SeccionExplorar() {
     useState<FiltroPrefijoNgcIc>('todos');
   const [filtroConstelacionNgcIc, setFiltroConstelacionNgcIc] = useState<string>('');
   const [textoBusquedaNgcIc, setTextoBusquedaNgcIc] = useState<string>('');
+  const [filtroObservabilidad, setFiltroObservabilidad] =
+    useState<FiltroObservabilidadCatalogo>('todos');
   const [cartaAbierta, setCartaAbierta] = useState(false);
   const idPanelExplorar = useId();
+
+  const iluminacionLunarPaso5 = Math.round(
+    (Math.min(1, Math.max(0, datosLunares.iluminacion)) * 100) / 5
+  ) * 5;
+  const aperturaMaletinActivaMm = resumenTrenOpticoActivo.telescopio?.aperturaMm ?? null;
+  const nombreMaletinActivo = resumenTrenOpticoActivo.telescopio?.nombre ?? null;
+
+  const contextoObservabilidad = useMemo(
+    () =>
+      construirContextoObservabilidadReal({
+        claveDiaCivil,
+        ubicacion: {
+          latitud: ubicacion.latitud,
+          longitud: ubicacion.longitud,
+          altitud: ubicacion.altitud,
+          nombre: ubicacion.nombre,
+          timezone: coordinates.timezone,
+        },
+        escalaBortle: bortleActual,
+        iluminacionLunarPorcentaje: iluminacionLunarPaso5,
+        resumenTrenOpticoActivo:
+          aperturaMaletinActivaMm !== null && nombreMaletinActivo !== null
+            ? resumenTrenOpticoActivo
+            : null,
+        perfilHorizonte,
+      }),
+    [
+      claveDiaCivil,
+      ubicacion.latitud,
+      ubicacion.longitud,
+      ubicacion.altitud,
+      ubicacion.nombre,
+      coordinates.timezone,
+      bortleActual,
+      iluminacionLunarPaso5,
+      aperturaMaletinActivaMm,
+      nombreMaletinActivo,
+      resumenTrenOpticoActivo,
+      perfilHorizonte,
+    ]
+  );
+
+  const resumenObservabilidadMessier = useMemo(() => {
+    if (subpanelExplorar !== 'catalogo' || pestanaCatalogo !== 'messier') {
+      return null;
+    }
+    return evaluarObservabilidadCatalogo({
+      catalogo: 'messier',
+      objetos: CATALOGO_MESSIER,
+      contexto: contextoObservabilidad,
+      perfilHorizonte,
+    });
+  }, [subpanelExplorar, pestanaCatalogo, contextoObservabilidad, perfilHorizonte]);
+
+  const resumenObservabilidadNgcIc = useMemo(() => {
+    if (subpanelExplorar !== 'catalogo' || pestanaCatalogo !== 'ngc_ic') {
+      return null;
+    }
+    return evaluarObservabilidadCatalogo({
+      catalogo: 'ngc_ic',
+      objetos: CATALOGO_NGC_IC_CURADO,
+      contexto: contextoObservabilidad,
+      perfilHorizonte,
+    });
+  }, [subpanelExplorar, pestanaCatalogo, contextoObservabilidad, perfilHorizonte]);
 
   const totalMessierObservados = useMemo(
     () => extraerIdsMessierObservados(registros).size,
@@ -142,7 +226,7 @@ export function SeccionExplorar() {
     [totalObjetivosSesion]
   );
 
-  const clavePaginacionCatalogo = `${pestanaCatalogo}|${filtrosCatalogo.tipo}|${filtrosCatalogo.instrumento}|${String(filtrosCatalogo.soloPorEncimaHorizonte)}|${filtroEstadoNgcIc}|${filtroPrefijoNgcIc}|${filtroConstelacionNgcIc}|${textoBusquedaNgcIc}`;
+  const clavePaginacionCatalogo = `${pestanaCatalogo}|${filtrosCatalogo.tipo}|${filtrosCatalogo.instrumento}|${String(filtrosCatalogo.soloPorEncimaHorizonte)}|${filtroEstadoNgcIc}|${filtroPrefijoNgcIc}|${filtroConstelacionNgcIc}|${textoBusquedaNgcIc}|${filtroObservabilidad}`;
   const [paginacionCatalogo, setPaginacionCatalogo] = useState<{
     clave: string;
     limite: number;
@@ -166,6 +250,18 @@ export function SeccionExplorar() {
     [messier]
   );
 
+  const messierConObservabilidad = useMemo(() => {
+    if (filtroObservabilidad === 'todos' || !resumenObservabilidadMessier) {
+      return messierOrdenados;
+    }
+    return messierOrdenados.filter((obj) =>
+      cumpleFiltroObservabilidad(
+        resumenObservabilidadMessier.evaluacionesPorId[obj.id],
+        filtroObservabilidad
+      )
+    );
+  }, [messierOrdenados, filtroObservabilidad, resumenObservabilidadMessier]);
+
   const constelacionesOrdenadas = useMemo(
     () => [...constelaciones].sort((a, b) => b.centroAltitud - a.centroAltitud),
     [constelaciones]
@@ -188,14 +284,26 @@ export function SeccionExplorar() {
     ]
   );
 
+  const ngcIcConObservabilidad = useMemo(() => {
+    if (filtroObservabilidad === 'todos' || !resumenObservabilidadNgcIc) {
+      return ngcIcFiltrados;
+    }
+    return ngcIcFiltrados.filter((obj) =>
+      cumpleFiltroObservabilidad(
+        resumenObservabilidadNgcIc.evaluacionesPorId[obj.id],
+        filtroObservabilidad
+      )
+    );
+  }, [ngcIcFiltrados, filtroObservabilidad, resumenObservabilidadNgcIc]);
+
   const estrellasMostradas = useMemo(
     () => estrellasOrdenadas.slice(0, limiteVisible),
     [estrellasOrdenadas, limiteVisible]
   );
 
   const messierMostrados = useMemo(
-    () => messierOrdenados.slice(0, limiteVisible),
-    [messierOrdenados, limiteVisible]
+    () => messierConObservabilidad.slice(0, limiteVisible),
+    [messierConObservabilidad, limiteVisible]
   );
 
   const constelacionesMostradas = useMemo(
@@ -204,15 +312,15 @@ export function SeccionExplorar() {
   );
 
   const ngcIcMostrados = useMemo(
-    () => ngcIcFiltrados.slice(0, limiteVisible),
-    [ngcIcFiltrados, limiteVisible]
+    () => ngcIcConObservabilidad.slice(0, limiteVisible),
+    [ngcIcConObservabilidad, limiteVisible]
   );
 
   const totalOrdenados =
     pestanaCatalogo === 'messier'
-      ? messierOrdenados.length
+      ? messierConObservabilidad.length
       : pestanaCatalogo === 'ngc_ic'
-        ? ngcIcFiltrados.length
+        ? ngcIcConObservabilidad.length
         : pestanaCatalogo === 'estrellas'
           ? estrellasOrdenadas.length
           : constelacionesOrdenadas.length;
@@ -399,11 +507,11 @@ export function SeccionExplorar() {
                       [
                         {
                           id: 'messier' as const,
-                          etiqueta: `Messier (${messier.length}/110)`,
+                          etiqueta: `Messier (${messierConObservabilidad.length}/110)`,
                         },
                         {
                           id: 'ngc_ic' as const,
-                          etiqueta: `NGC/IC (${ngcIcFiltrados.length}/${resumenNgcIc.totalCatalogo})`,
+                          etiqueta: `NGC/IC (${ngcIcConObservabilidad.length}/${resumenNgcIc.totalCatalogo})`,
                         },
                         {
                           id: 'estrellas' as const,
@@ -447,34 +555,58 @@ export function SeccionExplorar() {
                 </div>
 
                 {pestanaCatalogo === 'messier' && (
-                  <BarraFiltrosCatalogo
-                    filtros={filtrosCatalogo}
-                    onCambiarFiltros={actualizarFiltrosCatalogo}
-                    onResetearFiltros={resetearFiltrosCatalogo}
-                    tema={tema}
-                    totalMessierFiltrados={messier.length}
-                    totalMessierSobreHorizonte={totalMessierSobreHorizonte}
-                    magnitudLimiteEfectiva={magnitudLimiteEfectiva}
-                    capaMessierActiva={preferencias.capas.messier}
-                  />
+                  <>
+                    {resumenObservabilidadMessier && (
+                      <BarraObservabilidadCatalogo
+                        resumen={resumenObservabilidadMessier}
+                        filtroActivo={filtroObservabilidad}
+                        onCambiarFiltro={setFiltroObservabilidad}
+                        tema={tema}
+                        porcentajeCieloObstruido={resumenPerfilHorizonte.porcentajeCieloObstruido}
+                        onIrAMaletinOptico={irASimuladorTelescopio}
+                      />
+                    )}
+                    <BarraFiltrosCatalogo
+                      filtros={filtrosCatalogo}
+                      onCambiarFiltros={actualizarFiltrosCatalogo}
+                      onResetearFiltros={resetearFiltrosCatalogo}
+                      tema={tema}
+                      totalMessierFiltrados={messier.length}
+                      totalMessierSobreHorizonte={totalMessierSobreHorizonte}
+                      magnitudLimiteEfectiva={magnitudLimiteEfectiva}
+                      capaMessierActiva={preferencias.capas.messier}
+                    />
+                  </>
                 )}
 
                 {pestanaCatalogo === 'ngc_ic' && (
-                  <ResumenProgresoNgcIcPanel
-                    resumen={resumenNgcIc}
-                    tema={tema}
-                    variante="barra"
-                    filtroEstado={filtroEstadoNgcIc}
-                    onCambiarFiltroEstado={setFiltroEstadoNgcIc}
-                    filtroPrefijo={filtroPrefijoNgcIc}
-                    onCambiarFiltroPrefijo={setFiltroPrefijoNgcIc}
-                    filtroConstelacion={filtroConstelacionNgcIc}
-                    onCambiarFiltroConstelacion={setFiltroConstelacionNgcIc}
-                    textoBusqueda={textoBusquedaNgcIc}
-                    onCambiarTextoBusqueda={setTextoBusquedaNgcIc}
-                    onLimpiarFiltros={limpiarFiltrosNgcIc}
-                    hayFiltrosActivos={hayFiltrosNgcIcActivos}
-                  />
+                  <>
+                    {resumenObservabilidadNgcIc && (
+                      <BarraObservabilidadCatalogo
+                        resumen={resumenObservabilidadNgcIc}
+                        filtroActivo={filtroObservabilidad}
+                        onCambiarFiltro={setFiltroObservabilidad}
+                        tema={tema}
+                        porcentajeCieloObstruido={resumenPerfilHorizonte.porcentajeCieloObstruido}
+                        onIrAMaletinOptico={irASimuladorTelescopio}
+                      />
+                    )}
+                    <ResumenProgresoNgcIcPanel
+                      resumen={resumenNgcIc}
+                      tema={tema}
+                      variante="barra"
+                      filtroEstado={filtroEstadoNgcIc}
+                      onCambiarFiltroEstado={setFiltroEstadoNgcIc}
+                      filtroPrefijo={filtroPrefijoNgcIc}
+                      onCambiarFiltroPrefijo={setFiltroPrefijoNgcIc}
+                      filtroConstelacion={filtroConstelacionNgcIc}
+                      onCambiarFiltroConstelacion={setFiltroConstelacionNgcIc}
+                      textoBusqueda={textoBusquedaNgcIc}
+                      onCambiarTextoBusqueda={setTextoBusquedaNgcIc}
+                      onLimpiarFiltros={limpiarFiltrosNgcIc}
+                      hayFiltrosActivos={hayFiltrosNgcIcActivos}
+                    />
+                  </>
                 )}
               </div>
 
@@ -487,10 +619,36 @@ export function SeccionExplorar() {
                 inmediata
                 className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1"
               >
+                {pestanaCatalogo === 'messier' && messierConObservabilidad.length === 0 && (
+                  <li
+                    role="status"
+                    aria-live="polite"
+                    className="superficie-elevada borde-fino rounded-xl p-6 text-center space-y-3"
+                  >
+                    <p className="text-xs sm:text-sm text-[var(--texto-secundario)]">
+                      No hay objetos Messier que coincidan con el filtro de observabilidad y los criterios actuales.
+                    </p>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {filtroObservabilidad !== 'todos' && (
+                        <button
+                          type="button"
+                          onClick={() => setFiltroObservabilidad('todos')}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 rounded-xl border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] hover:brightness-110 text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--borde-activo)]"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                          Mostrar todos
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                )}
+
                 {pestanaCatalogo === 'messier' &&
                   messierMostrados.map((obj) => {
                     const observado = estaObservado(obj.id);
                     const sobreHorizonte = obj.altitud >= 0;
+                    const evaluacionObs =
+                      resumenObservabilidadMessier?.evaluacionesPorId[obj.id];
                     const titulo = obj.nombreComun
                       ? `${obj.id} · ${obj.nombreComun}`
                       : `${obj.id} · ${obj.nombreNGC}`;
@@ -514,6 +672,12 @@ export function SeccionExplorar() {
                                 ? `Sobre horizonte · ${obj.altitud.toFixed(0)}°`
                                 : `Bajo horizonte · ${obj.altitud.toFixed(0)}°`}
                             </span>
+                            {evaluacionObs && (
+                              <InsigniaObservabilidadObjeto
+                                evaluacion={evaluacionObs}
+                                tema={tema}
+                              />
+                            )}
                             {observado && (
                               <span className="inline-flex items-center gap-0.5 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)]">
                                 <Check className="w-3 h-3" aria-hidden="true" />
@@ -550,7 +714,7 @@ export function SeccionExplorar() {
                     );
                   })}
 
-                {pestanaCatalogo === 'ngc_ic' && ngcIcFiltrados.length === 0 && (
+                {pestanaCatalogo === 'ngc_ic' && ngcIcConObservabilidad.length === 0 && (
                   <li
                     role="status"
                     aria-live="polite"
@@ -559,18 +723,28 @@ export function SeccionExplorar() {
                     <p className="text-xs sm:text-sm text-[var(--texto-secundario)]">
                       No hay objetos NGC/IC que coincidan con los filtros seleccionados.
                     </p>
-                    {hayFiltrosNgcIcActivos && (
-                      <div className="flex justify-center">
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {filtroObservabilidad !== 'todos' && (
+                        <button
+                          type="button"
+                          onClick={() => setFiltroObservabilidad('todos')}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 rounded-xl border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] hover:brightness-110 text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--borde-activo)]"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                          Mostrar todos
+                        </button>
+                      )}
+                      {hayFiltrosNgcIcActivos && (
                         <button
                           type="button"
                           onClick={limpiarFiltrosNgcIc}
-                          className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 rounded-xl border border-[var(--borde-activo)] bg-[var(--acento-suave)] text-[var(--acento-texto)] hover:brightness-110 text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--borde-activo)]"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 rounded-xl border border-[var(--borde-sutil)] text-[var(--texto-principal)] hover:border-[var(--borde-activo)] text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--borde-activo)]"
                         >
                           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                           Limpiar filtros
                         </button>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </li>
                 )}
 
@@ -579,6 +753,8 @@ export function SeccionExplorar() {
                     const idCanonico =
                       normalizarIdNgcIc(obj.designacion) ?? obj.designacion;
                     const observado = idsNgcIcObservados.has(idCanonico);
+                    const evaluacionObs =
+                      resumenObservabilidadNgcIc?.evaluacionesPorId[obj.id];
                     const titulo = `${obj.designacion} · ${obj.nombreComun}`;
                     const nombreConstelacion = obtenerNombreConstelacionIAU(obj.constelacion);
 
@@ -599,6 +775,12 @@ export function SeccionExplorar() {
                               <span className="dato-tabular font-mono text-[10px] font-semibold px-2 py-0.5 rounded-md border border-[var(--borde-sutil)] text-[var(--texto-secundario)]">
                                 {obj.caldwell}
                               </span>
+                            )}
+                            {evaluacionObs && (
+                              <InsigniaObservabilidadObjeto
+                                evaluacion={evaluacionObs}
+                                tema={tema}
+                              />
                             )}
                             <span
                               className={`inline-flex items-center gap-0.5 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full border ${obtenerClaseBadgeEstadoNgcIc(
