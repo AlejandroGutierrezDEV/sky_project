@@ -200,6 +200,12 @@
     --dock-fondo: #000000;
     --dock-borde: rgb(153 27 27 / 0.85);
     --dock-sombra: 0 0 0 1px rgb(69 10 10 / 0.9), 0 0 22px -10px rgb(220 38 38 / 0.42);
+    /* Sella la escala red clara de Tailwind v4 (OKLCH con G/B > 80) al espectro rojo puro */
+    --color-red-50: #ef4444;
+    --color-red-100: #ef4444;
+    --color-red-200: #ef4444;
+    --color-red-300: #ef4444;
+    --color-red-400: #ef4444;
     accent-color: #dc2626;
   }
 
@@ -214,11 +220,41 @@
     appearance: none;
   }
 
-  /* Sella el icono de calendario de inputs nativos date/time al espectro rojo en Filtro Rojo */
+  /* Sella el icono de calendario de inputs nativos date/time/datetime-local al espectro rojo en Filtro Rojo */
   [data-tema='rojo'] input[type='date']::-webkit-calendar-picker-indicator,
-  [data-tema='rojo'] input[type='time']::-webkit-calendar-picker-indicator {
+  [data-tema='rojo'] input[type='time']::-webkit-calendar-picker-indicator,
+  [data-tema='rojo'] input[type='datetime-local']::-webkit-calendar-picker-indicator {
     filter: brightness(0) saturate(100%) invert(24%) sepia(94%) saturate(4600%)
       hue-rotate(355deg) brightness(96%) contrast(106%);
+  }
+
+  /* Sella checkboxes nativos al espectro rojo + negro puro (evita el tick blanco de Chromium con accent-color) */
+  [data-tema='rojo'] input[type='checkbox']:not(.sr-only) {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    border-radius: 0.25rem;
+    border: 1px solid #991b1b;
+    background-color: #000000;
+    display: inline-grid;
+    place-content: center;
+    vertical-align: middle;
+    cursor: pointer;
+  }
+
+  [data-tema='rojo'] input[type='checkbox']:not(.sr-only):checked {
+    background-color: #dc2626;
+    border-color: #ef4444;
+  }
+
+  [data-tema='rojo'] input[type='checkbox']:not(.sr-only):checked::before {
+    content: '';
+    width: 0.55rem;
+    height: 0.55rem;
+    background-color: #000000;
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
   }
 
   /* Sella opciones desplegables nativas de <select> sobre #000000 puro en Filtro Rojo */
@@ -303,6 +339,13 @@
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
+}
+
+/* Sella html y body sobre #000000 fuera de @layer para prevalecer sobre el <style> inicial de index.html sin alterar oscuro ni claro */
+html[data-tema='rojo'],
+html[data-tema='rojo'] body {
+  background-color: #000000;
+  color: #ef4444;
 }
 
 @layer utilities {

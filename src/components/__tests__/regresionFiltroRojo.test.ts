@@ -1008,5 +1008,52 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(contenidoObservabilidad).toContain('calcularPenalizacionExtensionObjetoMag');
       expect(contenidoObservabilidad).not.toMatch(/Math\.log10\s*\(/);
     });
+
+    it('sella html y body en #000000 fuera de @layer en src/index.css y sincroniza document.body en useTemaVisual.ts para evitar fuga de #020617 en tema rojo', () => {
+      const contenidoCss = fs.readFileSync(path.join(RAIZ_PROYECTO, 'src/index.css'), 'utf8');
+      const indiceLayerUtilities = contenidoCss.indexOf('@layer utilities');
+      expect(indiceLayerUtilities).toBeGreaterThan(-1);
+
+      const patronReglaRaizRoja =
+        /html\[data-tema=['"]rojo['"]\]\s*,\s*html\[data-tema=['"]rojo['"]\]\s+body\s*\{[\s\S]*?\}/;
+      const coincidencia = contenidoCss.match(patronReglaRaizRoja);
+      expect(coincidencia, 'falta regla sin capa para html[data-tema="rojo"] body en src/index.css').toBeTruthy();
+
+      if (coincidencia && coincidencia.index !== undefined) {
+        // Debe declararse fuera de @layer base para prevalecer sobre el <style> inicial de index.html
+        const inicioLayerBase = contenidoCss.indexOf('@layer base');
+        const llaveLayerBase = contenidoCss.indexOf('{', inicioLayerBase);
+        const bloqueLayerBase = extraerBloqueLlavesBalanceado(contenidoCss, llaveLayerBase);
+        expect(coincidencia.index).toBeGreaterThan(llaveLayerBase + bloqueLayerBase.length - 1);
+        expect(coincidencia.index).toBeLessThan(indiceLayerUtilities);
+        expect(coincidencia[0]).toContain('background-color: #000000;');
+        expect(detectarColoresProhibidosEnFragmentoRojo(coincidencia[0])).toEqual([]);
+      }
+
+      const contenidoHookTema = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/hooks/useTemaVisual.ts'),
+        'utf8'
+      );
+      expect(contenidoHookTema).toContain("rojo: '#000000'");
+      expect(contenidoHookTema).toContain('document.body.style.backgroundColor');
+      expect(contenidoHookTema).toContain("document.body.style.removeProperty('background-color')");
+
+      // Sella los tokens claros red-50..400 de Tailwind v4 (OKLCH con G/B > 80) bajo [data-tema='rojo']
+      for (const tokenEscalaRoja of [
+        '--color-red-50: #ef4444;',
+        '--color-red-100: #ef4444;',
+        '--color-red-200: #ef4444;',
+        '--color-red-300: #ef4444;',
+        '--color-red-400: #ef4444;',
+      ]) {
+        expect(contenidoCss).toContain(tokenEscalaRoja);
+      }
+
+      // Sella datetime-local y checkboxes nativos en [data-tema='rojo'] (cero ticks o iconos blancos)
+      expect(contenidoCss).toContain(
+        "[data-tema='rojo'] input[type='datetime-local']::-webkit-calendar-picker-indicator"
+      );
+      expect(contenidoCss).toContain("[data-tema='rojo'] input[type='checkbox']:not(.sr-only)");
+    });
   });
 });

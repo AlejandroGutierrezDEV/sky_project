@@ -354,6 +354,28 @@ test.describe('Auditoría de Bóveda Celeste, nitidez HiDPI, píxeles y Filtro R
         fullPage: false,
       });
 
+      // Comprobar sellado de espectro rojo puro y paridad DPR 2× también bajo tema === 'rojo'
+      await page
+        .getByRole('button', { name: 'Activar Filtro Rojo de visión nocturna en un toque' })
+        .click();
+      await expect(page.locator('html')).toHaveAttribute('data-tema', 'rojo');
+      await page.waitForTimeout(250);
+      await esperarFuentesYEstabilidad(page);
+
+      const nitidezOrreryRojo = await verificarNitidezCanvas(canvasOrrery, DPR_ESCRITORIO, 2);
+      expect(
+        nitidezOrreryRojo.cumpleParidadDpr,
+        `Pérdida de nitidez HiDPI en Orrery3DCanvas (rojo): css=${nitidezOrreryRojo.anchoCss}x${nitidezOrreryRojo.altoCss}, fisico=${nitidezOrreryRojo.anchoFisico}x${nitidezOrreryRojo.altoFisico}`
+      ).toBe(true);
+
+      const capturaOrreryRojo = await canvasOrrery.screenshot({ type: 'png' });
+      const escaneoOrreryRojo = await escanearFiltroRojoEnPng(page, capturaOrreryRojo, 1);
+      expect(escaneoOrreryRojo.pixelesEvaluados).toBeGreaterThan(0);
+      expect(
+        escaneoOrreryRojo.pixelesInfractorColor,
+        `Fuga de color fuera del espectro rojo en Orrery3DCanvas: ${escaneoOrreryRojo.pixelesInfractorColor} píxeles infractores, muestra RGB=${JSON.stringify(escaneoOrreryRojo.muestraInfractorRgb)}`
+      ).toBe(0);
+
       expect(monitor.obtenerTodos(), 'Errores inesperados en Orrery3DCanvas').toEqual([]);
     } finally {
       await contexto.close();

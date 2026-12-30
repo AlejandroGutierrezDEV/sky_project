@@ -61,6 +61,13 @@ export function useTemaVisual() {
           document.documentElement.dataset.tema = tema;
           document.documentElement.style.backgroundColor = COLOR_TEMA_META[tema];
         }
+        if (document.body) {
+          if (tema === 'rojo') {
+            document.body.style.backgroundColor = COLOR_TEMA_META.rojo;
+          } else {
+            document.body.style.removeProperty('background-color');
+          }
+        }
       }
     } catch {
       // Entorno sin DOM completo (SSR/tests)
