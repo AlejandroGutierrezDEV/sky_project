@@ -1855,6 +1855,87 @@ export interface ParametrosMorfologiaDso {
   readonly opacidad: number; // [0, 1]
 }
 
+export type ModoImpresionHojaCampo = 'tinta_ahorro' | 'fiel_tema';
+
+export type EstadoVisibilidadHojaCampo =
+  | 'optima'
+  | 'parcial_horizonte'
+  | 'baja_altitud'
+  | 'oculta_horizonte';
+
+export interface OpcionesHojaCampo {
+  readonly incluirMiniCurvas: boolean;
+  readonly incluirStarHopping: boolean;
+  readonly incluirResumenEquipo: boolean;
+  readonly filasManuscritasExtra: 0 | 4 | 8;
+  readonly modoImpresion: ModoImpresionHojaCampo;
+}
+
+export interface PuntoMiniCurvaHojaCampo {
+  readonly progreso: number; // [0, 1] a lo largo de la ventana nocturna
+  readonly altitudAstroGrados: number; // [-90, 90]
+  readonly altitudHorizonteGrados: number; // [0, 75]
+}
+
+export interface RecomendacionOcularHojaCampo {
+  readonly idOcular: string;
+  readonly nombreOcular: string;
+  readonly focalOcularMm: number;
+  readonly factorBarlow: number | null;
+  readonly aumentos: number;
+  readonly pupilaSalidaMm: number;
+  readonly campoRealGrados: number;
+  readonly etiquetaCorta: string;
+  readonly motivo: string;
+}
+
+export interface FilaObjetivoHojaCampo {
+  readonly orden: number;
+  readonly id: string;
+  readonly nombre: string;
+  readonly categoriaEtiqueta: string;
+  readonly constelacion: string | null;
+  readonly magnitud: number | null;
+  readonly ejeMayorArcmin: number | null;
+  readonly ventanaInicioHora: string | null;
+  readonly ventanaFinHora: string | null;
+  readonly horaCulminacion: string | null;
+  readonly altitudMaximaGrados: number;
+  readonly altitudHorizonteEnCulminacionGrados: number;
+  readonly estadoVisibilidad: EstadoVisibilidadHojaCampo;
+  readonly riesgoLunarEtiqueta: string;
+  readonly recomendacionOcular: RecomendacionOcularHojaCampo | null;
+  readonly resumenStarHopping: string | null;
+  readonly miniCurva: ReadonlyArray<PuntoMiniCurvaHojaCampo>;
+  readonly notas: string | null;
+}
+
+export interface ResumenEntornoHojaCampo {
+  readonly nombreObservatorio: string;
+  readonly latitud: number;
+  readonly longitud: number;
+  readonly zonaHorariaIana: string;
+  readonly claveDiaCivil: string;
+  readonly escalaBortle: number;
+  readonly nelmEstimada: number;
+  readonly iluminacionLunarPorcentaje: number;
+  readonly crepusculoAstronomicoInicio: string | null;
+  readonly crepusculoAstronomicoFin: string | null;
+  readonly horizonteEsDespejado: boolean;
+  readonly horizonteResumenTexto: string;
+  readonly firmaPerfilHorizonte: string;
+  readonly resumenEquipoActivo: string | null;
+}
+
+export interface DocumentoHojaCampo {
+  readonly marcaVisible: string;
+  readonly entorno: ResumenEntornoHojaCampo;
+  readonly objetivos: ReadonlyArray<FilaObjetivoHojaCampo>;
+  readonly totalObjetivosOcultosHorizonte: number;
+  readonly filasManuscritasExtra: 0 | 4 | 8;
+  readonly generadoClaveDiaCivil: string;
+}
+
 export type {
   EstadoObservatorio,
   ItemResultadoBuscadorAstros,

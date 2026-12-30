@@ -2038,4 +2038,89 @@
     bottom: 0;
     background: #222222 !important;
   }
+
+  /* ── Hoja de Campo Nocturna Imprimible A4 (HojaCampoModal) ── */
+  @page hoja-campo-a4 {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body[data-imprimiendo-hoja-campo='true'] .hoja-impresion-sesion,
+  body[data-imprimiendo-hoja-campo='true'] .oculto-impresion,
+  body[data-imprimiendo-hoja-campo='true'] .no-imprimir {
+    display: none !important;
+  }
+
+  body[data-imprimiendo-hoja-campo='true'] .hoja-campo-overlay,
+  body[data-imprimiendo-hoja-campo='true'] .hoja-campo-dialogo,
+  body[data-imprimiendo-hoja-campo='true'] .hoja-campo-scroll {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  body[data-imprimiendo-hoja-campo='true'] .hoja-campo-imprimible {
+    page: hoja-campo-a4;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    font-size: 9.5pt;
+    line-height: 1.35;
+  }
+
+  body[data-imprimiendo-hoja-campo='true'] .hoja-campo-titulo-seccion {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  body[data-imprimiendo-hoja-campo='true'] .hoja-campo-tarjeta,
+  body[data-imprimiendo-hoja-campo='true'] .hoja-campo-fila-manuscrita {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body[data-imprimiendo-hoja-campo='true'] .hoja-campo-bloque-manuscrito {
+    break-inside: auto;
+  }
+
+  body[data-imprimiendo-hoja-campo='true'][data-modo-impresion-hoja-campo='tinta_ahorro'],
+  body[data-imprimiendo-hoja-campo='true'][data-modo-impresion-hoja-campo='tinta_ahorro'] .hoja-campo-imprimible,
+  body[data-imprimiendo-hoja-campo='true'][data-modo-impresion-hoja-campo='tinta_ahorro'] .hoja-campo-imprimible * {
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+    border-color: #555555 !important;
+    box-shadow: none !important;
+  }
+
+  body[data-imprimiendo-hoja-campo='true'][data-modo-impresion-hoja-campo='tinta_ahorro'] .hoja-campo-mini-curva {
+    background-color: #ffffff !important;
+    border-color: #555555 !important;
+  }
+
+  body[data-imprimiendo-hoja-campo='true'][data-modo-impresion-hoja-campo='tinta_ahorro'] .hoja-campo-mini-curva path,
+  body[data-imprimiendo-hoja-campo='true'][data-modo-impresion-hoja-campo='tinta_ahorro'] .hoja-campo-mini-curva line {
+    stroke: #000000 !important;
+  }
 }
