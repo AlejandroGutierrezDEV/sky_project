@@ -18,6 +18,7 @@ import type {
   ResumenVentanasOptimas,
 } from '../../../types/astronomy';
 import { descargarArchivoIcs } from '../../../utils/exportarCalendarioIcs';
+import { construirSubtituloVentanaSinDuplicados } from '../../../utils/formatoCieloUi';
 import { AlertaVentanaOptima } from '../AlertaVentanaOptima';
 
 const VENTANA_MEJOR_OFFLINE: CandidatoVentanaNocturna = {
@@ -101,7 +102,14 @@ describe('Componente AlertaVentanaOptima', () => {
     expect(screen.getByText('En 2 días')).toBeTruthy();
     expect(screen.getByText('Offline astronómico')).toBeTruthy();
     expect(screen.getByText(/86\/100/)).toBeTruthy();
-    expect(screen.getByText(/Cálculo astronómico offline \(sin previsión de nubes\)/)).toBeTruthy();
+    // No debe duplicar el aviso offline cuando factorLimitanteTexto coincide
+    const parrafoOffline = screen.getByText(
+      'Cálculo astronómico offline (sin previsión de nubes)'
+    );
+    expect(parrafoOffline.textContent).toBe(
+      'Cálculo astronómico offline (sin previsión de nubes)'
+    );
+    expect(parrafoOffline.textContent).not.toContain('·');
 
     const botonIcs = screen.getByRole('button', { name: /Agendar aviso \.ics/i });
     const botonVer = screen.getByRole('button', { name: /Ver 7 noches/i });
@@ -189,5 +197,79 @@ describe('Componente AlertaVentanaOptima', () => {
     expect(cLista.innerHTML).not.toMatch(
       /\b(?:text-white|bg-white|border-white|sky-|blue-|cyan-|teal-|emerald-|green-|amber-|yellow-|slate-)/
     );
+  });
+
+  it('deduplica correctamente construirSubtituloVentanaSinDuplicados sin separadores huérfanos', () => {
+    expect(
+      construirSubtituloVentanaSinDuplicados([
+        'Cálculo astronómico offline (sin previsión de nubes)',
+        '  cálculo   astronómico offline (sin previsión de nubes) ',
+      ])
+    ).toBe('Cálculo astronómico offline (sin previsión de nubes)');
+
+    expect(
+      construirSubtituloVentanaSinDuplicados([
+        'Cálculo astronómico offline (sin previsión de nubes)',
+        'Cálculo astronómico offline',
+      ])
+    ).toBe('Cálculo astronómico offline (sin previsión de nubes)');
+
+    expect(
+      construirSubtituloVentanaSinDuplicados([
+        null,
+        undefined,
+        '   ',
+        'Nubes 48 h · 12%',
+        '',
+        'Cielo oscuro y despejado',
+      ])
+    ).toBe('Nubes 48 h · 12% · Cielo oscuro y despejado');
+
+    expect(construirSubtituloVentanaSinDuplicados([null, undefined, ''])).toBe('');
+  });
+
+  it('muestra ambos fragmentos en solo_astronomica cuando el factor limitante aporta información distinta y conserva open_meteo_48h', () => {
+    render(
+      <AlertaVentanaOptima
+        resumen={{
+          ...RESUMEN_RECOMENDADO,
+          mejorVentana: {
+            ...VENTANA_MEJOR_OFFLINE,
+            factorLimitanteTexto: 'Presencia lunar moderada (42% iluminada)',
+          },
+        }}
+        tema="oscuro"
+        modo="resumen"
+      />
+    );
+
+    expect(
+      screen.getByText(
+        'Cálculo astronómico offline (sin previsión de nubes) · Presencia lunar moderada (42% iluminada)'
+      )
+    ).toBeTruthy();
+
+    cleanup();
+
+    render(
+      <AlertaVentanaOptima
+        resumen={{
+          ...RESUMEN_RECOMENDADO,
+          mejorVentana: {
+            ...VENTANA_NUBES_48H,
+            puntuacionTotal: 84,
+            nivel: 'optima',
+            nubosidadMediaPorcentaje: 12,
+            factorLimitanteTexto: 'Cielo oscuro y despejado, ventana óptima',
+            esMejorVentana: true,
+          },
+        }}
+        tema="oscuro"
+        modo="resumen"
+      />
+    );
+
+    expect(screen.getByText('Nubes 48 h · 12%')).toBeTruthy();
+    expect(screen.getByText('Cielo oscuro y despejado, ventana óptima')).toBeTruthy();
   });
 });
