@@ -48,3 +48,8 @@ android/local.properties
 android/captures
 *.keystore
 *.jks
+
+# Verificación visual y E2E (Playwright)
+/test-results/
+/playwright-report/
+/blob-report/

@@ -23,8 +23,9 @@ Todos los commits realizados en este repositorio deben quedar firmados exclusiva
 
 ## 3. Verificación Obligatoria (Criterio de Aceptación)
 
-Ninguna tarea se considera terminada si alguno de estos 4 comandos falla o introduce advertencias nuevas:
+Ninguna tarea se considera terminada si alguno de estos 4 comandos base falla o introduce advertencias nuevas:
 1. `npm run lint`
 2. `npx tsc --noEmit`
 3. `npm test`
 4. `npm run build`
+5. `npm run test:visual` *(obligatorio como 5.ª validación cuando la rama modifique `src/components/`, `src/index.css`, `src/utils/skyCanvasRenderer.ts`, `src/utils/astronomia/lodBoveda.ts`, `src/utils/rendimientoMovil.ts`, temas visuales o tipografías; disponible también el comando unificado `npm run verificar`)*.
