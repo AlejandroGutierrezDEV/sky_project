@@ -29,3 +29,9 @@ Ninguna tarea se considera terminada si alguno de estos 4 comandos base falla o 
 3. `npm test`
 4. `npm run build`
 5. `npm run test:visual` *(obligatorio como 5.ª validación cuando la rama modifique `src/components/`, `src/index.css`, `src/utils/skyCanvasRenderer.ts`, `src/utils/astronomia/lodBoveda.ts`, `src/utils/rendimientoMovil.ts`, temas visuales o tipografías; disponible también el comando unificado `npm run verificar`)*.
+
+### Automatización CI, hook `pre-push` y plantilla PR
+
+- **Integración continua:** `.github/workflows/ci-verificacion.yml` ejecuta automáticamente en GitHub Actions las 5 validaciones en ramas activas y Pull Requests hacia `main`.
+- **Freno local `pre-push`:** activa una única vez en tu copia local el hook nativo `.githooks/pre-push` (sin dependencias externas) ejecutando `npm run preparar:hooks`.
+- **Plantilla de Pull Request:** `.github/pull_request_template.md` centraliza la lista de control obligatoria de arquitectura, temas, ciclo 2:1 y verificación.

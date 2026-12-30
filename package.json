@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:visual": "playwright test",
     "test:visual:ui": "playwright test --ui",
-    "verificar": "npm run lint && npx tsc --noEmit && npm test && npm run build && npm run test:visual"
+    "verificar": "npm run lint && npx tsc --noEmit && npm test && npm run build && npm run test:visual",
+    "preparar:hooks": "git config core.hooksPath .githooks"
   },
   "dependencies": {
     "@capacitor-community/keep-awake": "^8.0.1",

@@ -1,0 +1,84 @@
+name: Verificación ConSidera Astro
+
+on:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+      - 'fix/**'
+      - 'refactor/**'
+      - 'chore/**'
+      - 'docs/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: Calidad, build y pruebas visuales E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: 'true'
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Instalar dependencias exactas
+        run: npm ci
+
+      - name: Restaurar caché de navegadores Playwright
+        id: cache-playwright
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+
+      - name: Instalar Chromium y dependencias de sistema
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Asegurar librerías de sistema para Chromium en caché
+        if: steps.cache-playwright.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: 1. Linter (ESLint)
+        run: npm run lint
+
+      - name: 2. Comprobación de tipos (TypeScript)
+        run: npx tsc --noEmit
+
+      - name: 3. Pruebas unitarias y regresión Filtro Rojo (Vitest)
+        run: npm test
+
+      - name: 4. Compilación de producción (Vite)
+        run: npm run build
+
+      - name: 5. Pruebas visuales y de píxeles en Chromium real (Playwright)
+        run: npm run test:visual
+
+      - name: Subir reporte y evidencias Playwright si hay fallos
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-playwright-${{ github.run_id }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
