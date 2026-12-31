@@ -1,8 +1,9 @@
-import { lazy, Suspense, useId, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
   BookText,
+  CalendarPlus,
   Check,
   ClipboardList,
   Compass,
@@ -17,19 +18,28 @@ import {
 import { useObservatorio } from '../../context/ObservatoryContext';
 import { obtenerNombreConstelacionIAU } from '../../data/constelacionesIAU';
 import { CATALOGO_MESSIER } from '../../data/messier110';
-import { CATALOGO_NGC_IC_CURADO } from '../../data/ngcIcCurado';
+import { CATALOGO_NGC_IC_CURADO, obtenerObjetoNgcIcPorId } from '../../data/ngcIcCurado';
 import { useCuadernoObservacion } from '../../hooks/useCuadernoObservacion';
+import {
+  coincideFiltroTipoMessier,
+  esCompatibleConInstrumento,
+} from '../../hooks/useFiltrosCatalogo';
+import type { EntradaObjetivoSesion } from '../../hooks/usePlanificadorSesion';
 import type {
   FiltroEstadoCatalogoNgcIc,
   FiltroObservabilidadCatalogo,
   FiltroPrefijoNgcIc,
+  ObjetoMessier,
+  ObjetoNgcIcCurado,
   SubpanelExplorar,
 } from '../../types/astronomy';
 import { extraerIdsMessierObservados } from '../../utils/astronomia/maratonMessier';
 import {
+  MAX_OBJETIVOS_LOTE_EXPLORAR,
   construirContextoObservabilidadReal,
   cumpleFiltroObservabilidad,
   evaluarObservabilidadCatalogo,
+  seleccionarLoteObservabilidad,
 } from '../../utils/astronomia/observabilidadReal';
 import {
   calcularResumenProgresoNgcIc,
@@ -56,9 +66,39 @@ const PlanificadorSesionModal = lazy(() =>
     default: modulo.PlanificadorSesionModal,
   }))
 );
+const HojaCampoModal = lazy(() => import('../planificador/HojaCampoModal'));
 const StarChartTab = lazy(() =>
   import('../star-chart/StarChartTab').then((modulo) => ({ default: modulo.StarChartTab }))
 );
+
+function construirEntradaPlanMessier(obj: Pick<
+  ObjetoMessier,
+  'id' | 'nombreComun' | 'nombreNGC' | 'magnitud' | 'constelacionIAU' | 'raHoras' | 'decGrados'
+>): EntradaObjetivoSesion {
+  return {
+    id: `messier-${obj.id}`,
+    codigo: obj.id,
+    nombre: obj.nombreComun ?? obj.nombreNGC,
+    categoria: 'messier',
+    magnitud: obj.magnitud,
+    constelacion: obtenerNombreConstelacionIAU(obj.constelacionIAU),
+    raHoras: obj.raHoras,
+    decGrados: obj.decGrados,
+  };
+}
+
+function construirEntradaPlanNgcIc(obj: ObjetoNgcIcCurado): EntradaObjetivoSesion {
+  return {
+    id: `ngc_ic-${obj.id}`,
+    codigo: obj.designacion,
+    nombre: obj.nombreComun,
+    categoria: 'ngc_ic',
+    magnitud: obj.magnitud,
+    constelacion: obtenerNombreConstelacionIAU(obj.constelacion),
+    raHoras: obj.raHoras,
+    decGrados: obj.decGrados,
+  };
+}
 
 type PestanaCatalogo = 'messier' | 'ngc_ic' | 'estrellas' | 'constelaciones';
 
@@ -103,7 +143,12 @@ export function SeccionExplorar() {
     recargarDestacados,
     eventos,
     abrirContadorMeteoros,
+    idsEnSesion,
     totalObjetivosSesion,
+    anadirObjetivosAlPlan,
+    hojaCampoAbierta,
+    abrirHojaCampo,
+    cerrarHojaCampo,
   } = useObservatorio();
 
   const { estaObservado, registros } = useCuadernoObservacion();
@@ -117,7 +162,29 @@ export function SeccionExplorar() {
   const [filtroObservabilidad, setFiltroObservabilidad] =
     useState<FiltroObservabilidadCatalogo>('todos');
   const [cartaAbierta, setCartaAbierta] = useState(false);
+  const [mensajeEstadoPuente, setMensajeEstadoPuente] = useState<string | null>(null);
+  const timeoutPuenteRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idPanelExplorar = useId();
+
+  useEffect(() => {
+    return () => {
+      if (timeoutPuenteRef.current !== null) {
+        globalThis.clearTimeout(timeoutPuenteRef.current);
+        timeoutPuenteRef.current = null;
+      }
+    };
+  }, []);
+
+  const mostrarMensajePuente = useCallback((mensaje: string) => {
+    setMensajeEstadoPuente(mensaje);
+    if (timeoutPuenteRef.current !== null) {
+      globalThis.clearTimeout(timeoutPuenteRef.current);
+    }
+    timeoutPuenteRef.current = globalThis.setTimeout(() => {
+      setMensajeEstadoPuente(null);
+      timeoutPuenteRef.current = null;
+    }, 5000);
+  }, []);
 
   const iluminacionLunarPaso5 = Math.round(
     (Math.min(1, Math.max(0, datosLunares.iluminacion)) * 100) / 5
@@ -296,6 +363,121 @@ export function SeccionExplorar() {
     );
   }, [ngcIcFiltrados, filtroObservabilidad, resumenObservabilidadNgcIc]);
 
+  // Lote Messier anclado exclusivamente a resumenObservabilidadMessier (claveDiaCivil) + filtros de catálogo (nunca al tick de Time-Lapse)
+  const loteIdsMessier = useMemo(() => {
+    if (!resumenObservabilidadMessier) return [];
+    const idsFiltrados = CATALOGO_MESSIER.filter((obj) => {
+      if (!coincideFiltroTipoMessier(obj.tipo, filtrosCatalogo.tipo)) {
+        return false;
+      }
+      if (!esCompatibleConInstrumento(obj.instrumentoMinimo, filtrosCatalogo.instrumento)) {
+        return false;
+      }
+      return cumpleFiltroObservabilidad(
+        resumenObservabilidadMessier.evaluacionesPorId[obj.id],
+        filtroObservabilidad
+      );
+    }).map((obj) => obj.id);
+
+    return seleccionarLoteObservabilidad(
+      idsFiltrados,
+      resumenObservabilidadMessier.evaluacionesPorId,
+      {
+        maximoObjetivos: MAX_OBJETIVOS_LOTE_EXPLORAR,
+        soloObservablesHoy: true,
+      }
+    );
+  }, [
+    resumenObservabilidadMessier,
+    filtrosCatalogo.tipo,
+    filtrosCatalogo.instrumento,
+    filtroObservabilidad,
+  ]);
+
+  // Lote NGC/IC anclado exclusivamente a resumenObservabilidadNgcIc (claveDiaCivil) + filtros activos
+  const loteIdsNgcIc = useMemo(() => {
+    if (!resumenObservabilidadNgcIc) return [];
+    return seleccionarLoteObservabilidad(
+      ngcIcConObservabilidad.map((obj) => obj.id),
+      resumenObservabilidadNgcIc.evaluacionesPorId,
+      {
+        maximoObjetivos: MAX_OBJETIVOS_LOTE_EXPLORAR,
+        soloObservablesHoy: true,
+      }
+    );
+  }, [resumenObservabilidadNgcIc, ngcIcConObservabilidad]);
+
+  const manejarEnviarLoteMessier = useCallback(() => {
+    const entradas: EntradaObjetivoSesion[] = [];
+    for (const id of loteIdsMessier) {
+      const obj = CATALOGO_MESSIER.find((m) => m.id === id);
+      if (obj) entradas.push(construirEntradaPlanMessier(obj));
+    }
+    const resultado = anadirObjetivosAlPlan(entradas);
+    mostrarMensajePuente(resultado.mensajeEstado);
+  }, [loteIdsMessier, anadirObjetivosAlPlan, mostrarMensajePuente]);
+
+  const manejarEnviarLoteNgcIc = useCallback(() => {
+    const entradas: EntradaObjetivoSesion[] = [];
+    for (const id of loteIdsNgcIc) {
+      const obj = obtenerObjetoNgcIcPorId(id);
+      if (obj) entradas.push(construirEntradaPlanNgcIc(obj));
+    }
+    const resultado = anadirObjetivosAlPlan(entradas);
+    mostrarMensajePuente(resultado.mensajeEstado);
+  }, [loteIdsNgcIc, anadirObjetivosAlPlan, mostrarMensajePuente]);
+
+  const manejarAbrirHojaCampoDesdeCatalogo = useCallback(
+    (catalogo: 'messier' | 'ngc_ic') => {
+      const idsLote = catalogo === 'messier' ? loteIdsMessier : loteIdsNgcIc;
+      if (idsLote.length > 0) {
+        const entradas: EntradaObjetivoSesion[] = [];
+        for (const id of idsLote) {
+          if (catalogo === 'messier') {
+            const obj = CATALOGO_MESSIER.find((m) => m.id === id);
+            if (obj) entradas.push(construirEntradaPlanMessier(obj));
+          } else {
+            const obj = obtenerObjetoNgcIcPorId(id);
+            if (obj) entradas.push(construirEntradaPlanNgcIc(obj));
+          }
+        }
+        const resultado = anadirObjetivosAlPlan(entradas);
+        mostrarMensajePuente(resultado.mensajeEstado);
+      } else if (totalObjetivosSesion <= 0) {
+        mostrarMensajePuente('No hay objetivos observables para preparar la hoja de campo.');
+        return;
+      }
+      abrirHojaCampo();
+    },
+    [
+      loteIdsMessier,
+      loteIdsNgcIc,
+      anadirObjetivosAlPlan,
+      totalObjetivosSesion,
+      mostrarMensajePuente,
+      abrirHojaCampo,
+    ]
+  );
+
+  const manejarPlanificarMessierIndividual = useCallback(
+    (obj: Pick<
+      ObjetoMessier,
+      'id' | 'nombreComun' | 'nombreNGC' | 'magnitud' | 'constelacionIAU' | 'raHoras' | 'decGrados'
+    >) => {
+      const resultado = anadirObjetivosAlPlan([construirEntradaPlanMessier(obj)]);
+      mostrarMensajePuente(resultado.mensajeEstado);
+    },
+    [anadirObjetivosAlPlan, mostrarMensajePuente]
+  );
+
+  const manejarPlanificarNgcIcIndividual = useCallback(
+    (obj: ObjetoNgcIcCurado) => {
+      const resultado = anadirObjetivosAlPlan([construirEntradaPlanNgcIc(obj)]);
+      mostrarMensajePuente(resultado.mensajeEstado);
+    },
+    [anadirObjetivosAlPlan, mostrarMensajePuente]
+  );
+
   const estrellasMostradas = useMemo(
     () => estrellasOrdenadas.slice(0, limiteVisible),
     [estrellasOrdenadas, limiteVisible]
@@ -374,6 +556,22 @@ export function SeccionExplorar() {
     return observado
       ? 'border-cyan-400/45 bg-cyan-500/15 text-cyan-200'
       : 'border-slate-600/50 bg-slate-800/50 text-slate-400';
+  };
+
+  const obtenerClaseBotonPlanificarFila = (enPlan: boolean): string => {
+    if (tema === 'rojo') {
+      return enPlan
+        ? 'border-red-500 bg-red-950/70 text-red-400 hover:bg-red-950'
+        : 'border-red-800 bg-black text-red-400 hover:border-red-500 hover:bg-red-950/50';
+    }
+    if (tema === 'claro') {
+      return enPlan
+        ? 'border-emerald-700/45 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+        : 'border-slate-300 bg-white text-slate-800 hover:border-sky-600 hover:bg-slate-50';
+    }
+    return enPlan
+      ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/20'
+      : 'border-slate-700 bg-slate-900/75 text-slate-100 hover:border-cyan-400/50 hover:bg-slate-800';
   };
 
   const infoSeccion = obtenerConfiguracionSeccion('explorar');
@@ -564,6 +762,11 @@ export function SeccionExplorar() {
                         tema={tema}
                         porcentajeCieloObstruido={resumenPerfilHorizonte.porcentajeCieloObstruido}
                         onIrAMaletinOptico={irASimuladorTelescopio}
+                        cantidadLoteSeleccionable={loteIdsMessier.length}
+                        totalObjetivosEnPlan={totalObjetivosSesion}
+                        onEnviarLoteAlPlan={manejarEnviarLoteMessier}
+                        onAbrirHojaCampo={() => manejarAbrirHojaCampoDesdeCatalogo('messier')}
+                        mensajeEstadoPuente={mensajeEstadoPuente}
                       />
                     )}
                     <BarraFiltrosCatalogo
@@ -589,6 +792,11 @@ export function SeccionExplorar() {
                         tema={tema}
                         porcentajeCieloObstruido={resumenPerfilHorizonte.porcentajeCieloObstruido}
                         onIrAMaletinOptico={irASimuladorTelescopio}
+                        cantidadLoteSeleccionable={loteIdsNgcIc.length}
+                        totalObjetivosEnPlan={totalObjetivosSesion}
+                        onEnviarLoteAlPlan={manejarEnviarLoteNgcIc}
+                        onAbrirHojaCampo={() => manejarAbrirHojaCampoDesdeCatalogo('ngc_ic')}
+                        mensajeEstadoPuente={mensajeEstadoPuente}
                       />
                     )}
                     <ResumenProgresoNgcIcPanel
@@ -646,6 +854,7 @@ export function SeccionExplorar() {
                 {pestanaCatalogo === 'messier' &&
                   messierMostrados.map((obj) => {
                     const observado = estaObservado(obj.id);
+                    const enPlan = idsEnSesion.has(`messier-${obj.id}`);
                     const sobreHorizonte = obj.altitud >= 0;
                     const evaluacionObs =
                       resumenObservabilidadMessier?.evaluacionesPorId[obj.id];
@@ -690,7 +899,27 @@ export function SeccionExplorar() {
                             {obj.altitud.toFixed(0)}°
                           </p>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => manejarPlanificarMessierIndividual(obj)}
+                            aria-pressed={enPlan}
+                            aria-label={
+                              enPlan
+                                ? `Planificar ${titulo} (ya en el plan)`
+                                : `Planificar ${titulo}`
+                            }
+                            className={`inline-flex items-center gap-1.5 min-h-11 px-3 rounded-lg border text-xs font-semibold cursor-pointer transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--borde-activo)] ${obtenerClaseBotonPlanificarFila(
+                              enPlan
+                            )}`}
+                          >
+                            {enPlan ? (
+                              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            ) : (
+                              <CalendarPlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            )}
+                            <span>{enPlan ? 'En plan' : 'Planificar'}</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => seleccionarAstro(obj.id)}
@@ -753,6 +982,7 @@ export function SeccionExplorar() {
                     const idCanonico =
                       normalizarIdNgcIc(obj.designacion) ?? obj.designacion;
                     const observado = idsNgcIcObservados.has(idCanonico);
+                    const enPlan = idsEnSesion.has(`ngc_ic-${obj.id}`);
                     const evaluacionObs =
                       resumenObservabilidadNgcIc?.evaluacionesPorId[obj.id];
                     const titulo = `${obj.designacion} · ${obj.nombreComun}`;
@@ -798,6 +1028,26 @@ export function SeccionExplorar() {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => manejarPlanificarNgcIcIndividual(obj)}
+                            aria-pressed={enPlan}
+                            aria-label={
+                              enPlan
+                                ? `Planificar ${titulo} (ya en el plan)`
+                                : `Planificar ${titulo}`
+                            }
+                            className={`inline-flex items-center gap-1.5 min-h-11 px-3 rounded-lg border text-xs font-semibold cursor-pointer transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--borde-activo)] ${obtenerClaseBotonPlanificarFila(
+                              enPlan
+                            )}`}
+                          >
+                            {enPlan ? (
+                              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            ) : (
+                              <CalendarPlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            )}
+                            <span>{enPlan ? 'En plan' : 'Planificar'}</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() =>
@@ -1075,6 +1325,14 @@ export function SeccionExplorar() {
           </section>
         </aside>
       </div>
+
+      {hojaCampoAbierta && (
+        <Suspense
+          fallback={<CargadorDiferido modal etiqueta="Preparando hoja de campo A4…" />}
+        >
+          <HojaCampoModal onCerrar={cerrarHojaCampo} />
+        </Suspense>
+      )}
     </div>
   );
 }

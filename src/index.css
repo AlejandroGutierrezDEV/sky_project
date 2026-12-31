@@ -604,10 +604,12 @@ html[data-tema='rojo'] body {
   }
 
   [data-tema='rojo'] .superficie-elevada {
-    background-color: #000000;
+    background-color: rgb(0 0 0 / 0.995);
     background-image: none;
     border-color: #450a0a;
     box-shadow: none;
+    /* Desactiva antialiasing subpíxel ClearType LCD (franjas azules/verdes) sobre #000000 */
+    transform: translateZ(0);
   }
 
   [data-tema='rojo'] .superficie-elevada:hover {
@@ -641,6 +643,8 @@ html[data-tema='rojo'] body {
 
   [data-tema='rojo'] .cabecera-seccion-limpia {
     border-bottom-color: #450a0a;
+    /* Desactiva antialiasing subpíxel ClearType LCD (franjas azules/verdes) sobre #000000 */
+    transform: translateZ(0);
   }
 
   /* Nivel 3: contenedor focal HUD con borde hairline 1px y reflejo specular superior solo en oscuro */
@@ -684,6 +688,14 @@ html[data-tema='rojo'] body {
     border-color: #7f1d1d;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+    /* Desactiva antialiasing subpíxel ClearType LCD (franjas azules/verdes) sobre #000000 */
+    transform: translateZ(0);
+  }
+
+  [data-tema='rojo'] .hoja-campo-dialogo,
+  [data-tema='rojo'] .hoja-campo-imprimible {
+    background-color: rgb(0 0 0 / 0.995);
+    transform: translateZ(0);
   }
 
   .panel-observatorio:hover {

@@ -10,8 +10,10 @@ import type {
   FiltroObservabilidadCatalogo,
   ModoEquipoObservabilidad,
   NivelRiesgoLunarPlan,
+  OpcionesSeleccionLoteExplorar,
   PerfilHorizonteLocal,
   PuntoCurvaAltitud,
+  ResultadoEnvioPuentePlan,
   ResumenObservabilidadCatalogo,
   ResumenTrenOpticoActivo,
   Ubicacion,
@@ -39,6 +41,17 @@ import {
 } from './perfilHorizonte';
 
 export const MAX_ENTRADAS_CACHE_OBSERVABILIDAD = 12;
+export const MAX_OBJETIVOS_LOTE_EXPLORAR = 8;
+
+const PRIORIDAD_ESTADO_LOTE: Readonly<Record<EstadoObservabilidadReal, number>> = {
+  facil: 0,
+  moderada: 1,
+  parcial_horizonte: 2,
+  reto_cielo_equipo: 3,
+  oculta_horizonte: 4,
+  no_alcanza_horizonte: 5,
+  sin_datos: 6,
+};
 
 const PUPILA_REFERENCIA_MM = 7;
 const UMBRAL_ALTITUD_FACIL_DEG = 20;
@@ -637,4 +650,109 @@ export function cumpleFiltroObservabilidad(
     case 'reto_apertura':
       return evaluacion.estado === 'reto_cielo_equipo';
   }
+}
+
+/**
+ * Selecciona de forma determinista el mejor lote de objetivos de catálogo para enviar
+ * al Planificador o a la Hoja de Campo:
+ * - Prioriza estado `'facil'` → `'moderada'` → `'parcial_horizonte'`.
+ * - Desempata por mayor `altitudMaximaGrados` y luego por identificador en orden natural.
+ * - Cuando `soloObservablesHoy` es `true` (por defecto), excluye objetos no observables.
+ */
+export function seleccionarLoteObservabilidad(
+  idsFiltrados: ReadonlyArray<string>,
+  evaluacionesPorId: Readonly<Record<string, EvaluacionObservabilidadObjeto>>,
+  opciones?: OpcionesSeleccionLoteExplorar
+): string[] {
+  const maximoCrudo = opciones?.maximoObjetivos ?? MAX_OBJETIVOS_LOTE_EXPLORAR;
+  if (!Number.isFinite(maximoCrudo) || maximoCrudo <= 0) {
+    return [];
+  }
+  const maximo = Math.floor(maximoCrudo);
+  const soloObservablesHoy = opciones?.soloObservablesHoy ?? true;
+
+  const vistos = new Set<string>();
+  const candidatos: Array<{ id: string; evaluacion: EvaluacionObservabilidadObjeto }> = [];
+
+  for (const idCrudo of idsFiltrados) {
+    const id = idCrudo.trim();
+    if (id.length === 0 || vistos.has(id)) continue;
+    vistos.add(id);
+
+    const evaluacion = evaluacionesPorId[id];
+    if (!evaluacion) continue;
+    if (soloObservablesHoy && evaluacion.observableEstaNoche !== true) continue;
+
+    candidatos.push({ id, evaluacion });
+  }
+
+  candidatos.sort((a, b) => {
+    const prioA = PRIORIDAD_ESTADO_LOTE[a.evaluacion.estado] ?? 99;
+    const prioB = PRIORIDAD_ESTADO_LOTE[b.evaluacion.estado] ?? 99;
+    if (prioA !== prioB) return prioA - prioB;
+
+    const altDiff = b.evaluacion.altitudMaximaGrados - a.evaluacion.altitudMaximaGrados;
+    if (Math.abs(altDiff) > 1e-6) return altDiff;
+
+    return a.id.localeCompare(b.id, 'es', { numeric: true, sensitivity: 'base' });
+  });
+
+  return candidatos.slice(0, maximo).map((item) => item.id);
+}
+
+/**
+ * Formatea un mensaje conciso en español para avisos inline accesibles (`role="status"`).
+ */
+export function formatearMensajePuentePlan(
+  resultado: Pick<
+    ResultadoEnvioPuentePlan,
+    'anadidos' | 'omitidosDuplicados' | 'omitidosPorTope' | 'totalCandidatos'
+  >
+): string {
+  const { anadidos, omitidosDuplicados, omitidosPorTope, totalCandidatos } = resultado;
+
+  if (totalCandidatos <= 0) {
+    return 'No hay objetivos observables para añadir al plan.';
+  }
+
+  if (anadidos > 0) {
+    const base =
+      anadidos === 1
+        ? '1 objetivo añadido al plan'
+        : `${anadidos} objetivos añadidos al plan`;
+    const detalles: string[] = [];
+
+    if (omitidosDuplicados > 0) {
+      detalles.push(
+        omitidosDuplicados === 1
+          ? '1 ya estaba en el plan'
+          : `${omitidosDuplicados} ya estaban en el plan`
+      );
+    }
+    if (omitidosPorTope > 0) {
+      detalles.push(
+        omitidosPorTope === 1
+          ? '1 omitido por límite del plan'
+          : `${omitidosPorTope} omitidos por límite del plan`
+      );
+    }
+
+    return detalles.length > 0 ? `${base} (${detalles.join(' · ')}).` : `${base}.`;
+  }
+
+  if (omitidosDuplicados > 0 && omitidosPorTope === 0) {
+    return omitidosDuplicados === 1
+      ? 'El objetivo ya estaba en el plan.'
+      : `Los ${omitidosDuplicados} objetivos ya estaban en el plan.`;
+  }
+
+  if (omitidosPorTope > 0 && omitidosDuplicados === 0) {
+    return 'El planificador ha alcanzado su límite máximo de objetivos.';
+  }
+
+  if (omitidosDuplicados > 0 && omitidosPorTope > 0) {
+    return `Sin nuevos objetivos añadidos (${omitidosDuplicados} ya en el plan · ${omitidosPorTope} por límite).`;
+  }
+
+  return 'No se añadieron objetivos al plan.';
 }

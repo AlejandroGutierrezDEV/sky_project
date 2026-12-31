@@ -146,4 +146,63 @@ describe('BarraObservabilidadCatalogo', () => {
     expect(insignia).toBeTruthy();
     expect(insignia.className).toContain('dato-tabular');
   });
+
+  it('muestra acciones de puente (Enviar top N al plan y Hoja de campo) con min-h-11 y aviso role="status"', () => {
+    const onEnviarLoteAlPlan = vi.fn();
+    const onAbrirHojaCampo = vi.fn();
+
+    render(
+      <BarraObservabilidadCatalogo
+        resumen={crearResumenMock()}
+        filtroActivo="observables_noche"
+        onCambiarFiltro={vi.fn()}
+        tema="oscuro"
+        cantidadLoteSeleccionable={8}
+        totalObjetivosEnPlan={0}
+        onEnviarLoteAlPlan={onEnviarLoteAlPlan}
+        onAbrirHojaCampo={onAbrirHojaCampo}
+        mensajeEstadoPuente="8 objetivos añadidos al plan."
+      />
+    );
+
+    const botonLote = screen.getByRole('button', { name: /Enviar top 8 al plan/i });
+    const botonHoja = screen.getByRole('button', { name: /Hoja de campo/i });
+
+    expect(botonLote.hasAttribute('disabled')).toBe(false);
+    expect(botonHoja.hasAttribute('disabled')).toBe(false);
+    expect(botonLote.className).toContain('min-h-11');
+    expect(botonLote.className).toContain('dato-tabular');
+    expect(botonHoja.className).toContain('min-h-11');
+
+    fireEvent.click(botonLote);
+    fireEvent.click(botonHoja);
+    expect(onEnviarLoteAlPlan).toHaveBeenCalledTimes(1);
+    expect(onAbrirHojaCampo).toHaveBeenCalledTimes(1);
+
+    const aviso = screen.getByRole('status');
+    expect(aviso.getAttribute('aria-live')).toBe('polite');
+    expect(aviso.textContent).toContain('8 objetivos añadidos al plan.');
+  });
+
+  it('deshabilita el envío de lote y hoja de campo cuando hay 0 candidatos observables y sin objetivos en el plan', () => {
+    render(
+      <BarraObservabilidadCatalogo
+        resumen={crearResumenMock({ totalObservablesNoche: 0 })}
+        filtroActivo="bloqueados_horizonte"
+        onCambiarFiltro={vi.fn()}
+        tema="rojo"
+        cantidadLoteSeleccionable={0}
+        totalObjetivosEnPlan={0}
+        onEnviarLoteAlPlan={vi.fn()}
+        onAbrirHojaCampo={vi.fn()}
+      />
+    );
+
+    const botonLote = screen.getByRole('button', { name: /Enviar top 0 al plan/i });
+    const botonHoja = screen.getByRole('button', { name: /Hoja de campo/i });
+
+    expect(botonLote.hasAttribute('disabled')).toBe(true);
+    expect(botonHoja.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(/Sin candidatos observables con el filtro actual/i)).toBeTruthy();
+  });
 });

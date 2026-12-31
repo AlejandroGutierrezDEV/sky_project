@@ -39,6 +39,7 @@ import type {
   PerfilHorizonteLocal,
   PreferenciasVisualizacion,
   PuntoTrayectoria,
+  ResultadoEnvioPuentePlan,
   ResultadoValidacionElementoMaletin,
   ResumenPerfilHorizonte,
   ResumenTrenOpticoActivo,
@@ -129,6 +130,9 @@ export interface ValorContextoObservatorio extends EstadoObservatorio {
   planificadorAbierto: boolean;
   abrirPlanificador: () => void;
   cerrarPlanificador: () => void;
+  hojaCampoAbierta: boolean;
+  abrirHojaCampo: () => void;
+  cerrarHojaCampo: () => void;
   cuadernoAbierto: boolean;
   contextoInicialCuaderno: ContextoRegistroCuaderno | null;
   abrirCuaderno: () => void;
@@ -243,6 +247,9 @@ export interface ValorContextoObservatorio extends EstadoObservatorio {
   totalObjetivosSesion: number;
   metadatosSesion: MetadatosExportacionSesion;
   toggleObjetivo: (objetivo: EntradaObjetivoSesion | ObjetivoPlanificado) => void;
+  anadirObjetivosAlPlan: (
+    entradas: ReadonlyArray<EntradaObjetivoSesion>
+  ) => ResultadoEnvioPuentePlan;
   marcarObservado: (id: string) => void;
   actualizarNota: (id: string, texto: string) => void;
   limpiarSesion: () => void;

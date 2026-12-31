@@ -12,8 +12,11 @@ import {
   construirContextoObservabilidadReal,
   cumpleFiltroObservabilidad,
   evaluarObservabilidadCatalogo,
+  formatearMensajePuentePlan,
   limpiarCacheObservabilidadReal,
   MAX_ENTRADAS_CACHE_OBSERVABILIDAD,
+  MAX_OBJETIVOS_LOTE_EXPLORAR,
+  seleccionarLoteObservabilidad,
   type ObjetoCatalogoObservabilidadInput,
 } from '../observabilidadReal';
 import {
@@ -337,5 +340,163 @@ describe('Motor de observabilidad real por equipo, cielo y horizonte', () => {
 
     expect(cumpleFiltroObservabilidad(evReto, 'reto_apertura')).toBe(true);
     expect(cumpleFiltroObservabilidad(evFacil, 'reto_apertura')).toBe(false);
+  });
+});
+
+describe('Puente Explorar → Planificador: seleccionarLoteObservabilidad y formatearMensajePuentePlan', () => {
+  function crearEvaluacion(
+    id: string,
+    estado:
+      | 'facil'
+      | 'moderada'
+      | 'parcial_horizonte'
+      | 'reto_cielo_equipo'
+      | 'oculta_horizonte'
+      | 'no_alcanza_horizonte'
+      | 'sin_datos',
+    altitudMaximaGrados: number,
+    observableEstaNoche: boolean
+  ) {
+    return {
+      id,
+      catalogo: 'messier' as const,
+      estado,
+      etiquetaCorta: estado,
+      motivoPrincipal: 'Prueba',
+      observableEstaNoche,
+      altitudMaximaGrados,
+      altitudHorizonteEnCulminacionGrados: 0,
+      horaCulminacion: '23:00',
+      ventanaInicioHora: '21:00',
+      ventanaFinHora: '03:00',
+      magnitudAparente: 6.5,
+      magnitudLimiteEstimada: 12.5,
+      margenMagnitud: 4.0,
+      penalizacionExtensionMag: 0,
+      riesgoLunarEtiqueta: 'Bajo',
+    };
+  }
+
+  it('ordena priorizando facil -> moderada -> parcial_horizonte, mayor altitud y desempate por ID, respetando tope 8 y excluyendo no observables', () => {
+    expect(MAX_OBJETIVOS_LOTE_EXPLORAR).toBe(8);
+
+    const evaluaciones = {
+      M1: crearEvaluacion('M1', 'moderada', 75, true),
+      M2: crearEvaluacion('M2', 'facil', 40, true),
+      M3: crearEvaluacion('M3', 'facil', 65, true),
+      M4: crearEvaluacion('M4', 'facil', 65, true),
+      M5: crearEvaluacion('M5', 'parcial_horizonte', 80, true),
+      M6: crearEvaluacion('M6', 'parcial_horizonte', 50, false),
+      M7: crearEvaluacion('M7', 'no_alcanza_horizonte', -12, false),
+      M8: crearEvaluacion('M8', 'oculta_horizonte', 18, false),
+      M9: crearEvaluacion('M9', 'reto_cielo_equipo', 70, false),
+      M10: crearEvaluacion('M10', 'moderada', 55, true),
+      M11: crearEvaluacion('M11', 'facil', 30, true),
+      M12: crearEvaluacion('M12', 'facil', 25, true),
+      M13: crearEvaluacion('M13', 'moderada', 82, true),
+      M14: crearEvaluacion('M14', 'parcial_horizonte', 60, true),
+      M15: crearEvaluacion('M15', 'facil', 20, true),
+    };
+
+    const idsFiltrados = [
+      'M7',
+      'M8',
+      'M9',
+      'M6',
+      'M1',
+      'M5',
+      'M2',
+      'M4',
+      'M3',
+      'M3', // duplicado intencionado
+      'M10',
+      'M11',
+      'M12',
+      'M13',
+      'M14',
+      'M15',
+    ];
+
+    const lote = seleccionarLoteObservabilidad(idsFiltrados, evaluaciones);
+    expect(lote).toHaveLength(8);
+    expect(lote).toEqual(['M3', 'M4', 'M2', 'M11', 'M12', 'M15', 'M13', 'M1']);
+    expect(lote).not.toContain('M6');
+    expect(lote).not.toContain('M7');
+    expect(lote).not.toContain('M8');
+    expect(lote).not.toContain('M9');
+
+    // Con tope personalizado y parcial_horizonte observable incluido tras facil/moderada
+    const loteCorto = seleccionarLoteObservabilidad(['M5', 'M1', 'M2', 'M7'], evaluaciones, {
+      maximoObjetivos: 3,
+    });
+    expect(loteCorto).toEqual(['M2', 'M1', 'M5']);
+
+    // Con tope <= 0 devuelve vacío
+    expect(seleccionarLoteObservabilidad(['M2'], evaluaciones, { maximoObjetivos: 0 })).toEqual([]);
+  });
+
+  it('formatea mensajes concisos en español para cada combinación de resultado del puente', () => {
+    expect(
+      formatearMensajePuentePlan({
+        anadidos: 0,
+        omitidosDuplicados: 0,
+        omitidosPorTope: 0,
+        totalCandidatos: 0,
+      })
+    ).toBe('No hay objetivos observables para añadir al plan.');
+
+    expect(
+      formatearMensajePuentePlan({
+        anadidos: 1,
+        omitidosDuplicados: 0,
+        omitidosPorTope: 0,
+        totalCandidatos: 1,
+      })
+    ).toBe('1 objetivo añadido al plan.');
+
+    expect(
+      formatearMensajePuentePlan({
+        anadidos: 5,
+        omitidosDuplicados: 3,
+        omitidosPorTope: 0,
+        totalCandidatos: 8,
+      })
+    ).toBe('5 objetivos añadidos al plan (3 ya estaban en el plan).');
+
+    expect(
+      formatearMensajePuentePlan({
+        anadidos: 2,
+        omitidosDuplicados: 1,
+        omitidosPorTope: 2,
+        totalCandidatos: 5,
+      })
+    ).toBe('2 objetivos añadidos al plan (1 ya estaba en el plan · 2 omitidos por límite del plan).');
+
+    expect(
+      formatearMensajePuentePlan({
+        anadidos: 0,
+        omitidosDuplicados: 1,
+        omitidosPorTope: 0,
+        totalCandidatos: 1,
+      })
+    ).toBe('El objetivo ya estaba en el plan.');
+
+    expect(
+      formatearMensajePuentePlan({
+        anadidos: 0,
+        omitidosDuplicados: 4,
+        omitidosPorTope: 0,
+        totalCandidatos: 4,
+      })
+    ).toBe('Los 4 objetivos ya estaban en el plan.');
+
+    expect(
+      formatearMensajePuentePlan({
+        anadidos: 0,
+        omitidosDuplicados: 0,
+        omitidosPorTope: 3,
+        totalCandidatos: 3,
+      })
+    ).toBe('El planificador ha alcanzado su límite máximo de objetivos.');
   });
 });
