@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type KeyboardEvent as EventoTecladoReact } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent as EventoTecladoReact } from 'react';
 import {
   Camera,
   Clock,
@@ -317,6 +317,7 @@ export function DockBovedaMinimalista({
   const idDescReticula = useId();
   const refsRadiosDensidad = useRef<Array<HTMLButtonElement | null>>([]);
   const refsRadiosReticula = useRef<Array<HTMLButtonElement | null>>([]);
+  const raizDockRef = useRef<HTMLDivElement | null>(null);
   const claseSeparadorSeccion = obtenerClaseSeparadorSeccion(tema);
   const modoReticulaEfectivo = resolverModoReticulaEfectivoDock(
     modoReticulaVisual,
@@ -395,6 +396,41 @@ export function DockBovedaMinimalista({
     };
   }, [panelCapasAbierto, onCerrarPanelCapas, onAlternarPanelCapas]);
 
+  // Acota la altura de la hoja al espacio libre dentro del contenedor recortado más cercano
+  // (`overflow` distinto de `visible`), para que ningún botón quede fuera de la vista.
+  useLayoutEffect(() => {
+    const raiz = raizDockRef.current;
+    if (!raiz || !panelCapasAbierto) return;
+
+    const recalcular = () => {
+      let ancestro = raiz.parentElement;
+      while (ancestro) {
+        const estilo = window.getComputedStyle(ancestro);
+        if (estilo.overflowX !== 'visible' || estilo.overflowY !== 'visible') break;
+        ancestro = ancestro.parentElement;
+      }
+      if (!ancestro) {
+        raiz.style.removeProperty('--alto-max-hoja');
+        return;
+      }
+      const rectRaiz = raiz.getBoundingClientRect();
+      const rectAncestro = ancestro.getBoundingClientRect();
+      const MARGEN_HOJA_PX = 16;
+      const disponible =
+        posicionHoja === 'abajo'
+          ? rectAncestro.bottom - rectRaiz.bottom - MARGEN_HOJA_PX
+          : rectRaiz.top - rectAncestro.top - MARGEN_HOJA_PX;
+      raiz.style.setProperty('--alto-max-hoja', `${Math.max(160, Math.floor(disponible))}px`);
+    };
+
+    recalcular();
+    window.addEventListener('resize', recalcular);
+    return () => {
+      window.removeEventListener('resize', recalcular);
+      raiz.style.removeProperty('--alto-max-hoja');
+    };
+  }, [panelCapasAbierto, posicionHoja]);
+
   const tieneTogglesCapas =
     typeof mostrarConstelaciones === 'boolean' &&
     typeof onToggleConstelaciones === 'function' &&
@@ -427,6 +463,7 @@ export function DockBovedaMinimalista({
 
   return (
     <div
+      ref={raizDockRef}
       data-dock-boveda="minimalista"
       data-tema-dock={tema}
       className={`relative inline-flex flex-col items-center max-w-full select-none ${className}`.trim()}
@@ -439,7 +476,7 @@ export function DockBovedaMinimalista({
           aria-modal="false"
           aria-labelledby={idTituloHoja}
           data-hoja-capas="abierta"
-          className={`modal-desplazable-movil absolute left-1/2 -translate-x-1/2 ${clasePosicionHoja} z-30 w-[min(22rem,calc(100vw-1.5rem-env(safe-area-inset-left)-env(safe-area-inset-right)))] max-h-[min(calc(100dvh-7.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)),calc(var(--alto-viewport-visible,100dvh)-7.5rem))] overflow-y-auto overscroll-contain p-3.5 rounded-2xl text-xs space-y-3 pointer-events-auto motion-reduce:transition-none ${obtenerClaseContenedorHoja(
+          className={`modal-desplazable-movil absolute left-1/2 -translate-x-1/2 ${clasePosicionHoja} z-30 w-[min(22rem,calc(100vw-1.5rem-env(safe-area-inset-left)-env(safe-area-inset-right)))] max-h-[min(var(--alto-max-hoja,100dvh),calc(100dvh-7.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)),calc(var(--alto-viewport-visible,100dvh)-7.5rem))] overflow-y-auto overscroll-contain p-3.5 rounded-2xl text-xs space-y-3 pointer-events-auto motion-reduce:transition-none ${obtenerClaseContenedorHoja(
             tema
           )}`}
         >
