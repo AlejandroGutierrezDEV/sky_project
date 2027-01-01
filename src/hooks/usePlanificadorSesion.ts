@@ -4,11 +4,14 @@ import type {
   ClaveDiaCivil,
   ObjetivoPlanificado,
   ObjetivoSesion,
+  ResultadoEnvioPuentePlan,
 } from '../types/astronomy';
 import {
   calcularCulminacionAstro,
   ordenarPorCulminacionNocturna,
 } from '../utils/astronomia/culminacion';
+import { formatearMensajePuentePlan } from '../utils/astronomia/observabilidadReal';
+import { normalizarIdNgcIc } from '../utils/astronomia/progresoNgcIc';
 import {
   normalizarZonaHoraria,
   obtenerClaveDiaCivil,
@@ -18,6 +21,32 @@ import {
 export const CLAVE_PLANIFICADOR_SESION = 'skyproject_planificador_sesion_v1';
 export const MAX_LONGITUD_NOTA = 240;
 export const MAX_OBJETIVOS_SESION = 200;
+
+const PATRON_ID_MESSIER_SESION = /^(?:messier[-:])?M[\s_-]*0*([1-9]\d{0,2})$/i;
+
+/**
+ * Normaliza el identificador de un objetivo del planificador para deduplicación
+ * idempotente entre Messier (`M31` / `messier-M31`) y NGC/IC (`NGC 869` / `ngc_ic-NGC869`).
+ */
+export function normalizarClaveDeduplicacionObjetivo(
+  id: string,
+  categoria: CategoriaAstroObjetivo
+): string {
+  const limpio = id.trim();
+  if (categoria === 'messier') {
+    const coincidencia = PATRON_ID_MESSIER_SESION.exec(limpio);
+    if (coincidencia) {
+      return `messier:M${Number.parseInt(coincidencia[1], 10)}`;
+    }
+  }
+  if (categoria === 'ngc_ic') {
+    const canonico = normalizarIdNgcIc(limpio);
+    if (canonico !== null) {
+      return `ngc_ic:${canonico}`;
+    }
+  }
+  return limpio.toLowerCase();
+}
 
 function esCategoriaAstroObjetivoValida(valor: unknown): valor is CategoriaAstroObjetivo {
   return (
@@ -198,6 +227,9 @@ export interface ResultadoPlanificadorSesion {
   totalObjetivos: number;
   totalObservados: number;
   toggleObjetivo: (astro: EntradaObjetivoSesion) => void;
+  anadirObjetivosSinDuplicar: (
+    entradas: ReadonlyArray<EntradaObjetivoSesion>
+  ) => ResultadoEnvioPuentePlan;
   marcarObservado: (id: string, observado?: boolean) => void;
   actualizarNota: (id: string, texto: string) => void;
   limpiarSesion: () => void;
@@ -211,9 +243,11 @@ export function usePlanificadorSesion({
   claveDiaCivil,
 }: OpcionesPlanificadorSesion): ResultadoPlanificadorSesion {
   const [objetivos, setObjetivos] = useState<ObjetivoSesion[]>(leerObjetivosGuardados);
+  const objetivosRef = useRef<ObjetivoSesion[]>(objetivos);
   const debeGuardarRef = useRef<boolean>(false);
 
   useEffect(() => {
+    objetivosRef.current = objetivos;
     if (!debeGuardarRef.current) return;
     debeGuardarRef.current = false;
     guardarObjetivosEnStorage(objetivos);
@@ -277,6 +311,69 @@ export function usePlanificadorSesion({
     });
   }, []);
 
+  const anadirObjetivosSinDuplicar = useCallback(
+    (entradas: ReadonlyArray<EntradaObjetivoSesion>): ResultadoEnvioPuentePlan => {
+      const actuales = objetivosRef.current;
+      const clavesPresentes = new Set<string>(
+        actuales.map((item) =>
+          normalizarClaveDeduplicacionObjetivo(item.id, item.categoria)
+        )
+      );
+      const siguientes = [...actuales];
+
+      let anadidos = 0;
+      let omitidosDuplicados = 0;
+      let omitidosPorTope = 0;
+      let totalCandidatos = 0;
+
+      for (const entrada of entradas) {
+        const candidato: ObjetivoSesion = {
+          ...entrada,
+          observado: entrada.observado ?? false,
+        };
+        if (!esObjetivoSesionValido(candidato)) continue;
+        totalCandidatos += 1;
+
+        const normalizado = normalizarObjetivo(candidato);
+        const clave = normalizarClaveDeduplicacionObjetivo(
+          normalizado.id,
+          normalizado.categoria
+        );
+
+        if (clavesPresentes.has(clave)) {
+          omitidosDuplicados += 1;
+          continue;
+        }
+        if (siguientes.length >= MAX_OBJETIVOS_SESION) {
+          omitidosPorTope += 1;
+          continue;
+        }
+
+        clavesPresentes.add(clave);
+        siguientes.push(normalizado);
+        anadidos += 1;
+      }
+
+      if (anadidos > 0) {
+        objetivosRef.current = siguientes;
+        debeGuardarRef.current = true;
+        setObjetivos(siguientes);
+      }
+
+      const conteos = {
+        anadidos,
+        omitidosDuplicados,
+        omitidosPorTope,
+        totalCandidatos,
+      };
+      return {
+        ...conteos,
+        mensajeEstado: formatearMensajePuentePlan(conteos),
+      };
+    },
+    []
+  );
+
   const marcarObservado = useCallback((id: string, observado?: boolean) => {
     debeGuardarRef.current = true;
     setObjetivos((prev) =>
@@ -314,6 +411,7 @@ export function usePlanificadorSesion({
   }, []);
 
   const limpiarSesion = useCallback(() => {
+    objetivosRef.current = [];
     debeGuardarRef.current = true;
     setObjetivos([]);
   }, []);
@@ -324,6 +422,7 @@ export function usePlanificadorSesion({
     totalObjetivos: objetivos.length,
     totalObservados,
     toggleObjetivo,
+    anadirObjetivosSinDuplicar,
     marcarObservado,
     actualizarNota,
     limpiarSesion,

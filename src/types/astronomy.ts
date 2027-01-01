@@ -2023,6 +2023,24 @@ export interface ResumenObservabilidadCatalogo {
   readonly evaluacionesPorId: Readonly<Record<string, EvaluacionObservabilidadObjeto>>;
 }
 
+export type TipoAccionPuenteExplorar =
+  | 'planificar_uno'
+  | 'planificar_lote'
+  | 'hoja_campo';
+
+export interface OpcionesSeleccionLoteExplorar {
+  readonly maximoObjetivos?: number;
+  readonly soloObservablesHoy?: boolean;
+}
+
+export interface ResultadoEnvioPuentePlan {
+  readonly anadidos: number;
+  readonly omitidosDuplicados: number;
+  readonly omitidosPorTope: number;
+  readonly totalCandidatos: number;
+  readonly mensajeEstado: string;
+}
+
 export type {
   EstadoObservatorio,
   ItemResultadoBuscadorAstros,

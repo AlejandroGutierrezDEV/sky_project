@@ -1,4 +1,11 @@
-import { Eye, Mountain, SlidersHorizontal, Telescope } from 'lucide-react';
+import {
+  CalendarPlus,
+  Eye,
+  FileText,
+  Mountain,
+  SlidersHorizontal,
+  Telescope,
+} from 'lucide-react';
 import type {
   EstadoObservabilidadReal,
   EvaluacionObservabilidadObjeto,
@@ -15,6 +22,11 @@ export interface BarraObservabilidadCatalogoProps {
   tema: TemaVisual;
   porcentajeCieloObstruido?: number;
   onIrAMaletinOptico?: () => void;
+  cantidadLoteSeleccionable?: number;
+  totalObjetivosEnPlan?: number;
+  onEnviarLoteAlPlan?: () => void;
+  onAbrirHojaCampo?: () => void;
+  mensajeEstadoPuente?: string | null;
 }
 
 export interface InsigniaObservabilidadObjetoProps {
@@ -117,6 +129,11 @@ export function BarraObservabilidadCatalogo({
   tema,
   porcentajeCieloObstruido = 0,
   onIrAMaletinOptico,
+  cantidadLoteSeleccionable = 0,
+  totalObjetivosEnPlan = 0,
+  onEnviarLoteAlPlan,
+  onAbrirHojaCampo,
+  mensajeEstadoPuente = null,
 }: Readonly<BarraObservabilidadCatalogoProps>) {
   const { contexto, modoEquipo, magnitudLimiteBase } = resumen;
   const esSimpleVista = modoEquipo === 'simple_vista';
@@ -175,6 +192,32 @@ export function BarraObservabilidadCatalogo({
       : tema === 'claro'
         ? 'border-amber-700/35 bg-amber-50 text-amber-900'
         : 'border-amber-400/40 bg-amber-500/12 text-amber-200';
+
+  const claseBotonLote =
+    tema === 'rojo'
+      ? 'border-red-500 bg-red-950/75 text-red-400 hover:bg-red-950 disabled:opacity-45 disabled:cursor-not-allowed'
+      : tema === 'claro'
+        ? 'border-sky-700 bg-sky-700 text-white hover:bg-sky-800 disabled:opacity-45 disabled:cursor-not-allowed'
+        : 'border-cyan-400/50 bg-cyan-600/85 text-white hover:bg-cyan-500 disabled:opacity-45 disabled:cursor-not-allowed';
+
+  const claseBotonHoja =
+    tema === 'rojo'
+      ? 'border-red-800 bg-black text-red-400 hover:border-red-500 hover:bg-red-950/50 disabled:opacity-45 disabled:cursor-not-allowed'
+      : tema === 'claro'
+        ? 'border-slate-300 bg-white text-slate-800 hover:border-sky-600 hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed'
+        : 'border-slate-700 bg-slate-900/80 text-slate-100 hover:border-cyan-400/50 hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed';
+
+  const claseAvisoEstado =
+    tema === 'rojo'
+      ? 'border-red-600/80 bg-red-950/60 text-red-400'
+      : tema === 'claro'
+        ? 'border-sky-600/35 bg-sky-50 text-sky-900'
+        : 'border-cyan-400/40 bg-cyan-500/12 text-cyan-200';
+
+  const loteDisponible = Math.max(0, Math.floor(cantidadLoteSeleccionable));
+  const deshabilitarLote = loteDisponible <= 0;
+  const deshabilitarHoja = loteDisponible <= 0 && totalObjetivosEnPlan <= 0;
+  const mostrarAccionesPuente = Boolean(onEnviarLoteAlPlan || onAbrirHojaCampo);
 
   return (
     <div
@@ -250,6 +293,50 @@ export function BarraObservabilidadCatalogo({
           );
         })}
       </div>
+
+      {mostrarAccionesPuente && (
+        <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-[var(--borde-sutil)]/70 min-w-0">
+          {onEnviarLoteAlPlan && (
+            <button
+              type="button"
+              onClick={onEnviarLoteAlPlan}
+              disabled={deshabilitarLote}
+              className={`dato-tabular inline-flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-lg border text-xs font-semibold cursor-pointer transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--borde-activo)] ${claseBotonLote}`}
+            >
+              <CalendarPlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Enviar top {loteDisponible} al plan</span>
+            </button>
+          )}
+
+          {onAbrirHojaCampo && (
+            <button
+              type="button"
+              onClick={onAbrirHojaCampo}
+              disabled={deshabilitarHoja}
+              className={`inline-flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-lg border text-xs font-semibold cursor-pointer transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--borde-activo)] ${claseBotonHoja}`}
+            >
+              <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Hoja de campo</span>
+            </button>
+          )}
+
+          {deshabilitarLote && (
+            <span className="text-[11px] font-mono opacity-80 min-w-0">
+              Sin candidatos observables con el filtro actual.
+            </span>
+          )}
+        </div>
+      )}
+
+      {mensajeEstadoPuente && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`dato-tabular rounded-lg border px-2.5 py-1.5 text-xs font-medium min-w-0 ${claseAvisoEstado}`}
+        >
+          {mensajeEstadoPuente}
+        </div>
+      )}
     </div>
   );
 }

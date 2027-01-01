@@ -157,6 +157,7 @@ export function ObservatoryProvider({
     null
   );
   const [planificadorAbierto, setPlanificadorAbierto] = useState(false);
+  const [hojaCampoAbierta, setHojaCampoAbierta] = useState(false);
   const [cuadernoAbierto, setCuadernoAbierto] = useState(false);
   const [contextoInicialCuaderno, setContextoInicialCuaderno] =
     useState<ContextoRegistroCuaderno | null>(null);
@@ -169,7 +170,11 @@ export function ObservatoryProvider({
   const [avisoReset, setAvisoReset] = useState<string | null>(null);
   const [avisoBortleGPS, setAvisoBortleGPS] = useState<string | null>(null);
   const hayModalAbierto =
-    brujulaAbierta || planificadorAbierto || cuadernoAbierto || contadorMeteorosAbierto;
+    brujulaAbierta ||
+    planificadorAbierto ||
+    hojaCampoAbierta ||
+    cuadernoAbierto ||
+    contadorMeteorosAbierto;
 
   // Sincronización explícita de <meta name="theme-color"> (#020617, #dbeafe, #000000)
   useEffect(() => {
@@ -636,6 +641,7 @@ export function ObservatoryProvider({
     idsEnSesion,
     totalObjetivos: totalObjetivosSesion,
     toggleObjetivo,
+    anadirObjetivosSinDuplicar: anadirObjetivosAlPlan,
     marcarObservado,
     actualizarNota,
     limpiarSesion,
@@ -838,6 +844,8 @@ export function ObservatoryProvider({
 
   const abrirPlanificador = useCallback(() => setPlanificadorAbierto(true), []);
   const cerrarPlanificador = useCallback(() => setPlanificadorAbierto(false), []);
+  const abrirHojaCampo = useCallback(() => setHojaCampoAbierta(true), []);
+  const cerrarHojaCampo = useCallback(() => setHojaCampoAbierta(false), []);
 
   const abrirCuaderno = useCallback(() => {
     setContextoInicialCuaderno(null);
@@ -1034,6 +1042,9 @@ export function ObservatoryProvider({
       planificadorAbierto,
       abrirPlanificador,
       cerrarPlanificador,
+      hojaCampoAbierta,
+      abrirHojaCampo,
+      cerrarHojaCampo,
       cuadernoAbierto,
       contextoInicialCuaderno,
       abrirCuaderno,
@@ -1142,6 +1153,7 @@ export function ObservatoryProvider({
       totalObjetivosSesion,
       metadatosSesion,
       toggleObjetivo,
+      anadirObjetivosAlPlan,
       marcarObservado,
       actualizarNota,
       limpiarSesion,
@@ -1186,6 +1198,9 @@ export function ObservatoryProvider({
       planificadorAbierto,
       abrirPlanificador,
       cerrarPlanificador,
+      hojaCampoAbierta,
+      abrirHojaCampo,
+      cerrarHojaCampo,
       cuadernoAbierto,
       contextoInicialCuaderno,
       abrirCuaderno,
@@ -1293,6 +1308,7 @@ export function ObservatoryProvider({
       totalObjetivosSesion,
       metadatosSesion,
       toggleObjetivo,
+      anadirObjetivosAlPlan,
       marcarObservado,
       actualizarNota,
       limpiarSesion,
