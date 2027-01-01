@@ -1,4 +1,4 @@
-# Instrucciones para Agentes Autónomos — SkyProject
+# Instrucciones para Agentes Autónomos — ConSidera Astro
 
 Este archivo define las reglas operativas, el flujo Git y los criterios de aceptación para cualquier agente de IA que opere sobre `sky_project`. Antes de planificar o editar código, lee obligatoriamente `GEMINI.md` para conocer el mapa de arquitectura del proyecto.
 
@@ -23,15 +23,18 @@ Todos los commits realizados en este repositorio deben quedar firmados exclusiva
 
 ## 3. Verificación Obligatoria (Criterio de Aceptación)
 
-Ninguna tarea se considera terminada si alguno de estos 4 comandos base falla o introduce advertencias nuevas:
-1. `npm run lint`
-2. `npx tsc --noEmit`
-3. `npm test`
+Ninguna tarea se considera terminada si alguna de estas **4 validaciones rápidas locales** falla o introduce advertencias nuevas:
+1. `npm run lint` *(valida también `tests/e2e/*.spec.ts`)*
+2. `npx tsc --noEmit` *(tipa también `tests/e2e/*.spec.ts`)*
+3. `npm test` *(incluye `regresionFiltroRojo.test.ts`)*
 4. `npm run build`
-5. `npm run test:visual` *(obligatorio como 5.ª validación cuando la rama modifique `src/components/`, `src/index.css`, `src/utils/skyCanvasRenderer.ts`, `src/utils/astronomia/lodBoveda.ts`, `src/utils/rendimientoMovil.ts`, temas visuales o tipografías; disponible también el comando unificado `npm run verificar`)*.
+
+Además, cuando la rama modifique `src/components/`, `src/index.css`, `src/utils/skyCanvasRenderer.ts`, `src/utils/astronomia/lodBoveda.ts`, `src/utils/rendimientoMovil.ts`, temas visuales o tipografías:
+- **Cobertura visual obligatoria:** crea o amplía la spec correspondiente en `tests/e2e/` (sin relajar umbrales ni añadir `.skip`/`.only`).
+- **Ejecución completa de `npm run test:visual`:** se delega al check de **GitHub Actions** en el Pull Request hacia `main` (en local ejecuta únicamente la spec puntual afectada si estás depurando un fallo o el usuario lo solicita expresamente; también está disponible el comando unificado `npm run verificar`).
 
 ### Automatización CI, hook `pre-push` y plantilla PR
 
-- **Integración continua:** `.github/workflows/ci-verificacion.yml` ejecuta automáticamente en GitHub Actions las 5 validaciones en ramas activas y Pull Requests hacia `main`.
-- **Freno local `pre-push`:** activa una única vez en tu copia local el hook nativo `.githooks/pre-push` (sin dependencias externas) ejecutando `npm run preparar:hooks`.
+- **Integración continua:** `.github/workflows/ci-verificacion.yml` ejecuta automáticamente en GitHub Actions las 5 validaciones (`lint`, `tsc --noEmit`, `test`, `build` y `test:visual`) en push a `main`, Pull Requests hacia `main` y `workflow_dispatch`.
+- **Freno local `pre-push`:** si activas en tu copia local el hook nativo `.githooks/pre-push` (sin dependencias externas) ejecutando `npm run preparar:hooks`, ten en cuenta que este hook sigue ejecutando `npm run verificar` completo (Playwright incluido) antes de cada push.
 - **Plantilla de Pull Request:** `.github/pull_request_template.md` centraliza la lista de control obligatoria de arquitectura, temas, ciclo 2:1 y verificación.

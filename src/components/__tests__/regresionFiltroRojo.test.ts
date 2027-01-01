@@ -820,6 +820,8 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         'src/components/planificador/HojaCampoModal.tsx',
         'src/components/planificador/PerfilHorizontePanel.tsx',
         'src/components/explorar/BarraObservabilidadCatalogo.tsx',
+        'src/components/secciones/SeccionExplorar.tsx',
+        'src/components/EstudioAstrofotografia.tsx',
         'src/components/cielo/AlertaVentanaOptima.tsx',
         'src/components/cuaderno/ResumenProgresoNgcIcPanel.tsx',
       ]) {
@@ -874,6 +876,28 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(contenidoHorizonte).toContain('min-w-0');
       expect(contenidoHorizonte).toContain('clearTimeout');
       expect(contenidoHorizonte).toContain('role="status"');
+
+      const contenidoExplorar = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/components/secciones/SeccionExplorar.tsx'),
+        'utf8'
+      );
+      expect(contenidoExplorar).toContain('clearTimeout');
+
+      const contenidoBarraObs = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/components/explorar/BarraObservabilidadCatalogo.tsx'),
+        'utf8'
+      );
+      expect(contenidoBarraObs).toContain('dato-tabular');
+      expect(contenidoBarraObs).toContain('min-w-0');
+      expect(contenidoBarraObs).toContain('role="status"');
+
+      const contenidoAstrofoto = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/components/EstudioAstrofotografia.tsx'),
+        'utf8'
+      );
+      expect(contenidoAstrofoto).toContain('dato-tabular');
+      expect(contenidoAstrofoto).toContain('min-w-0');
+      expect(contenidoAstrofoto).toContain('role="status"');
 
       const contenidoStarChart = fs.readFileSync(
         path.join(RAIZ_PROYECTO, 'src/components/star-chart/StarChartCanvas.tsx'),

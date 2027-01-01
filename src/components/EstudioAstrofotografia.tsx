@@ -875,6 +875,7 @@ export function EstudioAstrofotografia() {
     bortleActual,
     claveDiaCivil,
     fechaMediodiaCivil,
+    lunarData,
     datosLunares,
     astroSeleccionado,
     encuadreBoveda,
@@ -1086,7 +1087,12 @@ export function EstudioAstrofotografia() {
     [configB, mosaico, declinacionDeg, seeingArcsec, factorToleranciaNpf, sensorB]
   );
 
-  const iluminacionLunarPct = Math.round((datosLunares.iluminacion ?? 0) * 100);
+  // Anclada a lunarData (fechaMediodiaCivil / claveDiaCivil) para no recalcular el plan cada segundo en Time-Lapse
+  const iluminacionLunarPct = Math.round(
+    lunarData && Number.isFinite(lunarData.illumination)
+      ? Math.min(100, Math.max(0, lunarData.illumination))
+      : (datosLunares.iluminacion ?? 0) * 100
+  );
 
   const planIntegracion = useMemo(
     () =>

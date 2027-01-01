@@ -115,6 +115,7 @@ export function SeccionExplorar() {
     coordinates,
     ubicacion,
     bortleActual,
+    lunarData,
     datosLunares,
     perfilHorizonte,
     resumenPerfilHorizonte,
@@ -186,9 +187,12 @@ export function SeccionExplorar() {
     }, 5000);
   }, []);
 
-  const iluminacionLunarPaso5 = Math.round(
-    (Math.min(1, Math.max(0, datosLunares.iluminacion)) * 100) / 5
-  ) * 5;
+  // Anclada a lunarData (fechaMediodiaCivil / claveDiaCivil) para evitar recálculos durante Time-Lapse
+  const iluminacionLunarDiaPct =
+    lunarData && Number.isFinite(lunarData.illumination)
+      ? Math.min(100, Math.max(0, lunarData.illumination))
+      : Math.min(1, Math.max(0, datosLunares.iluminacion)) * 100;
+  const iluminacionLunarPaso5 = Math.round(iluminacionLunarDiaPct / 5) * 5;
   const aperturaMaletinActivaMm = resumenTrenOpticoActivo.telescopio?.aperturaMm ?? null;
   const nombreMaletinActivo = resumenTrenOpticoActivo.telescopio?.nombre ?? null;
 
