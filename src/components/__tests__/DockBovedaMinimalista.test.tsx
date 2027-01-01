@@ -447,4 +447,106 @@ describe('DockBovedaMinimalista', () => {
     }
     expect(container.querySelector('[data-descripcion-densidad="completa"]')).toBeTruthy();
   });
+
+  it('renderiza Guías celestes y Retícula visual con min-h-11, roving tabindex, estado vacío de maletín y sellado rojo', () => {
+    const onAlternarGuiaCeleste = vi.fn();
+    const onCambiarModoReticulaVisual = vi.fn();
+    const onConfigurarMaletin = vi.fn();
+
+    const { container, rerender } = render(
+      <DockBovedaMinimalista
+        {...crearPropsBase({
+          panelCapasAbierto: true,
+          guiasCelestes: {
+            mostrarMeridianoLocal: true,
+            mostrarEcuadorCeleste: false,
+            mostrarEcliptica: true,
+          },
+          onAlternarGuiaCeleste,
+          modoReticulaVisual: 'ambas',
+          onCambiarModoReticulaVisual,
+          ocularMaletinDisponible: false,
+          onConfigurarMaletin,
+        })}
+      />
+    );
+
+    // La barra principal flotante conserva exactamente los 3 botones compactos
+    const toolbar = screen.getByRole('toolbar', {
+      name: /Controles principales de la bóveda celeste/i,
+    });
+    expect(within(toolbar).getAllByRole('button')).toHaveLength(3);
+
+    // Toggles de Guías celestes con aria-pressed y min-h-11
+    const btnMeridiano = screen.getByRole('button', {
+      name: /Alternar guía del meridiano local/i,
+    });
+    const btnEcuador = screen.getByRole('button', {
+      name: /Alternar guía del ecuador celeste/i,
+    });
+    const btnEcliptica = screen.getByRole('button', {
+      name: /Alternar guía de la eclíptica/i,
+    });
+    expect(btnMeridiano.getAttribute('aria-pressed')).toBe('true');
+    expect(btnEcuador.getAttribute('aria-pressed')).toBe('false');
+    expect(btnEcliptica.getAttribute('aria-pressed')).toBe('true');
+
+    for (const btn of [btnMeridiano, btnEcuador, btnEcliptica]) {
+      expect(btn.className).toContain('min-h-11');
+    }
+    fireEvent.click(btnEcuador);
+    expect(onAlternarGuiaCeleste).toHaveBeenCalledWith('mostrarEcuadorCeleste');
+
+    // Sin maletín configurado: 'ambas' degrada visualmente a 'telrad', deshabilita 'Ocular maletín' y 'Ambas' y muestra acceso rápido
+    const grupoReticula = screen.getByRole('radiogroup', {
+      name: /Retícula visual óptica/i,
+    });
+    const radiosReticula = within(grupoReticula).getAllByRole('radio');
+    expect(radiosReticula).toHaveLength(4);
+    expect(radiosReticula[1].getAttribute('aria-checked')).toBe('true'); // Telrad
+    expect(radiosReticula[2]).toHaveProperty('disabled', true); // Ocular maletín
+    expect(radiosReticula[3]).toHaveProperty('disabled', true); // Ambas
+
+    // Teclado salta opciones deshabilitadas (ArrowRight desde Telrad vuelve a Ninguna)
+    fireEvent.keyDown(radiosReticula[1], { key: 'ArrowRight' });
+    expect(onCambiarModoReticulaVisual).toHaveBeenCalledWith('ninguna');
+
+    expect(container.querySelector('[data-aviso-maletin-vacio="true"]')).toBeTruthy();
+    const btnConfigurar = screen.getByRole('button', {
+      name: /Configurar maletín óptico en Herramientas/i,
+    });
+    expect(btnConfigurar.className).toContain('min-h-11');
+    fireEvent.click(btnConfigurar);
+    expect(onConfigurarMaletin).toHaveBeenCalledTimes(1);
+
+    // Con maletín activo habilita las 4 opciones, muestra etiqueta tabular y sella tema === 'rojo'
+    rerender(
+      <DockBovedaMinimalista
+        {...crearPropsBase({
+          tema: 'rojo',
+          panelCapasAbierto: true,
+          guiasCelestes: {
+            mostrarMeridianoLocal: true,
+            mostrarEcuadorCeleste: true,
+            mostrarEcliptica: true,
+          },
+          onAlternarGuiaCeleste,
+          modoReticulaVisual: 'ocular_maletin',
+          onCambiarModoReticulaVisual,
+          ocularMaletinDisponible: true,
+          etiquetaOcularMaletin: '25 mm · 48× · 1,08°',
+        })}
+      />
+    );
+
+    expect(container.querySelector('[data-aviso-maletin-vacio="true"]')).toBeNull();
+    expect(screen.getByText('25 mm · 48× · 1,08°')).toBeTruthy();
+
+    const patronProhibido =
+      /\b(?:text-white|bg-white|border-white|sky-|blue-|cyan-|emerald-|green-|amber-|yellow-|slate-)\b/;
+    const hojaRoja = screen.getByRole('dialog', { name: /Capas y herramientas/i });
+    for (const el of Array.from(hojaRoja.querySelectorAll('[class]'))) {
+      expect(el.getAttribute('class') ?? '').not.toMatch(patronProhibido);
+    }
+  });
 });

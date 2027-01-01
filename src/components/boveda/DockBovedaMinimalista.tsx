@@ -3,6 +3,7 @@ import {
   Camera,
   Clock,
   Compass,
+  Crosshair,
   Globe,
   Layers,
   Maximize2,
@@ -21,11 +22,14 @@ import {
 import { calcularResumenBadgeCapasDock } from '../../hooks/boveda/useOverlaysBoveda';
 import type {
   AccionesDockBovedaProps,
+  ConfiguracionGuiasCelestesBoveda,
   DensidadBoveda,
   EstadoCapasActivasDock,
+  ModoReticulaVisualBoveda,
   ResumenBadgeCapasDock,
   TemaVisual,
 } from '../../types/astronomy';
+import { MODO_RETICULA_VISUAL_INICIAL } from '../../utils/astronomia/guiasCelestesBoveda';
 import { DENSIDAD_BOVEDA_POR_DEFECTO } from '../../utils/astronomia/lodBoveda';
 import { calcularIndicePestanaDestino } from '../../utils/navegacion';
 
@@ -45,6 +49,15 @@ export interface DockBovedaMinimalistaProps extends AccionesDockBovedaProps {
   /** Nivel de densidad progresiva (LOD) de la bóveda celeste */
   densidadBoveda?: DensidadBoveda;
   onCambiarDensidadBoveda?: (densidad: DensidadBoveda) => void;
+  /** Guías celestes opcionales de planetario (meridiano, ecuador, eclíptica) */
+  guiasCelestes?: ConfiguracionGuiasCelestesBoveda;
+  onAlternarGuiaCeleste?: (guia: keyof ConfiguracionGuiasCelestesBoveda) => void;
+  /** Retícula óptica visual opcional (Telrad y/o ocular del maletín) */
+  modoReticulaVisual?: ModoReticulaVisualBoveda;
+  onCambiarModoReticulaVisual?: (modo: ModoReticulaVisualBoveda) => void;
+  ocularMaletinDisponible?: boolean;
+  etiquetaOcularMaletin?: string | null;
+  onConfigurarMaletin?: () => void;
   /** Metadatos y acciones secundarias opcionales para la hoja */
   totalPasosSatelites?: number;
   tourDeshabilitado?: boolean;
@@ -81,6 +94,62 @@ const OPCIONES_DENSIDAD_BOVEDA: ReadonlyArray<{
     valor: 'completa',
     etiqueta: 'Completa',
     descripcion: 'Máximo detalle técnico, rejillas y etiquetas',
+  },
+];
+
+const OPCIONES_GUIAS_CELESTES: ReadonlyArray<{
+  readonly clave: keyof ConfiguracionGuiasCelestesBoveda;
+  readonly etiqueta: string;
+  readonly ariaLabel: string;
+  readonly ocuparFilaCompleta?: boolean;
+}> = [
+  {
+    clave: 'mostrarMeridianoLocal',
+    etiqueta: 'Meridiano local',
+    ariaLabel: 'Alternar guía del meridiano local',
+  },
+  {
+    clave: 'mostrarEcuadorCeleste',
+    etiqueta: 'Ecuador celeste',
+    ariaLabel: 'Alternar guía del ecuador celeste',
+  },
+  {
+    clave: 'mostrarEcliptica',
+    etiqueta: 'Eclíptica',
+    ariaLabel: 'Alternar guía de la eclíptica',
+    ocuparFilaCompleta: true,
+  },
+];
+
+const OPCIONES_RETICULA_VISUAL: ReadonlyArray<{
+  readonly valor: ModoReticulaVisualBoveda;
+  readonly etiqueta: string;
+  readonly descripcion: string;
+  readonly requiereOcular: boolean;
+}> = [
+  {
+    valor: 'ninguna',
+    etiqueta: 'Ninguna',
+    descripcion: 'Cielo despejado sin retículas visuales',
+    requiereOcular: false,
+  },
+  {
+    valor: 'telrad',
+    etiqueta: 'Telrad',
+    descripcion: 'Anillos concéntricos de 0,5° · 2° · 4° a escala real',
+    requiereOcular: false,
+  },
+  {
+    valor: 'ocular_maletin',
+    etiqueta: 'Ocular maletín',
+    descripcion: 'Campo real circular del ocular activo en tu maletín',
+    requiereOcular: true,
+  },
+  {
+    valor: 'ambas',
+    etiqueta: 'Ambas',
+    descripcion: 'Buscador Telrad y campo real del ocular combinados',
+    requiereOcular: true,
   },
 ];
 
@@ -167,6 +236,26 @@ function obtenerClaseCheckboxCapa(tema: TemaVisual): string {
   return 'accent-[var(--acento-principal)]';
 }
 
+function obtenerClaseAvisoMaletinVacio(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'border-[#991b1b] bg-[#000000] text-[#ef4444]';
+  }
+  if (tema === 'claro') {
+    return 'border-slate-300/90 bg-slate-50/95 text-slate-800';
+  }
+  return 'border-slate-700/80 bg-slate-900/75 text-slate-200';
+}
+
+function resolverModoReticulaEfectivoDock(
+  modo: ModoReticulaVisualBoveda,
+  ocularDisponible: boolean
+): ModoReticulaVisualBoveda {
+  if (ocularDisponible) return modo;
+  if (modo === 'ambas') return 'telrad';
+  if (modo === 'ocular_maletin') return 'ninguna';
+  return modo;
+}
+
 /**
  * Dock flotante minimalista con exactamente 3 controles principales
  * (`Expandir`, `Apuntar AR` y `Capas / Herramientas`) y hoja desplegable translúcida
@@ -199,6 +288,13 @@ export function DockBovedaMinimalista({
   onToggleMessier,
   densidadBoveda = DENSIDAD_BOVEDA_POR_DEFECTO,
   onCambiarDensidadBoveda,
+  guiasCelestes,
+  onAlternarGuiaCeleste,
+  modoReticulaVisual = MODO_RETICULA_VISUAL_INICIAL,
+  onCambiarModoReticulaVisual,
+  ocularMaletinDisponible = false,
+  etiquetaOcularMaletin = null,
+  onConfigurarMaletin,
   totalPasosSatelites = 0,
   tourDeshabilitado = false,
   onCentrarVista,
@@ -218,8 +314,14 @@ export function DockBovedaMinimalista({
   const idMicroTimeLapse = useId();
   const idMicroReglaAngular = useId();
   const idDescDensidad = useId();
+  const idDescReticula = useId();
   const refsRadiosDensidad = useRef<Array<HTMLButtonElement | null>>([]);
+  const refsRadiosReticula = useRef<Array<HTMLButtonElement | null>>([]);
   const claseSeparadorSeccion = obtenerClaseSeparadorSeccion(tema);
+  const modoReticulaEfectivo = resolverModoReticulaEfectivoDock(
+    modoReticulaVisual,
+    ocularMaletinDisponible
+  );
 
   const manejarTecladoDensidad = (
     evento: EventoTecladoReact<HTMLButtonElement>,
@@ -237,6 +339,34 @@ export function DockBovedaMinimalista({
     if (!opcionDestino) return;
     onCambiarDensidadBoveda(opcionDestino.valor);
     refsRadiosDensidad.current[indiceDestino]?.focus();
+  };
+
+  const manejarTecladoReticula = (
+    evento: EventoTecladoReact<HTMLButtonElement>,
+    valorActual: ModoReticulaVisualBoveda
+  ) => {
+    if (!onCambiarModoReticulaVisual) return;
+    const indicesHabilitados = OPCIONES_RETICULA_VISUAL.map((opcion, idx) => ({
+      opcion,
+      idx,
+    })).filter(({ opcion }) => !opcion.requiereOcular || ocularMaletinDisponible);
+    if (indicesHabilitados.length === 0) return;
+
+    const posicionActual = Math.max(
+      0,
+      indicesHabilitados.findIndex(({ opcion }) => opcion.valor === valorActual)
+    );
+    const posicionDestino = calcularIndicePestanaDestino(
+      evento.key,
+      posicionActual,
+      indicesHabilitados.length
+    );
+    if (posicionDestino === null) return;
+    evento.preventDefault();
+    const destino = indicesHabilitados[posicionDestino];
+    if (!destino) return;
+    onCambiarModoReticulaVisual(destino.opcion.valor);
+    refsRadiosReticula.current[destino.idx]?.focus();
   };
 
   useEffect(() => {
@@ -290,6 +420,8 @@ export function DockBovedaMinimalista({
     timeLapseActivo: mostrarTimeLapse,
     reglaAngularActiva,
     encuadreAstrofotoActivo: encuadreActivo,
+    guiasCelestes,
+    modoReticulaVisual: modoReticulaEfectivo,
   });
   const mostrarBadgeCapas = resumenCapasActivas.totalActivas > 0 && !panelCapasAbierto;
 
@@ -656,6 +788,137 @@ export function DockBovedaMinimalista({
                   <span className="truncate">Messier</span>
                 </label>
               </div>
+            </div>
+          )}
+
+          {/* Guías celestes de planetario: Meridiano local, Ecuador celeste y Eclíptica */}
+          {guiasCelestes && onAlternarGuiaCeleste && (
+            <div
+              data-seccion-guias-celestes="true"
+              className={`space-y-1.5 ${claseSeparadorSeccion}`}
+            >
+              <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] opacity-80">
+                <Globe className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Guías celestes</span>
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {OPCIONES_GUIAS_CELESTES.map((guia) => {
+                  const activa = guiasCelestes[guia.clave];
+                  return (
+                    <button
+                      key={guia.clave}
+                      type="button"
+                      aria-pressed={activa}
+                      aria-label={guia.ariaLabel}
+                      onClick={() => onAlternarGuiaCeleste(guia.clave)}
+                      className={`min-h-11 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-medium cursor-pointer transition-colors motion-reduce:transition-none ${
+                        guia.ocuparFilaCompleta ? 'col-span-2' : ''
+                      } ${obtenerClaseBotonDock(tema, activa)}`}
+                    >
+                      <span className="truncate">{guia.etiqueta}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Retícula óptica visual: Ninguna / Telrad / Ocular maletín / Ambas */}
+          {onCambiarModoReticulaVisual && (
+            <div
+              data-seccion-reticula-visual="true"
+              className={`space-y-1.5 ${claseSeparadorSeccion}`}
+            >
+              <div className="min-w-0">
+                <span className="etiqueta-telemetria inline-flex items-center gap-1 text-[10px] opacity-80">
+                  <Crosshair className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>Retícula visual</span>
+                </span>
+                <span
+                  id={idDescReticula}
+                  data-descripcion-reticula={modoReticulaEfectivo}
+                  className="micro-etiqueta-editorial dato-tabular"
+                >
+                  {ocularMaletinDisponible &&
+                  etiquetaOcularMaletin &&
+                  (modoReticulaEfectivo === 'ocular_maletin' ||
+                    modoReticulaEfectivo === 'ambas')
+                    ? etiquetaOcularMaletin
+                    : (OPCIONES_RETICULA_VISUAL.find((o) => o.valor === modoReticulaEfectivo)
+                        ?.descripcion ?? OPCIONES_RETICULA_VISUAL[0].descripcion)}
+                </span>
+              </div>
+
+              <div
+                role="radiogroup"
+                aria-label="Retícula visual óptica"
+                aria-describedby={idDescReticula}
+                className={`grid grid-cols-2 gap-1 p-1 rounded-xl border ${obtenerClaseSegmentoGrupo(
+                  tema
+                )}`}
+              >
+                {OPCIONES_RETICULA_VISUAL.map((opcion, indice) => {
+                  const deshabilitada = opcion.requiereOcular && !ocularMaletinDisponible;
+                  const seleccionado = !deshabilitada && modoReticulaEfectivo === opcion.valor;
+                  return (
+                    <button
+                      key={opcion.valor}
+                      ref={(el) => {
+                        refsRadiosReticula.current[indice] = el;
+                      }}
+                      type="button"
+                      role="radio"
+                      aria-checked={seleccionado}
+                      aria-disabled={deshabilitada}
+                      disabled={deshabilitada}
+                      aria-label={`Retícula ${opcion.etiqueta}: ${opcion.descripcion}`}
+                      tabIndex={seleccionado ? 0 : -1}
+                      onClick={() => {
+                        if (!deshabilitada) {
+                          onCambiarModoReticulaVisual(opcion.valor);
+                        }
+                      }}
+                      onKeyDown={(e) => manejarTecladoReticula(e, modoReticulaEfectivo)}
+                      className={`min-h-11 min-w-0 inline-flex items-center justify-center px-2 py-1.5 rounded-lg border font-medium whitespace-nowrap cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                        tema,
+                        seleccionado
+                      )}`}
+                    >
+                      <span className="truncate">{opcion.etiqueta}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {!ocularMaletinDisponible && (
+                <div
+                  role="status"
+                  data-aviso-maletin-vacio="true"
+                  className={`p-2.5 rounded-xl border space-y-2 ${obtenerClaseAvisoMaletinVacio(
+                    tema
+                  )}`}
+                >
+                  <p className="text-[11px] leading-snug">
+                    Sin telescopio y ocular activos en tu maletín para proyectar el campo del ocular.
+                  </p>
+                  {onConfigurarMaletin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        cerrarHoja();
+                        onConfigurarMaletin();
+                      }}
+                      aria-label="Configurar maletín óptico en Herramientas"
+                      className={`w-full min-h-11 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonDock(
+                        tema,
+                        false
+                      )}`}
+                    >
+                      <span>Configurar maletín</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

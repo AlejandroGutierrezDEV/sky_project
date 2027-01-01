@@ -7,8 +7,10 @@ import {
   esperarFuentesYEstabilidad,
   muestrearZonaCanvas,
   prepararPaginaObservatorio,
+  verificarContencionEnContenedor,
   verificarNitidezCanvas,
   verificarPlaceholderCabeEnInput,
+  verificarSinDesbordeHorizontal,
   type EscenarioTiempoPrueba,
 } from './utilidadesVisuales.ts';
 
@@ -93,11 +95,12 @@ test.describe('Auditoría de Bóveda Celeste, nitidez HiDPI, píxeles y Filtro R
         });
       expect(botonesExpandirVisibles).toBe(1);
 
-      // 4. Píldora de estado en cabecera coherente con cielo diurno (no muestra NELM ≤)
+      // 4. Píldora de estado en cabecera coherente con cielo diurno (muestra Día · Sol +XX° y nunca NELM ≤)
       const pildoraEstado = seccionBoveda.locator('[data-pildora-calidad-cielo]').first();
       await expect(pildoraEstado).toBeVisible();
       await expect(pildoraEstado).toHaveAttribute('data-pildora-calidad-cielo', 'diurno');
       const textoPildora = ((await pildoraEstado.textContent()) ?? '').trim();
+      expect(textoPildora).toMatch(/Día\s*·\s*Sol\s*\+\d+°/);
       expect(textoPildora).not.toMatch(/NELM\s*≤/i);
 
       // 5. Esquinas exteriores del <canvas> 3D a mediodía en tema oscuro permanecen en luminancia oscura de consola
@@ -377,6 +380,248 @@ test.describe('Auditoría de Bóveda Celeste, nitidez HiDPI, píxeles y Filtro R
       ).toBe(0);
 
       expect(monitor.obtenerTodos(), 'Errores inesperados en Orrery3DCanvas').toEqual([]);
+    } finally {
+      await contexto.close();
+    }
+  });
+
+  for (const vp of [
+    { nombre: '1440x900', width: 1440, height: 900, esMovil: false },
+    { nombre: '390x844', width: 390, height: 844, esMovil: true },
+  ] as const) {
+    test(`Guías celestes, Telrad, estado vacío de maletín y paridad DPR a 1.0× y >= 2.0× (2D y 3D) en ${vp.nombre}`, async ({
+      browser,
+    }) => {
+      const contexto = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+        deviceScaleFactor: DPR_ESCRITORIO,
+        isMobile: vp.esMovil,
+        hasTouch: vp.esMovil,
+        locale: 'es-ES',
+        timezoneId: 'Europe/Madrid',
+      });
+      const page = await contexto.newPage();
+
+      try {
+        const monitor = await prepararPaginaObservatorio(page, {
+          tema: 'oscuro',
+          escenario: ESCENARIOS_TIEMPO.noche,
+          perfilMeteo: 'con_prevision',
+          modoMapa: '3D',
+          onboardingCompletado: true,
+        });
+
+        await page.goto('/');
+
+        const seccionBoveda = page.locator('section[aria-label="Bóveda Celeste en Tiempo Real"]');
+        const canvasBoveda = seccionBoveda.locator('canvas').first();
+        await esperarCanvasListoHiDpi(page, canvasBoveda);
+
+        // Píldora nocturna visible y contenida sin truncamiento ni desborde en 390x844 y 1440x900
+        const pildoraNocturna = seccionBoveda.locator('[data-pildora-calidad-cielo]').first();
+        await expect(pildoraNocturna).toBeVisible();
+        await expect(pildoraNocturna).toHaveAttribute(
+          'data-pildora-calidad-cielo',
+          'nocturno'
+        );
+        await expect(pildoraNocturna).toHaveAttribute(
+          'data-fase-luminosidad',
+          'noche_astronomica'
+        );
+        expect(((await pildoraNocturna.textContent()) ?? '').trim()).toMatch(
+          /NELM\s*≤\s*\d+,\d\s*mag\s*·\s*B\d/
+        );
+
+        // Abrir hoja desplegable de Capas y herramientas desde el dock minimalista (3 botones principales)
+        const dockToolbar = seccionBoveda.locator(
+          '[data-dock-boveda="minimalista"] [role="toolbar"]'
+        );
+        await expect(dockToolbar.locator('button')).toHaveCount(3);
+        await dockToolbar.getByRole('button', { name: /Capas/i }).click();
+
+        const hojaCapas = seccionBoveda.locator('[data-hoja-capas="abierta"]');
+        await expect(hojaCapas).toBeVisible();
+
+        const btnMeridiano = hojaCapas.getByRole('button', {
+          name: 'Alternar guía del meridiano local',
+        });
+        const btnEcuador = hojaCapas.getByRole('button', {
+          name: 'Alternar guía del ecuador celeste',
+        });
+        const btnEcliptica = hojaCapas.getByRole('button', {
+          name: 'Alternar guía de la eclíptica',
+        });
+        const grupoReticula = hojaCapas.getByRole('radiogroup', {
+          name: 'Retícula visual óptica',
+        });
+        const radioTelrad = grupoReticula.getByRole('radio', { name: /^Retícula Telrad:/ });
+        const radioOcular = grupoReticula.getByRole('radio', {
+          name: /^Retícula Ocular maletín:/,
+        });
+
+        // Verificar estado vacío claro sin maletín configurado y altura táctil >= 44 px (43.5 px tolerancia subpíxel)
+        await expect(radioOcular).toBeDisabled();
+        const avisoMaletin = hojaCapas.locator('[data-aviso-maletin-vacio="true"]');
+        await expect(avisoMaletin).toBeVisible();
+        const btnConfigurarMaletin = avisoMaletin.getByRole('button', {
+          name: 'Configurar maletín óptico en Herramientas',
+        });
+        await expect(btnConfigurarMaletin).toBeVisible();
+
+        for (const control of [
+          btnMeridiano,
+          btnEcuador,
+          btnEcliptica,
+          radioTelrad,
+          radioOcular,
+          btnConfigurarMaletin,
+        ]) {
+          await control.scrollIntoViewIfNeeded();
+          const caja = await control.boundingBox();
+          expect(caja).not.toBeNull();
+          expect(caja?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+        }
+
+        // Activar las 3 guías celestes y Telrad
+        await btnMeridiano.click();
+        await btnEcuador.click();
+        await btnEcliptica.click();
+        await radioTelrad.click();
+
+        await expect(btnMeridiano).toHaveAttribute('aria-pressed', 'true');
+        await expect(btnEcuador).toHaveAttribute('aria-pressed', 'true');
+        await expect(btnEcliptica).toHaveAttribute('aria-pressed', 'true');
+        await expect(radioTelrad).toHaveAttribute('aria-checked', 'true');
+
+        // Contención de la hoja y ausencia de desborde horizontal global
+        const violacionesHoja = await verificarContencionEnContenedor(hojaCapas, 'button', 1.5);
+        expect(violacionesHoja).toEqual([]);
+        const desborde = await verificarSinDesbordeHorizontal(page, 1);
+        expect(desborde.ok).toBe(true);
+
+        // Cerrar hoja y verificar paridad DPR en 3D a 1.0× y con zoom >= 2.0× (tecla '+')
+        await hojaCapas
+          .getByRole('button', { name: 'Cerrar hoja de capas y herramientas' })
+          .click();
+        await expect(hojaCapas).toHaveCount(0);
+
+        const nitidez3d1x = await verificarNitidezCanvas(canvasBoveda, DPR_ESCRITORIO, 2);
+        expect(nitidez3d1x.cumpleParidadDpr).toBe(true);
+
+        await canvasBoveda.focus();
+        for (let paso = 0; paso < 5; paso += 1) {
+          await page.keyboard.press('+');
+        }
+        await page.waitForTimeout(120);
+        const nitidez3dZoom = await verificarNitidezCanvas(canvasBoveda, DPR_ESCRITORIO, 2);
+        expect(nitidez3dZoom.cumpleParidadDpr).toBe(true);
+
+        // Cambiar a proyección 2D desde la hoja y verificar paridad DPR con zoom >= 2.0× y a 1.0×
+        await dockToolbar.getByRole('button', { name: /Capas/i }).click();
+        await seccionBoveda
+          .locator('[data-hoja-capas="abierta"]')
+          .getByRole('button', { name: 'Proyección 2D Planisferio' })
+          .click();
+        await seccionBoveda
+          .locator('[data-hoja-capas="abierta"]')
+          .getByRole('button', { name: 'Cerrar hoja de capas y herramientas' })
+          .click();
+        await esperarCanvasListoHiDpi(page, canvasBoveda);
+
+        const nitidez2dZoom = await verificarNitidezCanvas(canvasBoveda, DPR_ESCRITORIO, 2);
+        expect(nitidez2dZoom.cumpleParidadDpr).toBe(true);
+
+        await canvasBoveda.focus();
+        await page.keyboard.press('0');
+        await page.waitForTimeout(100);
+        const nitidez2d1x = await verificarNitidezCanvas(canvasBoveda, DPR_ESCRITORIO, 2);
+        expect(nitidez2d1x.cumpleParidadDpr).toBe(true);
+
+        expect(monitor.obtenerTodos()).toEqual([]);
+      } finally {
+        await contexto.close();
+      }
+    });
+  }
+
+  test('Filtro Rojo real ([data-tema="rojo"]): 3 guías celestes y Telrad activos simultáneamente con fondo #000000 y cero píxeles fuera del espectro rojo', async ({
+    browser,
+  }) => {
+    const contexto = await browser.newContext({
+      viewport: VIEWPORT_BOVEDA,
+      deviceScaleFactor: DPR_ESCRITORIO,
+      locale: 'es-ES',
+      timezoneId: 'Europe/Madrid',
+    });
+    const page = await contexto.newPage();
+
+    try {
+      const monitor = await prepararPaginaObservatorio(page, {
+        tema: 'rojo',
+        escenario: ESCENARIOS_TIEMPO.noche,
+        perfilMeteo: 'con_prevision',
+        modoMapa: '3D',
+        onboardingCompletado: true,
+      });
+
+      await page.goto('/');
+      await expect(page.locator('html')).toHaveAttribute('data-tema', 'rojo');
+
+      const seccionBoveda = page.locator('section[aria-label="Bóveda Celeste en Tiempo Real"]');
+      const canvasBoveda = seccionBoveda.locator('canvas').first();
+      await esperarCanvasListoHiDpi(page, canvasBoveda);
+
+      // Activar las 3 guías celestes y Telrad desde la hoja de capas
+      const dockToolbar = seccionBoveda.locator(
+        '[data-dock-boveda="minimalista"] [role="toolbar"]'
+      );
+      await dockToolbar.getByRole('button', { name: /Capas/i }).click();
+      const hojaCapas = seccionBoveda.locator('[data-hoja-capas="abierta"]');
+      await hojaCapas
+        .getByRole('button', { name: 'Alternar guía del meridiano local' })
+        .click();
+      await hojaCapas
+        .getByRole('button', { name: 'Alternar guía del ecuador celeste' })
+        .click();
+      await hojaCapas.getByRole('button', { name: 'Alternar guía de la eclíptica' }).click();
+      await hojaCapas
+        .getByRole('radiogroup', { name: 'Retícula visual óptica' })
+        .getByRole('radio', { name: /^Retícula Telrad:/ })
+        .click();
+
+      // Escanear con la hoja abierta en modo rojo
+      await page.waitForTimeout(200);
+      await esperarFuentesYEstabilidad(page);
+      const capturaConHoja = await page.screenshot({ type: 'png', fullPage: false });
+      const escaneoConHoja = await escanearFiltroRojoEnPng(page, capturaConHoja, 1);
+      expect(escaneoConHoja.pixelesEvaluados).toBeGreaterThan(0);
+      expect(escaneoConHoja.pixelesInfractorColor).toBe(0);
+
+      // Cerrar hoja, acercar zoom >= 2.0× para renderizar los 3 anillos Telrad a escala real y escanear PNG
+      await hojaCapas
+        .getByRole('button', { name: 'Cerrar hoja de capas y herramientas' })
+        .click();
+      await canvasBoveda.focus();
+      for (let paso = 0; paso < 5; paso += 1) {
+        await page.keyboard.press('+');
+      }
+      await page.waitForTimeout(200);
+      await esperarFuentesYEstabilidad(page);
+
+      const fondoBody = await page.evaluate(
+        () => window.getComputedStyle(document.body).backgroundColor
+      );
+      expect(fondoBody).toBe('rgb(0, 0, 0)');
+
+      const capturaBovedaZoom = await page.screenshot({ type: 'png', fullPage: false });
+      const escaneoZoom = await escanearFiltroRojoEnPng(page, capturaBovedaZoom, 1);
+      expect(escaneoZoom.pixelesEvaluados).toBeGreaterThan(0);
+      expect(
+        escaneoZoom.pixelesInfractorColor,
+        `Fuga de color en Filtro Rojo con guías celestes + Telrad: muestra=${JSON.stringify(escaneoZoom.muestraInfractorRgb)}`
+      ).toBe(0);
+
+      expect(monitor.obtenerTodos()).toEqual([]);
     } finally {
       await contexto.close();
     }

@@ -60,6 +60,8 @@ const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
   'src/utils/medicionAngular.ts',
   'src/utils/paletaComandos.ts',
   'src/utils/astronomia/astrofotografia.ts',
+  'src/utils/astronomia/calidadCielo.ts',
+  'src/utils/astronomia/guiasCelestesBoveda.ts',
   'src/utils/astronomia/hojaCampo.ts',
   'src/utils/astronomia/lodBoveda.ts',
   'src/utils/astronomia/observabilidadReal.ts',
@@ -848,6 +850,8 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         'src/utils/astronomia/progresoNgcIc.ts',
         'src/utils/astronomia/perfilHorizonte.ts',
         'src/utils/astronomia/lodBoveda.ts',
+        'src/utils/astronomia/calidadCielo.ts',
+        'src/utils/astronomia/guiasCelestesBoveda.ts',
         'src/utils/astronomia/hojaCampo.ts',
         'src/utils/astronomia/observabilidadReal.ts',
         'src/utils/paletaComandos.ts',
@@ -992,6 +996,9 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         'export function dibujarMicroCampoEstelar(',
         'function dibujarMorfologiaDsoSutil(',
         'export function dibujarSiluetaHorizonteLocal(',
+        'function obtenerEstilosGuiasCelestes(',
+        'export function dibujarGuiasCelestesBoveda(',
+        'export function dibujarReticulaOpticaVisualBoveda(',
       ]) {
         const inicio = contenidoRenderer.indexOf(firma);
         expect(inicio, `falta ${firma} en skyCanvasRenderer.ts`).toBeGreaterThan(-1);
@@ -1010,6 +1017,8 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       );
       expect(contenidoDock).toContain('role="radiogroup"');
       expect(contenidoDock).toContain('Densidad de detalle de la bóveda');
+      expect(contenidoDock).toContain('Retícula visual óptica');
+      expect(contenidoDock).toContain('Guías celestes');
 
       const contenidoOverlays = fs.readFileSync(
         path.join(RAIZ_PROYECTO, 'src/hooks/boveda/useOverlaysBoveda.ts'),
@@ -1017,6 +1026,8 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       );
       expect(contenidoOverlays).toContain('CLAVE_DENSIDAD_BOVEDA_STORAGE');
       expect(contenidoOverlays).toContain('normalizarDensidadBoveda');
+      expect(contenidoOverlays).not.toContain('skyproject_guias');
+      expect(contenidoOverlays).not.toContain('skyproject_reticula');
 
       const contenidoSkyMap = fs.readFileSync(
         path.join(RAIZ_PROYECTO, 'src/components/SkyMap.tsx'),
@@ -1025,6 +1036,9 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(contenidoSkyMap).toContain('limpiarCacheViaLacteaOffscreen');
       expect(contenidoSkyMap).toContain('limpiarCacheMicroCampoEstelar');
       expect(contenidoSkyMap).toContain('calcularPerfilLodBoveda');
+      expect(contenidoSkyMap).toContain('calcularNelmEfectivaPorAlturaSolar');
+      expect(contenidoSkyMap).toContain('dibujarGuiasCelestesBoveda');
+      expect(contenidoSkyMap).toContain('dibujarReticulaOpticaVisualBoveda');
     });
 
     it('blinda la Hoja de Campo imprimible (A4 portrait @media print) y la observabilidad real SSOT en v1.6.21', () => {

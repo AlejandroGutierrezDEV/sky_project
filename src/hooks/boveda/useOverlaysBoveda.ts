@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  ConfiguracionGuiasCelestesBoveda,
   DensidadBoveda,
   EstadoCapasActivasDock,
+  ModoReticulaVisualBoveda,
   OverlayInferiorBoveda,
   ResumenBadgeCapasDock,
 } from '../../types/astronomy';
+import {
+  CONFIGURACION_GUIAS_CELESTES_INICIAL,
+  MODO_RETICULA_VISUAL_INICIAL,
+  esModoReticulaVisualValido,
+} from '../../utils/astronomia/guiasCelestesBoveda';
 import {
   CLAVE_DENSIDAD_BOVEDA_STORAGE,
   DENSIDAD_BOVEDA_POR_DEFECTO,
@@ -55,6 +62,16 @@ export function calcularResumenBadgeCapasDock(
   if (estado.timeLapseActivo) nombresActivos.push('Time-Lapse');
   if (estado.reglaAngularActiva) nombresActivos.push('Regla angular');
   if (estado.encuadreAstrofotoActivo) nombresActivos.push('Encuadre astrofoto');
+  if (estado.guiasCelestes?.mostrarMeridianoLocal) nombresActivos.push('Meridiano local');
+  if (estado.guiasCelestes?.mostrarEcuadorCeleste) nombresActivos.push('Ecuador celeste');
+  if (estado.guiasCelestes?.mostrarEcliptica) nombresActivos.push('Eclíptica');
+  if (estado.modoReticulaVisual === 'telrad') {
+    nombresActivos.push('Telrad');
+  } else if (estado.modoReticulaVisual === 'ocular_maletin') {
+    nombresActivos.push('Ocular maletín');
+  } else if (estado.modoReticulaVisual === 'ambas') {
+    nombresActivos.push('Telrad y ocular');
+  }
 
   const totalActivas = nombresActivos.length;
   const ariaLabelBotonCapas =
@@ -96,6 +113,12 @@ export interface ResultadoOverlaysBoveda {
   mostrarHudPersistente: () => void;
   densidadBoveda: DensidadBoveda;
   setDensidadBoveda: (densidad: DensidadBoveda) => void;
+  guiasCelestes: ConfiguracionGuiasCelestesBoveda;
+  setGuiasCelestes: (config: ConfiguracionGuiasCelestesBoveda) => void;
+  alternarGuiaCeleste: (guia: keyof ConfiguracionGuiasCelestesBoveda) => void;
+  modoReticulaVisual: ModoReticulaVisualBoveda;
+  setModoReticulaVisual: (modo: ModoReticulaVisualBoveda) => void;
+  restablecerCapasPlanetario: () => void;
 }
 
 /**
@@ -119,11 +142,44 @@ export function useOverlaysBoveda({
   const [densidadBoveda, setDensidadBovedaEstado] = useState<DensidadBoveda>(
     leerDensidadBovedaPersistida
   );
+  const [guiasCelestes, setGuiasCelestesEstado] =
+    useState<ConfiguracionGuiasCelestesBoveda>(CONFIGURACION_GUIAS_CELESTES_INICIAL);
+  const [modoReticulaVisual, setModoReticulaVisualEstado] =
+    useState<ModoReticulaVisualBoveda>(MODO_RETICULA_VISUAL_INICIAL);
 
   const setDensidadBoveda = useCallback((siguiente: DensidadBoveda) => {
     const densidadSegura = normalizarDensidadBoveda(siguiente);
     setDensidadBovedaEstado(densidadSegura);
     guardarDensidadBovedaPersistida(densidadSegura);
+  }, []);
+
+  const setGuiasCelestes = useCallback((siguiente: ConfiguracionGuiasCelestesBoveda) => {
+    setGuiasCelestesEstado({
+      mostrarMeridianoLocal: Boolean(siguiente.mostrarMeridianoLocal),
+      mostrarEcuadorCeleste: Boolean(siguiente.mostrarEcuadorCeleste),
+      mostrarEcliptica: Boolean(siguiente.mostrarEcliptica),
+    });
+  }, []);
+
+  const alternarGuiaCeleste = useCallback(
+    (guia: keyof ConfiguracionGuiasCelestesBoveda) => {
+      setGuiasCelestesEstado((prev) => ({
+        ...prev,
+        [guia]: !prev[guia],
+      }));
+    },
+    []
+  );
+
+  const setModoReticulaVisual = useCallback((siguiente: ModoReticulaVisualBoveda) => {
+    setModoReticulaVisualEstado(
+      esModoReticulaVisualValido(siguiente) ? siguiente : MODO_RETICULA_VISUAL_INICIAL
+    );
+  }, []);
+
+  const restablecerCapasPlanetario = useCallback(() => {
+    setGuiasCelestesEstado(CONFIGURACION_GUIAS_CELESTES_INICIAL);
+    setModoReticulaVisualEstado(MODO_RETICULA_VISUAL_INICIAL);
   }, []);
 
   const retrasoEfectivoMs =
@@ -265,5 +321,11 @@ export function useOverlaysBoveda({
     mostrarHudPersistente,
     densidadBoveda,
     setDensidadBoveda,
+    guiasCelestes,
+    setGuiasCelestes,
+    alternarGuiaCeleste,
+    modoReticulaVisual,
+    setModoReticulaVisual,
+    restablecerCapasPlanetario,
   };
 }

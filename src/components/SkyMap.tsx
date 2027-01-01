@@ -97,6 +97,15 @@ import {
 } from '../hooks/useTourConstelaciones';
 import { obtenerPaletaCeleste } from '../theme/celestialPalettes';
 import {
+  BORTLE_POR_DEFECTO,
+  calcularNelmEfectivaPorAlturaSolar,
+} from '../utils/astronomia/calidadCielo';
+import {
+  calcularSegmentosGuiasCelestesBoveda,
+  construirDatosReticulaOpticaBoveda,
+  tieneTrenOpticoVisualDisponible,
+} from '../utils/astronomia/guiasCelestesBoveda';
+import {
   CONTEO_MICRO_CAMPO_ESCRITORIO,
   CONTEO_MICRO_CAMPO_MOVIL,
   calcularPerfilLodBoveda,
@@ -128,6 +137,7 @@ import {
   dibujarCuerpos,
   dibujarEstrellas,
   dibujarEtiquetasPrioritarias,
+  dibujarGuiasCelestesBoveda,
   dibujarIndicadorHover,
   dibujarMarcadorObservador,
   dibujarMessier,
@@ -135,12 +145,14 @@ import {
   dibujarPaseSatelite,
   dibujarReglaAngularBoveda,
   dibujarReticulaEncuadreBoveda,
+  dibujarReticulaOpticaVisualBoveda,
   dibujarReticulaSeleccion,
   dibujarRutaStarHopping,
   dibujarSiluetaHorizonteLocal,
   dibujarTrayectoria,
   dibujarViaLacteaSutil,
   limpiarCacheViaLacteaOffscreen,
+  obtenerObstaculosCardinalesBoveda,
   type CajaEtiqueta,
   type ConstelacionInteractiva,
   type EstadoCrepusculoBoveda,
@@ -1049,6 +1061,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     mostrarHudPersistente,
     densidadBoveda,
     setDensidadBoveda,
+    guiasCelestes,
+    alternarGuiaCeleste,
+    modoReticulaVisual,
+    setModoReticulaVisual,
   } = useOverlaysBoveda({
     estaExpandido: bovedaExpandida,
     tieneSateliteActivo: paseSateliteSeleccionado !== null,
@@ -1190,6 +1206,70 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       bloqueTiempoMicroCampoMs,
     ]
   );
+
+  // Guías celestes de planetario: O(1) sin asignaciones cuando están apagadas; muestreo agrupado cada 1 min cuando están activas
+  const hayGuiaCelesteActiva =
+    guiasCelestes.mostrarMeridianoLocal ||
+    guiasCelestes.mostrarEcuadorCeleste ||
+    guiasCelestes.mostrarEcliptica;
+  const bloqueTiempoGuiasMs = hayGuiaCelesteActiva
+    ? Math.floor(timestampActualMs / 60_000) * 60_000
+    : 0;
+  const segmentosGuiasCelestes = useMemo(
+    () =>
+      hayGuiaCelesteActiva
+        ? calcularSegmentosGuiasCelestesBoveda({
+            configuracion: guiasCelestes,
+            fecha: new Date(bloqueTiempoGuiasMs),
+            latitud: obs.ubicacion.latitud,
+            longitud: obs.ubicacion.longitud,
+            perfilHorizonte: obs.perfilHorizonte,
+          })
+        : [],
+    [
+      hayGuiaCelesteActiva,
+      guiasCelestes,
+      bloqueTiempoGuiasMs,
+      obs.ubicacion.latitud,
+      obs.ubicacion.longitud,
+      obs.perfilHorizonte,
+    ]
+  );
+
+  const ocularMaletinDisponible = useMemo(
+    () => tieneTrenOpticoVisualDisponible(obs.maletinOptico),
+    [obs.maletinOptico]
+  );
+  const resumenOcularDock = useMemo(
+    () =>
+      ocularMaletinDisponible
+        ? construirDatosReticulaOpticaBoveda({
+            modoSolicitado: 'ocular_maletin',
+            maletinOptico: obs.maletinOptico,
+            objetivoSeleccionado: null,
+            centroCamara: { azimut: 180, altitud: 45 },
+          }).etiquetaOcular
+        : null,
+    [ocularMaletinDisponible, obs.maletinOptico]
+  );
+
+  const objetivoReticulaSeleccionado = useMemo(() => {
+    if (
+      !detalleAstroSeleccionado ||
+      detalleAstroSeleccionado.altitud === null ||
+      detalleAstroSeleccionado.acimut === null ||
+      !Number.isFinite(detalleAstroSeleccionado.altitud) ||
+      !Number.isFinite(detalleAstroSeleccionado.acimut) ||
+      detalleAstroSeleccionado.altitud < 0
+    ) {
+      return null;
+    }
+    return {
+      id: detalleAstroSeleccionado.id,
+      azimut: detalleAstroSeleccionado.acimut,
+      altitud: detalleAstroSeleccionado.altitud,
+    };
+  }, [detalleAstroSeleccionado]);
 
   useEffect(() => {
     precargarFotografiasPlanetarias();
@@ -1911,6 +1991,19 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       }
     }
 
+    const etiquetasGuiasCelestes: EtiquetaPendiente[] =
+      segmentosGuiasCelestes.length > 0
+        ? dibujarGuiasCelestesBoveda(
+            ctxBase,
+            segmentosGuiasCelestes,
+            parametrosProyeccion,
+            tema,
+            nivelZoom,
+            estadoCrepusculo,
+            obs.perfilHorizonte
+          )
+        : [];
+
     // Referencia discreta del observador: en 2D respeta LOD cenital (oculta en 'limpia' a 1.0x),
     // oculta en 3D sin AR, con zoom > 1.35× o con interacción activa
     const opcionesIconoObservador: OpcionesIconoObservador = {
@@ -1918,7 +2011,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
         (modoMapa === '2D' && perfilLod.mostrarAnillosCenitales) || orientacionCielo.activo,
       zoom: nivelZoom,
       hayInteraccionActiva:
-        hayAstroSeleccionado || Boolean(encuadreBoveda?.activa) || reglaAngular.activa,
+        hayAstroSeleccionado ||
+        Boolean(encuadreBoveda?.activa) ||
+        reglaAngular.activa ||
+        modoReticulaVisual !== 'ninguna',
     };
     const iconoObservadorVisible = dibujarMarcadorObservador(
       ctxBase,
@@ -1932,6 +2028,11 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
     const margenObservador =
       (modoMapa === '2D' ? 10 : 12) / Math.sqrt(Math.max(1, nivelZoom));
+    const cajasCardinales = obtenerObstaculosCardinalesBoveda(
+      parametrosProyeccion,
+      nivelZoom,
+      perfilLod.mostrarGraduacionFinaAzimutal
+    );
     const cajasInicialesEtiquetas: CajaEtiqueta[] = iconoObservadorVisible
       ? [
           {
@@ -1940,8 +2041,9 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
             x2: posicionObservador.x + margenObservador,
             y2: posicionObservador.y + margenObservador,
           },
+          ...cajasCardinales,
         ]
-      : [];
+      : cajasCardinales;
 
     let etiquetasConstelaciones: EtiquetaPendiente[] = [];
     let etiquetasEstrellas: EtiquetaPendiente[] = [];
@@ -2245,6 +2347,39 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           )
         : [];
 
+    let etiquetasReticulaOptica: EtiquetaPendiente[] = [];
+    if (modoReticulaVisual !== 'ninguna') {
+      const baseCentroVista = invertirTransformacionZoomBoveda(
+        cx,
+        cy,
+        parametrosProyeccion
+      );
+      const horCentroVista = desproyectarPuntoBovedaAHorizontal(
+        baseCentroVista.x,
+        baseCentroVista.y,
+        parametrosProyeccion
+      );
+      const centroCamaraReticula = horCentroVista
+        ? { azimut: horCentroVista.acimut, altitud: horCentroVista.altitud }
+        : modoMapa === '2D'
+          ? { azimut: azimutCamaraDeg, altitud: 90 }
+          : { azimut: azimutCamaraDeg, altitud: Math.max(15, altitudCamaraDeg) };
+      const datosReticulaOptica = construirDatosReticulaOpticaBoveda({
+        modoSolicitado: modoReticulaVisual,
+        maletinOptico: obs.maletinOptico,
+        objetivoSeleccionado: objetivoReticulaSeleccionado,
+        centroCamara: centroCamaraReticula,
+      });
+      etiquetasReticulaOptica = dibujarReticulaOpticaVisualBoveda(
+        ctxBase,
+        datosReticulaOptica,
+        parametrosProyeccion,
+        tema,
+        soloPorEncimaHorizonte,
+        nivelZoom
+      );
+    }
+
     const etiquetasSatelite: EtiquetaPendiente[] = paseSateliteRenderizado
       ? dibujarPaseSatelite(
           ctxBase,
@@ -2265,16 +2400,34 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       nivelZoom
     );
 
+    // Sobre la silueta local, insinúa en trazo discontinuo/atenuado los tramos de guías ocultos tras obstáculos
+    if (
+      !obs.resumenPerfilHorizonte.esDespejado &&
+      segmentosGuiasCelestes.some((seg) => !seg.sobreHorizonteLocal)
+    ) {
+      dibujarGuiasCelestesBoveda(
+        ctxBase,
+        segmentosGuiasCelestes.filter((seg) => !seg.sobreHorizonteLocal),
+        parametrosProyeccion,
+        tema,
+        nivelZoom,
+        estadoCrepusculo,
+        obs.perfilHorizonte
+      );
+    }
+
     dibujarEtiquetasPrioritarias(
       ctxBase,
       [
         etiquetasEncuadre,
+        etiquetasReticulaOptica,
         etiquetasSatelite,
         etiquetasSeleccionado,
         etiquetasCuerpos,
         etiquetasEstrellas,
         etiquetasConstelaciones,
         etiquetasMessier,
+        etiquetasGuiasCelestes,
       ],
       ancho,
       alto,
@@ -2356,7 +2509,12 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     encuadreBoveda,
     posicionEncuadreBoveda,
     encuadreVisibleEnCielo,
+    segmentosGuiasCelestes,
+    modoReticulaVisual,
+    objetivoReticulaSeleccionado,
+    obs.maletinOptico,
     obs.perfilHorizonte,
+    obs.resumenPerfilHorizonte.esDespejado,
     componerCanvasVisible,
   ]);
 
@@ -2945,34 +3103,43 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
     return 'border-sky-400/75 bg-sky-500/20 text-sky-100 hover:bg-sky-500/30 shadow-[0_0_12px_-4px_rgb(56_189_248/0.55)]';
   };
 
-  const esCieloDiurno = Boolean(
-    obs.estadoSolar && Number.isFinite(obs.estadoSolar.altitudSol) && obs.estadoSolar.altitudSol > 0
-  );
-  const altitudSolEntera =
+  const nelmNocturnaBase =
+    props.magnitudLimiteVisible !== undefined
+      ? props.magnitudLimiteVisible
+      : obs.calidadCielo.magnitudLimiteVisible;
+  const alturaSolarActual =
     obs.estadoSolar && Number.isFinite(obs.estadoSolar.altitudSol)
-      ? Math.round(obs.estadoSolar.altitudSol)
-      : null;
+      ? obs.estadoSolar.altitudSol
+      : -24;
+  const estadoNelmBoveda = useMemo(
+    () =>
+      calcularNelmEfectivaPorAlturaSolar(
+        nelmNocturnaBase,
+        alturaSolarActual,
+        bortle ?? BORTLE_POR_DEFECTO
+      ),
+    [nelmNocturnaBase, alturaSolarActual, bortle]
+  );
 
-  const etiquetaNelm = esCieloDiurno && altitudSolEntera !== null
-    ? `Día (Sol ${altitudSolEntera}°)${bortle !== undefined ? ` · B${bortle}` : ''}`
-    : typeof magnitudLimiteVisible === 'number' && Number.isFinite(magnitudLimiteVisible)
-      ? instrumentoActivo !== 'Todos'
-        ? `Límite ≤ ${magnitudLimiteVisible.toFixed(1)} mag · ${
-            ETIQUETA_INSTRUMENTO[instrumentoActivo]
-          }`
-        : `NELM ≤ ${magnitudLimiteVisible.toFixed(1)} mag${
-            bortle !== undefined ? ` · B${bortle}` : ''
-          }`
-      : null;
+  const etiquetaNelm =
+    !estadoNelmBoveda.esDiurno &&
+    instrumentoActivo !== 'Todos' &&
+    typeof magnitudLimiteVisible === 'number' &&
+    Number.isFinite(magnitudLimiteVisible)
+      ? `Límite ≤ ${magnitudLimiteVisible.toFixed(1).replace('.', ',')} mag · ${
+          ETIQUETA_INSTRUMENTO[instrumentoActivo]
+        }`
+      : estadoNelmBoveda.etiquetaPrincipal;
 
-  const tituloNelm =
-    esCieloDiurno && altitudSolEntera !== null
-      ? typeof magnitudLimiteVisible === 'number' && Number.isFinite(magnitudLimiteVisible)
-        ? `Cielo diurno (Sol a ${altitudSolEntera}° sobre el horizonte). La magnitud límite nocturna (NELM ≤ ${magnitudLimiteVisible.toFixed(1)} mag${
-            bortle !== undefined ? ` · Bortle ${bortle}` : ''
-          }) aplica tras el crepúsculo.`
-        : `Cielo diurno (Sol a ${altitudSolEntera}° sobre el horizonte).`
-      : 'Magnitud límite visible estimada según escala Bortle, brillo lunar e instrumento';
+  const tituloNelm = `${estadoNelmBoveda.etiquetaPrincipal} — ${estadoNelmBoveda.subetiquetaReferencia}`;
+
+  const manejarConfigurarMaletinDesdeDock = useCallback(() => {
+    setPanelCapasAbierto(false);
+    if (bovedaExpandida) {
+      alternarBovedaExpandida(false);
+    }
+    obs.irASimuladorTelescopio();
+  }, [setPanelCapasAbierto, bovedaExpandida, alternarBovedaExpandida, obs]);
 
   const manejarCerrarPanelCapas = useCallback(() => {
     setPanelCapasAbierto(false);
@@ -3052,6 +3219,13 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
       onToggleMessier={(activa) => obs.toggleCapa('messier', activa)}
       densidadBoveda={densidadBoveda}
       onCambiarDensidadBoveda={setDensidadBoveda}
+      guiasCelestes={guiasCelestes}
+      onAlternarGuiaCeleste={alternarGuiaCeleste}
+      modoReticulaVisual={modoReticulaVisual}
+      onCambiarModoReticulaVisual={setModoReticulaVisual}
+      ocularMaletinDisponible={ocularMaletinDisponible}
+      etiquetaOcularMaletin={resumenOcularDock}
+      onConfigurarMaletin={manejarConfigurarMaletinDesdeDock}
       onCentrarVista={centrarVista}
       onAbrirBrujula={obs.abrirBrujula}
       encuadreActivo={Boolean(encuadreBoveda?.activa)}
@@ -4210,9 +4384,10 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
 
               {etiquetaNelm && (
                 <span
-                  data-pildora-calidad-cielo={esCieloDiurno ? 'diurno' : 'nocturno'}
+                  data-pildora-calidad-cielo={estadoNelmBoveda.esDiurno ? 'diurno' : 'nocturno'}
+                  data-fase-luminosidad={estadoNelmBoveda.faseLuminosidad}
                   title={tituloNelm}
-                  className={`dato-tabular shrink-0 hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-semibold ${obtenerClaseMetricaTarjeta(
+                  className={`dato-tabular shrink-0 hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-semibold whitespace-nowrap ${obtenerClaseMetricaTarjeta(
                     tema
                   )}`}
                 >
@@ -4621,18 +4796,27 @@ export function SkyMap(props: Readonly<Partial<SkyMapProps>> = {}) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 flex-1 sm:flex-initial">
-          <BuscadorAstrosCombobox className="min-w-0 flex-1 sm:flex-initial sm:w-64 max-w-full" />
+        <div className="w-full sm:w-auto flex flex-wrap items-center justify-between sm:justify-end gap-2 min-w-0 flex-1 sm:flex-initial">
+          <BuscadorAstrosCombobox className="min-w-0 w-full sm:w-60 md:w-64 max-w-full" />
 
           {etiquetaNelm && (
             <span
-              data-pildora-calidad-cielo={esCieloDiurno ? 'diurno' : 'nocturno'}
+              data-pildora-calidad-cielo={estadoNelmBoveda.esDiurno ? 'diurno' : 'nocturno'}
+              data-fase-luminosidad={estadoNelmBoveda.faseLuminosidad}
               title={tituloNelm}
-              className="dato-tabular shrink-0 hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--borde-luminoso)] bg-[var(--acento-suave)] font-mono text-[11px] font-semibold text-[var(--acento-texto)]"
+              className={`dato-tabular shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[11px] font-semibold whitespace-nowrap ${
+                tema === 'rojo'
+                  ? 'border-[#991b1b] bg-[#450a0a] text-[#ef4444]'
+                  : 'border-[var(--borde-luminoso)] bg-[var(--acento-suave)] text-[var(--acento-texto)]'
+              }`}
             >
               <span
                 aria-hidden="true"
-                className="w-1.5 h-1.5 rounded-full bg-[var(--acento-principal)]"
+                className={`w-1.5 h-1.5 rounded-full ${
+                  tema === 'rojo'
+                    ? 'bg-[#ef4444]'
+                    : 'bg-[var(--acento-principal)]'
+                }`}
               />
               {etiquetaNelm}
             </span>

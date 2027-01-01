@@ -4,6 +4,7 @@ import {
   NELM_BASE_POR_BORTLE,
   NIVELES_BORTLE,
   calcularCalidadCielo,
+  calcularNelmEfectivaPorAlturaSolar,
   esEscalaBortleValida,
   normalizarEscalaBortle,
 } from '../calidadCielo';
@@ -145,5 +146,92 @@ describe('Retrocompatibilidad de observatorios favoritos en localStorage', () =>
         ])
       )
     ).toEqual([]);
+  });
+});
+
+describe('calcularNelmEfectivaPorAlturaSolar — 5 fases solares y sanitización defensiva', () => {
+  it('clasifica pleno día (alt >= 0°) con nelmEfectivaActual null y evita mostrar NELM nocturno como brillo actual', () => {
+    const mediodia = calcularNelmEfectivaPorAlturaSolar(6.2, 42.4, 4);
+    expect(mediodia.faseLuminosidad).toBe('diurno');
+    expect(mediodia.esDiurno).toBe(true);
+    expect(mediodia.nelmEfectivaActual).toBeNull();
+    expect(mediodia.nelmNocturnaReferencia).toBe(6.2);
+    expect(mediodia.etiquetaPrincipal).toBe('Día · Sol +42°');
+    expect(mediodia.etiquetaPrincipal).not.toContain('NELM');
+    expect(mediodia.subetiquetaReferencia).toBe('Noche: B4 · ≤ 6,2 mag');
+
+    const bordeHorizonte = calcularNelmEfectivaPorAlturaSolar(6.2, 0, 4);
+    expect(bordeHorizonte.faseLuminosidad).toBe('diurno');
+    expect(bordeHorizonte.esDiurno).toBe(true);
+    expect(bordeHorizonte.nelmEfectivaActual).toBeNull();
+    expect(bordeHorizonte.etiquetaPrincipal).toBe('Día · Sol +0°');
+  });
+
+  it('progresa monótonamente por crepúsculo civil, náutico, astronómico y noche astronómica', () => {
+    const civil = calcularNelmEfectivaPorAlturaSolar(6.2, -3, 4);
+    const nautico = calcularNelmEfectivaPorAlturaSolar(6.2, -9, 4);
+    const astronomico = calcularNelmEfectivaPorAlturaSolar(6.2, -15, 4);
+    const noche = calcularNelmEfectivaPorAlturaSolar(6.2, -21, 4);
+
+    expect(civil.faseLuminosidad).toBe('crepusculo_civil');
+    expect(civil.esDiurno).toBe(false);
+    expect(civil.etiquetaPrincipal).toContain('Crep. civil');
+    expect(civil.nelmEfectivaActual).not.toBeNull();
+
+    expect(nautico.faseLuminosidad).toBe('crepusculo_nautico');
+    expect(nautico.etiquetaPrincipal).toContain('Crep. náutico');
+
+    expect(astronomico.faseLuminosidad).toBe('crepusculo_astronomico');
+    expect(astronomico.etiquetaPrincipal).toContain('Crep. astron.');
+
+    expect(noche.faseLuminosidad).toBe('noche_astronomica');
+    expect(noche.nelmEfectivaActual).toBe(6.2);
+    expect(noche.etiquetaPrincipal).toBe('NELM ≤ 6,2 mag · B4');
+
+    const vCivil = civil.nelmEfectivaActual ?? 0;
+    const vNautico = nautico.nelmEfectivaActual ?? 0;
+    const vAstro = astronomico.nelmEfectivaActual ?? 0;
+    const vNoche = noche.nelmEfectivaActual ?? 0;
+
+    expect(vCivil).toBeGreaterThanOrEqual(1);
+    expect(vNautico).toBeGreaterThan(vCivil);
+    expect(vAstro).toBeGreaterThan(vNautico);
+    expect(vNoche).toBeGreaterThan(vAstro);
+
+    // Fronteras exactas (-6°, -12°, -18°)
+    expect(calcularNelmEfectivaPorAlturaSolar(6.2, -6, 4).faseLuminosidad).toBe(
+      'crepusculo_civil'
+    );
+    expect(calcularNelmEfectivaPorAlturaSolar(6.2, -12, 4).faseLuminosidad).toBe(
+      'crepusculo_nautico'
+    );
+    expect(calcularNelmEfectivaPorAlturaSolar(6.2, -18, 4).faseLuminosidad).toBe(
+      'crepusculo_astronomico'
+    );
+    expect(calcularNelmEfectivaPorAlturaSolar(6.2, -18.01, 4).faseLuminosidad).toBe(
+      'noche_astronomica'
+    );
+  });
+
+  it('sanitiza NaN, infinitos y valores fuera de rango acotando NELM a [1, 7.5] y Bortle a [1, 9]', () => {
+    const conNaN = calcularNelmEfectivaPorAlturaSolar(
+      Number.NaN,
+      Number.NaN,
+      Number.NaN
+    );
+    expect(conNaN.faseLuminosidad).toBe('noche_astronomica');
+    expect(conNaN.nelmNocturnaReferencia).toBe(6.2);
+    expect(conNaN.nelmEfectivaActual).toBe(6.2);
+    expect(conNaN.etiquetaPrincipal).toBe('NELM ≤ 6,2 mag · B4');
+
+    const fueraDeRangoAlto = calcularNelmEfectivaPorAlturaSolar(9.8, -25, 0);
+    expect(fueraDeRangoAlto.nelmNocturnaReferencia).toBe(7.5);
+    expect(fueraDeRangoAlto.nelmEfectivaActual).toBe(7.5);
+    expect(fueraDeRangoAlto.etiquetaPrincipal).toBe('NELM ≤ 7,5 mag · B1');
+
+    const fueraDeRangoBajo = calcularNelmEfectivaPorAlturaSolar(-2, -25, 99);
+    expect(fueraDeRangoBajo.nelmNocturnaReferencia).toBe(1);
+    expect(fueraDeRangoBajo.nelmEfectivaActual).toBe(1);
+    expect(fueraDeRangoBajo.etiquetaPrincipal).toBe('NELM ≤ 1,0 mag · B9');
   });
 });
