@@ -94,58 +94,58 @@
     color: #f1f5f9;
   }
 
-  /* Modo Claro: estética Blueprint / carta celeste técnica con contraste WCAG AA (≥ 4.5:1) */
+  /* Modo Claro: estética Blueprint / carta celeste sobre #dbeafe con contraste WCAG AA reforzado (≥ 4.5:1 texto, ≥ 3:1 bordes) */
   [data-tema='claro'] {
     color-scheme: light;
-    --superficie-base: #eef3f9;
-    --superficie-elevada: #f3f7fd;
+    --superficie-base: #dbeafe;
+    --superficie-elevada: #f8fbff;
     --superficie-hud: #ffffff;
-    --borde-hud: rgb(15 23 42 / 0.14);
-    --reflejo-hud-superior: inset 0 1px 0 0 rgb(255 255 255 / 0.92);
-    --sombra-hud: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 20px -14px rgb(15 23 42 / 0.14);
+    --borde-hud: rgb(15 23 42 / 0.24);
+    --reflejo-hud-superior: inset 0 1px 0 0 rgb(255 255 255 / 0.96);
+    --sombra-hud: 0 1px 2px rgb(15 23 42 / 0.08), 0 10px 24px -14px rgb(15 23 42 / 0.18);
     --fondo-app: var(--superficie-base);
     --superficie-lienzo: var(--superficie-base);
     --superficie-panel: #ffffff;
-    --superficie-vidrio: rgb(255 255 255 / 0.92);
+    --superficie-vidrio: rgb(255 255 255 / 0.95);
     --gradiente-panel: linear-gradient(
       158deg,
-      rgb(255 255 255 / 0.98) 0%,
-      rgb(244 248 253 / 0.94) 100%
+      rgb(255 255 255 / 0.99) 0%,
+      rgb(241 247 254 / 0.96) 100%
     );
-    --borde-sutil: rgb(15 23 42 / 0.12);
-    --borde-activo: rgb(2 132 199 / 0.52);
-    --borde-luminoso: rgb(2 132 199 / 0.64);
-    --anillo-foco: #0284c7;
-    --anillo-foco-halo: rgb(2 132 199 / 0.2);
-    /* Papel frío editorial con contraste WCAG AA y sombra tenue */
-    --superficie-secundaria: #f7fafd;
-    --borde-editorial: rgb(15 23 42 / 0.14);
-    --borde-editorial-fuerte: rgb(15 23 42 / 0.26);
-    --borde-separador: rgb(15 23 42 / 0.09);
-    --sombra-editorial: 0 1px 2px rgb(15 23 42 / 0.05), 0 6px 16px -12px rgb(15 23 42 / 0.16);
+    --borde-sutil: rgb(15 23 42 / 0.22);
+    --borde-activo: #0369a1;
+    --borde-luminoso: #0284c7;
+    --anillo-foco: #0369a1;
+    --anillo-foco-halo: rgb(3 105 161 / 0.28);
+    /* Papel frío editorial con contraste WCAG AA y separación tonal nítida */
+    --superficie-secundaria: #f1f6fe;
+    --borde-editorial: rgb(15 23 42 / 0.22);
+    --borde-editorial-fuerte: rgb(15 23 42 / 0.36);
+    --borde-separador: rgb(15 23 42 / 0.16);
+    --sombra-editorial: 0 1px 2px rgb(15 23 42 / 0.07), 0 6px 16px -12px rgb(15 23 42 / 0.18);
     --radio-editorial: 0.875rem;
     --texto-principal: #0b1220;
-    --texto-secundario: #475569;
-    --acento-principal: #0284c7;
-    --acento-suave: rgb(2 132 199 / 0.1);
-    --acento-texto: #0369a1;
-    --brillo-hud: rgb(2 132 199 / 0.16);
-    --hud-color: #0284c7;
-    --reflejo-borde: inset 0 1px 0 0 rgb(255 255 255 / 0.92);
-    --sombra-panel: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 20px -14px rgb(15 23 42 / 0.14);
-    --rejilla-lienzo: rgb(2 132 199 / 0.055);
+    --texto-secundario: #334155;
+    --acento-principal: #0369a1;
+    --acento-suave: rgb(2 132 199 / 0.14);
+    --acento-texto: #075985;
+    --brillo-hud: rgb(2 132 199 / 0.22);
+    --hud-color: #0369a1;
+    --reflejo-borde: inset 0 1px 0 0 rgb(255 255 255 / 0.96);
+    --sombra-panel: 0 1px 2px rgb(15 23 42 / 0.07), 0 10px 22px -14px rgb(15 23 42 / 0.18);
+    --rejilla-lienzo: rgb(3 105 161 / 0.065);
     --rejilla-mascara: linear-gradient(#000, #000);
-    --halo-boveda: rgb(2 132 199 / 0.16);
-    --barra-pista: rgb(203 213 225 / 0.68);
+    --halo-boveda: rgb(2 132 199 / 0.18);
+    --barra-pista: rgb(148 163 184 / 0.52);
     --barra-relleno: linear-gradient(90deg, #1d4ed8 0%, #0284c7 100%);
     --barra-brillo: none;
-    --spotlight-color: rgb(2 132 199 / 0.085);
-    --haz-borde-color: rgb(2 132 199 / 0.68);
-    --haz-borde-secundario: rgb(29 78 216 / 0.28);
-    --dock-fondo: rgb(255 255 255 / 0.82);
-    --dock-borde: rgb(2 132 199 / 0.18);
-    --dock-sombra: 0 8px 24px -14px rgb(15 23 42 / 0.14), inset 0 1px 0 0 rgb(255 255 255 / 0.92);
-    accent-color: #0284c7;
+    --spotlight-color: rgb(2 132 199 / 0.09);
+    --haz-borde-color: rgb(3 105 161 / 0.78);
+    --haz-borde-secundario: rgb(29 78 216 / 0.32);
+    --dock-fondo: rgb(255 255 255 / 0.9);
+    --dock-borde: rgb(3 105 161 / 0.3);
+    --dock-sombra: 0 8px 24px -14px rgb(15 23 42 / 0.18), inset 0 1px 0 0 rgb(255 255 255 / 0.96);
+    accent-color: #0369a1;
   }
 
   [data-tema='claro'] ::selection {
@@ -341,7 +341,13 @@
   }
 }
 
-/* Sella html y body sobre #000000 fuera de @layer para prevalecer sobre el <style> inicial de index.html sin alterar oscuro ni claro */
+/* Sella html y body en claro (#dbeafe) y rojo (#000000) fuera de @layer para prevalecer sobre el <style> inicial de index.html */
+html[data-tema='claro'],
+html[data-tema='claro'] body {
+  background-color: #dbeafe;
+  color: #0b1220;
+}
+
 html[data-tema='rojo'],
 html[data-tema='rojo'] body {
   background-color: #000000;
@@ -1549,6 +1555,216 @@ html[data-tema='rojo'] body {
   [data-tema='rojo'] .ayuda-glosario-enlace:hover {
     background-color: #450a0a;
   }
+
+  /* ── Consola unificada de SeccionCielo: poda de marcos anidados y separación tonal ── */
+  .consola-cielo-grid {
+    align-items: start;
+  }
+
+  .consola-cielo-subpanel {
+    background-color: transparent;
+    border: 0;
+    padding: 0;
+  }
+
+  [data-tema='claro'] .barra-mando {
+    background-color: rgb(255 255 255 / 0.92);
+    border-bottom-color: rgb(15 23 42 / 0.18);
+  }
+
+  [data-tema='claro'] .boton-hud,
+  [data-tema='claro'] .capsula-telemetria,
+  [data-tema='claro'] .control-segmentado-hud {
+    background-color: #ffffff;
+    border-color: rgb(15 23 42 / 0.24);
+  }
+
+  [data-tema='claro'] .navbar-kbd {
+    background-color: #e8f1fd;
+    border-color: rgb(15 23 42 / 0.3);
+    color: #0f172a;
+  }
+
+  [data-tema='claro'] .pildora-deslizante {
+    background-color: rgb(2 132 199 / 0.16);
+    box-shadow: inset 0 0 0 1px #0369a1;
+  }
+
+  [data-tema='claro'] .segmento-hud-activo {
+    background-color: rgb(2 132 199 / 0.16);
+    color: #0b1220;
+    box-shadow: inset 0 0 0 1px #0369a1;
+  }
+
+  [data-tema='rojo'] .navbar-kbd {
+    background-color: #000000;
+    border-color: #991b1b;
+    color: #ef4444;
+  }
+
+  /* ── Paleta Global de Comandos (Ctrl+K / Cmd+K) ───────────────────── */
+  .paleta-comandos-backdrop {
+    background-color: rgb(2 6 18 / 0.72);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  .paleta-comandos-panel {
+    background-color: var(--superficie-panel);
+    border: 1px solid var(--borde-hud);
+    color: var(--texto-principal);
+    box-shadow: 0 24px 64px -20px rgb(2 6 18 / 0.9), var(--reflejo-hud-superior);
+    animation: hoja-capas-emerger 180ms
+      var(--curva-resorte-preciso, cubic-bezier(0.16, 1, 0.3, 1));
+  }
+
+  .paleta-comandos-cabecera {
+    border-bottom: 1px solid var(--borde-separador);
+    background-color: var(--superficie-elevada);
+  }
+
+  .paleta-comandos-input {
+    color: var(--texto-principal);
+  }
+
+  .paleta-comandos-opcion {
+    background-color: transparent;
+    border: 1px solid transparent;
+    color: var(--texto-principal);
+  }
+
+  .paleta-comandos-opcion:hover {
+    background-color: var(--superficie-elevada);
+  }
+
+  .paleta-comandos-opcion-activa {
+    background-color: var(--acento-suave);
+    border-color: var(--borde-activo);
+  }
+
+  .paleta-comandos-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.125rem 0.375rem;
+    border-radius: 0.375rem;
+    border: 1px solid var(--borde-sutil);
+    background-color: var(--superficie-elevada);
+    color: var(--texto-secundario);
+    line-height: 1.1;
+  }
+
+  .paleta-comandos-glosario-pie {
+    border-top: 1px solid var(--borde-separador);
+    background-color: var(--superficie-secundaria);
+  }
+
+  .paleta-comandos-pie {
+    border-top: 1px solid var(--borde-separador);
+    background-color: var(--superficie-elevada);
+    color: var(--texto-secundario);
+  }
+
+  [data-tema='claro'] .paleta-comandos-backdrop {
+    background-color: rgb(15 23 42 / 0.36);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+
+  [data-tema='claro'] .paleta-comandos-panel {
+    background-color: #ffffff;
+    border-color: rgb(15 23 42 / 0.28);
+    color: #0b1220;
+    box-shadow: 0 20px 48px -18px rgb(15 23 42 / 0.28);
+  }
+
+  [data-tema='claro'] .paleta-comandos-cabecera {
+    background-color: #f8fbff;
+    border-bottom-color: rgb(15 23 42 / 0.18);
+  }
+
+  [data-tema='claro'] .paleta-comandos-opcion:hover {
+    background-color: #eff6ff;
+  }
+
+  [data-tema='claro'] .paleta-comandos-opcion-activa {
+    background-color: #dbeafe;
+    border-color: #0369a1;
+    color: #0b1220;
+  }
+
+  [data-tema='claro'] .paleta-comandos-kbd {
+    background-color: #e8f1fd;
+    border-color: rgb(15 23 42 / 0.32);
+    color: #0f172a;
+  }
+
+  [data-tema='claro'] .paleta-comandos-glosario-pie {
+    background-color: #f1f6fe;
+    border-top-color: rgb(15 23 42 / 0.18);
+  }
+
+  [data-tema='claro'] .paleta-comandos-pie {
+    background-color: #f8fbff;
+    border-top-color: rgb(15 23 42 / 0.18);
+    color: #334155;
+  }
+
+  [data-tema='rojo'] .paleta-comandos-backdrop {
+    background-color: rgb(0 0 0 / 0.92);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  [data-tema='rojo'] .paleta-comandos-panel {
+    background-color: #000000;
+    border-color: #991b1b;
+    color: #ef4444;
+    box-shadow: 0 0 0 1px #450a0a;
+    /* Desactiva antialiasing subpíxel ClearType LCD (franjas azules/verdes) sobre #000000 */
+    transform: translateZ(0);
+  }
+
+  [data-tema='rojo'] .paleta-comandos-cabecera {
+    background-color: #000000;
+    border-bottom-color: #7f1d1d;
+  }
+
+  [data-tema='rojo'] .paleta-comandos-input {
+    color: #ef4444;
+  }
+
+  [data-tema='rojo'] .paleta-comandos-opcion {
+    background-color: #000000;
+    color: #ef4444;
+  }
+
+  [data-tema='rojo'] .paleta-comandos-opcion:hover {
+    background-color: #450a0a;
+  }
+
+  [data-tema='rojo'] .paleta-comandos-opcion-activa {
+    background-color: #450a0a;
+    border-color: #ef4444;
+    color: #ef4444;
+  }
+
+  [data-tema='rojo'] .paleta-comandos-kbd {
+    background-color: #000000;
+    border-color: #991b1b;
+    color: #ef4444;
+  }
+
+  [data-tema='rojo'] .paleta-comandos-glosario-pie {
+    background-color: #000000;
+    border-top-color: #7f1d1d;
+  }
+
+  [data-tema='rojo'] .paleta-comandos-pie {
+    background-color: #000000;
+    border-top-color: #7f1d1d;
+    color: #dc2626;
+  }
 }
 
 @keyframes haz-borde-deslizar {
@@ -1788,7 +2004,8 @@ html[data-tema='rojo'] body {
 
   .destello-hito-messier,
   .corona-eclipse-activa,
-  .ayuda-glosario-panel {
+  .ayuda-glosario-panel,
+  .paleta-comandos-panel {
     animation: none;
   }
 
@@ -1942,6 +2159,9 @@ html[data-tema='rojo'] body {
   .onboarding-cielo,
   .ayuda-glosario-contenedor,
   .ayuda-glosario-panel,
+  .paleta-comandos-backdrop,
+  .paleta-comandos-panel,
+  [data-disparador-paleta='true'],
   [data-regla-angular='activa'] {
     display: none !important;
   }

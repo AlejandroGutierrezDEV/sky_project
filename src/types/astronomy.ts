@@ -2053,6 +2053,39 @@ export interface ResultadoEnvioPuentePlan {
   readonly mensajeEstado: string;
 }
 
+export type CategoriaComandoPaleta = 'vista' | 'accion' | 'astro' | 'glosario';
+
+export interface ComandoPaleta {
+  readonly id: string;
+  readonly categoria: CategoriaComandoPaleta;
+  readonly titulo: string;
+  readonly subtitulo: string;
+  readonly palabrasClave: readonly string[];
+  readonly atajo?: string;
+  readonly destinoTipo:
+    | 'seccion'
+    | 'subpanel_explorar'
+    | 'subpanel_herramientas'
+    | 'modal'
+    | 'tema_ciclo'
+    | 'filtro_rojo'
+    | 'astro'
+    | 'glosario';
+  readonly destinoId: string;
+}
+
+export interface GrupoResultadosPaleta {
+  readonly categoria: CategoriaComandoPaleta;
+  readonly etiqueta: string;
+  readonly comandos: readonly ComandoPaleta[];
+}
+
+export interface ResultadoBusquedaPaleta {
+  readonly total: number;
+  readonly grupos: readonly GrupoResultadosPaleta[];
+  readonly listaPlana: readonly ComandoPaleta[];
+}
+
 export type {
   EstadoObservatorio,
   ItemResultadoBuscadorAstros,

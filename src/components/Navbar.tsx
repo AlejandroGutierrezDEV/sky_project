@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as EventoTecladoReact } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
@@ -11,6 +11,7 @@ import {
   Menu,
   Moon,
   Orbit,
+  Search,
   Sun,
   Telescope,
   Wrench,
@@ -28,7 +29,14 @@ import {
   calcularIndicePestanaDestino,
   resolverAtajoSeccion,
 } from '../utils/navegacion';
+import { CargadorDiferido } from './ui/CargadorDiferido';
 import { EmblemaMarca } from './ui/EmblemaMarca';
+
+const PaletaComandosModal = lazy(() =>
+  import('./ui/PaletaComandosModal').then((modulo) => ({
+    default: modulo.PaletaComandosModal,
+  }))
+);
 
 interface NavbarProps {
   panelUbicacionAbierto: boolean;
@@ -128,6 +136,8 @@ export function Navbar({
   } = useObservatorio();
 
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const [paletaAbierta, setPaletaAbierta] = useState(false);
+  const [elementoRetornoPaleta, setElementoRetornoPaleta] = useState<HTMLElement | null>(null);
   const { tecladoVirtualAbierto } = useViewportMovil();
   const idMenu = useId();
   const contenedorTabsEscritorioRef = useRef<HTMLDivElement | null>(null);
@@ -204,6 +214,42 @@ export function Navbar({
     return () => document.removeEventListener('keydown', manejarTecla);
   }, [menuAbierto]);
 
+  const abrirPaletaComandos = useCallback(() => {
+    setMenuAbierto(false);
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      setElementoRetornoPaleta(document.activeElement);
+    }
+    setPaletaAbierta(true);
+  }, []);
+
+  const cerrarPaletaComandos = useCallback(() => {
+    setPaletaAbierta(false);
+  }, []);
+
+  // Atajo global Ctrl+K / Cmd+K para alternar la paleta global de comandos
+  useEffect(() => {
+    const manejarAtajoPaleta = (evento: globalThis.KeyboardEvent) => {
+      if (evento.isComposing || evento.repeat) return;
+      if ((evento.ctrlKey || evento.metaKey) && !evento.altKey && evento.key.toLowerCase() === 'k') {
+        evento.preventDefault();
+        setMenuAbierto(false);
+        if (!paletaAbierta) {
+          if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+            setElementoRetornoPaleta(document.activeElement);
+          }
+          setPaletaAbierta(true);
+        } else {
+          setPaletaAbierta(false);
+          if (elementoRetornoPaleta && elementoRetornoPaleta.isConnected) {
+            elementoRetornoPaleta.focus();
+          }
+        }
+      }
+    };
+    document.addEventListener('keydown', manejarAtajoPaleta);
+    return () => document.removeEventListener('keydown', manejarAtajoPaleta);
+  }, [paletaAbierta, elementoRetornoPaleta]);
+
   // Atajos 1–4 para cambiar de sección (ignorados en campos de texto o con modales abiertos)
   useEffect(() => {
     const manejarAtajo = (evento: globalThis.KeyboardEvent) => {
@@ -214,7 +260,7 @@ export function Navbar({
         conModificador: evento.ctrlKey || evento.metaKey || evento.altKey,
         etiquetaObjetivo: objetivo ? objetivo.tagName : null,
         objetivoEditable: objetivo ? objetivo.isContentEditable : false,
-        hayModalAbierto,
+        hayModalAbierto: hayModalAbierto || paletaAbierta,
       });
       if (seccion === null) return;
       evento.preventDefault();
@@ -223,7 +269,7 @@ export function Navbar({
     };
     document.addEventListener('keydown', manejarAtajo);
     return () => document.removeEventListener('keydown', manejarAtajo);
-  }, [hayModalAbierto, setSeccionActiva]);
+  }, [hayModalAbierto, paletaAbierta, setSeccionActiva]);
 
   const irASeccion = (seccion: SeccionActiva) => {
     setMenuAbierto(false);
@@ -371,10 +417,10 @@ export function Navbar({
             {!tieneInsigniaHerramientas && (
               <kbd
                 aria-hidden="true"
-                className={`dato-tabular hidden xl:inline-flex items-center justify-center min-w-4 h-4 px-1 rounded border font-mono text-[10px] leading-none ${
+                className={`navbar-kbd dato-tabular hidden xl:inline-flex items-center justify-center min-w-4 h-4 px-1 rounded border font-mono text-[10px] leading-none ${
                   activa
                     ? 'border-[var(--borde-activo)] text-[var(--acento-texto)]'
-                    : 'border-[var(--borde-sutil)] text-[var(--texto-secundario)] opacity-70'
+                    : 'border-[var(--borde-sutil)] text-[var(--texto-secundario)]'
                 }`}
               >
                 {atajoTeclado}
@@ -422,7 +468,7 @@ export function Navbar({
         aria-label="Navegación principal"
         className="barra-mando sticky top-0 z-30 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] border-b border-[var(--borde-sutil)] bg-[var(--superficie-lienzo)]/85 backdrop-blur-2xl text-[var(--texto-principal)] shadow-[0_6px_28px_-14px_var(--brillo-hud)] transition-colors duration-300 motion-reduce:transition-none"
       >
-        <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 h-14 lg:h-[60px] flex items-center justify-between gap-2 lg:gap-5">
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 h-14 lg:h-[60px] flex items-center justify-between gap-1.5 lg:gap-3 xl:gap-4">
           {/* Elemento 1: Emblema y marca protagonista ConSidera Astro */}
           <div className="flex shrink-0 items-center">
             <button
@@ -479,7 +525,7 @@ export function Navbar({
               aria-controls="panel-ubicacion"
               aria-label={`Punto de observación: ${ubicacion.nombre}, Bortle ${bortleActual}. Editar ubicación y favoritos`}
               title="Configurar punto de observación, GPS y favoritos"
-              className="capsula-telemetria inline-flex min-w-0 max-w-[96px] min-[400px]:max-w-[136px] sm:max-w-[210px] xl:max-w-[245px] items-center gap-1.5 min-h-11 lg:min-h-9 lg:h-9 px-2 sm:px-2.5 rounded-full border-[var(--borde-activo)] text-[11px] cursor-pointer motion-reduce:transition-none"
+              className="capsula-telemetria inline-flex min-w-0 max-w-[78px] min-[390px]:max-w-[96px] sm:max-w-[185px] xl:max-w-[210px] items-center gap-1.5 min-h-11 lg:min-h-9 lg:h-9 px-2 sm:px-2.5 rounded-full border-[var(--borde-activo)] text-[11px] cursor-pointer motion-reduce:transition-none"
             >
               <MapPin className="w-3.5 h-3.5 shrink-0 text-[var(--acento-texto)]" aria-hidden="true" />
               <span className="min-w-0 truncate font-medium text-[var(--texto-principal)]">
@@ -494,6 +540,31 @@ export function Navbar({
               <span className="hidden sm:inline shrink-0 whitespace-nowrap font-semibold text-[var(--acento-texto)] dato-tabular">
                 Bortle {bortleActual}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={abrirPaletaComandos}
+              aria-haspopup="dialog"
+              aria-expanded={paletaAbierta}
+              aria-keyshortcuts="Control+K Meta+K"
+              aria-label="Abrir búsqueda rápida y comandos (Ctrl+K)"
+              title="Búsqueda rápida y comandos (Ctrl+K)"
+              data-disparador-paleta="true"
+              className={`${CLASE_BOTON_UTILIDAD} no-imprimir print:hidden min-h-11 min-w-11 lg:px-2.5 text-[12px] font-medium whitespace-nowrap`}
+            >
+              <Search
+                className={`w-4 h-4 shrink-0 ${
+                  tema === 'rojo' ? 'text-[#ef4444]' : 'text-[var(--acento-texto)]'
+                }`}
+                aria-hidden="true"
+              />
+              <kbd
+                aria-hidden="true"
+                className="paleta-comandos-kbd hidden lg:inline-flex font-mono text-[10px]"
+              >
+                Ctrl+K
+              </kbd>
             </button>
 
             <button
@@ -611,6 +682,15 @@ export function Navbar({
           {renderizarPestanas('movil')}
         </div>
       </nav>
+      {paletaAbierta && (
+        <Suspense fallback={<CargadorDiferido modal etiqueta="Cargando paleta de comandos…" />}>
+          <PaletaComandosModal
+            abierta={paletaAbierta}
+            onCerrar={cerrarPaletaComandos}
+            elementoRetornoFoco={elementoRetornoPaleta}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
