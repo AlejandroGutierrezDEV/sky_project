@@ -7,6 +7,7 @@ import type {
   ConstelacionCalculada,
   ConstelacionInteractivaMapa,
   CuerpoCeleste,
+  DatosReticulaOpticaBoveda,
   EscalaBortle,
   EstadoReglaAngularBoveda,
   EstrellaCalculada,
@@ -23,12 +24,17 @@ import type {
   PuntoTrayectoria,
   PuntoTrayectoriaSatelite,
   RutaStarHopping,
+  SegmentoGuiaCeleste,
   TemaVisual,
   TipoObjetoMessier,
 } from '../types/astronomy';
 import { obtenerNombreConstelacionIAU } from '../data/constelacionesIAU';
 import { obtenerEtiquetaCortaSatelite } from '../data/satelitesBrillantes';
 import { BORTLE_POR_DEFECTO, normalizarEscalaBortle } from './astronomia/calidadCielo';
+import {
+  DIAMETRO_MINIMO_TELRAD_ESCALA_PX,
+  calcularMarcasMeridianoLocal,
+} from './astronomia/guiasCelestesBoveda';
 import {
   calcularFactorExtincionAtmosferica,
   calcularFactoresVisibilidadSolarBoveda,
@@ -52,6 +58,7 @@ import {
 import {
   DISTANCIA_CAMARA_BOVEDA_3D,
   FACTOR_RADIO_BOVEDA_3D,
+  aplicarTransformacionZoomBoveda,
   calcularBaseY3D,
   calcularEasedOutCubico,
   desplazarEnPlanoTangenteHorizontal,
@@ -5140,4 +5147,928 @@ export function dibujarSiluetaHorizonteLocal(
   ctx.stroke();
 
   ctx.restore();
+}
+
+const PRIORIDAD_ETIQUETA_GUIA_CELESTE = 18;
+const PRIORIDAD_ETIQUETA_RETICULA_OPTICA = 102;
+const MUESTRAS_ANILLO_RETICULA_OPTICA = 48;
+const DIAMETRO_MINIMO_OCULAR_ESCALA_PX = 10;
+
+/**
+ * Calcula las cajas envolventes de las letras cardinales del horizonte (`N`, `NE`, `E`, …)
+ * en coordenadas lógicas base para impedir que etiquetas secundarias (como guías celestes)
+ * se solapen con los puntos cardinales en `dibujarEtiquetasPrioritarias`.
+ */
+export function obtenerObstaculosCardinalesBoveda(
+  parametros: ParametrosProyeccionBoveda,
+  nivelZoom = 1,
+  mostrarGraduacionFina = true
+): CajaEtiqueta[] {
+  if (!(parametros.radioHorizonte > 0)) return [];
+
+  const escalaFuente = calcularEscalaFuenteZoom(nivelZoom);
+  const semiancho = 11 * escalaFuente;
+  const semialto = 9 * escalaFuente;
+  const cajas: CajaEtiqueta[] = [];
+
+  if (parametros.modo === '2d') {
+    const parametrosCardinales2D: ParametrosProyeccionBoveda = {
+      ...parametros,
+      incluirBajoHorizonte: false,
+    };
+    for (const { az } of CARDINALES) {
+      if (!mostrarGraduacionFina && az % 90 !== 0) continue;
+      const pos = proyectarCoordenadasHorizontalesBase(-7, az, parametrosCardinales2D);
+      if (Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
+        cajas.push({
+          x1: pos.x - semiancho,
+          y1: pos.y - semialto,
+          x2: pos.x + semiancho,
+          y2: pos.y + semialto,
+        });
+      }
+    }
+    return cajas;
+  }
+
+  const parametrosCardinales3D: ParametrosProyeccionBoveda = {
+    ...parametros,
+    factorRadio: 1.12,
+  };
+  for (const { az } of CARDINALES) {
+    if (!mostrarGraduacionFina && az % 90 !== 0) continue;
+    const pos = proyectarCoordenadasHorizontalesBase(0, az, parametrosCardinales3D);
+    if (Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
+      cajas.push({
+        x1: pos.x - semiancho,
+        y1: pos.y - semialto,
+        x2: pos.x + semiancho,
+        y2: pos.y + semialto,
+      });
+    }
+  }
+  return cajas;
+}
+
+interface EstiloGuiaCelesteTema {
+  readonly trazoVisible: string;
+  readonly trazoOculto: string;
+  readonly etiqueta: string;
+  readonly patronVisible: readonly number[];
+  readonly patronOculto: readonly number[];
+  readonly grosorBase: number;
+  readonly titulo: string;
+}
+
+function obtenerEstilosGuiasCelestes(
+  tema: TemaVisual
+): Readonly<Record<SegmentoGuiaCeleste['tipo'], EstiloGuiaCelesteTema>> {
+  if (tema === 'rojo') {
+    return {
+      meridiano: {
+        trazoVisible: 'rgba(220, 38, 38, 0.82)',
+        trazoOculto: 'rgba(127, 29, 29, 0.48)',
+        etiqueta: '#ef4444',
+        patronVisible: [],
+        patronOculto: [2.5, 4],
+        grosorBase: 1.3,
+        titulo: 'Meridiano',
+      },
+      ecuador: {
+        trazoVisible: 'rgba(153, 27, 27, 0.86)',
+        trazoOculto: 'rgba(69, 10, 10, 0.56)',
+        etiqueta: '#dc2626',
+        patronVisible: [7, 4],
+        patronOculto: [2, 4.5],
+        grosorBase: 1.2,
+        titulo: 'Ecuador',
+      },
+      ecliptica: {
+        trazoVisible: '#ef4444',
+        trazoOculto: 'rgba(153, 27, 27, 0.48)',
+        etiqueta: '#ef4444',
+        patronVisible: [9, 3.5, 2, 3.5],
+        patronOculto: [2, 4.5],
+        grosorBase: 1.35,
+        titulo: 'Eclíptica',
+      },
+    };
+  }
+
+  if (tema === 'claro') {
+    return {
+      meridiano: {
+        trazoVisible: 'rgba(3, 105, 161, 0.66)',
+        trazoOculto: 'rgba(100, 116, 139, 0.34)',
+        etiqueta: '#0369a1',
+        patronVisible: [],
+        patronOculto: [2.5, 4],
+        grosorBase: 1.3,
+        titulo: 'Meridiano',
+      },
+      ecuador: {
+        trazoVisible: 'rgba(67, 56, 202, 0.66)',
+        trazoOculto: 'rgba(99, 102, 241, 0.28)',
+        etiqueta: '#4338ca',
+        patronVisible: [7, 4],
+        patronOculto: [2, 4.5],
+        grosorBase: 1.2,
+        titulo: 'Ecuador',
+      },
+      ecliptica: {
+        trazoVisible: 'rgba(180, 83, 9, 0.76)',
+        trazoOculto: 'rgba(146, 64, 14, 0.3)',
+        etiqueta: '#b45309',
+        patronVisible: [9, 3.5, 2, 3.5],
+        patronOculto: [2, 4.5],
+        grosorBase: 1.35,
+        titulo: 'Eclíptica',
+      },
+    };
+  }
+
+  return {
+    meridiano: {
+      trazoVisible: 'rgba(125, 211, 252, 0.56)',
+      trazoOculto: 'rgba(71, 85, 105, 0.36)',
+      etiqueta: '#7dd3fc',
+      patronVisible: [],
+      patronOculto: [2.5, 4],
+      grosorBase: 1.25,
+      titulo: 'Meridiano',
+    },
+    ecuador: {
+      trazoVisible: 'rgba(165, 180, 252, 0.58)',
+      trazoOculto: 'rgba(99, 102, 241, 0.26)',
+      etiqueta: '#c7d2fe',
+      patronVisible: [7, 4],
+      patronOculto: [2, 4.5],
+      grosorBase: 1.18,
+      titulo: 'Ecuador',
+    },
+    ecliptica: {
+      trazoVisible: 'rgba(251, 191, 36, 0.68)',
+      trazoOculto: 'rgba(180, 83, 9, 0.3)',
+      etiqueta: '#fcd34d',
+      patronVisible: [9, 3.5, 2, 3.5],
+      patronOculto: [2, 4.5],
+      grosorBase: 1.32,
+      titulo: 'Eclíptica',
+    },
+  };
+}
+
+function recortarContextoADomoBoveda(
+  ctx: CanvasRenderingContext2D,
+  parametrosEnLienzo: ParametrosProyeccionBoveda
+): void {
+  if (parametrosEnLienzo.modo === '2d') {
+    const radioClip = parametrosEnLienzo.incluirBajoHorizonte
+      ? parametrosEnLienzo.radioHorizonte * 0.5
+      : parametrosEnLienzo.radioHorizonte;
+    ctx.beginPath();
+    ctx.arc(parametrosEnLienzo.centroX, parametrosEnLienzo.centroY, radioClip, 0, Math.PI * 2);
+  } else {
+    trazarContornoCupula3D(ctx, parametrosEnLienzo);
+  }
+  ctx.clip();
+}
+
+/**
+ * Dibuja sobre la bóveda celeste (2D y 3D) los segmentos contiguos de las guías de planetario
+ * (`meridiano`, `ecuador`, `ecliptica`), recortados estrictamente a la cúpula/horizonte,
+ * diferenciando tramos ocultos tras `perfilHorizonte`, atenuando drásticamente en `'diurno'`
+ * y devolviendo etiquetas discretas anticolisión para `dibujarEtiquetasPrioritarias`.
+ */
+export function dibujarGuiasCelestesBoveda(
+  ctx: CanvasRenderingContext2D,
+  segmentos: readonly SegmentoGuiaCeleste[],
+  parametros: ParametrosProyeccionBoveda,
+  tema: TemaVisual,
+  nivelZoom = 1,
+  estadoCrepusculo?: EstadoCrepusculoBoveda,
+  perfilHorizonte?: PerfilHorizonteLocal | null
+): EtiquetaPendiente[] {
+  if (segmentos.length === 0 || !(parametros.radioHorizonte > 0)) {
+    return [];
+  }
+
+  const parametrosEnLienzo: ParametrosProyeccionBoveda = {
+    ...parametros,
+    nivelZoom: 1,
+    desplazamientoX: 0,
+    desplazamientoY: 0,
+    incluirBajoHorizonte: false,
+  };
+
+  const anchoLienzo = parametros.anchoLogico ?? parametros.tamanoLogico;
+  const altoLienzo = parametros.altoLogico ?? parametros.tamanoLogico;
+  const factorTrazo = 1 / Math.sqrt(Math.max(1, nivelZoom));
+  const escalaFuente = calcularEscalaFuenteZoom(nivelZoom);
+  const maxSaltoPx = Math.max(28, parametros.radioHorizonte * 0.45);
+  const factoresSolar =
+    estadoCrepusculo && Number.isFinite(estadoCrepusculo.altitudSolDeg)
+      ? calcularFactoresVisibilidadSolarBoveda(estadoCrepusculo.altitudSolDeg)
+      : null;
+  const esDiurno = Boolean(factoresSolar?.esDia);
+  const factorOpacidadSolar = esDiurno
+    ? tema === 'rojo'
+      ? 0.52
+      : 0.3
+    : factoresSolar
+      ? 0.55 + 0.45 * factoresSolar.factorEstrellasDebiles
+      : 1;
+
+  const estilos = obtenerEstilosGuiasCelestes(tema);
+  const mejoresAnclas = new Map<
+    SegmentoGuiaCeleste['tipo'],
+    { x: number; y: number; puntuacion: number }
+  >();
+  let incluyeMeridiano = false;
+
+  ctx.save();
+  recortarContextoADomoBoveda(ctx, parametrosEnLienzo);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.globalAlpha = Number(Math.max(0.18, Math.min(1, factorOpacidadSolar)).toFixed(3));
+
+  for (const segmento of segmentos) {
+    if (segmento.puntos.length < 2) continue;
+    if (segmento.tipo === 'meridiano') {
+      incluyeMeridiano = true;
+    }
+
+    const estilo = estilos[segmento.tipo];
+    const patron = segmento.sobreHorizonteLocal ? estilo.patronVisible : estilo.patronOculto;
+    ctx.setLineDash(patron.map((v) => v * factorTrazo));
+    ctx.strokeStyle = segmento.sobreHorizonteLocal
+      ? estilo.trazoVisible
+      : estilo.trazoOculto;
+    ctx.lineWidth =
+      (segmento.sobreHorizonteLocal ? estilo.grosorBase : estilo.grosorBase * 0.85) *
+      factorTrazo;
+
+    ctx.beginPath();
+    let xPrev = Number.NaN;
+    let yPrev = Number.NaN;
+
+    for (let i = 0; i < segmento.puntos.length; i += 1) {
+      const pt = segmento.puntos[i];
+      if (!Number.isFinite(pt.altitud) || !Number.isFinite(pt.azimut) || pt.altitud < -0.05) {
+        xPrev = Number.NaN;
+        yPrev = Number.NaN;
+        continue;
+      }
+
+      const pos = proyectarCoordenadasHorizontales(
+        Math.max(0, pt.altitud),
+        pt.azimut,
+        parametrosEnLienzo
+      );
+      if (!pos.visible || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) {
+        xPrev = Number.NaN;
+        yPrev = Number.NaN;
+        continue;
+      }
+
+      if (
+        !Number.isFinite(xPrev) ||
+        !Number.isFinite(yPrev) ||
+        Math.hypot(pos.x - xPrev, pos.y - yPrev) > maxSaltoPx
+      ) {
+        ctx.moveTo(pos.x, pos.y);
+      } else {
+        ctx.lineTo(pos.x, pos.y);
+      }
+      xPrev = pos.x;
+      yPrev = pos.y;
+
+      // Selección determinista del mejor punto visible para etiquetar cada guía sin salir del encuadre
+      if (segmento.sobreHorizonteLocal && pt.altitud >= 14 && pt.altitud <= 82) {
+        const enPantalla = aplicarTransformacionZoomBoveda(pos.x, pos.y, parametros);
+        const margenPantalla = 34;
+        const margenBase = 18;
+        const dentroPantalla =
+          enPantalla.x >= margenPantalla &&
+          enPantalla.x <= anchoLienzo - margenPantalla &&
+          enPantalla.y >= margenPantalla &&
+          enPantalla.y <= altoLienzo - margenPantalla &&
+          pos.x >= margenBase &&
+          pos.x <= anchoLienzo - margenBase &&
+          pos.y >= margenBase &&
+          pos.y <= altoLienzo - margenBase;
+
+        if (dentroPantalla) {
+          // Desplaza ligeramente la preferencia según el tipo para separar anclas cuando coinciden
+          const sesgoTipo =
+            segmento.tipo === 'meridiano'
+              ? pt.azimut === 180
+                ? 8
+                : 0
+              : segmento.tipo === 'ecuador'
+                ? -Math.abs(pt.altitud - 38) * 0.25
+                : -Math.abs(pt.altitud - 52) * 0.25;
+          const puntuacion = pt.altitud + sesgoTipo;
+          const actual = mejoresAnclas.get(segmento.tipo);
+          if (!actual || puntuacion > actual.puntuacion) {
+            mejoresAnclas.set(segmento.tipo, { x: pos.x, y: pos.y, puntuacion });
+          }
+        }
+      }
+    }
+
+    ctx.stroke();
+  }
+
+  ctx.setLineDash([]);
+
+  // Marcas angulares discretas cada 30° (30°, 60°, 90°) sobre el meridiano local
+  if (incluyeMeridiano && !esDiurno) {
+    const marcas = calcularMarcasMeridianoLocal(perfilHorizonte);
+    const estiloMeridiano = estilos.meridiano;
+    const largoMarcaBase = 3.6 * factorTrazo;
+
+    for (const marca of marcas) {
+      const posMarca = proyectarCoordenadasHorizontales(
+        marca.altitud,
+        marca.azimut,
+        parametrosEnLienzo
+      );
+      if (!posMarca.visible || !Number.isFinite(posMarca.x) || !Number.isFinite(posMarca.y)) {
+        continue;
+      }
+
+      // Vector tangente perpendicular al meridiano mediante pequeño desplazamiento Este-Oeste
+      const vecinoEste = desplazarEnPlanoTangenteHorizontal(
+        marca.altitud === 90 ? 89.6 : marca.altitud,
+        marca.azimut,
+        0.8,
+        0,
+        0
+      );
+      const posEste = proyectarCoordenadasHorizontales(
+        vecinoEste.altitud,
+        vecinoEste.acimut,
+        parametrosEnLienzo
+      );
+      let ux = 1;
+      let uy = 0;
+      if (posEste.visible && Number.isFinite(posEste.x) && Number.isFinite(posEste.y)) {
+        const dx = posEste.x - posMarca.x;
+        const dy = posEste.y - posMarca.y;
+        const norma = Math.hypot(dx, dy);
+        if (norma > 0.2) {
+          ux = dx / norma;
+          uy = dy / norma;
+        }
+      }
+
+      ctx.strokeStyle = marca.sobreHorizonteLocal
+        ? estiloMeridiano.trazoVisible
+        : estiloMeridiano.trazoOculto;
+      ctx.lineWidth = (marca.altitud === 90 ? 1.35 : 1.05) * factorTrazo;
+      ctx.beginPath();
+      ctx.moveTo(posMarca.x - ux * largoMarcaBase, posMarca.y - uy * largoMarcaBase);
+      ctx.lineTo(posMarca.x + ux * largoMarcaBase, posMarca.y + uy * largoMarcaBase);
+      ctx.stroke();
+    }
+  }
+
+  ctx.restore();
+
+  if (esDiurno) {
+    return [];
+  }
+
+  const etiquetas: EtiquetaPendiente[] = [];
+  const tamanoFuenteGuia = (9.5 * escalaFuente).toFixed(2);
+  for (const tipo of ['meridiano', 'ecuador', 'ecliptica'] as const) {
+    const ancla = mejoresAnclas.get(tipo);
+    if (!ancla) continue;
+    const estilo = estilos[tipo];
+    etiquetas.push({
+      id: `guia-celeste-${tipo}`,
+      texto: estilo.titulo,
+      x: ancla.x + 6 * escalaFuente,
+      y: ancla.y - 5 * escalaFuente,
+      color: estilo.etiqueta,
+      fuente: `600 ${tamanoFuenteGuia}px ui-monospace, SFMono-Regular, monospace`,
+      alineacion: 'left',
+      altura: 10 * escalaFuente,
+      prioridad: PRIORIDAD_ETIQUETA_GUIA_CELESTE,
+      sombraContraste: true,
+      opacidad: 0.86,
+    });
+  }
+
+  return etiquetas;
+}
+
+interface ResultadoAnilloEsfericoProyectado {
+  readonly puntosHorizontales: readonly PuntoHorizontal[];
+  readonly puntosProyectados: readonly PuntoProyectadoBoveda[];
+  readonly diametroBasePx: number;
+  readonly diametroPantallaPx: number;
+  readonly ySuperiorBase: number | null;
+}
+
+function proyectarAnilloAngularBoveda(
+  centroAltitud: number,
+  centroAzimut: number,
+  diametroGrados: number,
+  parametrosEnLienzo: ParametrosProyeccionBoveda,
+  nivelZoom: number
+): ResultadoAnilloEsfericoProyectado {
+  const radioGrados = Math.max(0.02, Math.min(60, diametroGrados / 2));
+  const puntosHorizontales: PuntoHorizontal[] = new Array(
+    MUESTRAS_ANILLO_RETICULA_OPTICA + 1
+  );
+  const puntosProyectados: PuntoProyectadoBoveda[] = new Array(
+    MUESTRAS_ANILLO_RETICULA_OPTICA + 1
+  );
+
+  let ySuperiorBase: number | null = null;
+  for (let i = 0; i <= MUESTRAS_ANILLO_RETICULA_OPTICA; i += 1) {
+    const indice = i % MUESTRAS_ANILLO_RETICULA_OPTICA;
+    const theta = (indice / MUESTRAS_ANILLO_RETICULA_OPTICA) * Math.PI * 2;
+    const dxDeg = radioGrados * Math.cos(theta);
+    const dyDeg = radioGrados * Math.sin(theta);
+    const hor = desplazarEnPlanoTangenteHorizontal(
+      centroAltitud,
+      centroAzimut,
+      dxDeg,
+      dyDeg,
+      0
+    );
+    const proy = proyectarCoordenadasHorizontales(
+      hor.altitud,
+      hor.acimut,
+      parametrosEnLienzo
+    );
+    puntosHorizontales[i] = hor;
+    puntosProyectados[i] = proy;
+
+    if (proy.visible && Number.isFinite(proy.y)) {
+      if (ySuperiorBase === null || proy.y < ySuperiorBase) {
+        ySuperiorBase = proy.y;
+      }
+    }
+  }
+
+  let maxDiametroBase = 0;
+  const mitad = MUESTRAS_ANILLO_RETICULA_OPTICA / 2;
+  for (let i = 0; i < mitad; i += 1) {
+    const a = puntosProyectados[i];
+    const b = puntosProyectados[i + mitad];
+    if (
+      a.visible &&
+      b.visible &&
+      Number.isFinite(a.x) &&
+      Number.isFinite(a.y) &&
+      Number.isFinite(b.x) &&
+      Number.isFinite(b.y)
+    ) {
+      const dist = Math.hypot(b.x - a.x, b.y - a.y);
+      if (dist > maxDiametroBase) {
+        maxDiametroBase = dist;
+      }
+    }
+  }
+
+  const zoomSeguro = Number.isFinite(nivelZoom) && nivelZoom > 0 ? nivelZoom : 1;
+  return {
+    puntosHorizontales,
+    puntosProyectados,
+    diametroBasePx: maxDiametroBase,
+    diametroPantallaPx: maxDiametroBase * zoomSeguro,
+    ySuperiorBase,
+  };
+}
+
+function trazarAnilloEsfericoRecortado(
+  ctx: CanvasRenderingContext2D,
+  anillo: ResultadoAnilloEsfericoProyectado,
+  parametrosEnLienzo: ParametrosProyeccionBoveda,
+  soloPorEncimaHorizonte: boolean,
+  maxSaltoPx: number
+): void {
+  ctx.beginPath();
+  let xPrev = Number.NaN;
+  let yPrev = Number.NaN;
+
+  for (let i = 0; i < anillo.puntosHorizontales.length - 1; i += 1) {
+    const aHor = anillo.puntosHorizontales[i];
+    const bHor = anillo.puntosHorizontales[i + 1];
+    const seg = soloPorEncimaHorizonte
+      ? recortarSegmentoAlHorizonte(aHor, bHor)
+      : { desde: aHor, hasta: bHor };
+    if (!seg) {
+      xPrev = Number.NaN;
+      yPrev = Number.NaN;
+      continue;
+    }
+
+    const p1 =
+      seg.desde === aHor
+        ? anillo.puntosProyectados[i]
+        : proyectarCoordenadasHorizontales(
+            seg.desde.altitud,
+            seg.desde.acimut,
+            parametrosEnLienzo
+          );
+    const p2 =
+      seg.hasta === bHor
+        ? anillo.puntosProyectados[i + 1]
+        : proyectarCoordenadasHorizontales(
+            seg.hasta.altitud,
+            seg.hasta.acimut,
+            parametrosEnLienzo
+          );
+
+    if (
+      !p1.visible ||
+      !p2.visible ||
+      !Number.isFinite(p1.x) ||
+      !Number.isFinite(p1.y) ||
+      !Number.isFinite(p2.x) ||
+      !Number.isFinite(p2.y) ||
+      Math.hypot(p2.x - p1.x, p2.y - p1.y) > maxSaltoPx
+    ) {
+      xPrev = Number.NaN;
+      yPrev = Number.NaN;
+      continue;
+    }
+
+    if (!Number.isFinite(xPrev) || Math.hypot(p1.x - xPrev, p1.y - yPrev) > 1.5) {
+      ctx.moveTo(p1.x, p1.y);
+    }
+    ctx.lineTo(p2.x, p2.y);
+    xPrev = p2.x;
+    yPrev = p2.y;
+  }
+}
+
+function dibujarMiraDiscretaCentrado(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  factorTrazo: number,
+  colorTrazo: string,
+  colorHalo: string
+): void {
+  const radioAro = 6.5 * factorTrazo;
+  const inicioBrazo = 8.2 * factorTrazo;
+  const finBrazo = 12.2 * factorTrazo;
+
+  ctx.save();
+  ctx.strokeStyle = colorHalo;
+  ctx.lineWidth = 2.6 * factorTrazo;
+  ctx.beginPath();
+  ctx.arc(x, y, radioAro, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = colorTrazo;
+  ctx.lineWidth = 1.25 * factorTrazo;
+  ctx.beginPath();
+  ctx.arc(x, y, radioAro, 0, Math.PI * 2);
+  ctx.moveTo(x - finBrazo, y);
+  ctx.lineTo(x - inicioBrazo, y);
+  ctx.moveTo(x + inicioBrazo, y);
+  ctx.lineTo(x + finBrazo, y);
+  ctx.moveTo(x, y - finBrazo);
+  ctx.lineTo(x, y - inicioBrazo);
+  ctx.moveTo(x, y + inicioBrazo);
+  ctx.lineTo(x, y + finBrazo);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Renderiza la retícula óptica visual (`Telrad` de `0.5°/2°/4°` y/o parada de campo circular
+ * del `Ocular del maletín`) a escala angular verdadera sobre la proyección 2D o 3D:
+ * - Independiente de `dibujarReticulaEncuadreBoveda` (Astrofotografía).
+ * - Si a zoom panorámico el anillo exterior Telrad (`4°`) mide `< 14 px` en pantalla, dibuja una
+ *   mira discreta de centrado con el aviso `"Acerca zoom para ver Telrad a escala"`.
+ * - Sellado estricto a `#000000` y espectro rojo bajo `tema === 'rojo'`.
+ */
+export function dibujarReticulaOpticaVisualBoveda(
+  ctx: CanvasRenderingContext2D,
+  datos: Readonly<DatosReticulaOpticaBoveda>,
+  parametros: ParametrosProyeccionBoveda,
+  tema: TemaVisual,
+  soloPorEncimaHorizonte: boolean,
+  nivelZoom = 1
+): EtiquetaPendiente[] {
+  if (
+    datos.modo === 'ninguna' ||
+    !(parametros.radioHorizonte > 0) ||
+    !Number.isFinite(datos.centroAltitud) ||
+    !Number.isFinite(datos.centroAzimut)
+  ) {
+    return [];
+  }
+
+  if (soloPorEncimaHorizonte && datos.centroAltitud < 0) {
+    return [];
+  }
+
+  const parametrosEnLienzo: ParametrosProyeccionBoveda = {
+    ...parametros,
+    nivelZoom: 1,
+    desplazamientoX: 0,
+    desplazamientoY: 0,
+    incluirBajoHorizonte: !soloPorEncimaHorizonte,
+  };
+
+  const centroProy = proyectarCoordenadasHorizontales(
+    datos.centroAltitud,
+    datos.centroAzimut,
+    parametrosEnLienzo
+  );
+  if (
+    !centroProy.visible ||
+    !Number.isFinite(centroProy.x) ||
+    !Number.isFinite(centroProy.y)
+  ) {
+    return [];
+  }
+
+  const colores =
+    tema === 'rojo'
+      ? {
+          telradPrincipal: '#ef4444',
+          telradSecundario: 'rgba(220, 38, 38, 0.84)',
+          telradHalo: 'rgba(69, 10, 10, 0.65)',
+          telradEtiqueta: '#ef4444',
+          ocularTrazo: '#dc2626',
+          ocularHalo: 'rgba(153, 27, 27, 0.34)',
+          ocularRelleno: 'rgba(69, 10, 10, 0.14)',
+          ocularEtiqueta: '#ef4444',
+        }
+      : tema === 'claro'
+        ? {
+            telradPrincipal: '#b91c1c',
+            telradSecundario: 'rgba(185, 28, 28, 0.82)',
+            telradHalo: 'rgba(255, 255, 255, 0.72)',
+            telradEtiqueta: '#991b1b',
+            ocularTrazo: '#0369a1',
+            ocularHalo: 'rgba(3, 105, 161, 0.24)',
+            ocularRelleno: 'rgba(2, 132, 199, 0.08)',
+            ocularEtiqueta: '#0c4a6e',
+          }
+        : {
+            telradPrincipal: '#f87171',
+            telradSecundario: 'rgba(239, 68, 68, 0.82)',
+            telradHalo: 'rgba(2, 6, 23, 0.66)',
+            telradEtiqueta: '#fca5a5',
+            ocularTrazo: '#38bdf8',
+            ocularHalo: 'rgba(56, 189, 248, 0.28)',
+            ocularRelleno: 'rgba(56, 189, 248, 0.07)',
+            ocularEtiqueta: '#bae6fd',
+          };
+
+  const factorTrazo = 1 / Math.sqrt(Math.max(1, nivelZoom));
+  const escalaFuente = calcularEscalaFuenteZoom(nivelZoom);
+  const maxSaltoPx = Math.max(parametros.tamanoLogico, parametros.radioHorizonte * 2) * 0.85;
+  const etiquetas: EtiquetaPendiente[] = [];
+
+  const mostrarTelrad = datos.modo === 'telrad' || datos.modo === 'ambas';
+  const mostrarOcular =
+    (datos.modo === 'ocular_maletin' || datos.modo === 'ambas') &&
+    typeof datos.campoOcularGrados === 'number' &&
+    Number.isFinite(datos.campoOcularGrados) &&
+    datos.campoOcularGrados > 0;
+
+  let miraDiscretaDibujada = false;
+  let yAnclaSuperior = centroProy.y - 12 * escalaFuente;
+
+  ctx.save();
+  recortarContextoADomoBoveda(ctx, parametrosEnLienzo);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (mostrarTelrad) {
+    const anilloExterior = proyectarAnilloAngularBoveda(
+      datos.centroAltitud,
+      datos.centroAzimut,
+      datos.diametrosTelradGrados[2],
+      parametrosEnLienzo,
+      nivelZoom
+    );
+
+    if (anilloExterior.diametroPantallaPx < DIAMETRO_MINIMO_TELRAD_ESCALA_PX) {
+      dibujarMiraDiscretaCentrado(
+        ctx,
+        centroProy.x,
+        centroProy.y,
+        factorTrazo,
+        colores.telradPrincipal,
+        colores.telradHalo
+      );
+      miraDiscretaDibujada = true;
+      etiquetas.push({
+        id: 'reticula-telrad-aviso-zoom',
+        texto: 'Acerca zoom para ver Telrad a escala',
+        x: centroProy.x,
+        y: centroProy.y - 11 * escalaFuente,
+        color: colores.telradEtiqueta,
+        fuente: `600 ${(9.5 * escalaFuente).toFixed(2)}px ui-monospace, SFMono-Regular, monospace`,
+        alineacion: 'center',
+        altura: 10.5 * escalaFuente,
+        prioridad: PRIORIDAD_ETIQUETA_RETICULA_OPTICA,
+        sombraContraste: true,
+      });
+    } else {
+      const anilloInterior = proyectarAnilloAngularBoveda(
+        datos.centroAltitud,
+        datos.centroAzimut,
+        datos.diametrosTelradGrados[0],
+        parametrosEnLienzo,
+        nivelZoom
+      );
+      const anilloMedio = proyectarAnilloAngularBoveda(
+        datos.centroAltitud,
+        datos.centroAzimut,
+        datos.diametrosTelradGrados[1],
+        parametrosEnLienzo,
+        nivelZoom
+      );
+
+      for (const [indice, anillo] of [
+        [0, anilloInterior],
+        [1, anilloMedio],
+        [2, anilloExterior],
+      ] as const) {
+        trazarAnilloEsfericoRecortado(
+          ctx,
+          anillo,
+          parametrosEnLienzo,
+          soloPorEncimaHorizonte,
+          maxSaltoPx
+        );
+        ctx.strokeStyle = colores.telradHalo;
+        ctx.lineWidth = 2.5 * factorTrazo;
+        ctx.stroke();
+
+        ctx.strokeStyle =
+          indice === 2 ? colores.telradPrincipal : colores.telradSecundario;
+        ctx.lineWidth = (indice === 0 ? 1.15 : 1.35) * factorTrazo;
+        ctx.stroke();
+      }
+
+      // Marcas radiales clásicas del Telrad entre los anillos de 2.0° (r=1.0°) y 4.0° (r=2.0°)
+      ctx.strokeStyle = colores.telradSecundario;
+      ctx.lineWidth = 1.05 * factorTrazo;
+      ctx.beginPath();
+      for (const [dxUnit, dyUnit] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const inicioHor = desplazarEnPlanoTangenteHorizontal(
+          datos.centroAltitud,
+          datos.centroAzimut,
+          dxUnit * 1.08,
+          dyUnit * 1.08,
+          0
+        );
+        const finHor = desplazarEnPlanoTangenteHorizontal(
+          datos.centroAltitud,
+          datos.centroAzimut,
+          dxUnit * 1.92,
+          dyUnit * 1.92,
+          0
+        );
+        const segMarca = soloPorEncimaHorizonte
+          ? recortarSegmentoAlHorizonte(inicioHor, finHor)
+          : { desde: inicioHor, hasta: finHor };
+        if (!segMarca) continue;
+        const p1 = proyectarCoordenadasHorizontales(
+          segMarca.desde.altitud,
+          segMarca.desde.acimut,
+          parametrosEnLienzo
+        );
+        const p2 = proyectarCoordenadasHorizontales(
+          segMarca.hasta.altitud,
+          segMarca.hasta.acimut,
+          parametrosEnLienzo
+        );
+        if (
+          p1.visible &&
+          p2.visible &&
+          Number.isFinite(p1.x) &&
+          Number.isFinite(p1.y) &&
+          Number.isFinite(p2.x) &&
+          Number.isFinite(p2.y) &&
+          Math.hypot(p2.x - p1.x, p2.y - p1.y) <= maxSaltoPx
+        ) {
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+        }
+      }
+      ctx.stroke();
+
+      if (anilloExterior.ySuperiorBase !== null) {
+        yAnclaSuperior = Math.min(yAnclaSuperior, anilloExterior.ySuperiorBase);
+      }
+
+      etiquetas.push({
+        id: 'reticula-telrad-escala',
+        texto: 'Telrad 0,5° · 2° · 4°',
+        x: centroProy.x,
+        y: yAnclaSuperior - 5 * escalaFuente,
+        color: colores.telradEtiqueta,
+        fuente: `600 ${(9.5 * escalaFuente).toFixed(2)}px ui-monospace, SFMono-Regular, monospace`,
+        alineacion: 'center',
+        altura: 10.5 * escalaFuente,
+        prioridad: PRIORIDAD_ETIQUETA_RETICULA_OPTICA,
+        sombraContraste: true,
+      });
+    }
+  }
+
+  if (mostrarOcular && datos.campoOcularGrados !== null) {
+    const anilloOcular = proyectarAnilloAngularBoveda(
+      datos.centroAltitud,
+      datos.centroAzimut,
+      datos.campoOcularGrados,
+      parametrosEnLienzo,
+      nivelZoom
+    );
+
+    if (anilloOcular.diametroPantallaPx < DIAMETRO_MINIMO_OCULAR_ESCALA_PX) {
+      if (!miraDiscretaDibujada) {
+        dibujarMiraDiscretaCentrado(
+          ctx,
+          centroProy.x,
+          centroProy.y,
+          factorTrazo,
+          colores.ocularTrazo,
+          colores.ocularHalo
+        );
+      }
+      if (datos.etiquetaOcular) {
+        const textoCompacto = mostrarTelrad
+          ? datos.etiquetaOcular
+          : `${datos.etiquetaOcular} · Acerca zoom`;
+        etiquetas.push({
+          id: 'reticula-ocular-etiqueta',
+          texto: textoCompacto,
+          x: centroProy.x,
+          y: centroProy.y + 18 * escalaFuente,
+          color: colores.ocularEtiqueta,
+          fuente: `600 ${(9.5 * escalaFuente).toFixed(2)}px ui-monospace, SFMono-Regular, monospace`,
+          alineacion: 'center',
+          altura: 10.5 * escalaFuente,
+          prioridad: PRIORIDAD_ETIQUETA_RETICULA_OPTICA,
+          sombraContraste: true,
+        });
+      }
+    } else {
+      trazarAnilloEsfericoRecortado(
+        ctx,
+        anilloOcular,
+        parametrosEnLienzo,
+        soloPorEncimaHorizonte,
+        maxSaltoPx
+      );
+      ctx.fillStyle = colores.ocularRelleno;
+      ctx.fill();
+
+      ctx.strokeStyle = colores.ocularHalo;
+      ctx.lineWidth = 3.2 * factorTrazo;
+      ctx.stroke();
+
+      ctx.strokeStyle = colores.ocularTrazo;
+      ctx.lineWidth = 1.5 * factorTrazo;
+      if (mostrarTelrad) {
+        ctx.setLineDash([5 * factorTrazo, 3 * factorTrazo]);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (datos.etiquetaOcular) {
+        const yOcular =
+          mostrarTelrad
+            ? centroProy.y + anilloOcular.diametroBasePx / 2 + 12 * escalaFuente
+            : (anilloOcular.ySuperiorBase ?? yAnclaSuperior) - 5 * escalaFuente;
+        etiquetas.push({
+          id: 'reticula-ocular-etiqueta',
+          texto: datos.etiquetaOcular,
+          x: centroProy.x,
+          y: yOcular,
+          color: colores.ocularEtiqueta,
+          fuente: `600 ${(9.5 * escalaFuente).toFixed(2)}px ui-monospace, SFMono-Regular, monospace`,
+          alineacion: 'center',
+          altura: 10.5 * escalaFuente,
+          prioridad: PRIORIDAD_ETIQUETA_RETICULA_OPTICA,
+          sombraContraste: true,
+        });
+      }
+    }
+  }
+
+  ctx.restore();
+  return etiquetas;
 }

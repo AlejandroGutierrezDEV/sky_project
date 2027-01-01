@@ -8,6 +8,7 @@ import {
 } from '../../../utils/astronomia/lodBoveda';
 import {
   TIEMPO_AUTO_OCULTAR_HUD_MS,
+  calcularResumenBadgeCapasDock,
   useOverlaysBoveda,
   type OpcionesOverlaysBoveda,
 } from '../useOverlaysBoveda';
@@ -228,5 +229,57 @@ describe('useOverlaysBoveda', () => {
     expect(window.localStorage.getItem(CLAVE_DENSIDAD_BOVEDA_STORAGE)).toBe('limpia');
     remonteCorrupto.unmount();
     window.localStorage.clear();
+  });
+
+  it('gestiona guiasCelestes y modoReticulaVisual en sesión sin crear nuevas claves en localStorage y actualiza el resumen de badge', () => {
+    window.localStorage.clear();
+    const { result } = renderHook(() => useOverlaysBoveda(crearOpcionesBase()));
+
+    expect(result.current.guiasCelestes).toEqual({
+      mostrarMeridianoLocal: false,
+      mostrarEcuadorCeleste: false,
+      mostrarEcliptica: false,
+    });
+    expect(result.current.modoReticulaVisual).toBe('ninguna');
+
+    act(() => {
+      result.current.alternarGuiaCeleste('mostrarMeridianoLocal');
+      result.current.alternarGuiaCeleste('mostrarEcliptica');
+      result.current.setModoReticulaVisual('telrad');
+    });
+
+    expect(result.current.guiasCelestes).toEqual({
+      mostrarMeridianoLocal: true,
+      mostrarEcuadorCeleste: false,
+      mostrarEcliptica: true,
+    });
+    expect(result.current.modoReticulaVisual).toBe('telrad');
+    expect(Object.keys(window.localStorage)).toEqual([]);
+
+    const resumen = calcularResumenBadgeCapasDock({
+      tourActivo: false,
+      satelitesActivos: false,
+      timeLapseActivo: false,
+      reglaAngularActiva: false,
+      encuadreAstrofotoActivo: false,
+      guiasCelestes: result.current.guiasCelestes,
+      modoReticulaVisual: result.current.modoReticulaVisual,
+    });
+    expect(resumen.totalActivas).toBe(3);
+    expect(resumen.nombresActivos).toEqual([
+      'Meridiano local',
+      'Eclíptica',
+      'Telrad',
+    ]);
+
+    act(() => {
+      result.current.restablecerCapasPlanetario();
+    });
+    expect(result.current.guiasCelestes).toEqual({
+      mostrarMeridianoLocal: false,
+      mostrarEcuadorCeleste: false,
+      mostrarEcliptica: false,
+    });
+    expect(result.current.modoReticulaVisual).toBe('ninguna');
   });
 });

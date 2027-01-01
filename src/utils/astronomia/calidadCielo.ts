@@ -2,6 +2,7 @@ import type {
   CalidadCieloCalculada,
   DatosLunares,
   EscalaBortle,
+  EstadoNelmEfectivaBoveda,
 } from '../../types/astronomy';
 
 export const BORTLE_POR_DEFECTO: EscalaBortle = 4;
@@ -346,5 +347,138 @@ export function calcularIndiceObservacionNocturna(
     etiqueta: 'Comprometida',
     resumenBreve,
     factorLimitanteTexto,
+  };
+}
+
+const NELM_EFECTIVA_MIN = 1.0;
+const NELM_EFECTIVA_MAX = 7.5;
+
+function formatearMagnitudEs(valor: number): string {
+  return valor.toFixed(1).replace('.', ',');
+}
+
+function sanitizarBortleAcotado(escalaBortle: number): EscalaBortle {
+  if (!Number.isFinite(escalaBortle)) {
+    return BORTLE_POR_DEFECTO;
+  }
+  const redondeado = Math.round(acotar(escalaBortle, 1, 9));
+  return esEscalaBortleValida(redondeado) ? redondeado : BORTLE_POR_DEFECTO;
+}
+
+/**
+ * Calcula en `O(1)` el estado real de magnitud límite efectiva (NELM) de la bóveda celeste
+ * modulada por la altura solar instantánea:
+ * - `alturaSolarGrados >= 0°`: `'diurno'` (`nelmEfectivaActual: null`, `esDiurno: true`), evitando
+ *   mostrar una NELM nocturna engañosa a pleno día.
+ * - `-6° <= alt < 0°`: `'crepusculo_civil'` (degradación conservadora con referencia orientativa).
+ * - `-12° <= alt < -6°`: `'crepusculo_nautico'` (interpolación continua hacia oscuridad nocturna).
+ * - `-18° <= alt < -12°`: `'crepusculo_astronomico'` (cercano a `nelmNocturnaReferencia`).
+ * - `alt < -18°`: `'noche_astronomica'` (`nelmEfectivaActual = nelmNocturnaReferencia`).
+ */
+export function calcularNelmEfectivaPorAlturaSolar(
+  nelmNocturnaBase: number,
+  alturaSolarGrados: number,
+  escalaBortle: number
+): EstadoNelmEfectivaBoveda {
+  const bortleSeguro = sanitizarBortleAcotado(escalaBortle);
+  const nelmRespaldoBortle = acotar(
+    NELM_BASE_POR_BORTLE[bortleSeguro],
+    NELM_EFECTIVA_MIN,
+    NELM_EFECTIVA_MAX
+  );
+  const nelmNocturnaReferencia = Number(
+    (Number.isFinite(nelmNocturnaBase)
+      ? acotar(nelmNocturnaBase, NELM_EFECTIVA_MIN, NELM_EFECTIVA_MAX)
+      : nelmRespaldoBortle
+    ).toFixed(1)
+  );
+
+  const altSolarSegura = Number.isFinite(alturaSolarGrados)
+    ? acotar(alturaSolarGrados, -90, 90)
+    : -24;
+
+  const referenciaNocturnaTexto = `Noche: B${bortleSeguro} · ≤ ${formatearMagnitudEs(
+    nelmNocturnaReferencia
+  )} mag`;
+
+  if (altSolarSegura >= 0) {
+    const altRedondeada = Math.max(0, Math.round(altSolarSegura));
+    return {
+      faseLuminosidad: 'diurno',
+      nelmNocturnaReferencia,
+      nelmEfectivaActual: null,
+      etiquetaPrincipal: `Día · Sol +${altRedondeada}°`,
+      subetiquetaReferencia: referenciaNocturnaTexto,
+      esDiurno: true,
+    };
+  }
+
+  if (altSolarSegura < -18) {
+    return {
+      faseLuminosidad: 'noche_astronomica',
+      nelmNocturnaReferencia,
+      nelmEfectivaActual: nelmNocturnaReferencia,
+      etiquetaPrincipal: `NELM ≤ ${formatearMagnitudEs(
+        nelmNocturnaReferencia
+      )} mag · B${bortleSeguro}`,
+      subetiquetaReferencia: DESCRIPCIONES_BORTLE[bortleSeguro],
+      esDiurno: false,
+    };
+  }
+
+  const pisoCivil = Math.min(1.2, nelmNocturnaReferencia);
+  const amplitudTotal = Math.max(0, nelmNocturnaReferencia - pisoCivil);
+  const topeCivil = pisoCivil + amplitudTotal * 0.32;
+  const topeNautico = pisoCivil + amplitudTotal * 0.78;
+
+  if (altSolarSegura >= -6) {
+    const t = acotar(-altSolarSegura / 6, 0, 1);
+    const nelmCivil = Number(
+      acotar(pisoCivil + (topeCivil - pisoCivil) * t, NELM_EFECTIVA_MIN, nelmNocturnaReferencia).toFixed(1)
+    );
+    return {
+      faseLuminosidad: 'crepusculo_civil',
+      nelmNocturnaReferencia,
+      nelmEfectivaActual: nelmCivil,
+      etiquetaPrincipal: `Crep. civil · ~${formatearMagnitudEs(nelmCivil)} mag`,
+      subetiquetaReferencia: referenciaNocturnaTexto,
+      esDiurno: false,
+    };
+  }
+
+  if (altSolarSegura >= -12) {
+    const t = acotar((-6 - altSolarSegura) / 6, 0, 1);
+    const nelmNautico = Number(
+      acotar(
+        topeCivil + (topeNautico - topeCivil) * t,
+        NELM_EFECTIVA_MIN,
+        nelmNocturnaReferencia
+      ).toFixed(1)
+    );
+    return {
+      faseLuminosidad: 'crepusculo_nautico',
+      nelmNocturnaReferencia,
+      nelmEfectivaActual: nelmNautico,
+      etiquetaPrincipal: `Crep. náutico · ≤ ${formatearMagnitudEs(nelmNautico)} mag`,
+      subetiquetaReferencia: referenciaNocturnaTexto,
+      esDiurno: false,
+    };
+  }
+
+  const t = acotar((-12 - altSolarSegura) / 6, 0, 1);
+  const nelmAstronomico = Number(
+    acotar(
+      topeNautico + (nelmNocturnaReferencia - topeNautico) * t,
+      NELM_EFECTIVA_MIN,
+      nelmNocturnaReferencia
+    ).toFixed(1)
+  );
+  return {
+    faseLuminosidad: 'crepusculo_astronomico',
+    nelmNocturnaReferencia,
+    nelmEfectivaActual: nelmAstronomico,
+    etiquetaPrincipal: `Crep. astron. · ≤ ${formatearMagnitudEs(nelmAstronomico)} mag`,
+    subetiquetaReferencia: referenciaNocturnaTexto,
+    esDiurno: false,
   };
 }

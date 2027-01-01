@@ -220,7 +220,8 @@ describe('SkyMap: encuadre compacto y Modo Bóveda Expandida', () => {
     );
     const pildoraDiurna = document.querySelector('[data-pildora-calidad-cielo="diurno"]');
     expect(pildoraDiurna).toBeTruthy();
-    expect(pildoraDiurna?.textContent).toMatch(/Día \(Sol \d+°\)/);
+    expect(pildoraDiurna?.getAttribute('data-fase-luminosidad')).toBe('diurno');
+    expect(pildoraDiurna?.textContent).toMatch(/Día · Sol \+\d+°/);
     expect(pildoraDiurna?.textContent).not.toContain('NELM');
   });
 

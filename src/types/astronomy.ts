@@ -547,6 +547,10 @@ export interface EstadoCapasActivasDock {
   reglaAngularActiva: boolean;
   /** Retícula astrofotográfica encuadreBoveda activa */
   encuadreAstrofotoActivo: boolean;
+  /** Configuración opcional de guías celestes de planetario */
+  guiasCelestes?: ConfiguracionGuiasCelestesBoveda;
+  /** Modo opcional de retícula visual (Telrad / Ocular del maletín) */
+  modoReticulaVisual?: ModoReticulaVisualBoveda;
 }
 
 export interface ResumenBadgeCapasDock {
@@ -1889,6 +1893,57 @@ export interface DimensionesBufferBoveda {
   readonly dprEfectivo: number;
   readonly anchoFisico: number;
   readonly altoFisico: number;
+}
+
+export type FaseLuminosidadCieloBoveda =
+  | 'diurno'
+  | 'crepusculo_civil'
+  | 'crepusculo_nautico'
+  | 'crepusculo_astronomico'
+  | 'noche_astronomica';
+
+export interface EstadoNelmEfectivaBoveda {
+  readonly faseLuminosidad: FaseLuminosidadCieloBoveda;
+  readonly nelmNocturnaReferencia: number;
+  readonly nelmEfectivaActual: number | null; // null en día pleno para evitar lectura engañosa
+  readonly etiquetaPrincipal: string;
+  readonly subetiquetaReferencia: string;
+  readonly esDiurno: boolean;
+}
+
+export interface ConfiguracionGuiasCelestesBoveda {
+  readonly mostrarMeridianoLocal: boolean;
+  readonly mostrarEcuadorCeleste: boolean;
+  readonly mostrarEcliptica: boolean;
+}
+
+export type ModoReticulaVisualBoveda =
+  | 'ninguna'
+  | 'telrad'
+  | 'ocular_maletin'
+  | 'ambas';
+
+export interface PuntoHorizontalGuia {
+  readonly azimut: number;
+  readonly altitud: number;
+}
+
+export interface SegmentoGuiaCeleste {
+  readonly tipo: 'meridiano' | 'ecuador' | 'ecliptica';
+  readonly puntos: readonly PuntoHorizontalGuia[];
+  readonly sobreHorizonteLocal: boolean;
+}
+
+export interface DatosReticulaOpticaBoveda {
+  readonly modo: ModoReticulaVisualBoveda;
+  readonly objetivoId: string | null;
+  readonly centroAzimut: number;
+  readonly centroAltitud: number;
+  readonly diametrosTelradGrados: readonly [0.5, 2.0, 4.0];
+  readonly campoOcularGrados: number | null;
+  readonly aumentoOcular: number | null;
+  readonly pupilaSalidaMm: number | null;
+  readonly etiquetaOcular: string | null;
 }
 
 export type ModoImpresionHojaCampo = 'tinta_ahorro' | 'fiel_tema';
