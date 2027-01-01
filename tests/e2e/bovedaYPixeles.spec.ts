@@ -499,7 +499,7 @@ test.describe('Auditoría de Bóveda Celeste, nitidez HiDPI, píxeles y Filtro R
           const tol = 1.5;
           const lista: string[] = [];
           for (const el of hoja.querySelectorAll<HTMLElement>('button')) {
-            el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
             const rc = hoja.getBoundingClientRect();
             const rb = el.getBoundingClientRect();
             const etiqueta = (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 60);

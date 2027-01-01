@@ -402,16 +402,31 @@ export function DockBovedaMinimalista({
     const raiz = raizDockRef.current;
     if (!raiz || !panelCapasAbierto) return;
 
-    const recalcular = () => {
+    const buscarAncestroRecortado = (): HTMLElement | null => {
       let ancestro = raiz.parentElement;
       while (ancestro) {
         const estilo = window.getComputedStyle(ancestro);
-        if (estilo.overflowX !== 'visible' || estilo.overflowY !== 'visible') break;
+        if (estilo.overflowX !== 'visible' || estilo.overflowY !== 'visible') {
+          return ancestro;
+        }
         ancestro = ancestro.parentElement;
       }
+      return null;
+    };
+
+    let observador: ResizeObserver | null = null;
+    let ancestroObservado: HTMLElement | null = null;
+
+    const recalcular = () => {
+      const ancestro = buscarAncestroRecortado();
       if (!ancestro) {
         raiz.style.removeProperty('--alto-max-hoja');
         return;
+      }
+      if (observador && ancestroObservado !== ancestro) {
+        if (ancestroObservado) observador.unobserve(ancestroObservado);
+        observador.observe(ancestro);
+        ancestroObservado = ancestro;
       }
       const rectRaiz = raiz.getBoundingClientRect();
       const rectAncestro = ancestro.getBoundingClientRect();
@@ -423,10 +438,19 @@ export function DockBovedaMinimalista({
       raiz.style.setProperty('--alto-max-hoja', `${Math.max(160, Math.floor(disponible))}px`);
     };
 
+    if (typeof ResizeObserver !== 'undefined') {
+      observador = new ResizeObserver(recalcular);
+      observador.observe(raiz);
+    }
+
     recalcular();
     window.addEventListener('resize', recalcular);
+    const viewportVisual = window.visualViewport;
+    viewportVisual?.addEventListener('resize', recalcular);
     return () => {
       window.removeEventListener('resize', recalcular);
+      viewportVisual?.removeEventListener('resize', recalcular);
+      observador?.disconnect();
       raiz.style.removeProperty('--alto-max-hoja');
     };
   }, [panelCapasAbierto, posicionHoja]);
@@ -476,7 +500,7 @@ export function DockBovedaMinimalista({
           aria-modal="false"
           aria-labelledby={idTituloHoja}
           data-hoja-capas="abierta"
-          className={`modal-desplazable-movil absolute left-1/2 -translate-x-1/2 ${clasePosicionHoja} z-30 w-[min(22rem,calc(100vw-1.5rem-env(safe-area-inset-left)-env(safe-area-inset-right)))] max-h-[min(var(--alto-max-hoja,100dvh),calc(100dvh-7.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)),calc(var(--alto-viewport-visible,100dvh)-7.5rem))] overflow-y-auto overscroll-contain p-3.5 rounded-2xl text-xs space-y-3 pointer-events-auto motion-reduce:transition-none ${obtenerClaseContenedorHoja(
+          className={`modal-desplazable-movil absolute left-1/2 -translate-x-1/2 ${clasePosicionHoja} z-30 w-[min(22rem,calc(100vw-1.5rem-env(safe-area-inset-left)-env(safe-area-inset-right)))] max-h-[min(var(--alto-max-hoja,100dvh),calc(100dvh-7.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)),calc(var(--alto-viewport-visible,100dvh)-7.5rem))] overflow-x-hidden overflow-y-auto overscroll-contain p-3.5 rounded-2xl text-xs space-y-3 pointer-events-auto motion-reduce:transition-none ${obtenerClaseContenedorHoja(
             tema
           )}`}
         >
