@@ -159,6 +159,29 @@ test.describe('Estudio de Astrofotografía consciente del horizonte local y Filt
       const textoResumen = ((await resumenHorizonte.textContent()) ?? '').trim();
       expect(textoResumen).not.toContain('NaN');
 
+      const botonesMosaicoYAcciones = seccionEstudio.locator(
+        '[role="group"][aria-label="Paneles horizontales del mosaico"] button, [role="group"][aria-label="Paneles verticales del mosaico"] button'
+      );
+      const alturasInvalidas = await botonesMosaicoYAcciones.evaluateAll((botones) => {
+        const problemas: Array<{ texto: string; altoPx: number }> = [];
+        for (const boton of botones) {
+          if (!(boton instanceof HTMLElement)) continue;
+          const rect = boton.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) continue;
+          if (rect.height < 43.5) {
+            problemas.push({
+              texto: boton.textContent?.trim() || 'button',
+              altoPx: Number(rect.height.toFixed(2)),
+            });
+          }
+        }
+        return problemas;
+      });
+      expect(
+        alturasInvalidas,
+        'Botones del mosaico por debajo de 43.5 px en móvil 390×844'
+      ).toEqual([]);
+
       expect(monitor.obtenerTodos()).toEqual([]);
     } finally {
       await contexto.close();

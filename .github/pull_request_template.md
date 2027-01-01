@@ -16,4 +16,4 @@
 
 ### Gobernanza y verificación obligatoria
 - [ ] Ciclo Git 2:1 respetado (máximo 2 ramas `feat/...` antes de abrir `refactor/...` o `chore/...`) y autoría de commits limpia en español (*Conventional Commits*).
-- [ ] Las 5 validaciones obligatorias pasan en local sin advertencias nuevas (`npm run verificar`: `lint`, `tsc --noEmit`, `test`, `build` y `test:visual`).
+- [ ] Las 4 validaciones rápidas locales pasan sin advertencias nuevas (`npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`) y el check Playwright (`npm run test:visual`) figura en verde en GitHub Actions.
