@@ -7,7 +7,6 @@ import {
   esperarFuentesYEstabilidad,
   muestrearZonaCanvas,
   prepararPaginaObservatorio,
-  verificarContencionEnContenedor,
   verificarNitidezCanvas,
   verificarPlaceholderCabeEnInput,
   verificarSinDesbordeHorizontal,
@@ -494,7 +493,24 @@ test.describe('Auditoría de Bóveda Celeste, nitidez HiDPI, píxeles y Filtro R
         await expect(radioTelrad).toHaveAttribute('aria-checked', 'true');
 
         // Contención de la hoja y ausencia de desborde horizontal global
-        const violacionesHoja = await verificarContencionEnContenedor(hojaCapas, 'button', 1.5);
+        // La hoja es desplazable (overflow-y-auto): cada botón se desplaza a la vista y se audita
+        // contra los 4 bordes del contenedor con la misma tolerancia de 1,5 px (una sola evaluación).
+        const violacionesHoja = await hojaCapas.evaluate((hoja) => {
+          const tol = 1.5;
+          const lista: string[] = [];
+          for (const el of hoja.querySelectorAll<HTMLElement>('button')) {
+            el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            const rc = hoja.getBoundingClientRect();
+            const rb = el.getBoundingClientRect();
+            const etiqueta = (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 60);
+            if (rc.left - rb.left > tol) lista.push(`${etiqueta} → izquierdo`);
+            if (rb.right - rc.right > tol) lista.push(`${etiqueta} → derecho`);
+            if (rc.top - rb.top > tol) lista.push(`${etiqueta} → superior`);
+            if (rb.bottom - rc.bottom > tol) lista.push(`${etiqueta} → inferior`);
+          }
+          hoja.scrollTop = 0;
+          return lista;
+        });
         expect(violacionesHoja).toEqual([]);
         const desborde = await verificarSinDesbordeHorizontal(page, 1);
         expect(desborde.ok).toBe(true);

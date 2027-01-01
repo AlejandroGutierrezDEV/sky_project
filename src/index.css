@@ -354,6 +354,13 @@ html[data-tema='rojo'] body {
   color: #ef4444;
 }
 
+/* Filtro Rojo: la hoja de capas desplazable sobre fondo opaco activa el suavizado LCD subpíxel
+   de Chromium/Windows, que genera píxeles de borde con canal rojo nulo (azulados). Promover la
+   hoja a capa propia con `will-change: transform` fuerza suavizado en escala de grises. */
+html[data-tema='rojo'] [data-hoja-capas] {
+  will-change: transform;
+}
+
 @layer utilities {
   /* Tarjeta con profundidad: elevación suave y brillo de borde al pasar el cursor o enfocar */
   .tarjeta-3d {
