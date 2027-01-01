@@ -36,6 +36,7 @@ import type {
   CategoriaObjetivoTelescopio,
   ConfiguracionEncuadreBoveda,
   ConfiguracionOpticaAstrofoto,
+  EstadoViabilidadHorizonteAstrofoto,
   EvaluacionMuestreoSeeing,
   FactorToleranciaNPF,
   ModoSeguimientoAstrofoto,
@@ -52,8 +53,10 @@ import {
   calcularPlanIntegracion,
   construirEtiquetaEquipoAstrofoto,
   descargarArchivoAstrofoto,
+  evaluarObstruccionHorizonteAstrofoto,
   extraerVentanaUtilDeCurva,
   formatearEspacioDisco,
+  formatearEtiquetaEstadoHorizonteAstrofoto,
   formatearEtiquetaMuestreo,
   generarResumenMarkdownAstrofoto,
   guardarEstadoAstrofoto,
@@ -168,6 +171,34 @@ function obtenerClaseInsigniaMuestreo(
   return tema === 'claro'
     ? 'border-amber-300 bg-amber-50 text-amber-900'
     : 'border-amber-400/45 bg-amber-500/15 text-amber-200';
+}
+
+function obtenerClaseInsigniaHorizonte(
+  tema: TemaVisual,
+  estado: EstadoViabilidadHorizonteAstrofoto
+): string {
+  if (tema === 'rojo') {
+    if (estado === 'despejado') {
+      return 'border-[#991b1b] bg-[#000000] text-[#ef4444]';
+    }
+    if (estado === 'parcial_horizonte') {
+      return 'border-[#ef4444] bg-[#450a0a] text-[#ef4444]';
+    }
+    return 'border-[#ef4444] bg-[#450a0a] text-[#ef4444] font-semibold';
+  }
+  if (estado === 'despejado') {
+    return tema === 'claro'
+      ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+      : 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200';
+  }
+  if (estado === 'parcial_horizonte') {
+    return tema === 'claro'
+      ? 'border-amber-300 bg-amber-50 text-amber-950'
+      : 'border-amber-400/45 bg-amber-500/15 text-amber-200';
+  }
+  return tema === 'claro'
+    ? 'border-rose-300 bg-rose-50 text-rose-900'
+    : 'border-rose-400/45 bg-rose-500/15 text-rose-200';
 }
 
 function obtenerClaseAvisoInline(tema: TemaVisual, esAlerta = false): string {
@@ -849,8 +880,11 @@ export function EstudioAstrofotografia() {
     encuadreBoveda,
     setEncuadreBoveda,
     limpiarEncuadreBoveda,
+    perfilHorizonte,
+    resumenPerfilHorizonte,
     resumenTrenOpticoActivo,
     irACieloConAstro,
+    irASimuladorTelescopio,
     setSeccionActiva,
     abrirCuadernoConContexto,
   } = useObservatorio();
@@ -961,7 +995,7 @@ export function EstudioAstrofotografia() {
     [objetivoActivo.id, fechaMediodiaCivil, coordenadasEstables]
   );
 
-  const curvaNocturnaObjetivo = useMemo(
+  const curvaNocturnaDespejada = useMemo(
     () =>
       calcularCurvaAltitudNocturna({
         astroId: objetivoActivo.id,
@@ -979,9 +1013,33 @@ export function EstudioAstrofotografia() {
     ]
   );
 
+  const curvaNocturnaObjetivo = useMemo(
+    () =>
+      resumenPerfilHorizonte.esDespejado
+        ? curvaNocturnaDespejada
+        : calcularCurvaAltitudNocturna({
+            astroId: objetivoActivo.id,
+            nombreAstro: objetivoActivo.nombre,
+            categoria: objetivoActivo.categoria === 'sistema_solar' ? 'cuerpo' : 'messier',
+            ubicacion: coordenadasEstables,
+            claveDiaCivil,
+            perfilHorizonte,
+          }),
+    [
+      resumenPerfilHorizonte.esDespejado,
+      curvaNocturnaDespejada,
+      objetivoActivo.id,
+      objetivoActivo.nombre,
+      objetivoActivo.categoria,
+      coordenadasEstables,
+      claveDiaCivil,
+      perfilHorizonte,
+    ]
+  );
+
   const ventanaUtil = useMemo(
-    () => extraerVentanaUtilDeCurva(curvaNocturnaObjetivo, altitudMinimaDeg),
-    [curvaNocturnaObjetivo, altitudMinimaDeg]
+    () => extraerVentanaUtilDeCurva(curvaNocturnaObjetivo, altitudMinimaDeg, perfilHorizonte),
+    [curvaNocturnaObjetivo, altitudMinimaDeg, perfilHorizonte]
   );
 
   const resultadoA = useMemo(
@@ -995,6 +1053,24 @@ export function EstudioAstrofotografia() {
         sensorA
       ),
     [configA, mosaico, declinacionDeg, seeingArcsec, factorToleranciaNpf, sensorA]
+  );
+
+  const resumenHorizonte = useMemo(
+    () =>
+      evaluarObstruccionHorizonteAstrofoto(
+        curvaNocturnaDespejada,
+        curvaNocturnaObjetivo,
+        perfilHorizonte,
+        resultadoA.paneles.length,
+        altitudMinimaDeg
+      ),
+    [
+      curvaNocturnaDespejada,
+      curvaNocturnaObjetivo,
+      perfilHorizonte,
+      resultadoA.paneles.length,
+      altitudMinimaDeg,
+    ]
   );
 
   const resultadoB = useMemo(
@@ -1027,6 +1103,8 @@ export function EstudioAstrofotografia() {
           modoSeguimiento === 'montura_ecuatorial' && subexposicionManualSeg !== null
             ? subexposicionManualSeg
             : undefined,
+        perfilHorizonte,
+        resumenHorizonte,
       }),
     [
       resultadoA,
@@ -1039,6 +1117,8 @@ export function EstudioAstrofotografia() {
       iluminacionLunarPct,
       sensorA,
       subexposicionManualSeg,
+      perfilHorizonte,
+      resumenHorizonte,
     ]
   );
 
@@ -1094,13 +1174,14 @@ export function EstudioAstrofotografia() {
     }
 
     setConfigA(siguienteConfig);
+    const notaSinCamara = !camara ? ' (sin cámara en maletín; se conserva el sensor actual)' : '';
     setAvisoInline(
       `Equipo cargado desde tu maletín: ${
         resumenTrenOpticoActivo.etiquetaAstrofotoCuaderno ??
         tubo?.nombre ??
         camara?.nombre ??
         'tren activo'
-      }.`
+      }${notaSinCamara}.`
     );
   };
 
@@ -1161,6 +1242,8 @@ export function EstudioAstrofotografia() {
       mosaico,
       resultado: resultadoA,
       plan: planIntegracion,
+      perfilHorizonte,
+      resumenHorizonte,
     });
     const idArchivo = sanitizarSegmentoNombreArchivo(objetivoActivo.id, 'objetivo');
     const ok = descargarArchivoAstrofoto(
@@ -1198,6 +1281,7 @@ export function EstudioAstrofotografia() {
       mosaico,
       telemetriaOptica: resultadoA,
       planIntegracion,
+      resumenHorizonte,
       nota: 'Estimaciones orientativas de captura y almacenamiento sin compresión.',
     };
     const idArchivo = sanitizarSegmentoNombreArchivo(objetivoActivo.id, 'objetivo');
@@ -1280,7 +1364,7 @@ export function EstudioAstrofotografia() {
           </button>
 
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2">
-            {hayEquipoAstroEnMaletin && (
+            {hayEquipoAstroEnMaletin ? (
               <button
                 type="button"
                 onClick={manejarCargarDesdeMaletin}
@@ -1290,6 +1374,17 @@ export function EstudioAstrofotografia() {
               >
                 <Briefcase className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Cargar desde mi maletín</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={irASimuladorTelescopio}
+                className={`foco-editorial min-h-11 col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonAccionSecundaria(
+                  tema
+                )}`}
+              >
+                <Briefcase className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Configurar mi maletín</span>
               </button>
             )}
 
@@ -1901,6 +1996,35 @@ export function EstudioAstrofotografia() {
               </div>
             )}
 
+            {/* Resumen compacto de horizonte local y cobertura por panel */}
+            <div
+              data-resumen-horizonte-astrofoto={resumenHorizonte.estado}
+              className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--borde-separador)] text-xs"
+            >
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-medium whitespace-nowrap ${obtenerClaseInsigniaHorizonte(
+                    tema,
+                    resumenHorizonte.estado
+                  )}`}
+                >
+                  {formatearEtiquetaEstadoHorizonteAstrofoto(resumenHorizonte.estado)}
+                </span>
+                <span className="dato-tabular font-mono text-[11px] text-[var(--texto-secundario)]">
+                  {resumenHorizonte.minutosUtilesEfectivos} min útiles ·{' '}
+                  {resumenHorizonte.minutosPorPanelEfectivos} min/panel
+                  {resumenHorizonte.minutosPerdidosPorHorizonte > 0
+                    ? ` · −${resumenHorizonte.minutosPerdidosPorHorizonte} min por horizonte`
+                    : ''}
+                </span>
+              </div>
+              {!resumenPerfilHorizonte.esDespejado && (
+                <span className="dato-tabular font-mono text-[10px] text-[var(--texto-secundario)] whitespace-nowrap">
+                  Horizonte culminación: {Math.round(resumenHorizonte.altitudHorizonteCulminacionGrados)}°
+                </span>
+              )}
+            </div>
+
             {planIntegracion.ventanaUtilMinutos === 0 ? (
               <div
                 role="status"
@@ -1911,15 +2035,35 @@ export function EstudioAstrofotografia() {
                 )}`}
               >
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <div className="space-y-0.5">
+                <div className="space-y-0.5 min-w-0">
                   <p className="font-semibold">
-                    Sin ventana útil sobre {altitudMinimaDeg}° esta noche ({timezoneActiva})
+                    {resumenHorizonte.estado === 'bloqueado_horizonte'
+                      ? `Bloqueado por el horizonte local esta noche (${timezoneActiva})`
+                      : `Sin ventana útil sobre ${altitudMinimaDeg}° esta noche (${timezoneActiva})`}
                   </p>
-                  <p className="opacity-90">{planIntegracion.notaCielo}</p>
+                  <p className="opacity-90">
+                    {resumenHorizonte.estado === 'bloqueado_horizonte' &&
+                    resumenHorizonte.avisoCobertura
+                      ? resumenHorizonte.avisoCobertura
+                      : planIntegracion.notaCielo}
+                  </p>
                 </div>
               </div>
             ) : (
               <>
+                {resumenHorizonte.avisoCobertura && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className={`p-2.5 rounded-xl border text-xs flex items-start gap-2 ${obtenerClaseAvisoInline(
+                      tema,
+                      true
+                    )}`}
+                  >
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <p className="min-w-0 leading-relaxed">{resumenHorizonte.avisoCobertura}</p>
+                  </div>
+                )}
                 <div className="pt-3 border-t border-[var(--borde-separador)] grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 text-xs">
                   <div className="min-w-0">
                     <span className="etiqueta-telemetria block text-[9px] text-[var(--texto-secundario)]">

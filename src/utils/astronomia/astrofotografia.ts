@@ -14,19 +14,29 @@ import type {
   ConfiguracionOpticaAstrofoto,
   DatosCurvaAltitudNocturna,
   EscalaBortle,
+  EstadoViabilidadHorizonteAstrofoto,
   EvaluacionMuestreoSeeing,
   FactorToleranciaNPF,
   ModoSeguimientoAstrofoto,
   PanelMosaicoRect,
   ParametrosMosaicoAstrofoto,
+  PerfilHorizonteLocal,
   PlanIntegracionAstrofoto,
   PuntoCurvaAltitud,
   ResultadoCalculoAstrofoto,
+  ResumenObstruccionAstrofoto,
   SensorAstrofotoPreset,
   Ubicacion,
 } from '../../types/astronomy';
 import { DESCRIPCIONES_BORTLE, normalizarEscalaBortle } from './calidadCielo';
+import {
+  PERFIL_HORIZONTE_DESPEJADO,
+  esHorizonteDespejado,
+  generarFirmaPerfilHorizonte,
+  interpolarAltitudHorizonte,
+} from './perfilHorizonte';
 import { descargarArchivoTextoLocal } from '../descargaArchivo';
+import { escaparCeldaMarkdown } from '../exportarSesion';
 
 export const CLAVE_STORAGE_ASTROFOTO = 'skyproject_astrofoto_v1';
 
@@ -348,12 +358,14 @@ export interface VentanaUtilCurvaAstrofoto {
 
 /**
  * Extrae la mayor ventana nocturna contigua sobre `altitudMinimaDeg` (20° o 30°)
- * a partir de una curva precalculada con `curvaAltitud.ts` (en zona horaria IANA).
+ * y sobre el horizonte local efectivo a partir de una curva precalculada con `curvaAltitud.ts`
+ * (en zona horaria IANA).
  * Prioriza noche astronómica (Sol <= -18°) y, si no existe, crepúsculo náutico (<= -12°).
  */
 export function extraerVentanaUtilDeCurva(
   curva: DatosCurvaAltitudNocturna | null,
-  altitudMinimaDeg: 20 | 30
+  altitudMinimaDeg: 20 | 30,
+  perfilHorizonte?: PerfilHorizonteLocal | null
 ): VentanaUtilCurvaAstrofoto {
   if (!curva || curva.puntos.length === 0 || curva.nuncaCulminaSobreHorizonte) {
     return {
@@ -366,6 +378,21 @@ export function extraerVentanaUtilDeCurva(
 
   const umbralAlt = normalizarAltitudMinimaAstrofoto(altitudMinimaDeg);
   const umbralesOscuridad: readonly number[] = [-18, -12];
+  const perfilExplicito = perfilHorizonte !== undefined && perfilHorizonte !== null;
+  const perfilExplicitoDespejado = perfilExplicito && esHorizonteDespejado(perfilHorizonte);
+
+  const obtenerHorizontePunto = (punto: PuntoCurvaAltitud): number => {
+    if (perfilExplicito) {
+      if (perfilExplicitoDespejado) return 0;
+      if (typeof punto.acimutAstroDeg === 'number' && Number.isFinite(punto.acimutAstroDeg)) {
+        return interpolarAltitudHorizonte(punto.acimutAstroDeg, perfilHorizonte);
+      }
+    }
+    return typeof punto.altitudHorizonteGrados === 'number' &&
+      Number.isFinite(punto.altitudHorizonteGrados)
+      ? Math.max(0, punto.altitudHorizonteGrados)
+      : 0;
+  };
 
   let mejorBloque: PuntoCurvaAltitud[] = [];
 
@@ -374,7 +401,8 @@ export function extraerVentanaUtilDeCurva(
     const bloques: PuntoCurvaAltitud[][] = [];
 
     for (const punto of curva.puntos) {
-      if (punto.altitudSolDeg <= umbralSol && punto.altitudAstroDeg >= umbralAlt) {
+      const umbralEfectivo = Math.max(umbralAlt, obtenerHorizontePunto(punto));
+      if (punto.altitudSolDeg <= umbralSol && punto.altitudAstroDeg >= umbralEfectivo) {
         bloqueActual.push(punto);
       } else if (bloqueActual.length > 0) {
         bloques.push(bloqueActual);
@@ -418,6 +446,129 @@ export function extraerVentanaUtilDeCurva(
   };
 }
 
+const UMBRAL_MINUTOS_PANEL_INSUFICIENTE = 15;
+
+export function formatearEtiquetaEstadoHorizonteAstrofoto(
+  estado: EstadoViabilidadHorizonteAstrofoto
+): string {
+  switch (estado) {
+    case 'despejado':
+      return 'Despejado';
+    case 'parcial_horizonte':
+      return 'Parcial por horizonte';
+    case 'bloqueado_horizonte':
+      return 'Bloqueado por horizonte';
+    case 'sin_ventana':
+      return 'Sin ventana útil';
+  }
+}
+
+/**
+ * Evalúa el impacto real del perfil de horizonte local sobre la ventana útil de astrofotografía
+ * y la viabilidad por panel del mosaico (`1×1`–`3×3`), sin duplicar cálculos de crepúsculos.
+ */
+export function evaluarObstruccionHorizonteAstrofoto(
+  curvaDespejada: DatosCurvaAltitudNocturna | null,
+  curvaConHorizonte: DatosCurvaAltitudNocturna | null,
+  perfilHorizonte: PerfilHorizonteLocal | null | undefined,
+  panelesTotal: number,
+  altitudMinimaDeg: 20 | 30 = 20
+): ResumenObstruccionAstrofoto {
+  const firmaPerfilHorizonte = generarFirmaPerfilHorizonte(perfilHorizonte);
+  const esDespejado = firmaPerfilHorizonte === 'despejado';
+  const panelesSeguro =
+    typeof panelesTotal === 'number' && Number.isFinite(panelesTotal) && panelesTotal >= 1
+      ? Math.floor(panelesTotal)
+      : 1;
+
+  const ventanaDespejada = extraerVentanaUtilDeCurva(
+    curvaDespejada,
+    altitudMinimaDeg,
+    PERFIL_HORIZONTE_DESPEJADO
+  );
+  const curvaActiva = curvaConHorizonte ?? curvaDespejada;
+  const ventanaEfectiva = esDespejado
+    ? ventanaDespejada
+    : extraerVentanaUtilDeCurva(curvaActiva, altitudMinimaDeg, perfilHorizonte);
+
+  const minutosDespejados = Math.max(0, Math.round(ventanaDespejada.duracionMinutos));
+  const minutosUtilesEfectivos = Math.max(0, Math.round(ventanaEfectiva.duracionMinutos));
+  const minutosPerdidosPorHorizonte = esDespejado
+    ? 0
+    : Math.max(0, minutosDespejados - minutosUtilesEfectivos);
+  const minutosPorPanelEfectivos =
+    minutosUtilesEfectivos > 0 ? Math.floor(minutosUtilesEfectivos / panelesSeguro) : 0;
+
+  let altitudHorizonteCulminacionGrados = 0;
+  if (!esDespejado && curvaActiva && curvaActiva.puntos.length > 0) {
+    let puntoPico = curvaActiva.puntos[0];
+    for (let i = 1; i < curvaActiva.puntos.length; i += 1) {
+      if (curvaActiva.puntos[i].altitudAstroDeg > puntoPico.altitudAstroDeg) {
+        puntoPico = curvaActiva.puntos[i];
+      }
+    }
+    if (
+      typeof puntoPico.acimutAstroDeg === 'number' &&
+      Number.isFinite(puntoPico.acimutAstroDeg)
+    ) {
+      altitudHorizonteCulminacionGrados = Number(
+        interpolarAltitudHorizonte(puntoPico.acimutAstroDeg, perfilHorizonte).toFixed(1)
+      );
+    } else if (
+      typeof puntoPico.altitudHorizonteGrados === 'number' &&
+      Number.isFinite(puntoPico.altitudHorizonteGrados)
+    ) {
+      altitudHorizonteCulminacionGrados = Number(
+        Math.max(0, puntoPico.altitudHorizonteGrados).toFixed(1)
+      );
+    }
+  }
+
+  let estado: EstadoViabilidadHorizonteAstrofoto;
+  if (minutosDespejados <= 0) {
+    estado = 'sin_ventana';
+  } else if (esDespejado) {
+    estado = 'despejado';
+  } else if (minutosUtilesEfectivos <= 0) {
+    estado = 'bloqueado_horizonte';
+  } else if (minutosPerdidosPorHorizonte > 0) {
+    estado = 'parcial_horizonte';
+  } else {
+    estado = 'despejado';
+  }
+
+  let avisoCobertura: string | null = null;
+  if (estado === 'bloqueado_horizonte') {
+    avisoCobertura = `El horizonte local (${Math.round(altitudHorizonteCulminacionGrados)}° en culminación) bloquea por completo la ventana útil esta noche (0 min/panel).`;
+  } else if (estado === 'sin_ventana') {
+    avisoCobertura = 'Sin ventana útil esta noche (0 min/panel).';
+  } else if (minutosPorPanelEfectivos < UMBRAL_MINUTOS_PANEL_INSUFICIENTE) {
+    if (estado === 'parcial_horizonte') {
+      avisoCobertura =
+        panelesSeguro > 1
+          ? `El horizonte local recorta ${minutosPerdidosPorHorizonte} min: quedan ${minutosPorPanelEfectivos} min/panel (< 15 min) para ${panelesSeguro} paneles; reduce paneles o divide en varias noches.`
+          : `El horizonte local recorta ${minutosPerdidosPorHorizonte} min: ventana restante muy breve (${minutosPorPanelEfectivos} min < 15 min).`;
+    } else {
+      avisoCobertura =
+        panelesSeguro > 1
+          ? `Ventana ajustada para ${panelesSeguro} paneles (${minutosPorPanelEfectivos} min/panel, < 15 min); reduce paneles o divide la captura en varias noches.`
+          : `Ventana útil muy breve (${minutosPorPanelEfectivos} min < 15 min) para integración profunda.`;
+    }
+  } else if (estado === 'parcial_horizonte') {
+    avisoCobertura = `El horizonte local recorta ${minutosPerdidosPorHorizonte} min de captura (${minutosUtilesEfectivos} min útiles · ${minutosPorPanelEfectivos} min/panel).`;
+  }
+
+  return {
+    estado,
+    firmaPerfilHorizonte,
+    altitudHorizonteCulminacionGrados,
+    minutosPerdidosPorHorizonte,
+    minutosUtilesEfectivos,
+    minutosPorPanelEfectivos,
+    avisoCobertura,
+  };
+}
+
 export interface OpcionesPlanIntegracionAstrofoto {
   modoSeguimiento: ModoSeguimientoAstrofoto;
   altitudMinimaDeg: 20 | 30;
@@ -429,6 +580,10 @@ export interface OpcionesPlanIntegracionAstrofoto {
   sensor: SensorAstrofotoPreset;
   /** Sobrescribe la subexposición en montura ecuatorial (segundos) */
   subexposicionEcuatorialSeg?: number;
+  /** Perfil de horizonte local opcional para contexto de obstrucción */
+  perfilHorizonte?: PerfilHorizonteLocal;
+  /** Resumen precalculado de obstrucción por horizonte local y cobertura por panel */
+  resumenHorizonte?: ResumenObstruccionAstrofoto;
 }
 
 function sugerirSubexposicionEcuatorial(
@@ -447,10 +602,16 @@ function construirNotaCieloIntegracion(
   iluminacionLunarPct: number,
   ventanaUtilMinutos: number,
   altitudMinimaDeg: 20 | 30,
-  esMonocromo: boolean
+  esMonocromo: boolean,
+  resumenHorizonte?: ResumenObstruccionAstrofoto
 ): string {
   const descBortle = DESCRIPCIONES_BORTLE[bortle];
   if (ventanaUtilMinutos <= 0) {
+    if (resumenHorizonte?.estado === 'bloqueado_horizonte') {
+      return `${descBortle}. El objetivo queda oculto tras el horizonte local (${Math.round(
+        resumenHorizonte.altitudHorizonteCulminacionGrados
+      )}° en culminación) durante toda su ventana útil esta noche.`;
+    }
     return `${descBortle}. El objetivo no supera los ${altitudMinimaDeg}° en oscuridad esta noche; prueba bajar el umbral a 20° o elegir otra fecha.`;
   }
 
@@ -485,12 +646,17 @@ export function calcularPlanIntegracion(
   const altitudMinimaDeg = normalizarAltitudMinimaAstrofoto(opciones.altitudMinimaDeg);
   const bortle = normalizarEscalaBortle(opciones.bortle);
   const iluminacionLunarPct = numeroFinitoAcotado(opciones.iluminacionLunarPct, 0, 100, 0);
-  const ventanaUtilMinutos =
+  const resumenHorizonte = opciones.resumenHorizonte;
+  const ventanaBaseMinutos =
     typeof opciones.ventanaUtilMinutos === 'number' &&
     Number.isFinite(opciones.ventanaUtilMinutos) &&
     opciones.ventanaUtilMinutos > 0
       ? Math.round(opciones.ventanaUtilMinutos)
       : 0;
+  const ventanaUtilMinutos =
+    resumenHorizonte !== undefined
+      ? Math.max(0, Math.round(resumenHorizonte.minutosUtilesEfectivos))
+      : ventanaBaseMinutos;
 
   const subexposicionSeg =
     modoSeguimiento === 'tripode_sin_seguimiento'
@@ -516,7 +682,8 @@ export function calcularPlanIntegracion(
     iluminacionLunarPct,
     ventanaUtilMinutos,
     altitudMinimaDeg,
-    opciones.sensor.esMonocromo
+    opciones.sensor.esMonocromo,
+    resumenHorizonte
   );
 
   if (ventanaUtilMinutos <= 0) {
@@ -535,6 +702,7 @@ export function calcularPlanIntegracion(
       integracionTotalMinutos: 0,
       espacioEstimadoMb: 0,
       notaCielo,
+      ...(resumenHorizonte !== undefined ? { resumenHorizonte } : {}),
     };
   }
 
@@ -576,6 +744,7 @@ export function calcularPlanIntegracion(
     integracionTotalMinutos,
     espacioEstimadoMb,
     notaCielo,
+    ...(resumenHorizonte !== undefined ? { resumenHorizonte } : {}),
   };
 }
 
@@ -771,6 +940,8 @@ export interface ParametrosResumenMarkdownAstrofoto {
   mosaico: ParametrosMosaicoAstrofoto;
   resultado: ResultadoCalculoAstrofoto;
   plan: PlanIntegracionAstrofoto;
+  perfilHorizonte?: PerfilHorizonteLocal;
+  resumenHorizonte?: ResumenObstruccionAstrofoto;
 }
 
 /**
@@ -794,7 +965,12 @@ export function generarResumenMarkdownAstrofoto(
     mosaico,
     resultado,
     plan,
+    perfilHorizonte,
   } = params;
+
+  const resumenHorizonte = params.resumenHorizonte ?? plan.resumenHorizonte;
+  const tieneHorizonteNoDespejado =
+    perfilHorizonte !== undefined && !esHorizonteDespejado(perfilHorizonte);
 
   const ventanaTexto =
     plan.ventanaUtilMinutos > 0 && plan.ventanaInicioLocalTexto && plan.ventanaFinLocalTexto
@@ -807,13 +983,13 @@ export function generarResumenMarkdownAstrofoto(
       : 'Montura ecuatorial motorizada';
 
   const lineas: string[] = [
-    `# Plan de Captura Astrofotográfica — ${nombreObjetivo}`,
+    `# Plan de Captura Astrofotográfica — ${escaparCeldaMarkdown(nombreObjetivo)}`,
     '',
-    `- **Objetivo:** ${nombreObjetivo} (\`${astroId}\`) · Dec ${declinacionDeg >= 0 ? '+' : ''}${declinacionDeg.toFixed(1)}°`,
-    `- **Fecha civil:** ${claveDiaCivil} (${timezone})`,
-    `- **Observatorio:** ${ubicacionNombre || 'Observatorio local'} · Bortle ${bortle}`,
-    `- **Tren óptico:** ${etiquetaEquipo}`,
-    `- **Sensor:** ${sensor.nombre} (${sensor.anchoMm}×${sensor.altoMm} mm · ${sensor.tamanoPixelUm} µm · ${sensor.bitsProfundidad} bits)`,
+    `- **Objetivo:** ${escaparCeldaMarkdown(nombreObjetivo)} (\`${escaparCeldaMarkdown(astroId)}\`) · Dec ${declinacionDeg >= 0 ? '+' : ''}${declinacionDeg.toFixed(1)}°`,
+    `- **Fecha civil:** ${escaparCeldaMarkdown(claveDiaCivil)} (${escaparCeldaMarkdown(timezone)})`,
+    `- **Observatorio:** ${escaparCeldaMarkdown(ubicacionNombre || 'Observatorio local')} · Bortle ${bortle}`,
+    `- **Tren óptico:** ${escaparCeldaMarkdown(etiquetaEquipo)}`,
+    `- **Sensor:** ${escaparCeldaMarkdown(sensor.nombre)} (${sensor.anchoMm}×${sensor.altoMm} mm · ${sensor.tamanoPixelUm} µm · ${sensor.bitsProfundidad} bits)`,
     `- **Mosaico:** ${mosaico.panelesX}×${mosaico.panelesY} paneles · Solapamiento ${mosaico.solapamientoPct}% · Rotación ${Math.round(mosaico.rotacionGrados)}°`,
     '',
     '## Telemetría Óptica y Regla NPF',
@@ -825,22 +1001,43 @@ export function generarResumenMarkdownAstrofoto(
     `| FOV total del mosaico | ${resultado.fovTotalAnchoDeg.toFixed(2)}° × ${resultado.fovTotalAltoDeg.toFixed(2)}° |`,
     `| Escala de placa | ${resultado.escalaPlacaArcsecPx.toFixed(2)}"/px |`,
     `| Límite de Dawes | ${resultado.resolucionDawesArcsec.toFixed(2)}" |`,
-    `| Evaluación frente a seeing (${seeingArcsec.toFixed(1)}") | ${formatearEtiquetaMuestreo(resultado.evaluacionMuestreo)} |`,
+    `| Evaluación frente a seeing (${seeingArcsec.toFixed(1)}") | ${escaparCeldaMarkdown(formatearEtiquetaMuestreo(resultado.evaluacionMuestreo))} |`,
     `| Regla NPF (k = ${factorToleranciaNpf}) | ${resultado.exposicionNpfSeg.toFixed(1)} s${resultado.cercaPoloCeleste ? ' (acotado cerca del polo)' : ''} |`,
     `| Regla del 500 (referencia) | ${resultado.exposicionRegla500Seg.toFixed(1)} s |`,
     '',
     '## Plan de Integración Nocturna (Estimaciones orientativas)',
     '',
     `- **Seguimiento:** ${modoTexto}`,
-    `- **Ventana útil (${timezone}):** ${ventanaTexto}`,
+    `- **Ventana útil (${escaparCeldaMarkdown(timezone)}):** ${escaparCeldaMarkdown(ventanaTexto)}`,
+  ];
+
+  if (resumenHorizonte) {
+    const etiquetaEstado = formatearEtiquetaEstadoHorizonteAstrofoto(resumenHorizonte.estado);
+    const detallePerdida =
+      resumenHorizonte.minutosPerdidosPorHorizonte > 0
+        ? ` · −${resumenHorizonte.minutosPerdidosPorHorizonte} min por obstrucción (horizonte ${Math.round(resumenHorizonte.altitudHorizonteCulminacionGrados)}° en culminación)`
+        : '';
+    lineas.push(
+      `- **Horizonte local y cobertura:** ${escaparCeldaMarkdown(etiquetaEstado)} · ${resumenHorizonte.minutosUtilesEfectivos} min útiles · ${resumenHorizonte.minutosPorPanelEfectivos} min/panel${escaparCeldaMarkdown(detallePerdida)}`
+    );
+    if (resumenHorizonte.avisoCobertura) {
+      lineas.push(`- **Aviso de cobertura:** ${escaparCeldaMarkdown(resumenHorizonte.avisoCobertura)}`);
+    }
+  } else if (tieneHorizonteNoDespejado) {
+    lineas.push(
+      `- **Horizonte local:** Perfil activo (${escaparCeldaMarkdown(generarFirmaPerfilHorizonte(perfilHorizonte))})`
+    );
+  }
+
+  lineas.push(
     `- **Subexposición por toma:** ${plan.subexposicionSeg} s`,
     `- **Tomas Light:** ${plan.tomasLightPorPanel} por panel (${plan.tomasLightTotales} totales)`,
     `- **Calibración recomendada:** ${plan.tomasDark} Darks · ${plan.tomasFlat} Flats · ${plan.tomasBias} Bias`,
     `- **Integración total estimada:** ${plan.integracionTotalMinutos.toFixed(1)} min`,
     `- **Almacenamiento orientativo (RAW/FITS):** ${formatearEspacioDisco(plan.espacioEstimadoMb)}`,
-    `- **Nota de cielo:** ${plan.notaCielo}`,
-    '',
-  ];
+    `- **Nota de cielo:** ${escaparCeldaMarkdown(plan.notaCielo)}`,
+    ''
+  );
 
   return lineas.join('\n');
 }

@@ -1336,6 +1336,22 @@ export interface ResultadoCalculoAstrofoto {
   paneles: ReadonlyArray<PanelMosaicoRect>;
 }
 
+export type EstadoViabilidadHorizonteAstrofoto =
+  | 'despejado'
+  | 'parcial_horizonte'
+  | 'bloqueado_horizonte'
+  | 'sin_ventana';
+
+export interface ResumenObstruccionAstrofoto {
+  readonly estado: EstadoViabilidadHorizonteAstrofoto;
+  readonly firmaPerfilHorizonte: string;
+  readonly altitudHorizonteCulminacionGrados: number;
+  readonly minutosPerdidosPorHorizonte: number;
+  readonly minutosUtilesEfectivos: number;
+  readonly minutosPorPanelEfectivos: number;
+  readonly avisoCobertura: string | null;
+}
+
 export interface PlanIntegracionAstrofoto {
   modoSeguimiento: ModoSeguimientoAstrofoto;
   altitudMinimaDeg: 20 | 30;
@@ -1351,6 +1367,7 @@ export interface PlanIntegracionAstrofoto {
   integracionTotalMinutos: number;
   espacioEstimadoMb: number;
   notaCielo: string;
+  resumenHorizonte?: ResumenObstruccionAstrofoto;
 }
 
 /** Estado compartido SSOT en ObservatoryContext para proyectar el encuadre sobre SkyMap */
