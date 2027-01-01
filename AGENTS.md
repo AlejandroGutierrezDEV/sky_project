@@ -20,6 +20,7 @@ Todos los commits realizados en este repositorio deben quedar firmados exclusiva
 - **Idioma español estricto:** Todo el código nuevo o refactorizado (componentes, hooks, servicios, funciones, variables, tipos, comentarios y textos de UI) debe escribirse en **español**.
 - **TypeScript y linter:** Prohibido usar `any`, `@ts-ignore` o `eslint-disable`. Importa siempre tipos explícitos (`import type { ... }`).
 - **Alcance quirúrgico:** Modifica únicamente los archivos necesarios para la tarea. Si eliminas o consolidas un módulo antiguo, actualiza todas sus importaciones y tests asociados para no dejar código muerto en `src/`.
+- **División de tareas pesadas:** si una funcionalidad mezcla núcleo complejo (`astronomy-engine`, `<canvas>` 2D/3D, proyección esférica o matemática óptica) con integración UI/CSS y specs E2E, o agrupa varios sub-bloques (`> ~5` archivos de producción en `src/`), divídela en **2 fases secuenciales** dentro de la misma rama (1.ª: núcleo puro + tests unitarios; 2.ª: UI/estado + `tests/e2e/` + cierre) para reducir contexto, evitar regresiones y optimizar la cuota.
 
 ## 3. Verificación Obligatoria (Criterio de Aceptación)
 
