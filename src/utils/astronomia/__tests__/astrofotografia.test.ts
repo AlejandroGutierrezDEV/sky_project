@@ -11,12 +11,15 @@ import type {
   DatosCurvaAltitudNocturna,
   ParametrosMosaicoAstrofoto,
   ParametrosProyeccionBoveda,
+  PerfilHorizonteLocal,
+  PuntoCurvaAltitud,
 } from '../../../types/astronomy';
 import {
   PARAMETROS_MOSAICO_POR_DEFECTO,
   calcularAstrofotografia,
   calcularPlanIntegracion,
   construirEtiquetaEquipoAstrofoto,
+  evaluarObstruccionHorizonteAstrofoto,
   extraerVentanaUtilDeCurva,
   formatearEspacioDisco,
   generarResumenMarkdownAstrofoto,
@@ -24,6 +27,7 @@ import {
   normalizarParametrosMosaico,
   obtenerDeclinacionObjetivoAstrofoto,
 } from '../astrofotografia';
+import { PERFIL_HORIZONTE_DESPEJADO } from '../perfilHorizonte';
 import { desplazarEnPlanoTangenteHorizontal } from '../../skyProjection';
 import { dibujarReticulaEncuadreBoveda } from '../../skyCanvasRenderer';
 
@@ -448,5 +452,194 @@ describe('Motor de Astrofotografía (NPF, FOV exacto, mosaicos e integración)',
     for (const estilo of estilosUsados) {
       expect(estilo).not.toMatch(/#(?:fff|ffffff|38bdf8|bae6fd|e0f2fe|0369a1|0c4a6e)/i);
     }
+  });
+
+  it('evalúa horizonte omitido/despejado, obstrucción parcial, bloqueo total sin NaN, reparto de mosaico 2×2/3×3 y Markdown escapado', () => {
+    const baseMs = Date.parse('2026-10-15T20:00:00Z');
+    const altitudes = [25, 35, 45, 55, 60, 55, 45, 35, 25]; // 9 muestras cada 15 min => 120 min
+    const acimuts = [120, 135, 150, 165, 180, 195, 210, 225, 240];
+
+    const construirCurva = (altitudHorizonteFn: (az: number) => number): DatosCurvaAltitudNocturna => {
+      const puntos: PuntoCurvaAltitud[] = altitudes.map((alt, idx) => {
+        const instanteMs = baseMs + idx * 15 * 60_000;
+        const horas = 22 + Math.floor((idx * 15) / 60);
+        const mins = (idx * 15) % 60;
+        const horaTexto = `${String(horas % 24).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+        const az = acimuts[idx];
+        return {
+          instanteMs,
+          horaLocalTexto: horaTexto,
+          altitudAstroDeg: alt,
+          acimutAstroDeg: az,
+          altitudHorizonteGrados: altitudHorizonteFn(az),
+          altitudLunaDeg: -25,
+          altitudSolDeg: -24,
+          esNocheAstronomica: true,
+        };
+      });
+
+      return {
+        claveDiaCivil: '2026-10-15',
+        astroId: 'M31',
+        nombreAstro: 'M31 · Andrómeda',
+        puntos,
+        ventanaOptima: null,
+        crepusculos: {
+          civilInicioMs: null,
+          nauticoInicioMs: null,
+          astronomicoInicioMs: null,
+          astronomicoFinMs: null,
+          nauticoFinMs: null,
+          civilFinMs: null,
+        },
+        esCircumpolar: false,
+        nuncaCulminaSobreHorizonte: false,
+      };
+    };
+
+    const curvaDespejada = construirCurva(() => 0);
+
+    // 1. Horizonte omitido y PERFIL_HORIZONTE_DESPEJADO: retrocompatibilidad exacta
+    const resumenOmitido = evaluarObstruccionHorizonteAstrofoto(
+      curvaDespejada,
+      curvaDespejada,
+      undefined,
+      1,
+      20
+    );
+    const resumenDespejado = evaluarObstruccionHorizonteAstrofoto(
+      curvaDespejada,
+      curvaDespejada,
+      PERFIL_HORIZONTE_DESPEJADO,
+      1,
+      20
+    );
+    expect(resumenOmitido.estado).toBe('despejado');
+    expect(resumenOmitido.minutosPerdidosPorHorizonte).toBe(0);
+    expect(resumenOmitido.minutosUtilesEfectivos).toBe(120);
+    expect(resumenOmitido.minutosPorPanelEfectivos).toBe(120);
+    expect(resumenOmitido.avisoCobertura).toBeNull();
+    expect(resumenDespejado).toEqual(resumenOmitido);
+
+    // 2. Obstrucción parcial (horizonte a 40° recorta las muestras de 25° y 35° -> quedan 45..60..45 = 60 min)
+    const perfilParcial: PerfilHorizonteLocal = {
+      idPreset: 'personalizado',
+      puntos: [0, 45, 90, 135, 180, 225, 270, 315].map((az) => ({
+        acimutGrados: az,
+        altitudGrados: 40,
+      })),
+    };
+    const curvaParcial = construirCurva(() => 40);
+    const resumenParcial2x2 = evaluarObstruccionHorizonteAstrofoto(
+      curvaDespejada,
+      curvaParcial,
+      perfilParcial,
+      4,
+      20
+    );
+    expect(resumenParcial2x2.estado).toBe('parcial_horizonte');
+    expect(resumenParcial2x2.altitudHorizonteCulminacionGrados).toBe(40);
+    expect(resumenParcial2x2.minutosUtilesEfectivos).toBe(60);
+    expect(resumenParcial2x2.minutosPerdidosPorHorizonte).toBe(60);
+    expect(resumenParcial2x2.minutosPorPanelEfectivos).toBe(15);
+    expect(resumenParcial2x2.avisoCobertura).toContain('60 min');
+
+    // Mosaico 3×3 (9 paneles) sobre 60 min => floor(60/9) = 6 min/panel (< 15 min) con aviso orientativo
+    const resumenParcial3x3 = evaluarObstruccionHorizonteAstrofoto(
+      curvaDespejada,
+      curvaParcial,
+      perfilParcial,
+      9,
+      20
+    );
+    expect(resumenParcial3x3.estado).toBe('parcial_horizonte');
+    expect(resumenParcial3x3.minutosPorPanelEfectivos).toBe(6);
+    expect(resumenParcial3x3.avisoCobertura).toContain('< 15 min');
+
+    // 3. Bloqueo total (horizonte a 70° > máximo de 60°) sin NaN ni división por cero
+    const perfilBloqueado: PerfilHorizonteLocal = {
+      idPreset: 'personalizado',
+      puntos: [0, 45, 90, 135, 180, 225, 270, 315].map((az) => ({
+        acimutGrados: az,
+        altitudGrados: 70,
+      })),
+    };
+    const curvaBloqueada = construirCurva(() => 70);
+    const resumenBloqueado = evaluarObstruccionHorizonteAstrofoto(
+      curvaDespejada,
+      curvaBloqueada,
+      perfilBloqueado,
+      4,
+      20
+    );
+    expect(resumenBloqueado.estado).toBe('bloqueado_horizonte');
+    expect(resumenBloqueado.minutosUtilesEfectivos).toBe(0);
+    expect(resumenBloqueado.minutosPorPanelEfectivos).toBe(0);
+    expect(resumenBloqueado.minutosPerdidosPorHorizonte).toBe(120);
+    expect(resumenBloqueado.altitudHorizonteCulminacionGrados).toBe(70);
+    expect(resumenBloqueado.avisoCobertura).toContain('0 min/panel');
+
+    const res2x2 = calcularAstrofotografia(
+      CONFIGURACION_OPTICA_A_DEFECTO,
+      { panelesX: 2, panelesY: 2, solapamientoPct: 20, rotacionGrados: 0 },
+      41.2,
+      2.5,
+      1,
+      sensorImx533
+    );
+    const planBloqueado = calcularPlanIntegracion(res2x2, {
+      modoSeguimiento: 'montura_ecuatorial',
+      altitudMinimaDeg: 20,
+      ventanaUtilMinutos: 120,
+      ventanaInicioLocalTexto: '22:00',
+      ventanaFinLocalTexto: '00:00',
+      bortle: 4,
+      iluminacionLunarPct: 10,
+      sensor: sensorImx533,
+      perfilHorizonte: perfilBloqueado,
+      resumenHorizonte: resumenBloqueado,
+    });
+    expect(planBloqueado.ventanaUtilMinutos).toBe(0);
+    expect(planBloqueado.tomasLightPorPanel).toBe(0);
+    expect(planBloqueado.tomasLightTotales).toBe(0);
+    expect(Number.isNaN(planBloqueado.integracionTotalMinutos)).toBe(false);
+    expect(planBloqueado.notaCielo).toContain('horizonte local');
+
+    // 4. Salida Markdown incluye estado de horizonte, minutos por panel y escapa caracteres `|`
+    const mdHorizonte = generarResumenMarkdownAstrofoto({
+      nombreObjetivo: 'M31 | Andrómeda',
+      astroId: 'M31',
+      ubicacionNombre: 'Azotea | Madrid',
+      claveDiaCivil: '2026-10-15',
+      timezone: 'Europe/Madrid',
+      bortle: 5,
+      declinacionDeg: 41.27,
+      seeingArcsec: 2.5,
+      factorToleranciaNpf: 1,
+      etiquetaEquipo: 'Newton 150 | IMX533',
+      sensor: sensorImx533,
+      mosaico: { panelesX: 2, panelesY: 2, solapamientoPct: 20, rotacionGrados: 0 },
+      resultado: res2x2,
+      plan: calcularPlanIntegracion(res2x2, {
+        modoSeguimiento: 'montura_ecuatorial',
+        altitudMinimaDeg: 20,
+        ventanaUtilMinutos: resumenParcial2x2.minutosUtilesEfectivos,
+        ventanaInicioLocalTexto: '22:30',
+        ventanaFinLocalTexto: '23:30',
+        bortle: 5,
+        iluminacionLunarPct: 15,
+        sensor: sensorImx533,
+        perfilHorizonte: perfilParcial,
+        resumenHorizonte: resumenParcial2x2,
+      }),
+      perfilHorizonte: perfilParcial,
+      resumenHorizonte: resumenParcial2x2,
+    });
+
+    expect(mdHorizonte).toContain('Horizonte local y cobertura');
+    expect(mdHorizonte).toContain('Parcial por horizonte');
+    expect(mdHorizonte).toContain('15 min/panel');
+    expect(mdHorizonte).toContain('M31 \\| Andrómeda');
+    expect(mdHorizonte).toContain('Azotea \\| Madrid');
   });
 });

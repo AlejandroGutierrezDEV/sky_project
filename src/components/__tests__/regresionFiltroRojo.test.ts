@@ -56,6 +56,7 @@ const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
   'src/utils/movimientoCinetico.ts',
   'src/utils/etiquetasLienzo.ts',
   'src/utils/medicionAngular.ts',
+  'src/utils/astronomia/astrofotografia.ts',
   'src/utils/astronomia/hojaCampo.ts',
   'src/utils/astronomia/lodBoveda.ts',
   'src/utils/astronomia/observabilidadReal.ts',
