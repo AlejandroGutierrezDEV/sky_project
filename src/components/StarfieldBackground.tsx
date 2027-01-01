@@ -173,8 +173,8 @@ function pintarBaseOscura(ctx: CanvasRenderingContext2D, ancho: number, alto: nu
  */
 function pintarBaseClara(ctx: CanvasRenderingContext2D, ancho: number, alto: number): void {
   const fondo = ctx.createLinearGradient(0, 0, 0, alto);
-  fondo.addColorStop(0, '#f4f7fb');
-  fondo.addColorStop(1, '#e7edf6');
+  fondo.addColorStop(0, '#dbeafe');
+  fondo.addColorStop(1, '#dbeafe');
   ctx.fillStyle = fondo;
   ctx.fillRect(0, 0, ancho, alto);
 
@@ -183,8 +183,8 @@ function pintarBaseClara(ctx: CanvasRenderingContext2D, ancho: number, alto: num
   const diagonal = Math.hypot(ancho, alto) / 2;
 
   const luz = ctx.createRadialGradient(centroX, centroY, 0, centroX, centroY, diagonal);
-  luz.addColorStop(0, 'rgba(255, 255, 255, 0.7)');
-  luz.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  luz.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
+  luz.addColorStop(1, 'rgba(219, 234, 254, 0)');
   ctx.fillStyle = luz;
   ctx.fillRect(0, 0, ancho, alto);
 

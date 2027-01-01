@@ -13,6 +13,7 @@ const DIRECTORIO_SRC = path.join(RAIZ_PROYECTO, 'src');
 
 const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/App.tsx',
+  'src/components/Navbar.tsx',
   'src/components/PanelConfiguracionUbicacion.tsx',
   'src/components/SkyMap.tsx',
   'src/components/boveda/DockBovedaMinimalista.tsx',
@@ -45,6 +46,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/widgets/TodayHighlightsWidget.tsx',
   'src/components/AstronomyGuide.tsx',
   'src/components/ui/DialTelemetriaHero.tsx',
+  'src/components/ui/PaletaComandosModal.tsx',
   'src/utils/astronomia/orrerySistemaSolar.ts',
   'src/utils/skyCanvasRenderer.ts',
 ] as const;
@@ -56,6 +58,7 @@ const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
   'src/utils/movimientoCinetico.ts',
   'src/utils/etiquetasLienzo.ts',
   'src/utils/medicionAngular.ts',
+  'src/utils/paletaComandos.ts',
   'src/utils/astronomia/astrofotografia.ts',
   'src/utils/astronomia/hojaCampo.ts',
   'src/utils/astronomia/lodBoveda.ts',
@@ -405,6 +408,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionMovimientoReducido).toContain('.corona-eclipse-activa');
       expect(seccionMovimientoReducido).toContain('.lienzo-encuadre-astrofoto');
       expect(seccionMovimientoReducido).toContain('.ayuda-glosario-panel');
+      expect(seccionMovimientoReducido).toContain('.paleta-comandos-panel');
       expect(seccionMovimientoReducido).toContain('.cargador-orbital-giro');
       expect(seccionMovimientoReducido).toContain('.superficie-elevada');
       expect(seccionMovimientoReducido).toContain('.superficie-hud');
@@ -426,6 +430,9 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionPrint).toContain("[data-regla-angular='activa']");
       expect(seccionPrint).toContain('.ayuda-glosario-contenedor');
       expect(seccionPrint).toContain('.ayuda-glosario-panel');
+      expect(seccionPrint).toContain('.paleta-comandos-backdrop');
+      expect(seccionPrint).toContain('.paleta-comandos-panel');
+      expect(seccionPrint).toContain("[data-disparador-paleta='true']");
       expect(seccionPrint).toContain('.superficie-hud');
       expect(seccionPrint).toContain('.mascara-scroll-izq');
       expect(seccionPrint).toContain('.mascara-scroll-der');
@@ -451,6 +458,10 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         '.ayuda-glosario-bloque',
         '.ayuda-glosario-cerrar',
         '.ayuda-glosario-enlace',
+        '.paleta-comandos-backdrop',
+        '.paleta-comandos-panel',
+        '.paleta-comandos-kbd',
+        '.navbar-kbd',
         '::-webkit-search-cancel-button',
         '::-webkit-calendar-picker-indicator',
         'select option',
@@ -824,6 +835,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         'src/components/EstudioAstrofotografia.tsx',
         'src/components/cielo/AlertaVentanaOptima.tsx',
         'src/components/cuaderno/ResumenProgresoNgcIcPanel.tsx',
+        'src/components/ui/PaletaComandosModal.tsx',
       ]) {
         const contenido = fs.readFileSync(path.join(RAIZ_PROYECTO, rutaRelativa), 'utf8');
         expect(contenido, `${rutaRelativa} debe preservar áreas táctiles min-h-11`).toContain(
@@ -838,6 +850,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         'src/utils/astronomia/lodBoveda.ts',
         'src/utils/astronomia/hojaCampo.ts',
         'src/utils/astronomia/observabilidadReal.ts',
+        'src/utils/paletaComandos.ts',
       ]) {
         const sinComentarios = eliminarComentariosCodigo(
           fs.readFileSync(path.join(RAIZ_PROYECTO, rutaMotor), 'utf8')

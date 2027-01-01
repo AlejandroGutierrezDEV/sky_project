@@ -26,6 +26,7 @@ export const PRIORIDAD_ATRAS_BOVEDA = 50;
 export const PRIORIDAD_ATRAS_NAVEGACION = 20;
 
 export type CapaCierrePrioritaria =
+  | 'modal_paleta'
   | 'modal_ubicacion'
   | 'modal_planificador'
   | 'modal_cuaderno'
@@ -39,6 +40,7 @@ export type CapaCierrePrioritaria =
   | 'boveda_inmersiva';
 
 export interface EstadoCapasAtras {
+  modalPaletaAbierto?: boolean;
   modalUbicacionAbierto?: boolean;
   planificadorAbierto?: boolean;
   cuadernoAbierto?: boolean;
@@ -60,6 +62,7 @@ export interface EstadoCapasAtras {
 export function resolverPrioridadCierreCapa(
   estado: Readonly<EstadoCapasAtras>
 ): CapaCierrePrioritaria | null {
+  if (estado.modalPaletaAbierto) return 'modal_paleta';
   if (estado.modalUbicacionAbierto) return 'modal_ubicacion';
   if (estado.planificadorAbierto) return 'modal_planificador';
   if (estado.cuadernoAbierto) return 'modal_cuaderno';
