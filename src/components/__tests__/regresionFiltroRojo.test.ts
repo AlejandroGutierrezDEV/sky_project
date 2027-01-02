@@ -1120,6 +1120,11 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         "[data-tema='rojo'] input[type='datetime-local']::-webkit-calendar-picker-indicator"
       );
       expect(contenidoCss).toContain("[data-tema='rojo'] input[type='checkbox']:not(.sr-only)");
+
+      // Sella :focus y :focus-visible de celdas SVG del mapa de calor (evita el anillo nativo rgb(238,238,238) al pulsar en Chromium)
+      expect(contenidoCss).toContain('.mapa-calor-celda:focus {');
+      expect(contenidoCss).toContain("[data-tema='rojo'] .mapa-calor-celda:focus {");
+      expect(contenidoCss).toContain("[data-tema='rojo'] .mapa-calor-celda:focus-visible {");
     });
   });
 });

@@ -1888,6 +1888,21 @@ html[data-tema='rojo'] [data-hoja-capas] {
     stroke-width: 1.75px;
   }
 
+  .mapa-calor-celda:focus {
+    outline: none;
+  }
+
+  .mapa-calor-celda:focus-visible {
+    outline: 2px solid var(--mapa-calor-seleccion);
+    outline-offset: 1px;
+    box-shadow: none;
+  }
+
+  [data-tema='rojo'] .mapa-calor-celda:focus {
+    outline: none;
+    box-shadow: none;
+  }
+
   [data-tema='rojo'] .mapa-calor-celda:focus-visible {
     outline: 2px solid #ef4444;
     outline-offset: 1px;
