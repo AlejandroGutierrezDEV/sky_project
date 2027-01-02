@@ -1086,6 +1086,13 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(contenidoCss).toContain(
         "html[data-tema='rojo'] [data-barra-carta-imprimible='true']"
       );
+      const inicioReglaBarraCarta = contenidoCss.indexOf(
+        "html[data-tema='rojo'] [data-barra-carta-imprimible='true']"
+      );
+      expect(inicioReglaBarraCarta).toBeGreaterThan(-1);
+      const llaveBarraCarta = contenidoCss.indexOf('{', inicioReglaBarraCarta);
+      const bloqueBarraCarta = extraerBloqueLlavesBalanceado(contenidoCss, llaveBarraCarta);
+      expect(bloqueBarraCarta).toContain('will-change: transform');
       expect(contenidoCss).toContain(
         "html[data-tema='rojo'] [data-carta-estelar-contenedor='true']"
       );
