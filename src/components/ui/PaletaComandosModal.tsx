@@ -46,10 +46,18 @@ import {
   filtrarYAgruparComandosPaleta,
 } from '../../utils/paletaComandos';
 
+export type MotivoCierrePaleta = 'escape' | 'ctrl_k' | 'backdrop' | 'ejecucion';
+
+export interface RestauracionFocoPaleta {
+  readonly origenPrevio: HTMLElement | null;
+  readonly motivoCierre: MotivoCierrePaleta;
+}
+
 export interface PaletaComandosModalProps {
   abierta: boolean;
-  onCerrar: () => void;
+  onCerrar: (motivo?: MotivoCierrePaleta) => void;
   elementoRetornoFoco?: HTMLElement | null;
+  restaurarFocoInternamente?: boolean;
   onEjecutarComando?: (comando: ComandoPaleta) => void;
 }
 
@@ -111,6 +119,7 @@ export function PaletaComandosModal({
   abierta,
   onCerrar,
   elementoRetornoFoco = null,
+  restaurarFocoInternamente = true,
   onEjecutarComando,
 }: Readonly<PaletaComandosModalProps>) {
   const {
@@ -181,17 +190,21 @@ export function PaletaComandosModal({
     return obtenerTerminoGlosario(comandoActivo.destinoId) ?? null;
   }, [comandoActivo]);
 
-  const restaurarFocoPrevio = useCallback(() => {
+  const restaurarFocoPrevio = useCallback((motivoCierre: MotivoCierrePaleta) => {
+    if (!restaurarFocoInternamente || motivoCierre === 'ejecucion') return;
     const destino = elementoPrevioRef.current;
-    if (destino && destino.isConnected) {
+    if (destino && destino.isConnected && destino !== document.body) {
       destino.focus();
     }
-  }, []);
+  }, [restaurarFocoInternamente]);
 
-  const cerrarConRestauracion = useCallback(() => {
-    onCerrar();
-    restaurarFocoPrevio();
-  }, [onCerrar, restaurarFocoPrevio]);
+  const cerrarConMotivo = useCallback(
+    (motivoCierre: MotivoCierrePaleta) => {
+      onCerrar(motivoCierre);
+      restaurarFocoPrevio(motivoCierre);
+    },
+    [onCerrar, restaurarFocoPrevio]
+  );
 
   // Captura el foco previo y lleva el foco al campo de búsqueda al abrirse
   useEffect(() => {
@@ -200,7 +213,8 @@ export function PaletaComandosModal({
       elementoPrevioRef.current = elementoRetornoFoco;
     } else if (
       typeof document !== 'undefined' &&
-      document.activeElement instanceof HTMLElement
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement !== inputRef.current
     ) {
       elementoPrevioRef.current = document.activeElement;
     }
@@ -213,7 +227,7 @@ export function PaletaComandosModal({
     prioridad: PRIORIDAD_ATRAS_MODAL_SUPERIOR,
     cerrarCapaSuperior: () => {
       if (!abierta) return false;
-      cerrarConRestauracion();
+      cerrarConMotivo('escape');
       return true;
     },
   });
@@ -225,12 +239,12 @@ export function PaletaComandosModal({
       if (evento.key === 'Escape') {
         evento.preventDefault();
         evento.stopPropagation();
-        cerrarConRestauracion();
+        cerrarConMotivo('escape');
       }
     };
     document.addEventListener('keydown', manejarEscapeGlobal);
     return () => document.removeEventListener('keydown', manejarEscapeGlobal);
-  }, [abierta, cerrarConRestauracion]);
+  }, [abierta, cerrarConMotivo]);
 
   const desplazarOpcionVisible = useCallback((indice: number) => {
     const boton = refsOpciones.current[indice];
@@ -292,7 +306,7 @@ export function PaletaComandosModal({
           break;
       }
 
-      cerrarConRestauracion();
+      cerrarConMotivo('ejecucion');
     },
     [
       onEjecutarComando,
@@ -308,7 +322,7 @@ export function PaletaComandosModal({
       cambiarTema,
       tema,
       irACieloConAstro,
-      cerrarConRestauracion,
+      cerrarConMotivo,
     ]
   );
 
@@ -318,7 +332,7 @@ export function PaletaComandosModal({
     if (evento.key === 'Escape') {
       evento.preventDefault();
       evento.stopPropagation();
-      cerrarConRestauracion();
+      cerrarConMotivo('escape');
       return;
     }
 
@@ -376,7 +390,7 @@ export function PaletaComandosModal({
       onKeyDown={manejarTeclaDialogo}
       onPointerDown={(evento) => {
         if (evento.target === evento.currentTarget) {
-          cerrarConRestauracion();
+          cerrarConMotivo('backdrop');
         }
       }}
       className={`paleta-comandos-backdrop no-imprimir print:hidden fixed inset-0 z-[65] flex items-start justify-center p-3 sm:p-6 pt-[max(1rem,min(10dvh,5.5rem))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] ${
@@ -441,7 +455,7 @@ export function PaletaComandosModal({
           )}
           <button
             type="button"
-            onClick={cerrarConRestauracion}
+            onClick={() => cerrarConMotivo('escape')}
             aria-label="Cerrar paleta de comandos"
             className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-2.5 rounded-xl border text-xs font-medium shrink-0 cursor-pointer transition-colors motion-reduce:transition-none ${
               tema === 'rojo'

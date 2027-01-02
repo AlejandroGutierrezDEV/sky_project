@@ -166,7 +166,8 @@ describe('PaletaComandosModal y atajo global Ctrl+K en Navbar', () => {
     expect(onEjecutar.mock.calls[0]?.[0]?.destinoId).toBe('explorar');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByTestId('sonda-observatorio').textContent).toContain('|explorar|');
-    expect(document.activeElement).toBe(disparador);
+    // Al ejecutar un comando de navegación/modal no debe robar el foco devolviéndolo al disparador
+    expect(document.activeElement).not.toBe(disparador);
   });
 
   it('cierra con Escape restaurando el foco y bloquea la propagación de atajos 1–4, +, -, 0', () => {
@@ -249,9 +250,41 @@ describe('PaletaComandosModal y atajo global Ctrl+K en Navbar', () => {
     expect(disparadorNavbar.className).toContain('min-h-11');
     expect(screen.queryByRole('dialog')).toBeNull();
 
+    // Caso 1: el disparador tenía el foco al pulsar Ctrl+K y se cierra con Ctrl+K
     disparadorNavbar.focus();
     fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
 
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeTruthy();
+    });
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(disparadorNavbar.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(disparadorNavbar);
+
+    // Caso 2: el disparador NO tenía el foco (foco en body), se abre con Ctrl+K y se cierra con Escape
+    disparadorNavbar.blur();
+    expect(document.activeElement).toBe(document.body);
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeTruthy();
+    });
+
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(document.activeElement).toBe(disparadorNavbar);
+
+    // Caso 3: sin foco en el disparador, abrir y cerrar con Ctrl+K devuelve foco al disparador
+    disparadorNavbar.blur();
+    expect(document.activeElement).toBe(document.body);
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
     await waitFor(() => {
       expect(screen.getByRole('dialog')).toBeTruthy();
     });
