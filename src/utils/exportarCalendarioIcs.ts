@@ -1,9 +1,17 @@
 import { IDENTIDAD_MARCA } from '../data/marca';
-import type { CategoriaEfemeride, EfemerideAnual } from '../types/astronomy';
+import type {
+  BloqueHorarioIcsSesion,
+  CategoriaEfemeride,
+  EfemerideAnual,
+  OrigenSecuenciaIcs,
+  ParametrosExportacionIcsSesion,
+  ResultadoExportacionIcsSesion,
+} from '../types/astronomy';
 import {
   descargarArchivoTextoLocal,
   sanitizarSegmentoNombreArchivo,
 } from './descargaArchivo';
+import { formatearHoraEnZona, normalizarZonaHoraria } from './lunarCalculations';
 
 export const LIMITE_OCTETS_LINEA_ICS = 75;
 const CRLF = '\r\n';
@@ -270,4 +278,263 @@ export function descargarArchivoIcs(contenidoIcs: string, nombreArchivo: string)
     nombreFinal,
     'text/calendar;charset=utf-8'
   );
+}
+
+const ETIQUETA_ORIGEN_ICS_SESION: Readonly<Record<OrigenSecuenciaIcs, string>> = {
+  hoja_observacion: 'Hoja de observación',
+  secuencia_optimizada: 'Secuencia optimizada',
+  hoja_campo: 'Hoja de campo',
+};
+
+const SUFIJO_ARCHIVO_ORIGEN_ICS: Readonly<Record<OrigenSecuenciaIcs, string>> = {
+  hoja_observacion: '',
+  secuencia_optimizada: '-optimizada',
+  hoja_campo: '-hoja-campo',
+};
+
+const DURACION_MINIMA_BLOQUE_SESION_DEFAULT_MIN = 10;
+
+/**
+ * Construye el nombre seguro del archivo `.ics` para una secuencia nocturna,
+ * coherente con la marca ConSidera Astro y el origen de exportación.
+ */
+export function construirNombreArchivoIcsSesion(
+  origen: OrigenSecuenciaIcs,
+  claveDiaCivil: string
+): string {
+  const fechaSegura = sanitizarSegmentoNombreArchivo(claveDiaCivil, 'sesion');
+  const sufijo = SUFIJO_ARCHIVO_ORIGEN_ICS[origen];
+  return `considera-astro-sesion-${fechaSegura}${sufijo}.ics`;
+}
+
+function construirBloqueVeventSesionLineas(
+  bloque: BloqueHorarioIcsSesion,
+  indice: number,
+  parametros: {
+    origen: OrigenSecuenciaIcs;
+    claveDiaCivil: string;
+    zonaHorariaIana: string;
+    ubicacionTexto: string;
+    selloUtcTexto: string;
+    incluirAlarma: boolean;
+  }
+): string[] {
+  const { origen, claveDiaCivil, zonaHorariaIana, ubicacionTexto, selloUtcTexto, incluirAlarma } =
+    parametros;
+
+  const segOrigen = sanitizarSegmentoNombreArchivo(origen, 'sesion');
+  const segFecha = sanitizarSegmentoNombreArchivo(claveDiaCivil, 'fecha');
+  const segObjeto = sanitizarSegmentoNombreArchivo(bloque.idObjetivo, 'astro');
+  const uid = `considera-astro-${segOrigen}-${segFecha}-${segObjeto}-${indice + 1}@skyproject.app`;
+
+  const fechaInicio = new Date(bloque.inicioMs);
+  const fechaFin = new Date(bloque.finMs);
+  const horaInicioLocal = formatearHoraEnZona(fechaInicio, zonaHorariaIana);
+  const horaFinLocal = formatearHoraEnZona(fechaFin, zonaHorariaIana);
+  const duracionMin = Math.max(1, Math.round((bloque.finMs - bloque.inicioMs) / 60_000));
+
+  const partesDescripcion: string[] = [
+    `Plan: ${ETIQUETA_ORIGEN_ICS_SESION[origen]} (${claveDiaCivil})`,
+    `Horario local (${zonaHorariaIana}): ${horaInicioLocal}–${horaFinLocal} (${duracionMin} min)`,
+  ];
+
+  if (bloque.constelacion && bloque.constelacion.trim().length > 0) {
+    partesDescripcion.push(`Constelación: ${bloque.constelacion.trim()}`);
+  }
+  if (typeof bloque.magnitud === 'number' && Number.isFinite(bloque.magnitud)) {
+    partesDescripcion.push(`Magnitud: ${bloque.magnitud.toFixed(1)}`);
+  }
+  if (
+    typeof bloque.altitudMaximaGrados === 'number' &&
+    Number.isFinite(bloque.altitudMaximaGrados)
+  ) {
+    partesDescripcion.push(`Altitud máx./media: ${Math.round(bloque.altitudMaximaGrados)}°`);
+  }
+  if (bloque.ocularSugerido && bloque.ocularSugerido.trim().length > 0) {
+    partesDescripcion.push(`Ocular sugerido: ${bloque.ocularSugerido.trim()}`);
+  }
+  if (bloque.riesgoLunarEtiqueta && bloque.riesgoLunarEtiqueta.trim().length > 0) {
+    partesDescripcion.push(`Riesgo lunar: ${bloque.riesgoLunarEtiqueta.trim()}`);
+  }
+  if (bloque.notas && bloque.notas.trim().length > 0) {
+    partesDescripcion.push(`Notas: ${bloque.notas.trim()}`);
+  }
+
+  const descripcionUnida = partesDescripcion.join('\n');
+  const tituloResumen = bloque.nombreObjetivo.trim() || bloque.idObjetivo.trim() || 'Objetivo nocturno';
+
+  const lineasSinPlegar: string[] = [
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${selloUtcTexto}`,
+    `DTSTART:${formatearFechaUtcIcs(fechaInicio)}`,
+    `DTEND:${formatearFechaUtcIcs(fechaFin)}`,
+    `SUMMARY:${escaparTextoIcs(tituloResumen)}`,
+    `CATEGORIES:${escaparTextoIcs(`Sesión Nocturna,${ETIQUETA_ORIGEN_ICS_SESION[origen]}`)}`,
+    `DESCRIPTION:${escaparTextoIcs(descripcionUnida)}`,
+  ];
+
+  if (ubicacionTexto.length > 0) {
+    lineasSinPlegar.push(`LOCATION:${escaparTextoIcs(ubicacionTexto)}`);
+  }
+
+  if (incluirAlarma) {
+    lineasSinPlegar.push(
+      'BEGIN:VALARM',
+      'TRIGGER:-PT60M',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${escaparTextoIcs(`Inicio de sesión ${IDENTIDAD_MARCA.nombreVisible}: ${tituloResumen} (${horaInicioLocal} ${zonaHorariaIana})`)}`,
+      'END:VALARM'
+    );
+  }
+
+  lineasSinPlegar.push('END:VEVENT');
+  return lineasSinPlegar.map(plegarLineaIcsUtf8);
+}
+
+/**
+ * Construye un documento `.ics` RFC 5545 completo a partir de los bloques horarios UTC
+ * de una sesión nocturna (Hoja de observación, Optimizador o Hoja de campo).
+ *
+ * - Ordena cronológicamente por `inicioMs` ascendente (desempate por `idObjetivo`).
+ * - Descarta bloques con fechas no finitas o duración menor a `duracionMinimaMinutos` (10 min por defecto).
+ * - Incluye `VALARM` (`-PT60M`) únicamente en el primer bloque cronológico cuando `incluirAlarmaInicio` es `true`.
+ */
+export function construirContenidoIcsSecuencia(
+  parametros: ParametrosExportacionIcsSesion,
+  fechaSelloUtc?: Date
+): ResultadoExportacionIcsSesion {
+  const nombreArchivo = construirNombreArchivoIcsSesion(
+    parametros.origen,
+    parametros.claveDiaCivil
+  );
+
+  const duracionMinimaMin =
+    typeof parametros.duracionMinimaMinutos === 'number' &&
+    Number.isFinite(parametros.duracionMinimaMinutos) &&
+    parametros.duracionMinimaMinutos > 0
+      ? parametros.duracionMinimaMinutos
+      : DURACION_MINIMA_BLOQUE_SESION_DEFAULT_MIN;
+  const duracionMinimaMs = duracionMinimaMin * 60_000;
+
+  const bloquesValidos: BloqueHorarioIcsSesion[] = [];
+  let omitidosPorVentanaInvalida = 0;
+
+  for (const bloque of parametros.bloques) {
+    const inicioValido = Number.isFinite(bloque.inicioMs);
+    const finValido = Number.isFinite(bloque.finMs);
+    if (!inicioValido || !finValido || bloque.finMs - bloque.inicioMs < duracionMinimaMs) {
+      omitidosPorVentanaInvalida += 1;
+      continue;
+    }
+    bloquesValidos.push(bloque);
+  }
+
+  if (bloquesValidos.length === 0) {
+    const mensajeEstado =
+      omitidosPorVentanaInvalida > 0
+        ? `No hay objetivos con ventana horaria válida (>= ${duracionMinimaMin} min) para exportar (${omitidosPorVentanaInvalida} omitido${omitidosPorVentanaInvalida === 1 ? '' : 's'}).`
+        : 'No hay objetivos con ventana horaria válida para exportar a calendario.';
+    return {
+      ok: false,
+      nombreArchivo,
+      contenidoIcs: '',
+      eventosIncluidos: 0,
+      omitidosPorVentanaInvalida,
+      mensajeEstado,
+    };
+  }
+
+  bloquesValidos.sort((a, b) => {
+    if (a.inicioMs !== b.inicioMs) return a.inicioMs - b.inicioMs;
+    return a.idObjetivo.localeCompare(b.idObjetivo);
+  });
+
+  const zonaHorariaIana = normalizarZonaHoraria(
+    parametros.zonaHorariaIana,
+    parametros.latitud,
+    parametros.longitud
+  );
+  const fechaSello =
+    fechaSelloUtc instanceof Date && !Number.isNaN(fechaSelloUtc.getTime())
+      ? fechaSelloUtc
+      : new Date(bloquesValidos[0].inicioMs);
+  const selloUtcTexto = formatearFechaUtcIcs(fechaSello);
+
+  const nombreCalendario = `${IDENTIDAD_MARCA.nombreVisible} — ${ETIQUETA_ORIGEN_ICS_SESION[parametros.origen]} (${parametros.claveDiaCivil})`;
+  const nombreObs = parametros.nombreObservatorio.trim();
+  const coordsTexto =
+    Number.isFinite(parametros.latitud) && Number.isFinite(parametros.longitud)
+      ? `${parametros.latitud.toFixed(3)}°, ${parametros.longitud.toFixed(3)}°`
+      : '';
+  const ubicacionTexto =
+    nombreObs.length > 0 && coordsTexto.length > 0
+      ? `${nombreObs} (${coordsTexto})`
+      : nombreObs || coordsTexto;
+
+  const lineasCabecera = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//SkyProject//Observatorio Astronomico Offline//ES',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    `X-WR-CALNAME:${escaparTextoIcs(nombreCalendario)}`,
+  ].map(plegarLineaIcsUtf8);
+
+  const incluirAlarmaInicio = parametros.incluirAlarmaInicio ?? true;
+  const lineasEventos: string[] = [];
+
+  for (let indice = 0; indice < bloquesValidos.length; indice += 1) {
+    lineasEventos.push(
+      ...construirBloqueVeventSesionLineas(bloquesValidos[indice], indice, {
+        origen: parametros.origen,
+        claveDiaCivil: parametros.claveDiaCivil,
+        zonaHorariaIana,
+        ubicacionTexto,
+        selloUtcTexto,
+        incluirAlarma: incluirAlarmaInicio && indice === 0,
+      })
+    );
+  }
+
+  const contenidoIcs = [...lineasCabecera, ...lineasEventos, 'END:VCALENDAR'].join(CRLF) + CRLF;
+  const totalIncluidos = bloquesValidos.length;
+  const sufijoOmitidos =
+    omitidosPorVentanaInvalida > 0
+      ? ` (${omitidosPorVentanaInvalida} omitido${omitidosPorVentanaInvalida === 1 ? '' : 's'} sin ventana válida)`
+      : '';
+
+  return {
+    ok: true,
+    nombreArchivo,
+    contenidoIcs,
+    eventosIncluidos: totalIncluidos,
+    omitidosPorVentanaInvalida,
+    mensajeEstado: `Calendario exportado: ${totalIncluidos} bloque${totalIncluidos === 1 ? '' : 's'}${sufijoOmitidos} en ${nombreArchivo}.`,
+  };
+}
+
+/**
+ * Construye y descarga localmente el archivo `.ics` de una secuencia nocturna.
+ * Si no hay bloques válidos (`ok === false`), no dispara ninguna descarga vacía.
+ */
+export function exportarSecuenciaNocturnaIcs(
+  parametros: ParametrosExportacionIcsSesion,
+  fechaSelloUtc?: Date
+): ResultadoExportacionIcsSesion {
+  const resultado = construirContenidoIcsSecuencia(parametros, fechaSelloUtc);
+  if (!resultado.ok) {
+    return resultado;
+  }
+
+  const descargado = descargarArchivoIcs(resultado.contenidoIcs, resultado.nombreArchivo);
+  if (!descargado) {
+    return {
+      ...resultado,
+      ok: false,
+      mensajeEstado: 'No se pudo iniciar la descarga local del calendario (.ics).',
+    };
+  }
+
+  return resultado;
 }

@@ -843,12 +843,16 @@ export function construirResumenVentanaPlan(
 
   let horaInicioOptima: string | null = null;
   let horaFinOptima: string | null = null;
+  let ventanaInicioMs: number | null = null;
+  let ventanaFinMs: number | null = null;
   let inicioBarraPct: number | null = null;
   let anchoBarraPct: number | null = null;
 
   if (tieneVentanaOptima && ventana) {
     horaInicioOptima = formatearHoraCurvaIANA(ventana.inicioMs, tzSegura);
     horaFinOptima = formatearHoraCurvaIANA(ventana.finMs, tzSegura);
+    ventanaInicioMs = ventana.inicioMs;
+    ventanaFinMs = ventana.finMs;
 
     if (puntos.length >= 2) {
       const inicioRangoMs = puntos[0].instanteMs;
@@ -896,6 +900,8 @@ export function construirResumenVentanaPlan(
     riesgoLunar,
     inicioBarraPct,
     anchoBarraPct,
+    ventanaInicioMs,
+    ventanaFinMs,
   };
 }
 

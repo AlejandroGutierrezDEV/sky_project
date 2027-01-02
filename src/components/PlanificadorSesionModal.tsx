@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowRightLeft,
   CalendarDays,
+  CalendarPlus,
   Check,
   ClipboardList,
   Clock,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import { IDENTIDAD_MARCA } from '../data/marca';
 import type {
+  BloqueHorarioIcsSesion,
   ClaveDiaCivil,
   EstadoVisibilidadObjetivo,
   MetadatosExportacionSesion,
@@ -30,6 +32,7 @@ import type {
   TemaVisual,
   Ubicacion,
 } from '../types/astronomy';
+import { exportarSecuenciaNocturnaIcs } from '../utils/exportarCalendarioIcs';
 import {
   ETIQUETA_CATEGORIA_OBJETIVO,
   descargarSesionMarkdown,
@@ -203,6 +206,16 @@ function obtenerClaseFoco(tema: TemaVisual): string {
   return 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400';
 }
 
+function obtenerClaseAvisoIcs(tema: TemaVisual): string {
+  if (tema === 'rojo') {
+    return 'border-[#dc2626] bg-[#000000] text-[#ef4444]';
+  }
+  if (tema === 'claro') {
+    return 'border-emerald-300 bg-emerald-50 text-emerald-950';
+  }
+  return 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200';
+}
+
 function calcularResumenesVentanasObjetivos(
   objetivos: readonly ObjetivoPlanificado[],
   ubicacion: Ubicacion,
@@ -290,12 +303,14 @@ export function PlanificadorSesionModal({
   const [confirmandoLimpiar, setConfirmandoLimpiar] = useState(false);
   const [hojaCampoAbierta, setHojaCampoAbierta] = useState(false);
   const [objetivoCurvaId, setObjetivoCurvaId] = useState<string | null>(null);
+  const [avisoExportacionIcs, setAvisoExportacionIcs] = useState<string | null>(null);
   const [vistaActiva, setVistaActiva] = useState<
     'hoja' | 'ventanas' | 'optimizador' | 'comparador' | 'horizonte'
   >('hoja');
   const { tecladoVirtualAbierto } = useViewportMovil();
   const idContenidoPlanificador = useId();
   const timeoutConfirmarRef = useRef<number | null>(null);
+  const timeoutAvisoIcsRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const total = objetivos.length;
   const observados = objetivos.filter((o) => o.observado).length;
@@ -419,6 +434,64 @@ export function PlanificadorSesionModal({
     [objetivos, resumenesPorId]
   );
 
+  // Bloques horarios UTC derivados de curvaAltitud.ts para exportación .ics (aislado de ticks por segundo)
+  const bloquesIcsSesion = useMemo<BloqueHorarioIcsSesion[]>(() => {
+    const lista: BloqueHorarioIcsSesion[] = [];
+    for (const obj of objetivosOrdenados) {
+      const resumen = resumenesPorId.get(obj.id);
+      const inicioMs = resumen?.ventanaInicioMs ?? Number.NaN;
+      const finMs = resumen?.ventanaFinMs ?? Number.NaN;
+      const tituloPrincipal =
+        obj.nombre.toLowerCase() === obj.codigo.toLowerCase()
+          ? obj.nombre
+          : `${obj.codigo} · ${obj.nombre}`;
+      lista.push({
+        idObjetivo: obj.id,
+        nombreObjetivo: tituloPrincipal,
+        inicioMs,
+        finMs,
+        constelacion: obj.constelacion || undefined,
+        altitudMaximaGrados: resumen ? resumen.altitudMaximaGrados : obj.altitudMaximaGrados,
+        magnitud: Number.isFinite(obj.magnitud) ? obj.magnitud : null,
+        riesgoLunarEtiqueta: resumen ? formatearEtiquetaRiesgoLunar(resumen.riesgoLunar) : null,
+        notas: obj.notas ?? null,
+      });
+    }
+    return lista;
+  }, [objetivosOrdenados, resumenesPorId]);
+
+  const bloquesIcsValidosCount = useMemo(
+    () =>
+      bloquesIcsSesion.filter(
+        (b) =>
+          Number.isFinite(b.inicioMs) &&
+          Number.isFinite(b.finMs) &&
+          b.finMs - b.inicioMs >= 10 * 60_000
+      ).length,
+    [bloquesIcsSesion]
+  );
+
+  const manejarExportarIcs = () => {
+    const resultado = exportarSecuenciaNocturnaIcs({
+      origen: 'hoja_observacion',
+      claveDiaCivil: claveDiaPlanificador,
+      zonaHorariaIana: metadatos.timezone,
+      nombreObservatorio: metadatos.ubicacionNombre,
+      latitud: ubicacionPlanificador.latitud,
+      longitud: ubicacionPlanificador.longitud,
+      bloques: bloquesIcsSesion,
+      incluirAlarmaInicio: true,
+    });
+    setAvisoExportacionIcs(resultado.mensajeEstado);
+    if (timeoutAvisoIcsRef.current !== null) {
+      globalThis.clearTimeout(timeoutAvisoIcsRef.current);
+    }
+    timeoutAvisoIcsRef.current = globalThis.setTimeout(() => {
+      setAvisoExportacionIcs(null);
+      timeoutAvisoIcsRef.current = null;
+    }, 4500);
+  };
+
   // Selecciona el objetivo elegido o el primero de la sesión por defecto
   const objetivoCurvaActivo = useMemo(() => {
     if (objetivosOrdenados.length === 0) return null;
@@ -470,6 +543,10 @@ export function PlanificadorSesionModal({
         if (timeoutConfirmarRef.current !== null) {
           window.clearTimeout(timeoutConfirmarRef.current);
         }
+        if (timeoutAvisoIcsRef.current !== null) {
+          globalThis.clearTimeout(timeoutAvisoIcsRef.current);
+          timeoutAvisoIcsRef.current = null;
+        }
       };
     }
 
@@ -489,6 +566,10 @@ export function PlanificadorSesionModal({
       document.removeEventListener('keydown', manejarTecla);
       if (timeoutConfirmarRef.current !== null) {
         window.clearTimeout(timeoutConfirmarRef.current);
+      }
+      if (timeoutAvisoIcsRef.current !== null) {
+        globalThis.clearTimeout(timeoutAvisoIcsRef.current);
+        timeoutAvisoIcsRef.current = null;
       }
     };
   }, [embebido, onCerrar, hojaCampoAbierta]);
@@ -628,16 +709,32 @@ export function PlanificadorSesionModal({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <button
                 type="button"
                 onClick={() => setHojaCampoAbierta(true)}
-                className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPrimario(
+                className={`inline-flex items-center gap-1.5 px-3 min-h-11 min-w-0 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPrimario(
                   tema
                 )} ${claseFoco}`}
               >
                 <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 Hoja de campo
+              </button>
+              <button
+                type="button"
+                disabled={bloquesIcsValidosCount === 0}
+                onClick={manejarExportarIcs}
+                title={
+                  bloquesIcsValidosCount === 0
+                    ? 'No hay objetivos con ventana horaria válida (>= 10 min) para exportar a calendario'
+                    : 'Exportar secuencia nocturna a calendario (.ics)'
+                }
+                className={`inline-flex items-center gap-1.5 px-3 min-h-11 min-w-0 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonSecundario(
+                  tema
+                )} ${claseFoco}`}
+              >
+                <CalendarPlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Exportar .ics</span>
               </button>
               <button
                 type="button"
@@ -651,7 +748,7 @@ export function PlanificadorSesionModal({
                     claveDiaPlanificador
                   )
                 }
-                className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonSecundario(
+                className={`inline-flex items-center gap-1.5 px-3 min-h-11 min-w-0 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonSecundario(
                   tema
                 )} ${claseFoco}`}
               >
@@ -662,7 +759,7 @@ export function PlanificadorSesionModal({
                 type="button"
                 disabled={total === 0}
                 onClick={imprimirHojaObservacionPDF}
-                className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonSecundario(
+                className={`inline-flex items-center gap-1.5 px-3 min-h-11 min-w-0 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonSecundario(
                   tema
                 )} ${claseFoco}`}
               >
@@ -678,7 +775,7 @@ export function PlanificadorSesionModal({
                       ? 'Confirmar vaciado de todos los objetivos de la sesión'
                       : 'Vaciar lista de objetivos de la sesión'
                   }
-                  className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPeligro(
+                  className={`inline-flex items-center gap-1.5 px-3 min-h-11 min-w-0 rounded-xl border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPeligro(
                     tema,
                     confirmandoLimpiar
                   )} ${claseFoco}`}
@@ -689,6 +786,23 @@ export function PlanificadorSesionModal({
               )}
             </div>
           </div>
+
+          {avisoExportacionIcs && (
+            <p
+              role="status"
+              aria-live="polite"
+              className={`rounded-xl border px-3 py-2 text-xs font-medium ${obtenerClaseAvisoIcs(
+                tema
+              )}`}
+            >
+              {avisoExportacionIcs}
+            </p>
+          )}
+          {total > 0 && bloquesIcsValidosCount === 0 && !avisoExportacionIcs && (
+            <p className="text-[11px] font-mono opacity-75">
+              Exportar .ics requiere al menos un objetivo con ventana horaria válida (&ge; 10 min).
+            </p>
+          )}
           {/* Selector entre Hoja de observación y Comparador de noches/lugares */}
           <PestanaDeslizante
             opciones={opcionesVistaPlanificador}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  CalendarPlus,
   Compass,
   Download,
   Eye,
@@ -17,6 +18,7 @@ import {
 } from '../../hooks/useBotonAtrasAndroid';
 import { useViewportMovil } from '../../hooks/useViewportMovil';
 import type {
+  BloqueHorarioIcsSesion,
   DatosLunares,
   EscalaBortle,
   EstadoVisibilidadHojaCampo,
@@ -36,6 +38,7 @@ import {
   construirDocumentoHojaCampo,
   descargarHojaCampoMarkdown,
 } from '../../utils/astronomia/hojaCampo';
+import { exportarSecuenciaNocturnaIcs } from '../../utils/exportarCalendarioIcs';
 import { EmblemaMarca } from '../ui/EmblemaMarca';
 
 export interface HojaCampoModalProps {
@@ -424,6 +427,48 @@ export function HojaCampoModal({
     }
   };
 
+  const bloquesIcsHojaCampo = useMemo<BloqueHorarioIcsSesion[]>(
+    () =>
+      documento.objetivos.map((fila) => ({
+        idObjetivo: fila.id,
+        nombreObjetivo: fila.nombre,
+        inicioMs: typeof fila.ventanaInicioMs === 'number' ? fila.ventanaInicioMs : Number.NaN,
+        finMs: typeof fila.ventanaFinMs === 'number' ? fila.ventanaFinMs : Number.NaN,
+        constelacion: fila.constelacion ?? undefined,
+        altitudMaximaGrados: fila.altitudMaximaGrados,
+        magnitud: fila.magnitud,
+        ocularSugerido: fila.recomendacionOcular?.etiquetaCorta ?? null,
+        riesgoLunarEtiqueta: fila.riesgoLunarEtiqueta,
+        notas: fila.notas,
+      })),
+    [documento.objetivos]
+  );
+
+  const bloquesIcsValidosCount = useMemo(
+    () =>
+      bloquesIcsHojaCampo.filter(
+        (b) =>
+          Number.isFinite(b.inicioMs) &&
+          Number.isFinite(b.finMs) &&
+          b.finMs - b.inicioMs >= 10 * 60_000
+      ).length,
+    [bloquesIcsHojaCampo]
+  );
+
+  const manejarExportarIcs = () => {
+    const resultado = exportarSecuenciaNocturnaIcs({
+      origen: 'hoja_campo',
+      claveDiaCivil: documento.entorno.claveDiaCivil,
+      zonaHorariaIana: documento.entorno.zonaHorariaIana,
+      nombreObservatorio: documento.entorno.nombreObservatorio,
+      latitud: documento.entorno.latitud,
+      longitud: documento.entorno.longitud,
+      bloques: bloquesIcsHojaCampo,
+      incluirAlarmaInicio: true,
+    });
+    mostrarAvisoTemporal(resultado.mensajeEstado);
+  };
+
   const manejarDescargarMarkdown = () => {
     const ok = descargarHojaCampoMarkdown(documento, opciones);
     mostrarAvisoTemporal(
@@ -631,11 +676,11 @@ export function HojaCampoModal({
 
           {/* Botones de acción principales + aviso de estado */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <button
                 type="button"
                 onClick={manejarImprimir}
-                className={`inline-flex items-center gap-2 min-h-11 px-4 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPrimario(
+                className={`inline-flex items-center gap-2 min-h-11 min-w-0 px-4 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPrimario(
                   tema
                 )} ${claseFoco}`}
               >
@@ -644,8 +689,24 @@ export function HojaCampoModal({
               </button>
               <button
                 type="button"
+                disabled={bloquesIcsValidosCount === 0}
+                onClick={manejarExportarIcs}
+                title={
+                  bloquesIcsValidosCount === 0
+                    ? 'No hay objetivos con ventana horaria válida (>= 10 min) para exportar a calendario'
+                    : 'Exportar secuencia de la hoja de campo a calendario (.ics)'
+                }
+                className={`inline-flex items-center gap-2 min-h-11 min-w-0 px-4 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonSecundario(
+                  tema
+                )} ${claseFoco}`}
+              >
+                <CalendarPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Exportar .ics</span>
+              </button>
+              <button
+                type="button"
                 onClick={manejarDescargarMarkdown}
-                className={`inline-flex items-center gap-2 min-h-11 px-4 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                className={`inline-flex items-center gap-2 min-h-11 min-w-0 px-4 rounded-xl border text-xs font-semibold cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
                   tema
                 )} ${claseFoco}`}
               >
