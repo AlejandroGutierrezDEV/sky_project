@@ -1353,7 +1353,7 @@ export function CuadernoObservacionModal({
             )}
           </section>
 
-          {/* Progreso completo del catálogo curado NGC/IC (/76) */}
+          {/* Progreso completo del catálogo curado NGC/IC (/78) */}
           <ResumenProgresoNgcIcPanel
             resumen={resumenNgcIc}
             tema={tema}

@@ -142,7 +142,7 @@ export function formatearEtiquetaTipoNgcIc(tipo: TipoObjetoNgcIc): string {
 
 /**
  * Calcula de forma pura e independiente del reloj del Time-Lapse el progreso completo
- * del catálogo curado NGC/IC (`/76`) a partir de los registros del Cuaderno de Campo.
+ * del catálogo curado NGC/IC (`/78`) a partir de los registros del Cuaderno de Campo.
  */
 export function calcularResumenProgresoNgcIc(
   registros: ReadonlyArray<Partial<RegistroObservacionMinimoNgcIc>>,

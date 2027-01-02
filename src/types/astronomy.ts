@@ -2265,7 +2265,7 @@ export interface ResumenAtlasConstelaciones {
   readonly pendientes: number;
   readonly totalMessier: number; // 110
   readonly messierObservados: number;
-  readonly totalNgcIc: number; // 76
+  readonly totalNgcIc: number; // 78
   readonly ngcIcObservados: number;
   readonly constelaciones: readonly ResumenConstelacionUnificado[];
 }

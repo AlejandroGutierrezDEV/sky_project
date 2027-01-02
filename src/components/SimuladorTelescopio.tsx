@@ -2654,7 +2654,7 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
             )}
           </div>
 
-          {/* Selector completo de objetivos SSOT (Sistema Solar + 110 Messier + 76 NGC/IC) cuando no hay astro sincronizado */}
+          {/* Selector completo de objetivos SSOT (Sistema Solar + 110 Messier + 78 NGC/IC) cuando no hay astro sincronizado */}
           {!sincronizadoConMapa && (
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-1.5">

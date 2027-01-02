@@ -130,7 +130,7 @@ function obtenerClaseBotonSecundario(tema: TemaVisual): string {
 }
 
 /**
- * Panel compacto y reutilizable de progreso del catálogo curado NGC/IC (`/76`).
+ * Panel compacto y reutilizable de progreso del catálogo curado NGC/IC (`/78`).
  * - Variante `barra`: tira de progreso y filtros cruzados para `SeccionExplorar.tsx`.
  * - Variante `detalle`: resumen completo (prefijos, tipos y constelaciones desplegables)
  *   para `CuadernoObservacionModal.tsx`.
