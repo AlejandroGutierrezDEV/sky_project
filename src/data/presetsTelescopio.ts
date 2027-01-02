@@ -9,9 +9,13 @@ import type {
   TipoObjetoMessier,
   TipoObjetoNgcIc,
 } from '../types/astronomy';
-import { normalizarIdMessier } from '../utils/astronomia/maratonMessier';
+import {
+  formatearEtiquetaTipoMessier,
+  normalizarIdMessier,
+} from '../utils/astronomia/maratonMessier';
 import {
   extraerIdsNgcIcDeTexto,
+  formatearEtiquetaTipoNgcIc,
   normalizarIdNgcIc,
 } from '../utils/astronomia/progresoNgcIc';
 
@@ -203,15 +207,6 @@ const OBJETIVOS_SISTEMA_SOLAR_BASE: readonly {
   },
 ];
 
-const ETIQUETA_TIPO_MESSIER: Readonly<Record<TipoObjetoMessier, string>> = {
-  Galaxia: 'Galaxia',
-  Nebulosa: 'Nebulosa',
-  CumuloGlobular: 'Cúmulo globular',
-  CumuloAbierto: 'Cúmulo abierto',
-  RemanenteSupernova: 'Remanente de supernova',
-  Asterismo: 'Asterismo',
-};
-
 const DIAMETRO_RESPALDO_POR_TIPO: Readonly<Record<TipoObjetoMessier, number>> = {
   Galaxia: 8,
   Nebulosa: 10,
@@ -219,17 +214,6 @@ const DIAMETRO_RESPALDO_POR_TIPO: Readonly<Record<TipoObjetoMessier, number>> = 
   CumuloAbierto: 20,
   RemanenteSupernova: 6,
   Asterismo: 10,
-};
-
-const ETIQUETA_TIPO_NGC_IC: Readonly<Record<TipoObjetoNgcIc, string>> = {
-  galaxia: 'Galaxia',
-  nebulosa_emision: 'Nebulosa de emisión',
-  nebulosa_planetaria: 'Nebulosa planetaria',
-  nebulosa_reflexion: 'Nebulosa de reflexión',
-  remanente_supernova: 'Remanente de supernova',
-  cumulo_abierto: 'Cúmulo abierto',
-  cumulo_globular: 'Cúmulo globular',
-  nebulosa_oscura: 'Nebulosa oscura',
 };
 
 /** Respaldos angulares conservadores (arcmin) si algún registro NGC/IC careciera de medida válida. */
@@ -343,7 +327,7 @@ export function obtenerCatalogoObjetivosTelescopio(): readonly ObjetivoReferenci
     return {
       id: obj.id,
       nombre,
-      subtitulo: `${ETIQUETA_TIPO_MESSIER[obj.tipo]} · ${obj.nombreNGC} · ${obj.tamanoArcmin}'`,
+      subtitulo: `${formatearEtiquetaTipoMessier(obj.tipo)} · ${obj.nombreNGC} · ${obj.tamanoArcmin}'`,
       categoria: normalizarCategoriaMessier(obj.tipo),
       diametroArcmin,
       magnitud: obj.magnitud,
@@ -386,7 +370,7 @@ export function obtenerCatalogoObjetivosTelescopio(): readonly ObjetivoReferenci
     ngcIc.push({
       id: obj.id,
       nombre,
-      subtitulo: `${ETIQUETA_TIPO_NGC_IC[obj.tipo]} · ${obj.constelacion} · ${obj.tamanoArcmin}`,
+      subtitulo: `${formatearEtiquetaTipoNgcIc(obj.tipo)} · ${obj.constelacion} · ${obj.tamanoArcmin}`,
       categoria: normalizarCategoriaNgcIc(obj.tipo),
       diametroArcmin,
       magnitud: magnitudValida ?? undefined,
