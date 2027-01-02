@@ -16,7 +16,7 @@ type TuplaNgcIc = readonly [
 ];
 
 /**
- * Catálogo SSOT ampliado de 76 objetos NGC/IC icónicos de ambos hemisferios,
+ * Catálogo SSOT ampliado de 78 objetos NGC/IC icónicos de ambos hemisferios,
  * curado sin duplicados respecto a `src/data/messier110.ts` (coordenadas J2000 reales).
  */
 const DATOS_NGC_IC_CURADOS: readonly TuplaNgcIc[] = [

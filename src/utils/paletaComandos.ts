@@ -5,6 +5,8 @@ import {
   normalizarTextoBusquedaGlosario,
   type TerminoGlosarioAstronomico,
 } from '../data/glosarioAstronomico';
+import { CATALOGO_MESSIER } from '../data/messier110';
+import { CATALOGO_NGC_IC_CURADO } from '../data/ngcIcCurado';
 import type {
   CategoriaComandoPaleta,
   ComandoPaleta,
@@ -91,7 +93,7 @@ export function construirComandosBasePaleta(): readonly ComandoPaleta[] {
       id: 'subpanel-explorar-catalogo',
       categoria: 'vista',
       titulo: 'Explorar · Catálogos y Carta Celeste',
-      subtitulo: 'Messier 110, NGC/IC 76, estrellas, constelaciones y carta cenital',
+      subtitulo: `Messier ${CATALOGO_MESSIER.length}, NGC/IC ${CATALOGO_NGC_IC_CURADO.length}, estrellas, constelaciones y carta cenital`,
       palabrasClave: ['catalogo', 'messier', 'ngc', 'ic', 'estrellas', 'carta celeste'],
       destinoTipo: 'subpanel_explorar',
       destinoId: 'catalogo',

@@ -133,7 +133,7 @@ describe('SeccionExplorar ↔ CuadernoObservacionModal — progreso NGC/IC y fil
     expect(screen.getByText(new RegExp(`Mostrando 40 de ${totalNgcIc}`, 'i'))).toBeTruthy();
   }, 15000);
 
-  it('cruza Anotar y Ver en Cuaderno con CuadernoObservacionModal y refleja Progreso NGC/IC (/76)', () => {
+  it('cruza Anotar y Ver en Cuaderno con CuadernoObservacionModal y refleja Progreso NGC/IC (/78)', () => {
     window.localStorage.setItem(
       CLAVE_CUADERNO_OBSERVACION,
       JSON.stringify([REGISTRO_NGC_7000])
