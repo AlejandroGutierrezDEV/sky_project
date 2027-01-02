@@ -970,6 +970,8 @@ export function optimizarSecuenciaNocturna(
         catalogo: evaluado.candidato.catalogo,
         horaInicioLocal: formatearHoraCurvaIANA(inicioMs, zonaHorariaIana),
         horaFinLocal: formatearHoraCurvaIANA(finMs, zonaHorariaIana),
+        inicioMs,
+        finMs,
         minutosAsignados,
         altitudMediaDeg: metricas.altitudMediaDeg,
         separacionLunarDeg: metricas.separacionLunarDeg,

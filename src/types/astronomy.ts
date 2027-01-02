@@ -1097,6 +1097,9 @@ export interface ResumenVentanaPlanObjetivo {
   /** Porcentaje relativo (0–100) dentro del rango nocturno 18:00–08:00 para la barra visual */
   inicioBarraPct: number | null;
   anchoBarraPct: number | null;
+  /** Instantes UTC exactos (ms) de la ventana óptima si existe */
+  ventanaInicioMs?: number | null;
+  ventanaFinMs?: number | null;
 }
 
 export type ModoComparacionPlan = 'dos_noches' | 'dos_observatorios';
@@ -1650,6 +1653,8 @@ export interface ObjetivoSecuenciaOptimizada {
   catalogo: 'messier' | 'ngc_ic';
   horaInicioLocal: string; // HH:mm en zona IANA
   horaFinLocal: string; // HH:mm en zona IANA
+  inicioMs?: number; // Instante UTC exacto (ms) de inicio de la franja
+  finMs?: number; // Instante UTC exacto (ms) de fin de la franja
   minutosAsignados: number;
   altitudMediaDeg: number;
   separacionLunarDeg: number;
@@ -2038,6 +2043,8 @@ export interface FilaObjetivoHojaCampo {
   readonly ejeMayorArcmin: number | null;
   readonly ventanaInicioHora: string | null;
   readonly ventanaFinHora: string | null;
+  readonly ventanaInicioMs?: number | null;
+  readonly ventanaFinMs?: number | null;
   readonly horaCulminacion: string | null;
   readonly altitudMaximaGrados: number;
   readonly altitudHorizonteEnCulminacionGrados: number;
@@ -2299,6 +2306,45 @@ export interface ResumenAnaliticaCuaderno {
   readonly evolucionSeeing: readonly PuntoEvolucionSeeing[];
   readonly usoEquipos: readonly ResumenUsoEquipoCuaderno[];
   readonly atlasConstelaciones: ResumenAtlasConstelaciones;
+}
+
+export type OrigenSecuenciaIcs =
+  | 'hoja_observacion'
+  | 'secuencia_optimizada'
+  | 'hoja_campo';
+
+export interface BloqueHorarioIcsSesion {
+  readonly idObjetivo: string;
+  readonly nombreObjetivo: string;
+  readonly inicioMs: number;
+  readonly finMs: number;
+  readonly constelacion?: string;
+  readonly altitudMaximaGrados?: number;
+  readonly magnitud?: number | null;
+  readonly ocularSugerido?: string | null;
+  readonly riesgoLunarEtiqueta?: string | null;
+  readonly notas?: string | null;
+}
+
+export interface ParametrosExportacionIcsSesion {
+  readonly origen: OrigenSecuenciaIcs;
+  readonly claveDiaCivil: string; // YYYY-MM-DD en zona IANA
+  readonly zonaHorariaIana: string;
+  readonly nombreObservatorio: string;
+  readonly latitud: number;
+  readonly longitud: number;
+  readonly bloques: readonly BloqueHorarioIcsSesion[];
+  readonly incluirAlarmaInicio?: boolean; // por defecto true (-PT60M SOLO en el 1.er bloque)
+  readonly duracionMinimaMinutos?: number; // por defecto 10
+}
+
+export interface ResultadoExportacionIcsSesion {
+  readonly ok: boolean;
+  readonly nombreArchivo: string;
+  readonly contenidoIcs: string;
+  readonly eventosIncluidos: number;
+  readonly omitidosPorVentanaInvalida: number;
+  readonly mensajeEstado: string;
 }
 
 export type {

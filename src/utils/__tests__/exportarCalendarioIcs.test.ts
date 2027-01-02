@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EfemerideAnual } from '../../types/astronomy';
+import type { EfemerideAnual, ParametrosExportacionIcsSesion } from '../../types/astronomy';
 import {
+  construirContenidoIcsSecuencia,
   construirNombreArchivoIcs,
+  construirNombreArchivoIcsSesion,
   descargarArchivoIcs,
   escaparTextoIcs,
+  exportarSecuenciaNocturnaIcs,
   formatearFechaUtcIcs,
   generarContenidoIcsEvento,
   generarContenidoIcsLista,
@@ -192,5 +195,214 @@ describe('Exportador de calendario RFC 5545 (.ics) offline', () => {
 
     vi.advanceTimersByTime(1500);
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:skyproject-ics');
+  });
+});
+
+describe('Exportador de secuencia nocturna de sesión (.ics RFC 5545)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('construye nombres de archivo coherentes con ConSidera Astro según el origen', () => {
+    expect(construirNombreArchivoIcsSesion('hoja_observacion', '2026-12-30')).toBe(
+      'considera-astro-sesion-2026-12-30.ics'
+    );
+    expect(construirNombreArchivoIcsSesion('secuencia_optimizada', '2026-12-30')).toBe(
+      'considera-astro-sesion-2026-12-30-optimizada.ics'
+    );
+    expect(construirNombreArchivoIcsSesion('hoja_campo', '2026-12-30')).toBe(
+      'considera-astro-sesion-2026-12-30-hoja-campo.ics'
+    );
+  });
+
+  it('soporta cruces de medianoche (23:30→02:15 Europe/Madrid) y cambios DST (America/New_York y Europe/Madrid) con DTSTART/DTEND UTC exactos', () => {
+    // 2026-12-30 23:30 CET = 22:30 UTC → 2026-12-31 02:15 CET = 01:15 UTC
+    const inicioMadridMs = Date.UTC(2026, 11, 30, 22, 30, 0);
+    const finMadridMs = Date.UTC(2026, 11, 31, 1, 15, 0);
+    // Segundo bloque más temprano para verificar orden cronológico ascendente
+    const inicioPrevioMs = Date.UTC(2026, 11, 30, 20, 0, 0);
+    const finPrevioMs = Date.UTC(2026, 11, 30, 21, 30, 0);
+
+    const resMadrid = construirContenidoIcsSecuencia(
+      {
+        origen: 'hoja_observacion',
+        claveDiaCivil: '2026-12-30',
+        zonaHorariaIana: 'Europe/Madrid',
+        nombreObservatorio: 'Observatorio Peña Escabia, Castellón; España',
+        latitud: 40.4168,
+        longitud: -3.7038,
+        bloques: [
+          {
+            idObjetivo: 'M42',
+            nombreObjetivo: 'M42 · Gran Nebulosa de Orión; núcleo\\trapecio, brillante',
+            inicioMs: inicioMadridMs,
+            finMs: finMadridMs,
+            constelacion: 'Orión',
+            altitudMaximaGrados: 44.2,
+            magnitud: 4.0,
+            ocularSugerido: '25 mm · 48× · 1,4°',
+            riesgoLunarEtiqueta: 'Bajo',
+            notas: 'Usar filtro UHC; comprobar Trapecio, componentes A–D.',
+          },
+          {
+            idObjetivo: 'M31',
+            nombreObjetivo: 'M31 · Galaxia de Andrómeda',
+            inicioMs: inicioPrevioMs,
+            finMs: finPrevioMs,
+            constelacion: 'Andrómeda',
+            altitudMaximaGrados: 78.5,
+            magnitud: 3.4,
+          },
+        ],
+        incluirAlarmaInicio: true,
+      },
+      new Date('2026-12-30T18:00:00Z')
+    );
+
+    expect(resMadrid.ok).toBe(true);
+    expect(resMadrid.eventosIncluidos).toBe(2);
+    expect(resMadrid.omitidosPorVentanaInvalida).toBe(0);
+    expect(resMadrid.nombreArchivo).toBe('considera-astro-sesion-2026-12-30.ics');
+
+    // CRLF estricto y líneas físicas <= 75 octets UTF-8 sin partir multibyte
+    expect(resMadrid.contenidoIcs.replace(/\r\n/g, '').includes('\n')).toBe(false);
+    expect(resMadrid.contenidoIcs.endsWith('\r\n')).toBe(true);
+
+    const codificador = new TextEncoder();
+    const decodificador = new TextDecoder('utf-8', { fatal: true });
+    for (const linea of resMadrid.contenidoIcs.split('\r\n')) {
+      const bytes = codificador.encode(linea);
+      expect(bytes.length).toBeLessThanOrEqual(LIMITE_OCTETS_LINEA_ICS);
+      expect(decodificador.decode(bytes)).toBe(linea);
+    }
+
+    const desplegado = resMadrid.contenidoIcs.replace(/\r\n /g, '');
+    expect(desplegado.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    // VALARM presente exactamente 1 vez (solo en el primer evento cronológico M31)
+    expect(desplegado.match(/BEGIN:VALARM/g)).toHaveLength(1);
+    expect(desplegado).toContain('TRIGGER:-PT60M\r\n');
+
+    // Orden cronológico: M31 (20:00–21:30 UTC) aparece antes que M42 (22:30–01:15 UTC)
+    const posM31 = desplegado.indexOf('DTSTART:20261230T200000Z');
+    const posM42 = desplegado.indexOf('DTSTART:20261230T223000Z');
+    expect(posM31).toBeGreaterThan(0);
+    expect(posM42).toBeGreaterThan(posM31);
+    expect(desplegado).toContain('DTEND:20261231T011500Z');
+
+    // UIDs únicos y deterministas
+    expect(desplegado).toContain(
+      'UID:considera-astro-hoja-observacion-2026-12-30-m31-1@skyproject.app'
+    );
+    expect(desplegado).toContain(
+      'UID:considera-astro-hoja-observacion-2026-12-30-m42-2@skyproject.app'
+    );
+    // Escapado RFC 5545 de ; , \
+    expect(desplegado).toContain('Gran Nebulosa de Orión\\; núcleo\\\\trapecio\\, brillante');
+
+    // Cambio DST primaveral en America/New_York (2026-03-08 01:30 EST = 06:30 UTC → 03:30 EDT = 07:30 UTC, 60 min reales)
+    const dstNyInicioMs = Date.UTC(2026, 2, 8, 6, 30, 0);
+    const dstNyFinMs = Date.UTC(2026, 2, 8, 7, 30, 0);
+    const resDstNy = construirContenidoIcsSecuencia(
+      {
+        origen: 'secuencia_optimizada',
+        claveDiaCivil: '2026-03-07',
+        zonaHorariaIana: 'America/New_York',
+        nombreObservatorio: 'Catskills Dark Sky',
+        latitud: 42.1,
+        longitud: -74.3,
+        bloques: [
+          {
+            idObjetivo: 'M13',
+            nombreObjetivo: 'M13 · Cúmulo de Hércules',
+            inicioMs: dstNyInicioMs,
+            finMs: dstNyFinMs,
+          },
+        ],
+        incluirAlarmaInicio: false,
+      },
+      new Date('2026-03-07T23:00:00Z')
+    );
+
+    expect(resDstNy.ok).toBe(true);
+    const desplegadoNy = resDstNy.contenidoIcs.replace(/\r\n /g, '');
+    expect(desplegadoNy).toContain('DTSTART:20260308T063000Z');
+    expect(desplegadoNy).toContain('DTEND:20260308T073000Z');
+    // Sin alarma cuando incluirAlarmaInicio === false
+    expect(desplegadoNy).not.toContain('BEGIN:VALARM');
+
+    // Cambio DST europeo (2026-03-29 01:30 CET = 00:30 UTC → 03:30 CEST = 01:30 UTC)
+    const resDstEu = construirContenidoIcsSecuencia({
+      origen: 'hoja_campo',
+      claveDiaCivil: '2026-03-28',
+      zonaHorariaIana: 'Europe/Madrid',
+      nombreObservatorio: 'Madrid',
+      latitud: 40.4168,
+      longitud: -3.7038,
+      bloques: [
+        {
+          idObjetivo: 'M51',
+          nombreObjetivo: 'M51 · Galaxia del Remolino',
+          inicioMs: Date.UTC(2026, 2, 29, 0, 30, 0),
+          finMs: Date.UTC(2026, 2, 29, 1, 30, 0),
+        },
+      ],
+    });
+    expect(resDstEu.ok).toBe(true);
+    expect(resDstEu.contenidoIcs).toContain('DTSTART:20260329T003000Z');
+    expect(resDstEu.contenidoIcs).toContain('DTEND:20260329T013000Z');
+  });
+
+  it('descarta bloques inválidos o cortos (< 10 min), reporta omitidos exactos y no dispara descarga si queda vacía', () => {
+    const createObjectURL = vi.fn(() => 'blob:no-debe-llamarse');
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL: vi.fn() });
+
+    const baseParams: Omit<ParametrosExportacionIcsSesion, 'bloques'> = {
+      origen: 'hoja_observacion',
+      claveDiaCivil: '2026-12-30',
+      zonaHorariaIana: 'Europe/Madrid',
+      nombreObservatorio: 'Madrid',
+      latitud: 40.4168,
+      longitud: -3.7038,
+    };
+
+    // Secuencia vacía
+    const resVacia = exportarSecuenciaNocturnaIcs({ ...baseParams, bloques: [] });
+    expect(resVacia.ok).toBe(false);
+    expect(resVacia.contenidoIcs).toBe('');
+    expect(resVacia.eventosIncluidos).toBe(0);
+    expect(resVacia.omitidosPorVentanaInvalida).toBe(0);
+    expect(createObjectURL).not.toHaveBeenCalled();
+
+    // Bloques con NaN, invertidos y menores de 10 min
+    const baseMs = Date.UTC(2026, 11, 30, 21, 0, 0);
+    const resTodosInvalidos = exportarSecuenciaNocturnaIcs({
+      ...baseParams,
+      bloques: [
+        { idObjetivo: 'A', nombreObjetivo: 'NaN', inicioMs: Number.NaN, finMs: baseMs + 3_600_000 },
+        { idObjetivo: 'B', nombreObjetivo: 'Corto 9 min', inicioMs: baseMs, finMs: baseMs + 9 * 60_000 },
+        { idObjetivo: 'C', nombreObjetivo: 'Invertido', inicioMs: baseMs + 30 * 60_000, finMs: baseMs },
+      ],
+    });
+    expect(resTodosInvalidos.ok).toBe(false);
+    expect(resTodosInvalidos.contenidoIcs).toBe('');
+    expect(resTodosInvalidos.eventosIncluidos).toBe(0);
+    expect(resTodosInvalidos.omitidosPorVentanaInvalida).toBe(3);
+    expect(createObjectURL).not.toHaveBeenCalled();
+
+    // Mezcla de válidos e inválidos
+    const resMixta = construirContenidoIcsSecuencia({
+      ...baseParams,
+      bloques: [
+        { idObjetivo: 'CORTO', nombreObjetivo: 'Corto', inicioMs: baseMs, finMs: baseMs + 5 * 60_000 },
+        { idObjetivo: 'VALIDO', nombreObjetivo: 'M45 · Pléyades', inicioMs: baseMs, finMs: baseMs + 45 * 60_000 },
+      ],
+    });
+    expect(resMixta.ok).toBe(true);
+    expect(resMixta.eventosIncluidos).toBe(1);
+    expect(resMixta.omitidosPorVentanaInvalida).toBe(1);
+    expect(resMixta.mensajeEstado).toContain('1 bloque');
+    expect(resMixta.mensajeEstado).toContain('1 omitido');
   });
 });

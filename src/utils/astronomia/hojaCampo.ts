@@ -760,6 +760,8 @@ export function construirDocumentoHojaCampo(
           ejeMayorArcmin !== null ? Number(ejeMayorArcmin.toFixed(2)) : null,
         ventanaInicioHora: resumen?.horaInicioOptima ?? null,
         ventanaFinHora: resumen?.horaFinOptima ?? null,
+        ventanaInicioMs: resumen?.ventanaInicioMs ?? null,
+        ventanaFinMs: resumen?.ventanaFinMs ?? null,
         horaCulminacion,
         altitudMaximaGrados,
         altitudHorizonteEnCulminacionGrados: Number(

@@ -57,6 +57,7 @@ const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
   'src/utils/entornoNativo.ts',
   'src/utils/rendimientoMovil.ts',
   'src/utils/descargaArchivo.ts',
+  'src/utils/exportarCalendarioIcs.ts',
   'src/utils/movimientoCinetico.ts',
   'src/utils/etiquetasLienzo.ts',
   'src/utils/medicionAngular.ts',

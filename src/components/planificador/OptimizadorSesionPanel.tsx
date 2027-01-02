@@ -1,6 +1,7 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Calendar,
   CalendarPlus,
   Clock,
   Compass,
@@ -14,6 +15,7 @@ import { CATALOGO_MESSIER } from '../../data/messier110';
 import { obtenerObjetoNgcIcPorId } from '../../data/ngcIcCurado';
 import type { EntradaObjetivoSesion } from '../../hooks/usePlanificadorSesion';
 import type {
+  BloqueHorarioIcsSesion,
   ClaveDiaCivil,
   ObjetivoSecuenciaOptimizada,
   PerfilHorizonteLocal,
@@ -22,6 +24,7 @@ import type {
   TemaVisual,
   Ubicacion,
 } from '../../types/astronomy';
+import { exportarSecuenciaNocturnaIcs } from '../../utils/exportarCalendarioIcs';
 import { normalizarEscalaBortle } from '../../utils/astronomia/calidadCielo';
 import {
   ETIQUETAS_PERFIL_SESION,
@@ -309,6 +312,28 @@ export function OptimizadorSesionPanel({
   const [firmaResultadoGenerado, setFirmaResultadoGenerado] = useState<string | null>(null);
   const [incluyoNgcEnResultado, setIncluyoNgcEnResultado] = useState<boolean>(true);
   const [avisoAccion, setAvisoAccion] = useState<string | null>(null);
+  const timeoutAvisoRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timeoutAvisoRef.current !== null) {
+        globalThis.clearTimeout(timeoutAvisoRef.current);
+        timeoutAvisoRef.current = null;
+      }
+    },
+    []
+  );
+
+  const mostrarAvisoConExpiracion = (mensaje: string) => {
+    setAvisoAccion(mensaje);
+    if (timeoutAvisoRef.current !== null) {
+      globalThis.clearTimeout(timeoutAvisoRef.current);
+    }
+    timeoutAvisoRef.current = globalThis.setTimeout(() => {
+      setAvisoAccion(null);
+      timeoutAvisoRef.current = null;
+    }, 4500);
+  };
 
   const zonaHorariaIana = normalizarZonaHoraria(
     ubicacion.timezone,
@@ -412,6 +437,44 @@ export function OptimizadorSesionPanel({
     }
   };
 
+  const bloquesIcsOptimizados = useMemo<BloqueHorarioIcsSesion[]>(() => {
+    if (!resultado) return [];
+    return resultado.objetivos.map((obj) => ({
+      idObjetivo: `${obj.catalogo}-${obj.id}`,
+      nombreObjetivo: obj.nombre,
+      inicioMs: typeof obj.inicioMs === 'number' ? obj.inicioMs : Number.NaN,
+      finMs: typeof obj.finMs === 'number' ? obj.finMs : Number.NaN,
+      altitudMaximaGrados: obj.altitudMediaDeg,
+      notas: obj.razonSeleccion,
+    }));
+  }, [resultado]);
+
+  const bloquesIcsValidosCount = useMemo(
+    () =>
+      bloquesIcsOptimizados.filter(
+        (b) =>
+          Number.isFinite(b.inicioMs) &&
+          Number.isFinite(b.finMs) &&
+          b.finMs - b.inicioMs >= 10 * 60_000
+      ).length,
+    [bloquesIcsOptimizados]
+  );
+
+  const manejarExportarIcs = () => {
+    if (!resultado) return;
+    const exportado = exportarSecuenciaNocturnaIcs({
+      origen: 'secuencia_optimizada',
+      claveDiaCivil: resultado.claveDiaCivil,
+      zonaHorariaIana: resultado.zonaHorariaIana,
+      nombreObservatorio: ubicacion.nombre,
+      latitud: ubicacion.latitud,
+      longitud: ubicacion.longitud,
+      bloques: bloquesIcsOptimizados,
+      incluirAlarmaInicio: true,
+    });
+    mostrarAvisoConExpiracion(exportado.mensajeEstado);
+  };
+
   const manejarExportarMarkdown = () => {
     if (!resultado || resultado.objetivos.length === 0) return;
     const ok = descargarSecuenciaOptimizadaMarkdown(resultado, {
@@ -419,7 +482,7 @@ export function OptimizadorSesionPanel({
       perfil,
       bortle,
     });
-    setAvisoAccion(
+    mostrarAvisoConExpiracion(
       ok
         ? 'Plan optimizado exportado en formato Markdown (.md).'
         : 'No se pudo iniciar la descarga local del archivo Markdown.'
@@ -686,12 +749,12 @@ export function OptimizadorSesionPanel({
             </div>
           </div>
 
-          {/* Barra de acciones: Cargar en Planificador y Exportar plan (.md) */}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Barra de acciones: Cargar en Planificador, Exportar .ics y Exportar plan (.md) */}
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={manejarCargarEnPlanificador}
-              className={`inline-flex items-center gap-1.5 px-3.5 min-h-11 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPrimario(
+              className={`inline-flex items-center gap-1.5 px-3.5 min-h-11 min-w-0 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonPrimario(
                 tema
               )} ${claseFoco}`}
             >
@@ -704,8 +767,25 @@ export function OptimizadorSesionPanel({
 
             <button
               type="button"
+              disabled={bloquesIcsValidosCount === 0}
+              onClick={manejarExportarIcs}
+              title={
+                bloquesIcsValidosCount === 0
+                  ? 'No hay franjas horarias válidas (>= 10 min) para exportar a calendario'
+                  : 'Exportar secuencia optimizada a calendario (.ics)'
+              }
+              className={`inline-flex items-center gap-1.5 px-3.5 min-h-11 min-w-0 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none disabled:opacity-40 disabled:cursor-not-allowed ${obtenerClaseBotonSecundario(
+                tema
+              )} ${claseFoco}`}
+            >
+              <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Exportar .ics</span>
+            </button>
+
+            <button
+              type="button"
               onClick={manejarExportarMarkdown}
-              className={`inline-flex items-center gap-1.5 px-3.5 min-h-11 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+              className={`inline-flex items-center gap-1.5 px-3.5 min-h-11 min-w-0 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
                 tema
               )} ${claseFoco}`}
             >
@@ -717,7 +797,7 @@ export function OptimizadorSesionPanel({
               <button
                 type="button"
                 onClick={onIrAHojaObservacion}
-                className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
+                className={`inline-flex items-center gap-1.5 px-3 min-h-11 min-w-0 rounded-xl border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClaseBotonSecundario(
                   tema
                 )} ${claseFoco}`}
               >
@@ -729,6 +809,7 @@ export function OptimizadorSesionPanel({
           {avisoAccion && (
             <p
               role="status"
+              aria-live="polite"
               className={`text-xs px-3.5 py-2.5 rounded-xl border ${obtenerClaseAvisoExito(
                 tema
               )}`}
