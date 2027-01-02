@@ -31,6 +31,10 @@ import {
 } from '../utils/navegacion';
 import { CargadorDiferido } from './ui/CargadorDiferido';
 import { EmblemaMarca } from './ui/EmblemaMarca';
+import type {
+  MotivoCierrePaleta,
+  RestauracionFocoPaleta,
+} from './ui/PaletaComandosModal';
 
 const PaletaComandosModal = lazy(() =>
   import('./ui/PaletaComandosModal').then((modulo) => ({
@@ -138,6 +142,9 @@ export function Navbar({
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [paletaAbierta, setPaletaAbierta] = useState(false);
   const [elementoRetornoPaleta, setElementoRetornoPaleta] = useState<HTMLElement | null>(null);
+  const botonDisparadorPaletaRef = useRef<HTMLButtonElement | null>(null);
+  const origenFocoPaletaRef = useRef<HTMLElement | null>(null);
+  const restauracionFocoPendienteRef = useRef<RestauracionFocoPaleta | null>(null);
   const { tecladoVirtualAbierto } = useViewportMovil();
   const idMenu = useId();
   const contenedorTabsEscritorioRef = useRef<HTMLDivElement | null>(null);
@@ -214,17 +221,51 @@ export function Navbar({
     return () => document.removeEventListener('keydown', manejarTecla);
   }, [menuAbierto]);
 
-  const abrirPaletaComandos = useCallback(() => {
-    setMenuAbierto(false);
-    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
-      setElementoRetornoPaleta(document.activeElement);
-    }
-    setPaletaAbierta(true);
+  const capturarOrigenFocoPaleta = useCallback((): HTMLElement | null => {
+    if (typeof document === 'undefined') return null;
+    const activo = document.activeElement;
+    return activo instanceof HTMLElement ? activo : null;
   }, []);
 
-  const cerrarPaletaComandos = useCallback(() => {
+  const abrirPaletaComandos = useCallback(() => {
+    setMenuAbierto(false);
+    const origen = capturarOrigenFocoPaleta();
+    origenFocoPaletaRef.current = origen;
+    restauracionFocoPendienteRef.current = null;
+    setElementoRetornoPaleta(origen);
+    setPaletaAbierta(true);
+  }, [capturarOrigenFocoPaleta]);
+
+  const cerrarPaletaComandos = useCallback((motivoCierre: MotivoCierrePaleta = 'escape') => {
+    restauracionFocoPendienteRef.current = {
+      origenPrevio: origenFocoPaletaRef.current,
+      motivoCierre,
+    };
     setPaletaAbierta(false);
   }, []);
+
+  // Restaura el foco de forma síncrona tras desmontar la paleta diferida
+  useLayoutEffect(() => {
+    if (paletaAbierta) return;
+    const pendiente = restauracionFocoPendienteRef.current;
+    if (!pendiente) return;
+    restauracionFocoPendienteRef.current = null;
+
+    if (pendiente.motivoCierre === 'ejecucion') return;
+
+    const { origenPrevio, motivoCierre } = pendiente;
+    if (origenPrevio && origenPrevio.isConnected && origenPrevio !== document.body) {
+      origenPrevio.focus();
+      return;
+    }
+
+    if (
+      (motivoCierre === 'ctrl_k' || motivoCierre === 'escape') &&
+      botonDisparadorPaletaRef.current?.isConnected
+    ) {
+      botonDisparadorPaletaRef.current.focus();
+    }
+  }, [paletaAbierta]);
 
   // Atajo global Ctrl+K / Cmd+K para alternar la paleta global de comandos
   useEffect(() => {
@@ -234,21 +275,19 @@ export function Navbar({
         evento.preventDefault();
         setMenuAbierto(false);
         if (!paletaAbierta) {
-          if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
-            setElementoRetornoPaleta(document.activeElement);
-          }
+          const origen = capturarOrigenFocoPaleta();
+          origenFocoPaletaRef.current = origen;
+          restauracionFocoPendienteRef.current = null;
+          setElementoRetornoPaleta(origen);
           setPaletaAbierta(true);
         } else {
-          setPaletaAbierta(false);
-          if (elementoRetornoPaleta && elementoRetornoPaleta.isConnected) {
-            elementoRetornoPaleta.focus();
-          }
+          cerrarPaletaComandos('ctrl_k');
         }
       }
     };
     document.addEventListener('keydown', manejarAtajoPaleta);
     return () => document.removeEventListener('keydown', manejarAtajoPaleta);
-  }, [paletaAbierta, elementoRetornoPaleta]);
+  }, [paletaAbierta, capturarOrigenFocoPaleta, cerrarPaletaComandos]);
 
   // Atajos 1–4 para cambiar de sección (ignorados en campos de texto o con modales abiertos)
   useEffect(() => {
@@ -543,6 +582,7 @@ export function Navbar({
             </button>
 
             <button
+              ref={botonDisparadorPaletaRef}
               type="button"
               onClick={abrirPaletaComandos}
               aria-haspopup="dialog"
@@ -688,6 +728,7 @@ export function Navbar({
             abierta={paletaAbierta}
             onCerrar={cerrarPaletaComandos}
             elementoRetornoFoco={elementoRetornoPaleta}
+            restaurarFocoInternamente={false}
           />
         </Suspense>
       )}
