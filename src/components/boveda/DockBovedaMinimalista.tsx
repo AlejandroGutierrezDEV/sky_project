@@ -421,6 +421,7 @@ export function DockBovedaMinimalista({
       const ancestro = buscarAncestroRecortado();
       if (!ancestro) {
         raiz.style.removeProperty('--alto-max-hoja');
+        raiz.style.removeProperty('--ancho-max-hoja');
         return;
       }
       if (observador && ancestroObservado !== ancestro) {
@@ -431,11 +432,14 @@ export function DockBovedaMinimalista({
       const rectRaiz = raiz.getBoundingClientRect();
       const rectAncestro = ancestro.getBoundingClientRect();
       const MARGEN_HOJA_PX = 16;
+      const MARGEN_ANCHO_HOJA_PX = 8;
       const disponible =
         posicionHoja === 'abajo'
           ? rectAncestro.bottom - rectRaiz.bottom - MARGEN_HOJA_PX
           : rectRaiz.top - rectAncestro.top - MARGEN_HOJA_PX;
+      const anchoDisponible = Math.max(240, Math.floor(rectAncestro.width - MARGEN_ANCHO_HOJA_PX));
       raiz.style.setProperty('--alto-max-hoja', `${Math.max(160, Math.floor(disponible))}px`);
+      raiz.style.setProperty('--ancho-max-hoja', `${anchoDisponible}px`);
     };
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -452,6 +456,7 @@ export function DockBovedaMinimalista({
       viewportVisual?.removeEventListener('resize', recalcular);
       observador?.disconnect();
       raiz.style.removeProperty('--alto-max-hoja');
+      raiz.style.removeProperty('--ancho-max-hoja');
     };
   }, [panelCapasAbierto, posicionHoja]);
 
@@ -500,7 +505,7 @@ export function DockBovedaMinimalista({
           aria-modal="false"
           aria-labelledby={idTituloHoja}
           data-hoja-capas="abierta"
-          className={`modal-desplazable-movil absolute left-1/2 -translate-x-1/2 ${clasePosicionHoja} z-30 w-[min(22rem,calc(100vw-1.5rem-env(safe-area-inset-left)-env(safe-area-inset-right)))] max-h-[min(var(--alto-max-hoja,100dvh),calc(100dvh-7.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)),calc(var(--alto-viewport-visible,100dvh)-7.5rem))] overflow-x-hidden overflow-y-auto overscroll-contain p-3.5 rounded-2xl text-xs space-y-3 pointer-events-auto motion-reduce:transition-none ${obtenerClaseContenedorHoja(
+          className={`modal-desplazable-movil absolute left-1/2 -translate-x-1/2 ${clasePosicionHoja} z-30 w-[min(22rem,var(--ancho-max-hoja,100vw),calc(100vw-1.5rem-env(safe-area-inset-left)-env(safe-area-inset-right)))] max-h-[min(var(--alto-max-hoja,100dvh),calc(100dvh-7.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)),calc(var(--alto-viewport-visible,100dvh)-7.5rem))] overflow-x-hidden overflow-y-auto overscroll-contain p-3.5 rounded-2xl text-xs space-y-3 pointer-events-auto motion-reduce:transition-none ${obtenerClaseContenedorHoja(
             tema
           )}`}
         >

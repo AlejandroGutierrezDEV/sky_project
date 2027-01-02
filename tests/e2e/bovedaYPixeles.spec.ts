@@ -24,6 +24,49 @@ async function esperarCanvasListoHiDpi(page: Page, canvas: Locator): Promise<voi
   await esperarFuentesYEstabilidad(page);
 }
 
+/**
+ * Resuelve el DPR efectivo esperado para el lienzo de la bóveda siguiendo el contrato SSOT
+ * de `src/utils/rendimientoMovil.ts` (en móvil/táctil con <= 4 núcleos o <= 3 GB RAM aplica
+ * el perfil `'ahorro'` con techo `1.5×`, como ocurre en runners Linux CI de 4 vCPUs).
+ */
+async function resolverDprEsperadoBoveda(
+  page: Page,
+  canvas: Locator,
+  dprBase: number,
+  esMovil: boolean
+): Promise<number> {
+  if (!esMovil) {
+    return dprBase;
+  }
+
+  const [capacidades, caja] = await Promise.all([
+    page.evaluate(() => {
+      const nav = navigator as Navigator & { readonly deviceMemory?: number };
+      return {
+        nucleosCpu: typeof nav.hardwareConcurrency === 'number' ? nav.hardwareConcurrency : null,
+        memoriaRamGb: typeof nav.deviceMemory === 'number' ? nav.deviceMemory : null,
+      };
+    }),
+    canvas.boundingBox(),
+  ]);
+
+  const perfilAhorro =
+    (capacidades.nucleosCpu !== null && capacidades.nucleosCpu <= 4) ||
+    (capacidades.memoriaRamGb !== null && capacidades.memoriaRamGb <= 3);
+
+  let dprEfectivo = Math.min(dprBase, perfilAhorro ? 1.5 : 2);
+  if (caja && caja.width > 0 && caja.height > 0) {
+    const areaCss = caja.width * caja.height;
+    if (areaCss * dprEfectivo * dprEfectivo > 3_000_000) {
+      dprEfectivo = Math.max(
+        0.25,
+        Math.floor(Math.sqrt(3_000_000 / areaCss) * 1000) / 1000
+      );
+    }
+  }
+  return dprEfectivo;
+}
+
 test.describe('Auditoría de Bóveda Celeste, nitidez HiDPI, píxeles y Filtro Rojo real', () => {
   test('oscuro a mediodía (12:32 CET, 3D): paridad DPR 2×, esquinas exteriores oscuras, placeholder íntegro y cabecera diurna coherente', async ({
     browser,
@@ -521,16 +564,28 @@ test.describe('Auditoría de Bóveda Celeste, nitidez HiDPI, píxeles y Filtro R
           .click();
         await expect(hojaCapas).toHaveCount(0);
 
-        const nitidez3d1x = await verificarNitidezCanvas(canvasBoveda, DPR_ESCRITORIO, 2);
-        expect(nitidez3d1x.cumpleParidadDpr).toBe(true);
+        const dprEsperado3d = await resolverDprEsperadoBoveda(
+          page,
+          canvasBoveda,
+          DPR_ESCRITORIO,
+          vp.esMovil
+        );
+        const nitidez3d1x = await verificarNitidezCanvas(canvasBoveda, dprEsperado3d, 2);
+        expect(
+          nitidez3d1x.cumpleParidadDpr,
+          `Paridad DPR 3D 1.0× en ${vp.nombre}: css=${nitidez3d1x.anchoCss}x${nitidez3d1x.altoCss}, fisico=${nitidez3d1x.anchoFisico}x${nitidez3d1x.altoFisico}, dpr=${nitidez3d1x.dprEsperado}`
+        ).toBe(true);
 
         await canvasBoveda.focus();
         for (let paso = 0; paso < 5; paso += 1) {
           await page.keyboard.press('+');
         }
         await page.waitForTimeout(120);
-        const nitidez3dZoom = await verificarNitidezCanvas(canvasBoveda, DPR_ESCRITORIO, 2);
-        expect(nitidez3dZoom.cumpleParidadDpr).toBe(true);
+        const nitidez3dZoom = await verificarNitidezCanvas(canvasBoveda, dprEsperado3d, 2);
+        expect(
+          nitidez3dZoom.cumpleParidadDpr,
+          `Paridad DPR 3D zoom en ${vp.nombre}: css=${nitidez3dZoom.anchoCss}x${nitidez3dZoom.altoCss}, fisico=${nitidez3dZoom.anchoFisico}x${nitidez3dZoom.altoFisico}, dpr=${nitidez3dZoom.dprEsperado}`
+        ).toBe(true);
 
         // Cambiar a proyección 2D desde la hoja y verificar paridad DPR con zoom >= 2.0× y a 1.0×
         await dockToolbar.getByRole('button', { name: /Capas/i }).click();
@@ -544,14 +599,26 @@ test.describe('Auditoría de Bóveda Celeste, nitidez HiDPI, píxeles y Filtro R
           .click();
         await esperarCanvasListoHiDpi(page, canvasBoveda);
 
-        const nitidez2dZoom = await verificarNitidezCanvas(canvasBoveda, DPR_ESCRITORIO, 2);
-        expect(nitidez2dZoom.cumpleParidadDpr).toBe(true);
+        const dprEsperado2d = await resolverDprEsperadoBoveda(
+          page,
+          canvasBoveda,
+          DPR_ESCRITORIO,
+          vp.esMovil
+        );
+        const nitidez2dZoom = await verificarNitidezCanvas(canvasBoveda, dprEsperado2d, 2);
+        expect(
+          nitidez2dZoom.cumpleParidadDpr,
+          `Paridad DPR 2D zoom en ${vp.nombre}: css=${nitidez2dZoom.anchoCss}x${nitidez2dZoom.altoCss}, fisico=${nitidez2dZoom.anchoFisico}x${nitidez2dZoom.altoFisico}, dpr=${nitidez2dZoom.dprEsperado}`
+        ).toBe(true);
 
         await canvasBoveda.focus();
         await page.keyboard.press('0');
         await page.waitForTimeout(100);
-        const nitidez2d1x = await verificarNitidezCanvas(canvasBoveda, DPR_ESCRITORIO, 2);
-        expect(nitidez2d1x.cumpleParidadDpr).toBe(true);
+        const nitidez2d1x = await verificarNitidezCanvas(canvasBoveda, dprEsperado2d, 2);
+        expect(
+          nitidez2d1x.cumpleParidadDpr,
+          `Paridad DPR 2D 1.0× en ${vp.nombre}: css=${nitidez2d1x.anchoCss}x${nitidez2d1x.altoCss}, fisico=${nitidez2d1x.anchoFisico}x${nitidez2d1x.altoFisico}, dpr=${nitidez2d1x.dprEsperado}`
+        ).toBe(true);
 
         expect(monitor.obtenerTodos()).toEqual([]);
       } finally {
