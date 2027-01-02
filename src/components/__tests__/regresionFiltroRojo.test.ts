@@ -44,6 +44,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/secciones/SeccionExplorar.tsx',
   'src/components/explorar/BarraObservabilidadCatalogo.tsx',
   'src/components/star-chart/StarChartCanvas.tsx',
+  'src/components/star-chart/StarChartTab.tsx',
   'src/components/widgets/TodayHighlightsWidget.tsx',
   'src/components/AstronomyGuide.tsx',
   'src/components/ui/DialTelemetriaHero.tsx',
@@ -63,6 +64,7 @@ const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
   'src/utils/paletaComandos.ts',
   'src/utils/astronomia/astrofotografia.ts',
   'src/utils/astronomia/calidadCielo.ts',
+  'src/utils/astronomia/cartaEstelarAvanzada.ts',
   'src/utils/astronomia/guiasCelestesBoveda.ts',
   'src/utils/astronomia/hojaCampo.ts',
   'src/utils/astronomia/lodBoveda.ts',
@@ -838,6 +840,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         'src/components/planificador/PerfilHorizontePanel.tsx',
         'src/components/explorar/BarraObservabilidadCatalogo.tsx',
         'src/components/secciones/SeccionExplorar.tsx',
+        'src/components/star-chart/StarChartTab.tsx',
         'src/components/EstudioAstrofotografia.tsx',
         'src/components/SimuladorTelescopio.tsx',
         'src/components/cielo/AlertaVentanaOptima.tsx',
@@ -857,6 +860,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         'src/utils/astronomia/perfilHorizonte.ts',
         'src/utils/astronomia/lodBoveda.ts',
         'src/utils/astronomia/calidadCielo.ts',
+        'src/utils/astronomia/cartaEstelarAvanzada.ts',
         'src/utils/astronomia/guiasCelestesBoveda.ts',
         'src/utils/astronomia/hojaCampo.ts',
         'src/utils/astronomia/observabilidadReal.ts',
@@ -944,6 +948,16 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       if (bloqueEstrellaRoja) {
         expect(detectarColoresProhibidosEnFragmentoRojo(bloqueEstrellaRoja[0])).toEqual([]);
       }
+
+      const contenidoStarChartTab = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/components/star-chart/StarChartTab.tsx'),
+        'utf8'
+      );
+      expect(contenidoStarChartTab).toContain('dato-tabular');
+      expect(contenidoStarChartTab).toContain('min-w-0');
+      expect(contenidoStarChartTab).toContain('clearTimeout');
+      expect(contenidoStarChartTab).toContain('role="status"');
+      expect(contenidoStarChartTab).toContain('aria-live="polite"');
 
       const contenidoStarfield = fs.readFileSync(
         path.join(RAIZ_PROYECTO, 'src/components/StarfieldBackground.tsx'),
@@ -1066,6 +1080,14 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(seccionPrint).toContain("body[data-imprimiendo-hoja-campo='true']");
       expect(seccionPrint).toContain('.hoja-campo-tarjeta');
       expect(seccionPrint).toContain('break-inside: avoid');
+      expect(seccionPrint).toContain('@page carta-estelar-a4');
+      expect(seccionPrint).toContain("body[data-imprimiendo-carta='true']");
+      expect(contenidoCss).toContain(
+        "html[data-tema='rojo'] [data-barra-carta-imprimible='true']"
+      );
+      expect(contenidoCss).toContain(
+        "html[data-tema='rojo'] [data-carta-estelar-contenedor='true']"
+      );
 
       const contenidoObservabilidad = eliminarComentariosCodigo(
         fs.readFileSync(
