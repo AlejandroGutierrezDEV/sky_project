@@ -86,6 +86,17 @@
     --curva-desaceleracion-orbital: cubic-bezier(0.22, 1, 0.36, 1);
     --alto-viewport-visible: 100dvh;
     --offset-teclado-movil: 0px;
+    --mapa-calor-0: rgb(15 23 42 / 0.85);
+    --mapa-calor-borde-0: rgb(148 184 232 / 0.14);
+    --mapa-calor-1: rgb(14 116 144 / 0.55);
+    --mapa-calor-borde-1: rgb(56 189 248 / 0.32);
+    --mapa-calor-2: rgb(2 132 199 / 0.78);
+    --mapa-calor-borde-2: rgb(56 189 248 / 0.52);
+    --mapa-calor-3: #38bdf8;
+    --mapa-calor-borde-3: #7dd3fc;
+    --mapa-calor-4: #7dd3fc;
+    --mapa-calor-borde-4: #e0f2fe;
+    --mapa-calor-seleccion: #38bdf8;
     accent-color: #38bdf8;
   }
 
@@ -145,6 +156,17 @@
     --dock-fondo: rgb(255 255 255 / 0.9);
     --dock-borde: rgb(3 105 161 / 0.3);
     --dock-sombra: 0 8px 24px -14px rgb(15 23 42 / 0.18), inset 0 1px 0 0 rgb(255 255 255 / 0.96);
+    --mapa-calor-0: #e2e8f0;
+    --mapa-calor-borde-0: #cbd5e1;
+    --mapa-calor-1: #93c5fd;
+    --mapa-calor-borde-1: #3b82f6;
+    --mapa-calor-2: #3b82f6;
+    --mapa-calor-borde-2: #1d4ed8;
+    --mapa-calor-3: #0369a1;
+    --mapa-calor-borde-3: #075985;
+    --mapa-calor-4: #0c4a6e;
+    --mapa-calor-borde-4: #082f49;
+    --mapa-calor-seleccion: #0369a1;
     accent-color: #0369a1;
   }
 
@@ -206,6 +228,17 @@
     --color-red-200: #ef4444;
     --color-red-300: #ef4444;
     --color-red-400: #ef4444;
+    --mapa-calor-0: #000000;
+    --mapa-calor-borde-0: #450a0a;
+    --mapa-calor-1: #450a0a;
+    --mapa-calor-borde-1: #7f1d1d;
+    --mapa-calor-2: #7f1d1d;
+    --mapa-calor-borde-2: #991b1b;
+    --mapa-calor-3: #dc2626;
+    --mapa-calor-borde-3: #ef4444;
+    --mapa-calor-4: #ef4444;
+    --mapa-calor-borde-4: #ef4444;
+    --mapa-calor-seleccion: #ef4444;
     accent-color: #dc2626;
   }
 
@@ -596,6 +629,10 @@ html[data-tema='rojo'] [data-hoja-capas] {
       max-height: calc(
         100dvh - 5.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)
       );
+    }
+
+    .panel-analitica-cuaderno button {
+      min-height: 2.75rem;
     }
   }
 
@@ -1772,6 +1809,110 @@ html[data-tema='rojo'] [data-hoja-capas] {
     border-top-color: #7f1d1d;
     color: #dc2626;
   }
+
+  /* ── Panel Analítica del Cuaderno Vivo y mapa de calor anual SVG ── */
+  .panel-analitica-cuaderno {
+    contain: layout style;
+  }
+
+  [data-tema='rojo'] .panel-analitica-cuaderno {
+    background-color: #000000;
+    /* Desactiva antialiasing subpíxel ClearType LCD sobre #000000 en Filtro Rojo */
+    transform: translateZ(0);
+  }
+
+  .mapa-calor-celda {
+    stroke-width: 1px;
+    cursor: pointer;
+    transition: opacity 140ms ease, stroke-width 140ms ease;
+  }
+
+  .mapa-calor-fuera-rango {
+    fill: transparent;
+    stroke: transparent;
+    pointer-events: none;
+    cursor: default;
+  }
+
+  .mapa-calor-leyenda-muestra {
+    display: inline-block;
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 0.15rem;
+    border-width: 1px;
+    border-style: solid;
+  }
+
+  .mapa-calor-nivel-0 {
+    fill: var(--mapa-calor-0);
+    stroke: var(--mapa-calor-borde-0);
+    background-color: var(--mapa-calor-0);
+    border-color: var(--mapa-calor-borde-0);
+  }
+
+  .mapa-calor-nivel-1 {
+    fill: var(--mapa-calor-1);
+    stroke: var(--mapa-calor-borde-1);
+    background-color: var(--mapa-calor-1);
+    border-color: var(--mapa-calor-borde-1);
+  }
+
+  .mapa-calor-nivel-2 {
+    fill: var(--mapa-calor-2);
+    stroke: var(--mapa-calor-borde-2);
+    background-color: var(--mapa-calor-2);
+    border-color: var(--mapa-calor-borde-2);
+  }
+
+  .mapa-calor-nivel-3 {
+    fill: var(--mapa-calor-3);
+    stroke: var(--mapa-calor-borde-3);
+    background-color: var(--mapa-calor-3);
+    border-color: var(--mapa-calor-borde-3);
+  }
+
+  .mapa-calor-nivel-4 {
+    fill: var(--mapa-calor-4);
+    stroke: var(--mapa-calor-borde-4);
+    background-color: var(--mapa-calor-4);
+    border-color: var(--mapa-calor-borde-4);
+  }
+
+  .mapa-calor-celda-hoy {
+    stroke: var(--mapa-calor-seleccion);
+    stroke-width: 1.5px;
+  }
+
+  .mapa-calor-celda-seleccionada {
+    stroke: var(--mapa-calor-seleccion);
+    stroke-width: 1.75px;
+  }
+
+  .mapa-calor-celda:focus {
+    outline: none;
+  }
+
+  .mapa-calor-celda:focus-visible {
+    outline: 2px solid var(--mapa-calor-seleccion);
+    outline-offset: 1px;
+    box-shadow: none;
+  }
+
+  [data-tema='rojo'] .mapa-calor-celda:focus {
+    outline: none;
+    box-shadow: none;
+  }
+
+  [data-tema='rojo'] .mapa-calor-celda:focus-visible {
+    outline: 2px solid #ef4444;
+    outline-offset: 1px;
+    box-shadow: none;
+  }
+
+  [data-tema='rojo'] .mapa-calor-celda-hoy,
+  [data-tema='rojo'] .mapa-calor-celda-seleccionada {
+    stroke: #ef4444;
+  }
 }
 
 @keyframes haz-borde-deslizar {
@@ -2046,6 +2187,7 @@ html[data-tema='rojo'] [data-hoja-capas] {
   .lienzo-simulador-eclipse,
   .lienzo-encuadre-astrofoto,
   .ayuda-glosario-icono,
+  .mapa-calor-celda,
   .rango-hud::-webkit-slider-thumb,
   .rango-hud::-moz-range-thumb {
     transition: none;
@@ -2161,6 +2303,10 @@ html[data-tema='rojo'] [data-hoja-capas] {
 
   .superficie-editorial {
     box-shadow: none !important;
+  }
+
+  .panel-analitica-cuaderno {
+    overflow: visible !important;
   }
 
   .onboarding-cielo,

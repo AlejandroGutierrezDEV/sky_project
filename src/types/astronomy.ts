@@ -2141,6 +2141,118 @@ export interface ResultadoBusquedaPaleta {
   readonly listaPlana: readonly ComandoPaleta[];
 }
 
+export type NivelActividadDiaMapaCalor = 0 | 1 | 2 | 3 | 4;
+
+export type EstadoCoberturaConstelacion =
+  | 'completa'
+  | 'en_progreso'
+  | 'pendiente'
+  | 'sin_catalogo_curado';
+
+export interface CeldaMapaCalorCuaderno {
+  readonly claveDiaCivil: string; // YYYY-MM-DD en zona IANA del observatorio
+  readonly etiquetaFechaCorta: string; // ej. "2 ene" formateado con zona IANA
+  readonly semanaIndice: number; // 0..52 (columna)
+  readonly diaSemanaIndice: number; // 0 = Lun .. 6 = Dom (fila)
+  readonly totalRegistros: number;
+  readonly seeingMedio: number | null;
+  readonly nivel: NivelActividadDiaMapaCalor;
+  readonly enRango: boolean; // false solo en relleno inicial/final de la rejilla semanal
+  readonly esHoy: boolean;
+}
+
+export interface ResumenRachasCuaderno {
+  readonly rachaActualNoches: number;
+  readonly mejorRachaNoches: number;
+  readonly totalNochesActivasPeriodo: number;
+  readonly fechaInicioPeriodo: string; // clave YYYY-MM-DD
+  readonly fechaFinPeriodo: string; // clave YYYY-MM-DD
+  readonly ultimaNocheClave: string | null;
+}
+
+export interface PuntoEvolucionSeeing {
+  readonly claveDiaCivil: string;
+  readonly etiquetaCorta: string;
+  readonly seeingMedio: number;
+  readonly registros: number;
+  readonly astrosUnicos: number;
+}
+
+export interface ResumenUsoEquipoCuaderno {
+  readonly equipoEtiqueta: string;
+  readonly claveNormalizada: string;
+  readonly registros: number;
+  readonly nochesDistintas: number;
+  readonly seeingMedio: number | null;
+  readonly porcentajeRegistros: number; // 0..100 (1 decimal)
+  readonly esSinEspecificar: boolean;
+}
+
+export interface ResumenConstelacionUnificado {
+  readonly codigoIau: string;
+  readonly nombre: string;
+  readonly messierTotal: number;
+  readonly messierObservados: number;
+  readonly ngcIcTotal: number;
+  readonly ngcIcObservados: number;
+  readonly totalCurado: number;
+  readonly totalObservados: number;
+  readonly porcentaje: number; // 0..100 entero
+  readonly estado: EstadoCoberturaConstelacion;
+  readonly idsPendientes: readonly string[];
+}
+
+export interface ResumenAtlasConstelaciones {
+  readonly totalConstelacionesIau: number; // 88
+  readonly conCatalogoCurado: number;
+  readonly completadas: number;
+  readonly enProgreso: number;
+  readonly pendientes: number;
+  readonly totalMessier: number; // 110
+  readonly messierObservados: number;
+  readonly totalNgcIc: number; // 76
+  readonly ngcIcObservados: number;
+  readonly constelaciones: readonly ResumenConstelacionUnificado[];
+}
+
+export interface SugerenciaPendienteHoy {
+  readonly id: string;
+  readonly nombre: string;
+  readonly catalogo: CatalogoObservabilidad;
+  readonly codigoConstelacion: string;
+  readonly nombreConstelacion: string;
+  readonly tipo: string;
+  readonly magnitud: number | null;
+  readonly evaluacion: EvaluacionObservabilidadObjeto;
+  readonly prioridadPuntuacion: number;
+  readonly motivoSugerencia: string;
+}
+
+export interface ParametrosAnaliticaCuaderno {
+  readonly registros: readonly RegistroObservacion[];
+  readonly claveDiaCivilReferencia: string;
+  readonly zonaHorariaIana: string;
+}
+
+export interface ParametrosSugerenciasPendientesHoy {
+  readonly atlas: ResumenAtlasConstelaciones;
+  readonly evaluacionesMessier: Readonly<Record<string, EvaluacionObservabilidadObjeto>>;
+  readonly evaluacionesNgcIc: Readonly<Record<string, EvaluacionObservabilidadObjeto>>;
+  readonly limite?: number;
+}
+
+export interface ResumenAnaliticaCuaderno {
+  readonly claveDiaCivilReferencia: string;
+  readonly zonaHorariaIana: string;
+  readonly totalRegistrosValidos: number;
+  readonly mapaCalor: readonly CeldaMapaCalorCuaderno[];
+  readonly totalSemanasMapa: number;
+  readonly rachas: ResumenRachasCuaderno;
+  readonly evolucionSeeing: readonly PuntoEvolucionSeeing[];
+  readonly usoEquipos: readonly ResumenUsoEquipoCuaderno[];
+  readonly atlasConstelaciones: ResumenAtlasConstelaciones;
+}
+
 export type {
   EstadoObservatorio,
   ItemResultadoBuscadorAstros,

@@ -19,6 +19,7 @@ const COMPONENTES_CRITICOS_FILTRO_ROJO = [
   'src/components/boveda/DockBovedaMinimalista.tsx',
   'src/components/CelestialDetailSheet.tsx',
   'src/components/CuadernoObservacionModal.tsx',
+  'src/components/cuaderno/PanelAnaliticaCuaderno.tsx',
   'src/components/cuaderno/ResumenProgresoNgcIcPanel.tsx',
   'src/components/GraficaCurvaAltitud.tsx',
   'src/components/MaratonMessierPanel.tsx',
@@ -58,6 +59,7 @@ const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
   'src/utils/movimientoCinetico.ts',
   'src/utils/etiquetasLienzo.ts',
   'src/utils/medicionAngular.ts',
+  'src/utils/analiticaCuaderno.ts',
   'src/utils/paletaComandos.ts',
   'src/utils/astronomia/astrofotografia.ts',
   'src/utils/astronomia/calidadCielo.ts',
@@ -836,6 +838,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         'src/components/secciones/SeccionExplorar.tsx',
         'src/components/EstudioAstrofotografia.tsx',
         'src/components/cielo/AlertaVentanaOptima.tsx',
+        'src/components/cuaderno/PanelAnaliticaCuaderno.tsx',
         'src/components/cuaderno/ResumenProgresoNgcIcPanel.tsx',
         'src/components/ui/PaletaComandosModal.tsx',
       ]) {
@@ -854,6 +857,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         'src/utils/astronomia/guiasCelestesBoveda.ts',
         'src/utils/astronomia/hojaCampo.ts',
         'src/utils/astronomia/observabilidadReal.ts',
+        'src/utils/analiticaCuaderno.ts',
         'src/utils/paletaComandos.ts',
       ]) {
         const sinComentarios = eliminarComentariosCodigo(
@@ -884,6 +888,16 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       );
       expect(contenidoProgreso).toContain('dato-tabular');
       expect(contenidoProgreso).toContain('min-w-0');
+
+      const contenidoAnalitica = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/components/cuaderno/PanelAnaliticaCuaderno.tsx'),
+        'utf8'
+      );
+      expect(contenidoAnalitica).toContain('dato-tabular');
+      expect(contenidoAnalitica).toContain('min-w-0');
+      expect(contenidoAnalitica).toContain('clearTimeout');
+      expect(contenidoAnalitica).toContain('role="status"');
+      expect(contenidoAnalitica).toContain('aria-live="polite"');
 
       const contenidoHorizonte = fs.readFileSync(
         path.join(RAIZ_PROYECTO, 'src/components/planificador/PerfilHorizontePanel.tsx'),
@@ -1106,6 +1120,11 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         "[data-tema='rojo'] input[type='datetime-local']::-webkit-calendar-picker-indicator"
       );
       expect(contenidoCss).toContain("[data-tema='rojo'] input[type='checkbox']:not(.sr-only)");
+
+      // Sella :focus y :focus-visible de celdas SVG del mapa de calor (evita el anillo nativo rgb(238,238,238) al pulsar en Chromium)
+      expect(contenidoCss).toContain('.mapa-calor-celda:focus {');
+      expect(contenidoCss).toContain("[data-tema='rojo'] .mapa-calor-celda:focus {");
+      expect(contenidoCss).toContain("[data-tema='rojo'] .mapa-calor-celda:focus-visible {");
     });
   });
 });
