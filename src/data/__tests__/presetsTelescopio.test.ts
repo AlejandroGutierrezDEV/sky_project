@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { obtenerUrlFotografiaAstro } from '../celestialDetails';
 import { CATALOGO_MESSIER } from '../messier110';
+import { CATALOGO_NGC_IC_CURADO } from '../ngcIcCurado';
 import { obtenerCatalogoObjetivosTelescopio } from '../presetsTelescopio';
 
 describe('presetsTelescopio — catálogo completo SSOT del simulador', () => {
-  it('expone más de 115 objetivos SSOT combinando Sistema Solar y los 110 Messier', () => {
+  it('expone todos los objetivos SSOT combinando Sistema Solar, los 110 Messier y el catálogo NGC/IC curado', () => {
     const catalogo = obtenerCatalogoObjetivosTelescopio();
-    expect(catalogo.length).toBeGreaterThanOrEqual(118);
-    expect(catalogo.length).toBe(9 + CATALOGO_MESSIER.length);
+    expect(catalogo.length).toBeGreaterThanOrEqual(195);
+    expect(catalogo.length).toBe(
+      9 + CATALOGO_MESSIER.length + CATALOGO_NGC_IC_CURADO.length
+    );
 
     // Memoizado: misma referencia en llamadas sucesivas
     expect(obtenerCatalogoObjetivosTelescopio()).toBe(catalogo);

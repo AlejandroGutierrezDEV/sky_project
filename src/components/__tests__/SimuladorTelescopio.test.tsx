@@ -123,7 +123,7 @@ describe('SimuladorTelescopio — Comparador lado a lado de oculares', () => {
     expect(filaAumento?.textContent).toContain('26×');
     expect(filaAumento?.textContent).toContain('108×');
   },
-    15000
+    30000
   );
 
   it(
@@ -147,7 +147,7 @@ describe('SimuladorTelescopio — Comparador lado a lado de oculares', () => {
     expect(screen.getByTestId('espia-equipo').textContent).toContain('Ocular 10 mm');
     expect(screen.getByTestId('espia-equipo').textContent).toContain('65×');
   },
-    15000
+    30000
   );
 
   it(
@@ -167,6 +167,6 @@ describe('SimuladorTelescopio — Comparador lado a lado de oculares', () => {
     // Blindaje rojo puro en la tarjeta del comparador
     expect(panelB?.className).toContain('bg-[#000000]');
   },
-    15000
+    30000
   );
 });

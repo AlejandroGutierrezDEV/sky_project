@@ -67,6 +67,8 @@ const MODULOS_CINETICOS_SIN_FUGAS_COLOR = [
   'src/utils/astronomia/hojaCampo.ts',
   'src/utils/astronomia/lodBoveda.ts',
   'src/utils/astronomia/observabilidadReal.ts',
+  'src/utils/astronomia/opticaTelescopio.ts',
+  'src/data/presetsTelescopio.ts',
   'src/hooks/useBotonAtrasAndroid.ts',
   'src/hooks/usePantallaActiva.ts',
   'src/hooks/useLocation.ts',
@@ -837,6 +839,7 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
         'src/components/explorar/BarraObservabilidadCatalogo.tsx',
         'src/components/secciones/SeccionExplorar.tsx',
         'src/components/EstudioAstrofotografia.tsx',
+        'src/components/SimuladorTelescopio.tsx',
         'src/components/cielo/AlertaVentanaOptima.tsx',
         'src/components/cuaderno/PanelAnaliticaCuaderno.tsx',
         'src/components/cuaderno/ResumenProgresoNgcIcPanel.tsx',
@@ -1125,6 +1128,17 @@ describe('Suite automatizada de regresión de Filtro Rojo y gobernanza de códig
       expect(contenidoCss).toContain('.mapa-calor-celda:focus {');
       expect(contenidoCss).toContain("[data-tema='rojo'] .mapa-calor-celda:focus {");
       expect(contenidoCss).toContain("[data-tema='rojo'] .mapa-calor-celda:focus-visible {");
+
+      // Sella el visor SVG del Simulador de Telescopio en modo rojo (suavizado sin fuga LCD y velo rojo puro)
+      expect(contenidoCss).toContain("html[data-tema='rojo'] [data-visor-ocular-svg]");
+      const contenidoSimulador = fs.readFileSync(
+        path.join(RAIZ_PROYECTO, 'src/components/SimuladorTelescopio.tsx'),
+        'utf8'
+      );
+      expect(contenidoSimulador).toContain("if (tema === 'rojo') return '#3b0000';");
+      expect(contenidoSimulador).toContain('InsigniaObservabilidadObjeto');
+      expect(contenidoSimulador).toContain('evaluarVisibilidadVisualEnOcular');
+      expect(contenidoSimulador).toContain('obtenerEvaluacionObservabilidadDeObjetivo');
     });
   });
 });

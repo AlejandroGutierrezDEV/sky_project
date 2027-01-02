@@ -9,6 +9,7 @@ import {
   Eye,
   RotateCcw,
   Search,
+  Sparkles,
   Square,
   Telescope,
   Waves,
@@ -16,7 +17,10 @@ import {
 } from 'lucide-react';
 import { useObservatorio } from '../context/ObservatoryContext';
 import { obtenerUrlFotografiaAstro } from '../data/celestialDetails';
+import { CATALOGO_MESSIER } from '../data/messier110';
+import { CATALOGO_NGC_IC_CURADO } from '../data/ngcIcCurado';
 import {
+  CLAVE_CONFIGURACION_TELESCOPIO,
   CONFIGURACION_TELESCOPIO_POR_DEFECTO,
   MULTIPLICADORES_BARLOW,
   OCULARES_COMUNES,
@@ -30,27 +34,52 @@ import type {
   CategoriaObjetivoTelescopio,
   ConfiguracionTelescopio,
   CuerpoCeleste,
+  EvaluacionObservabilidadObjeto,
   FormaAstroVisor,
   MetricasOpticas,
   MultiplicadorBarlow,
+  NivelDegradacionVisualOcular,
+  ObjetivoReferenciaTelescopio,
   ObjetivoVisorOptico,
+  ResultadoVisibilidadOcularSimulada,
   TemaVisual,
 } from '../types/astronomy';
+import { normalizarIdMessier } from '../utils/astronomia/maratonMessier';
+import {
+  construirContextoObservabilidadReal,
+  evaluarObservabilidadCatalogo,
+} from '../utils/astronomia/observabilidadReal';
 import {
   calcularComparativaOcular,
   calcularEscalaObjetoVisor,
   calcularMetricasOpticas,
   evaluarAlertasOpticasOcular,
+  evaluarVisibilidadVisualEnOcular,
   formatearResumenEquipoOptico,
   guardarConfiguracionTelescopio,
   leerConfiguracionTelescopioGuardada,
+  obtenerEvaluacionObservabilidadDeObjetivo,
   resolverObjetivoVisor,
   suscribirConfiguracionTelescopio,
   type EscalaObjetoVisorSvg,
 } from '../utils/astronomia/opticaTelescopio';
+import { normalizarIdNgcIc } from '../utils/astronomia/progresoNgcIc';
+import { normalizarZonaHoraria } from '../utils/lunarCalculations';
 import { ID_FILTRO_ROJO_ASTRONOMICO, MATRIZ_FILTRO_ROJO } from './CelestialPreview';
+import { InsigniaObservabilidadObjeto } from './explorar/BarraObservabilidadCatalogo';
 import { MaletinOpticoPanel } from './herramientas/MaletinOpticoPanel';
 import { AyudaGlosario } from './ui/AyudaGlosario';
+
+export type FiltroOrigenCatalogoSimulador =
+  | 'todos'
+  | 'sistema_solar'
+  | 'messier'
+  | 'ngc_ic';
+
+export interface EstadoSimulacionCieloOcular {
+  readonly simularCieloReal: boolean;
+  readonly filtroOrigen: FiltroOrigenCatalogoSimulador;
+}
 
 export interface ConfiguracionOpticaOcular {
   mostrarReticula: boolean;
@@ -357,6 +386,115 @@ function formatearCoberturaAstroPct(pct: number): string {
   return `${Math.round(pct)}%`;
 }
 
+function obtenerColorVeloCieloVisor(tema: TemaVisual): string {
+  // En modo Filtro Rojo el velo de cielo interpola estrictamente sobre #000000 con G = 0 y B = 0
+  if (tema === 'rojo') return '#3b0000';
+  if (tema === 'claro') return '#334155';
+  return '#1e293b';
+}
+
+function obtenerClaseNivelVisibilidad(
+  nivel: NivelDegradacionVisualOcular,
+  tema: TemaVisual
+): string {
+  if (tema === 'rojo') {
+    switch (nivel) {
+      case 'optima':
+        return 'border-red-500 bg-red-950/75 text-red-400';
+      case 'moderada':
+        return 'border-red-600/80 bg-red-950/50 text-red-400';
+      case 'severa':
+        return 'border-red-800 bg-black text-red-500';
+      case 'no_observable_estimado':
+        return 'border-red-900 bg-black text-red-600';
+    }
+  }
+
+  if (tema === 'claro') {
+    switch (nivel) {
+      case 'optima':
+        return 'border-emerald-700/40 bg-emerald-50 text-emerald-800';
+      case 'moderada':
+        return 'border-sky-700/40 bg-sky-50 text-sky-900';
+      case 'severa':
+        return 'border-amber-700/45 bg-amber-50 text-amber-900';
+      case 'no_observable_estimado':
+        return 'border-rose-700/40 bg-rose-50 text-rose-900';
+    }
+  }
+
+  switch (nivel) {
+    case 'optima':
+      return 'border-emerald-400/45 bg-emerald-500/15 text-emerald-300';
+    case 'moderada':
+      return 'border-sky-400/45 bg-sky-500/15 text-sky-200';
+    case 'severa':
+      return 'border-amber-400/45 bg-amber-500/15 text-amber-200';
+    case 'no_observable_estimado':
+      return 'border-rose-400/45 bg-rose-500/15 text-rose-200';
+  }
+}
+
+function formatearMargenMagnitudOcular(margen: number | null): string {
+  if (margen === null || !Number.isFinite(margen)) return '';
+  const signo = margen >= 0 ? '+' : '';
+  return `${signo}${margen.toFixed(1).replace('.', ',')} mag`;
+}
+
+function normalizarClaveBusquedaSimulador(texto: string): string {
+  return normalizarTextoBusqueda(texto)
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function leerObjetivoInicialDesdeStorage(
+  catalogo: readonly ObjetivoReferenciaTelescopio[]
+): string {
+  try {
+    const raw = localStorage.getItem(CLAVE_CONFIGURACION_TELESCOPIO);
+    if (!raw) return 'Moon';
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null) return 'Moon';
+    const candidato = (parsed as Record<string, unknown>).objetivoId;
+    if (typeof candidato !== 'string' || candidato.trim().length === 0) {
+      return 'Moon';
+    }
+    const limpio = candidato.trim();
+    const mayus = limpio.toUpperCase();
+    const messierNorm = normalizarIdMessier(limpio);
+    const ngcNorm = normalizarIdNgcIc(limpio);
+    const encontrado = catalogo.find((item) => {
+      if (item.id.toUpperCase() === mayus) return true;
+      if (messierNorm && item.id.toUpperCase() === messierNorm) return true;
+      if (ngcNorm && normalizarIdNgcIc(item.id) === ngcNorm) return true;
+      return false;
+    });
+    return encontrado ? encontrado.id : 'Moon';
+  } catch {
+    return 'Moon';
+  }
+}
+
+const ORIGENES_CATALOGO_UI: readonly {
+  id: FiltroOrigenCatalogoSimulador;
+  etiqueta: string;
+}[] = [
+  { id: 'todos', etiqueta: 'Todos' },
+  { id: 'sistema_solar', etiqueta: 'Sistema Solar' },
+  { id: 'messier', etiqueta: 'Messier' },
+  { id: 'ngc_ic', etiqueta: 'NGC/IC' },
+];
+
+const IDS_LUNA_O_PLANETA_BRILLANTE = new Set([
+  'Moon',
+  'Mercury',
+  'Venus',
+  'Mars',
+  'Jupiter',
+  'Saturn',
+]);
+
 interface SeleccionOcularComparador {
   focalOcularMm: number;
   fovAparenteGrados: number;
@@ -375,6 +513,8 @@ interface VisorOcularSvgProps {
   descripcionVisor: string;
   claseAncho?: string;
   idFiltroRojo?: string;
+  simularCieloReal?: boolean;
+  visibilidadOcular?: ResultadoVisibilidadOcularSimulada | null;
 }
 
 const VisorOcularSvg = memo(function VisorOcularSvg({
@@ -390,16 +530,39 @@ const VisorOcularSvg = memo(function VisorOcularSvg({
   descripcionVisor,
   claseAncho = 'max-w-60',
   idFiltroRojo = ID_FILTRO_ROJO_ASTRONOMICO,
+  simularCieloReal = false,
+  visibilidadOcular = null,
 }: Readonly<VisorOcularSvgProps>) {
   const clipOcularId = useId();
   const gradGalaxiaId = useId();
   const gradNebulosaId = useId();
   const gradGlobularId = useId();
   const gradVineteoId = useId();
+  const blurOpticoId = useId();
   const diametroFotoOcularPx = escalaVisor.radioPx * 2;
 
+  const aplicarCieloReal = Boolean(simularCieloReal && visibilidadOcular);
+  const factorFondoCielo =
+    aplicarCieloReal && visibilidadOcular ? visibilidadOcular.factorFondoCielo : 0;
+  const opacidadVeloCielo =
+    factorFondoCielo > 0 ? Number((factorFondoCielo * 0.78).toFixed(3)) : 0;
+  const opacidadObjetivo =
+    aplicarCieloReal && visibilidadOcular
+      ? visibilidadOcular.opacidadObjetivoSugerida
+      : 1;
+  const desenfoqueOpticoPx =
+    aplicarCieloReal &&
+    visibilidadOcular &&
+    visibilidadOcular.desenfoqueOpticoSugeridoPx > 0
+      ? visibilidadOcular.desenfoqueOpticoSugeridoPx
+      : 0;
+  const colorVeloCielo = obtenerColorVeloCieloVisor(tema);
+
   return (
-    <div className={`w-full ${claseAncho} aspect-square relative mx-auto`}>
+    <div
+      data-visor-ocular-svg="true"
+      className={`w-full ${claseAncho} aspect-square relative mx-auto`}
+    >
       <svg
         viewBox="0 0 240 240"
         role="img"
@@ -439,6 +602,11 @@ const VisorOcularSvg = memo(function VisorOcularSvg({
               <feColorMatrix type="matrix" values={MATRIZ_FILTRO_ROJO} />
             </filter>
           )}
+          {desenfoqueOpticoPx > 0 && (
+            <filter id={blurOpticoId} colorInterpolationFilters="sRGB">
+              <feGaussianBlur stdDeviation={desenfoqueOpticoPx} />
+            </filter>
+          )}
         </defs>
 
         <rect width="240" height="240" fill={paletaVisor.fondoExterior} />
@@ -451,6 +619,19 @@ const VisorOcularSvg = memo(function VisorOcularSvg({
 
         {/* Contenido recortado al diafragma de campo circular */}
         <g clipPath={`url(#${clipOcularId})`}>
+          {/* Velo de fondo de cielo (Bortle / Luna) — cero en Sol y espectro rojo puro sobre #000000 en tema rojo */}
+          {opacidadVeloCielo > 0 && (
+            <circle
+              cx={CENTRO_SVG}
+              cy={CENTRO_SVG}
+              r={RADIO_CAMPO_SVG}
+              fill={colorVeloCielo}
+              opacity={opacidadVeloCielo}
+              pointerEvents="none"
+              data-velo-cielo-ocular="activo"
+            />
+          )}
+
           {/* Campo estelar y astro con simulación opcional de seeing atmosférico */}
           <g
             className={opticaOcular.simularTurbulencia ? 'ocular-seeing-activo' : undefined}
@@ -465,35 +646,41 @@ const VisorOcularSvg = memo(function VisorOcularSvg({
                 cy={CENTRO_SVG + est.y * RADIO_CAMPO_SVG}
                 r={est.r}
                 fill={paletaVisor.estrellaFondo}
-                opacity={est.o}
+                opacity={Number((est.o * Math.max(0.28, 1 - factorFondoCielo * 0.6)).toFixed(3))}
               />
             ))}
 
-            {/* Objeto astronómico escalado a su tamaño angular real */}
-            {mostrarFotoObjetivo && urlFotoObjetivo ? (
-              <image
-                href={urlFotoObjetivo}
-                x={CENTRO_SVG - escalaVisor.radioPx}
-                y={CENTRO_SVG - escalaVisor.radioPx}
-                width={diametroFotoOcularPx}
-                height={diametroFotoOcularPx}
-                preserveAspectRatio="xMidYMid meet"
-                filter={tema === 'rojo' ? `url(#${idFiltroRojo})` : undefined}
-                style={tema === 'rojo' ? undefined : { mixBlendMode: 'lighten' }}
-                data-foto-ocular={urlFotoObjetivo}
-                onError={() => onErrorFoto(urlFotoObjetivo)}
-              />
-            ) : (
-              renderizarAstroVectorial(
-                objetivo.forma,
-                escalaVisor.radioPx,
-                paletaVisor,
-                gradGalaxiaId,
-                gradNebulosaId,
-                gradGlobularId,
-                objetivo.id
-              )
-            )}
+            {/* Objeto astronómico escalado a su tamaño angular real con degradación orientativa opcional */}
+            <g
+              opacity={opacidadObjetivo}
+              filter={desenfoqueOpticoPx > 0 ? `url(#${blurOpticoId})` : undefined}
+              data-contraste-objetivo-ocular={opacidadObjetivo}
+            >
+              {mostrarFotoObjetivo && urlFotoObjetivo ? (
+                <image
+                  href={urlFotoObjetivo}
+                  x={CENTRO_SVG - escalaVisor.radioPx}
+                  y={CENTRO_SVG - escalaVisor.radioPx}
+                  width={diametroFotoOcularPx}
+                  height={diametroFotoOcularPx}
+                  preserveAspectRatio="xMidYMid meet"
+                  filter={tema === 'rojo' ? `url(#${idFiltroRojo})` : undefined}
+                  style={tema === 'rojo' ? undefined : { mixBlendMode: 'lighten' }}
+                  data-foto-ocular={urlFotoObjetivo}
+                  onError={() => onErrorFoto(urlFotoObjetivo)}
+                />
+              ) : (
+                renderizarAstroVectorial(
+                  objetivo.forma,
+                  escalaVisor.radioPx,
+                  paletaVisor,
+                  gradGalaxiaId,
+                  gradNebulosaId,
+                  gradGlobularId,
+                  objetivo.id
+                )
+              )}
+            </g>
           </g>
 
           {/* Retícula fina de colimación y centrado (activable) */}
@@ -1004,7 +1191,15 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
   const [camposTexto, setCamposTexto] = useState<CamposTextoOptica>(() =>
     configACamposTexto(config)
   );
-  const [objetivoManualId, setObjetivoManualId] = useState<string>('Moon');
+  const catalogoObjetivos = useMemo(() => obtenerCatalogoObjetivosTelescopio(), []);
+
+  const [estadoCieloOcular, setEstadoCieloOcular] = useState<EstadoSimulacionCieloOcular>({
+    simularCieloReal: true,
+    filtroOrigen: 'todos',
+  });
+  const [objetivoManualId, setObjetivoManualId] = useState<string>(() =>
+    leerObjetivoInicialDesdeStorage(obtenerCatalogoObjetivosTelescopio())
+  );
   const [categoriaObjetivo, setCategoriaObjetivo] =
     useState<CategoriaObjetivoTelescopio>('todos');
   const [consultaObjetivo, setConsultaObjetivo] = useState<string>('');
@@ -1015,21 +1210,44 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
   const selectMaletinOcularBId = useId();
   const selectMaletinBarlowId = useId();
 
-  const catalogoObjetivos = useMemo(() => obtenerCatalogoObjetivosTelescopio(), []);
+  const conteosPorOrigen = useMemo<Readonly<Record<FiltroOrigenCatalogoSimulador, number>>>(() => {
+    let sistemaSolar = 0;
+    let messier = 0;
+    let ngcIc = 0;
+    for (const item of catalogoObjetivos) {
+      if (item.origenCatalogo === 'sistema_solar') sistemaSolar += 1;
+      else if (item.origenCatalogo === 'messier') messier += 1;
+      else if (item.origenCatalogo === 'ngc_ic') ngcIc += 1;
+    }
+    return {
+      todos: catalogoObjetivos.length,
+      sistema_solar: sistemaSolar,
+      messier,
+      ngc_ic: ngcIc,
+    };
+  }, [catalogoObjetivos]);
 
   const objetivosFiltrados = useMemo(() => {
-    const consultaNorm = normalizarTextoBusqueda(consultaObjetivo);
+    const consultaNorm = normalizarClaveBusquedaSimulador(consultaObjetivo);
+    const consultaCompacta = consultaNorm.replace(/\s+/g, '');
     return catalogoObjetivos.filter((item) => {
+      if (
+        estadoCieloOcular.filtroOrigen !== 'todos' &&
+        item.origenCatalogo !== estadoCieloOcular.filtroOrigen
+      ) {
+        return false;
+      }
       if (categoriaObjetivo !== 'todos' && item.categoria !== categoriaObjetivo) {
         return false;
       }
       if (!consultaNorm) return true;
-      const textoIndexado = normalizarTextoBusqueda(
-        `${item.id} ${item.nombre} ${item.subtitulo}`
+      const textoIndexado = normalizarClaveBusquedaSimulador(
+        `${item.id} ${item.nombre} ${item.subtitulo} ${item.codigoConstelacion ?? ''}`
       );
-      return textoIndexado.includes(consultaNorm);
+      if (textoIndexado.includes(consultaNorm)) return true;
+      return textoIndexado.replace(/\s+/g, '').includes(consultaCompacta);
     });
-  }, [catalogoObjetivos, categoriaObjetivo, consultaObjetivo]);
+  }, [catalogoObjetivos, estadoCieloOcular.filtroOrigen, categoriaObjetivo, consultaObjetivo]);
 
   useEffect(() => {
     guardarConfiguracionTelescopio(config);
@@ -1071,6 +1289,182 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
   const objetivo = useMemo(
     () => resolverObjetivoVisor(astroSeleccionado, cuerpos, objetivoManualId),
     [astroSeleccionado, cuerpos, objetivoManualId]
+  );
+
+  const objetivoCatalogoActivo = useMemo<ObjetivoReferenciaTelescopio | null>(() => {
+    const idMayus = objetivo.id.toUpperCase();
+    const idNgcNorm = normalizarIdNgcIc(objetivo.id);
+    return (
+      catalogoObjetivos.find((item) => {
+        if (item.id.toUpperCase() === idMayus) return true;
+        if (idNgcNorm && normalizarIdNgcIc(item.id) === idNgcNorm) return true;
+        return false;
+      }) ?? null
+    );
+  }, [catalogoObjetivos, objetivo.id]);
+
+  const origenObjetivoActivo: Exclude<FiltroOrigenCatalogoSimulador, 'todos'> =
+    objetivoCatalogoActivo?.origenCatalogo ??
+    (astroSeleccionado?.categoria === 'messier' ? 'messier' : 'sistema_solar');
+
+  const zonaHorariaActiva = useMemo(
+    () =>
+      normalizarZonaHoraria(
+        obs.ubicacion.timezone,
+        obs.ubicacion.latitud,
+        obs.ubicacion.longitud
+      ),
+    [obs.ubicacion.timezone, obs.ubicacion.latitud, obs.ubicacion.longitud]
+  );
+
+  // Iluminación lunar anclada a `lunarData` (fechaMediodiaCivil / claveDiaCivil), aislada del Time-Lapse
+  const iluminacionLunarPaso5 = useMemo(() => {
+    const valorCrudo =
+      obs.lunarData && Number.isFinite(obs.lunarData.illumination)
+        ? Math.min(100, Math.max(0, obs.lunarData.illumination))
+        : 0;
+    return Math.round(valorCrudo / 5) * 5;
+  }, [obs.lunarData]);
+
+  const aperturaSimuladaRedondeada = Math.round(config.aperturaMm);
+
+  const contextoObservabilidadSimulador = useMemo(() => {
+    const base = construirContextoObservabilidadReal({
+      claveDiaCivil: obs.claveDiaCivil,
+      ubicacion: {
+        latitud: obs.ubicacion.latitud,
+        longitud: obs.ubicacion.longitud,
+        altitud: obs.ubicacion.altitud,
+        nombre: obs.ubicacion.nombre,
+        timezone: zonaHorariaActiva,
+      },
+      escalaBortle: obs.bortleActual,
+      iluminacionLunarPorcentaje: iluminacionLunarPaso5,
+      perfilHorizonte: obs.perfilHorizonte,
+    });
+    return {
+      ...base,
+      aperturaMm: aperturaSimuladaRedondeada,
+      nombreEquipoActivo: `Tubo simulado (${aperturaSimuladaRedondeada} mm)`,
+    };
+  }, [
+    obs.claveDiaCivil,
+    obs.ubicacion.latitud,
+    obs.ubicacion.longitud,
+    obs.ubicacion.altitud,
+    obs.ubicacion.nombre,
+    zonaHorariaActiva,
+    obs.bortleActual,
+    iluminacionLunarPaso5,
+    obs.perfilHorizonte,
+    aperturaSimuladaRedondeada,
+  ]);
+
+  const resumenObservabilidadMessier = useMemo(() => {
+    if (origenObjetivoActivo !== 'messier') return null;
+    return evaluarObservabilidadCatalogo({
+      catalogo: 'messier',
+      objetos: CATALOGO_MESSIER,
+      contexto: contextoObservabilidadSimulador,
+      perfilHorizonte: obs.perfilHorizonte,
+    });
+  }, [origenObjetivoActivo, contextoObservabilidadSimulador, obs.perfilHorizonte]);
+
+  const resumenObservabilidadNgcIc = useMemo(() => {
+    if (origenObjetivoActivo !== 'ngc_ic') return null;
+    return evaluarObservabilidadCatalogo({
+      catalogo: 'ngc_ic',
+      objetos: CATALOGO_NGC_IC_CURADO,
+      contexto: contextoObservabilidadSimulador,
+      perfilHorizonte: obs.perfilHorizonte,
+    });
+  }, [origenObjetivoActivo, contextoObservabilidadSimulador, obs.perfilHorizonte]);
+
+  const evaluacionObservabilidadObjetivo = useMemo<EvaluacionObservabilidadObjeto | null>(
+    () =>
+      obtenerEvaluacionObservabilidadDeObjetivo(
+        { id: objetivo.id, origenCatalogo: origenObjetivoActivo },
+        resumenObservabilidadMessier?.evaluacionesPorId ?? {},
+        resumenObservabilidadNgcIc?.evaluacionesPorId ?? {}
+      ),
+    [
+      objetivo.id,
+      origenObjetivoActivo,
+      resumenObservabilidadMessier,
+      resumenObservabilidadNgcIc,
+    ]
+  );
+
+  const notaMaletinObservabilidad = useMemo<string | null>(() => {
+    const tuboMaletin = obs.resumenTrenOpticoActivo.telescopio;
+    if (!tuboMaletin) {
+      return `Evaluado con el tubo simulado (${aperturaSimuladaRedondeada} mm) · sin telescopio activo en Mi Maletín.`;
+    }
+    if (Math.round(tuboMaletin.aperturaMm) !== aperturaSimuladaRedondeada) {
+      return `Evaluado con el tubo simulado (${aperturaSimuladaRedondeada} mm); tu maletín activo usa ${tuboMaletin.nombre} (${Math.round(tuboMaletin.aperturaMm)} mm).`;
+    }
+    return null;
+  }, [obs.resumenTrenOpticoActivo.telescopio, aperturaSimuladaRedondeada]);
+
+  const esObjetivoSolar = objetivo.id === 'Sun';
+  const esLunaOPlanetaBrillante = IDS_LUNA_O_PLANETA_BRILLANTE.has(objetivo.id);
+  const tipoObjetoVisibilidad =
+    objetivoCatalogoActivo?.tipoObjetoCatalogo ?? objetivo.forma;
+
+  const visibilidadOcularA = useMemo<ResultadoVisibilidadOcularSimulada>(
+    () =>
+      evaluarVisibilidadVisualEnOcular({
+        aperturaMm: config.aperturaMm,
+        pupilaSalidaMm: metricas.pupilaSalidaMm,
+        aumento: metricas.aumentos,
+        escalaBortle: obs.bortleActual,
+        iluminacionLunarPorcentaje: iluminacionLunarPaso5,
+        magnitudAparente: objetivo.magnitud,
+        ejeMayorArcmin: objetivo.diametroArcmin,
+        tipoObjeto: tipoObjetoVisibilidad,
+        esSolar: esObjetivoSolar,
+        esLunaOPlanetaBrillante,
+      }),
+    [
+      config.aperturaMm,
+      metricas.pupilaSalidaMm,
+      metricas.aumentos,
+      obs.bortleActual,
+      iluminacionLunarPaso5,
+      objetivo.magnitud,
+      objetivo.diametroArcmin,
+      tipoObjetoVisibilidad,
+      esObjetivoSolar,
+      esLunaOPlanetaBrillante,
+    ]
+  );
+
+  const visibilidadOcularB = useMemo<ResultadoVisibilidadOcularSimulada>(
+    () =>
+      evaluarVisibilidadVisualEnOcular({
+        aperturaMm: configB.aperturaMm,
+        pupilaSalidaMm: metricasB.pupilaSalidaMm,
+        aumento: metricasB.aumentos,
+        escalaBortle: obs.bortleActual,
+        iluminacionLunarPorcentaje: iluminacionLunarPaso5,
+        magnitudAparente: objetivo.magnitud,
+        ejeMayorArcmin: objetivo.diametroArcmin,
+        tipoObjeto: tipoObjetoVisibilidad,
+        esSolar: esObjetivoSolar,
+        esLunaOPlanetaBrillante,
+      }),
+    [
+      configB.aperturaMm,
+      metricasB.pupilaSalidaMm,
+      metricasB.aumentos,
+      obs.bortleActual,
+      iluminacionLunarPaso5,
+      objetivo.magnitud,
+      objetivo.diametroArcmin,
+      tipoObjetoVisibilidad,
+      esObjetivoSolar,
+      esLunaOPlanetaBrillante,
+    ]
   );
 
   const escalaVisor = useMemo(
@@ -1238,11 +1632,31 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
 
   const manejarAnotarEnCuaderno = () => {
     const equipoOptico = formatearResumenEquipoOptico(configParaCuaderno);
+    const astroIdCuaderno =
+      origenObjetivoActivo === 'ngc_ic'
+        ? normalizarIdNgcIc(objetivo.id) ?? objetivo.id
+        : objetivo.id;
     obs.abrirCuadernoConContexto({
-      astroId: objetivo.id,
+      astroId: astroIdCuaderno,
       nombreAstro: objetivo.nombre,
       equipoOptico,
     });
+  };
+
+  const alternarSimularCieloReal = () => {
+    setEstadoCieloOcular((prev) => ({
+      ...prev,
+      simularCieloReal: !prev.simularCieloReal,
+    }));
+  };
+
+  const restablecerFiltrosObjetivos = () => {
+    setEstadoCieloOcular((prev) => ({
+      ...prev,
+      filtroOrigen: 'todos',
+    }));
+    setCategoriaObjetivo('todos');
+    setConsultaObjetivo('');
   };
 
   const claseEsquemaInput = tema === 'claro' ? '[color-scheme:light]' : '[color-scheme:dark]';
@@ -1653,6 +2067,8 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                 onErrorFoto={(url) => setUrlFotoConError(url)}
                 descripcionVisor={`Ocular A: ${descripcionVisor}`}
                 claseAncho="max-w-56"
+                simularCieloReal={estadoCieloOcular.simularCieloReal}
+                visibilidadOcular={visibilidadOcularA}
               />
 
               {escalaVisor.desbordaCampo && (
@@ -1742,6 +2158,8 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                 descripcionVisor={descripcionVisorB}
                 claseAncho="max-w-56"
                 idFiltroRojo={`${ID_FILTRO_ROJO_ASTRONOMICO}-b`}
+                simularCieloReal={estadoCieloOcular.simularCieloReal}
+                visibilidadOcular={visibilidadOcularB}
               />
 
               {escalaVisorB.desbordaCampo && (
@@ -1774,46 +2192,65 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
             </div>
           </div>
 
-          {/* Controles ópticos compartidos (retícula y seeing) */}
-          <div
-            className="flex flex-wrap items-center justify-center gap-2"
-            role="group"
-            aria-label="Controles ópticos compartidos de ambos visores"
-          >
-            <button
-              type="button"
-              aria-pressed={opticaOcular.mostrarReticula}
-              onClick={() =>
-                setOpticaOcular((prev) => ({
-                  ...prev,
-                  mostrarReticula: !prev.mostrarReticula,
-                }))
-              }
-              className={`min-h-11 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
-                tema,
-                opticaOcular.mostrarReticula
-              )} ${claseFoco}`}
+          {/* Controles ópticos compartidos (retícula, seeing y velo de cielo real) */}
+          <div className="space-y-1.5 text-center">
+            <div
+              className="flex flex-wrap items-center justify-center gap-2"
+              role="group"
+              aria-label="Controles ópticos compartidos de ambos visores"
             >
-              <Crosshair className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Retícula de centrado</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={opticaOcular.simularTurbulencia}
-              onClick={() =>
-                setOpticaOcular((prev) => ({
-                  ...prev,
-                  simularTurbulencia: !prev.simularTurbulencia,
-                }))
-              }
-              className={`min-h-11 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
-                tema,
-                opticaOcular.simularTurbulencia
-              )} ${claseFoco}`}
-            >
-              <Waves className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Simular seeing</span>
-            </button>
+              <button
+                type="button"
+                aria-pressed={estadoCieloOcular.simularCieloReal}
+                onClick={alternarSimularCieloReal}
+                className={`min-h-11 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                  tema,
+                  estadoCieloOcular.simularCieloReal
+                )} ${claseFoco}`}
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Simular cielo real</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={opticaOcular.mostrarReticula}
+                onClick={() =>
+                  setOpticaOcular((prev) => ({
+                    ...prev,
+                    mostrarReticula: !prev.mostrarReticula,
+                  }))
+                }
+                className={`min-h-11 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                  tema,
+                  opticaOcular.mostrarReticula
+                )} ${claseFoco}`}
+              >
+                <Crosshair className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Retícula de centrado</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={opticaOcular.simularTurbulencia}
+                onClick={() =>
+                  setOpticaOcular((prev) => ({
+                    ...prev,
+                    simularTurbulencia: !prev.simularTurbulencia,
+                  }))
+                }
+                className={`min-h-11 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                  tema,
+                  opticaOcular.simularTurbulencia
+                )} ${claseFoco}`}
+              >
+                <Waves className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Simular seeing</span>
+              </button>
+            </div>
+            {visibilidadOcularA.esEstimacionOrientativa && (
+              <p className="text-[11px] opacity-75 dato-tabular">
+                Estimación orientativa · Bortle {obs.bortleActual} · Luna {iluminacionLunarPaso5} %
+              </p>
+            )}
           </div>
 
           {/* Tabla comparativa compacta con tipografía .dato-tabular */}
@@ -1913,7 +2350,7 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                   </td>
                 </tr>
 
-                <tr>
+                <tr className={`border-b ${obtenerClaseDivisorTabla(tema)}`}>
                   <th scope="row" className="text-left px-3 py-2 font-sans font-medium opacity-85">
                     Encuadre del astro
                   </th>
@@ -1924,9 +2361,88 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                     {formatearCoberturaAstroPct(comparativaB.coberturaAstroPct)}
                   </td>
                 </tr>
+
+                <tr>
+                  <th scope="row" className="text-left px-3 py-2 font-sans font-medium opacity-85">
+                    Visibilidad estimada
+                  </th>
+                  <td className="text-right px-3 py-2">
+                    <span className="font-sans font-medium">
+                      {visibilidadOcularA.etiquetaResumen}
+                    </span>
+                    {visibilidadOcularA.margenMagnitud !== null && (
+                      <span className="block text-[10px] opacity-80">
+                        ({formatearMargenMagnitudOcular(visibilidadOcularA.margenMagnitud)})
+                      </span>
+                    )}
+                  </td>
+                  <td className="text-right px-3 py-2">
+                    <span className="font-sans font-medium">
+                      {visibilidadOcularB.etiquetaResumen}
+                    </span>
+                    {visibilidadOcularB.margenMagnitud !== null && (
+                      <span className="block text-[10px] opacity-80">
+                        ({formatearMargenMagnitudOcular(visibilidadOcularB.margenMagnitud)})
+                      </span>
+                    )}
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
+
+          {(visibilidadOcularA.avisos.length > 0 || visibilidadOcularB.avisos.length > 0) && (
+            <div
+              className={`rounded-xl border p-2.5 space-y-2 text-[11px] min-w-0 ${obtenerClaseTablaComparativa(
+                tema
+              )}`}
+              data-avisos-visibilidad-comparador="true"
+            >
+              <p className="font-semibold uppercase tracking-wider text-[10px] opacity-80">
+                Avisos de visibilidad ocular (Estimación orientativa)
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+                <div className="space-y-1 min-w-0">
+                  <p className="font-mono font-semibold text-[10px] opacity-80">Ocular A</p>
+                  {visibilidadOcularA.avisos.length === 0 ? (
+                    <p className="opacity-70">Sin avisos específicos.</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {visibilidadOcularA.avisos.map((aviso, idx) => (
+                        <li
+                          key={`vis-A-${idx}`}
+                          className={`px-2 py-1 rounded-lg border leading-snug break-words ${obtenerClaseAlertaLimite(
+                            tema
+                          )}`}
+                        >
+                          {aviso}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <p className="font-mono font-semibold text-[10px] opacity-80">Ocular B</p>
+                  {visibilidadOcularB.avisos.length === 0 ? (
+                    <p className="opacity-70">Sin avisos específicos.</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {visibilidadOcularB.avisos.map((aviso, idx) => (
+                        <li
+                          key={`vis-B-${idx}`}
+                          className={`px-2 py-1 rounded-lg border leading-snug break-words ${obtenerClaseAlertaLimite(
+                            tema
+                          )}`}
+                        >
+                          {aviso}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1946,14 +2462,28 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
               urlFotoObjetivo={urlFotoObjetivo}
               onErrorFoto={(url) => setUrlFotoConError(url)}
               descripcionVisor={descripcionVisor}
+              simularCieloReal={estadoCieloOcular.simularCieloReal}
+              visibilidadOcular={visibilidadOcularA}
             />
 
-            {/* Controles ópticos del ocular: Retícula de centrado y simulación de seeing */}
+            {/* Controles ópticos del ocular: Simular cielo real, retícula y seeing */}
             <div
               className="w-full flex flex-wrap items-center justify-center gap-1.5"
               role="group"
               aria-label="Controles ópticos del ocular"
             >
+              <button
+                type="button"
+                aria-pressed={estadoCieloOcular.simularCieloReal}
+                onClick={alternarSimularCieloReal}
+                className={`min-h-11 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                  tema,
+                  estadoCieloOcular.simularCieloReal
+                )} ${claseFoco}`}
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Simular cielo real</span>
+              </button>
               <button
                 type="button"
                 aria-pressed={opticaOcular.mostrarReticula}
@@ -1988,6 +2518,49 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                 <Waves className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Simular seeing</span>
               </button>
+            </div>
+
+            {/* Resumen orientativo de visibilidad visual en el ocular */}
+            <div
+              className={`w-full rounded-xl border p-2.5 space-y-1.5 text-left min-w-0 ${obtenerClaseTablaComparativa(
+                tema
+              )}`}
+              data-visibilidad-ocular-resumen="true"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span
+                  className={`dato-tabular inline-flex items-center font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full border ${obtenerClaseNivelVisibilidad(
+                    visibilidadOcularA.nivel,
+                    tema
+                  )}`}
+                >
+                  {visibilidadOcularA.etiquetaResumen}
+                  {visibilidadOcularA.margenMagnitud !== null
+                    ? ` · ${formatearMargenMagnitudOcular(visibilidadOcularA.margenMagnitud)}`
+                    : ''}
+                </span>
+                {visibilidadOcularA.esEstimacionOrientativa && (
+                  <span className="text-[10px] opacity-75">Estimación orientativa</span>
+                )}
+              </div>
+              <p className="text-[10px] font-mono dato-tabular opacity-75">
+                Bortle {obs.bortleActual} · Luna {iluminacionLunarPaso5} % · Lím. ~
+                {visibilidadOcularA.magnitudLimiteEfectiva.toFixed(1).replace('.', ',')} mag
+              </p>
+              {visibilidadOcularA.avisos.length > 0 && (
+                <ul className="space-y-1 pt-0.5">
+                  {visibilidadOcularA.avisos.map((aviso, idx) => (
+                    <li
+                      key={`vis-simple-${idx}`}
+                      className={`text-[11px] px-2 py-1 rounded-lg border leading-snug break-words ${obtenerClaseAlertaLimite(
+                        tema
+                      )}`}
+                    >
+                      {aviso}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             <div className="w-full text-center space-y-1">
@@ -2028,7 +2601,60 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
 
         {/* Columna Controles y Parámetros Ópticos */}
         <div className={`${modoComparador ? 'md:col-span-12' : 'md:col-span-7'} space-y-3.5`}>
-          {/* Selector completo de objetivos SSOT (Sistema Solar + 110 Messier) cuando no hay astro sincronizado */}
+          {/* Bloque de Observabilidad Real del objetivo seleccionado */}
+          <div
+            data-observabilidad-simulador="true"
+            className={`rounded-xl border p-3 space-y-1.5 text-xs min-w-0 ${obtenerClaseTablaComparativa(
+              tema
+            )}`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+              {evaluacionObservabilidadObjetivo ? (
+                <InsigniaObservabilidadObjeto
+                  evaluacion={evaluacionObservabilidadObjetivo}
+                  tema={tema}
+                />
+              ) : (
+                <span className="font-mono text-[11px] font-semibold opacity-85">
+                  Sistema Solar · Observación directa
+                </span>
+              )}
+              <span className="dato-tabular font-mono text-[10px] opacity-75">
+                Esta noche · {zonaHorariaActiva}
+              </span>
+            </div>
+
+            {evaluacionObservabilidadObjetivo ? (
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs leading-snug opacity-90">
+                  {evaluacionObservabilidadObjetivo.motivoPrincipal}
+                </p>
+                <p className="dato-tabular font-mono text-[11px] opacity-80">
+                  Alt. máx. {Math.round(evaluacionObservabilidadObjetivo.altitudMaximaGrados)}°
+                  {evaluacionObservabilidadObjetivo.horaCulminacion
+                    ? ` · Culmina ${evaluacionObservabilidadObjetivo.horaCulminacion}`
+                    : ''}
+                  {evaluacionObservabilidadObjetivo.ventanaInicioHora &&
+                  evaluacionObservabilidadObjetivo.ventanaFinHora
+                    ? ` · Ventana ${evaluacionObservabilidadObjetivo.ventanaInicioHora}–${evaluacionObservabilidadObjetivo.ventanaFinHora}`
+                    : ''}
+                </p>
+                {notaMaletinObservabilidad && (
+                  <p className="text-[10px] opacity-70 leading-snug">
+                    {notaMaletinObservabilidad}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-[11px] opacity-80 leading-snug">
+                {esObjetivoSolar
+                  ? 'Astro diurno: requiere filtro solar homologado ISO 12312-2. No aplica evaluación nocturna DSO.'
+                  : 'Cuerpo del Sistema Solar: su visibilidad depende de su elongación, fase y altura instantánea sobre el horizonte.'}
+              </p>
+            )}
+          </div>
+
+          {/* Selector completo de objetivos SSOT (Sistema Solar + 110 Messier + 76 NGC/IC) cuando no hay astro sincronizado */}
           {!sincronizadoConMapa && (
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -2038,9 +2664,42 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                 >
                   Catálogo de objetivos ({catalogoObjetivos.length})
                 </label>
-                <span className="font-mono text-[10px] opacity-70">
+                <span className="font-mono dato-tabular text-[10px] opacity-70">
                   {objetivosFiltrados.length} visibles
                 </span>
+              </div>
+
+              {/* Chips de filtro por catálogo de origen (Todos, Sistema Solar, Messier, NGC/IC) */}
+              <div
+                className="flex flex-wrap gap-1.5"
+                role="group"
+                aria-label="Filtrar objetivos por catálogo de origen"
+              >
+                {ORIGENES_CATALOGO_UI.map((origen) => {
+                  const activo = estadoCieloOcular.filtroOrigen === origen.id;
+                  return (
+                    <button
+                      key={origen.id}
+                      type="button"
+                      aria-pressed={activo}
+                      onClick={() =>
+                        setEstadoCieloOcular((prev) => ({
+                          ...prev,
+                          filtroOrigen: origen.id,
+                        }))
+                      }
+                      className={`dato-tabular min-h-11 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                        tema,
+                        activo
+                      )} ${claseFoco}`}
+                    >
+                      <span>{origen.etiqueta}</span>{' '}
+                      <span className="font-mono text-[10px] opacity-85">
+                        ({conteosPorOrigen[origen.id]})
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
 
               {/* Píldoras de filtro rápido por categoría */}
@@ -2051,10 +2710,6 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
               >
                 {CATEGORIAS_OBJETIVOS_UI.map((cat) => {
                   const activa = categoriaObjetivo === cat.id;
-                  const etiqueta =
-                    cat.id === 'todos'
-                      ? `${cat.etiqueta} (${catalogoObjetivos.length})`
-                      : cat.etiqueta;
                   return (
                     <button
                       key={cat.id}
@@ -2066,7 +2721,7 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                         activa
                       )} ${claseFoco}`}
                     >
-                      {etiqueta}
+                      {cat.etiqueta}
                     </button>
                   );
                 })}
@@ -2083,7 +2738,7 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                   type="search"
                   value={consultaObjetivo}
                   onChange={(e) => setConsultaObjetivo(e.target.value)}
-                  placeholder="Buscar objetivo (M31, Andrómeda, Saturno, Orión…)"
+                  placeholder="Buscar objetivo (M31, NGC 7000, Andrómeda, Saturno…)"
                   aria-label="Buscar objetivo en el simulador de telescopio"
                   className={`w-full min-h-11 sm:min-h-9 pl-8 pr-11 sm:pr-8 py-1 rounded-lg border border-current/25 bg-transparent text-xs ${claseEsquemaInput} ${claseFoco}`}
                 />
@@ -2106,9 +2761,22 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                 aria-label="Objetivos de referencia del simulador"
               >
                 {objetivosFiltrados.length === 0 ? (
-                  <p className="col-span-full text-xs opacity-70 text-center py-3">
-                    Sin resultados para «{consultaObjetivo.trim()}».
-                  </p>
+                  <div className="col-span-full flex flex-col items-center justify-center gap-2 py-3 text-center">
+                    <p className="text-xs opacity-75">
+                      No hay objetivos que coincidan con los filtros actuales
+                      {consultaObjetivo.trim() ? ` («${consultaObjetivo.trim()}»)` : ''}.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={restablecerFiltrosObjetivos}
+                      className={`min-h-11 px-3 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none ${obtenerClasePildora(
+                        tema,
+                        true
+                      )} ${claseFoco}`}
+                    >
+                      Mostrar todos
+                    </button>
+                  </div>
                 ) : (
                   objetivosFiltrados.map((item) => {
                     const activo = objetivo.id.toUpperCase() === item.id.toUpperCase();
@@ -2124,7 +2792,7 @@ export const SimuladorTelescopio = memo(function SimuladorTelescopio({
                         )} ${claseFoco}`}
                       >
                         <span className="truncate font-medium">{item.nombre}</span>{' '}
-                        <span className="font-mono text-[10px] opacity-75 shrink-0">
+                        <span className="font-mono dato-tabular text-[10px] opacity-75 shrink-0">
                           {formatearDiametroAngular(item.diametroArcmin)}
                         </span>
                       </button>

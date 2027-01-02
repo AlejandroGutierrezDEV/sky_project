@@ -349,7 +349,7 @@ export function obtenerCatalogoObjetivosTelescopio(): readonly ObjetivoReferenci
       magnitud: obj.magnitud,
       astroId: tieneFoto ? obj.id : undefined,
       origenCatalogo: 'messier',
-      codigoConstelacion: obj.constelacion,
+      codigoConstelacion: obj.constelacionIAU,
       magnitudAparente: Number.isFinite(obj.magnitud) ? obj.magnitud : null,
       ejeMayorArcmin: diametroArcmin,
       tipoObjetoCatalogo: obj.tipo,
