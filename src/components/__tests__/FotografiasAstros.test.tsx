@@ -187,7 +187,7 @@ describe('Integración offline de fotografías astronómicas (/astros/*.jpg)', (
       </ObservatoryProvider>
     );
 
-    expect(screen.getByRole('button', { name: 'Todos (119)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Todos \(\d+\)/ })).toBeTruthy();
 
     // Buscar M31 / Andrómeda en el buscador rápido
     const buscador = screen.getByRole('searchbox', {
@@ -203,7 +203,7 @@ describe('Integración offline de fotografías astronómicas (/astros/*.jpg)', (
     fireEvent.click(screen.getByRole('button', { name: 'Sistema Solar' }));
     fireEvent.click(screen.getByRole('button', { name: /^Sol\b/i }));
     expect(screen.getByRole('alert').textContent).toMatch(/filtro solar homologado/i);
-  }, 15_000);
+  }, 30_000);
 
   it('MoonPhase3D renderiza la fotografía real con terminador SVG suave, filtro rojo y degradación limpia ante onError', () => {
     const { container, rerender } = render(

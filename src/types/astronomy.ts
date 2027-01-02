@@ -692,6 +692,11 @@ export type CategoriaObjetivoTelescopio =
   | 'nebulosas'
   | 'cumulos';
 
+export type OrigenCatalogoObjetivoTelescopio =
+  | 'sistema_solar'
+  | 'messier'
+  | 'ngc_ic';
+
 export interface ObjetivoReferenciaTelescopio {
   id: string;
   nombre: string;
@@ -702,6 +707,49 @@ export interface ObjetivoReferenciaTelescopio {
   magnitud?: number;
   /** Identificador SSOT en celestialDetails.ts para fotografía local /astros/*.jpg */
   astroId?: string;
+  /** Catálogo de origen SSOT del objetivo en el simulador */
+  origenCatalogo: OrigenCatalogoObjetivoTelescopio;
+  /** Código IAU de la constelación (3 letras), cuando aplica */
+  codigoConstelacion?: string;
+  /** Magnitud aparente del objetivo (null si no está disponible) */
+  magnitudAparente?: number | null;
+  /** Eje mayor angular en minutos de arco (arcmin) */
+  ejeMayorArcmin?: number | null;
+  /** Tipo de objeto en el catálogo SSOT para evaluar penalización por extensión */
+  tipoObjetoCatalogo?: string;
+}
+
+export type NivelDegradacionVisualOcular =
+  | 'optima'
+  | 'moderada'
+  | 'severa'
+  | 'no_observable_estimado';
+
+export interface ParametrosVisibilidadOcularSimulada {
+  readonly aperturaMm: number;
+  readonly pupilaSalidaMm: number;
+  readonly aumento: number;
+  readonly escalaBortle: number; // 1..9
+  readonly iluminacionLunarPorcentaje: number; // 0..100
+  readonly magnitudAparente: number | null;
+  readonly ejeMayorArcmin: number | null;
+  readonly tipoObjeto: string;
+  readonly esSolar?: boolean;
+  readonly esLunaOPlanetaBrillante?: boolean;
+}
+
+export interface ResultadoVisibilidadOcularSimulada {
+  readonly nivel: NivelDegradacionVisualOcular;
+  readonly factorFondoCielo: number; // 0 (negro) .. 1 (máximo velo lumínico visual)
+  readonly factorContrasteVisual: number; // 0.08 .. 1
+  readonly opacidadObjetivoSugerida: number; // 0.08 .. 1
+  readonly desenfoqueOpticoSugeridoPx: number; // 0 .. 2.5 (degradación orientativa)
+  readonly magnitudLimiteEfectiva: number;
+  readonly penalizacionExtensionMag: number;
+  readonly margenMagnitud: number | null;
+  readonly etiquetaResumen: string;
+  readonly avisos: readonly string[];
+  readonly esEstimacionOrientativa: true;
 }
 
 export interface ObjetivoVisorOptico {
