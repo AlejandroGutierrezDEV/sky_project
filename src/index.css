@@ -1916,6 +1916,8 @@ html[data-tema='rojo'] [data-visor-ocular-svg] {
   }
 
   /* ── Carta Estelar Imprimible: blindaje estricto de Filtro Rojo en pantalla ── */
+  /* Promover la barra a capa propia con `will-change: transform` fuerza suavizado
+     en escala de grises y evita píxeles subpíxel azulados sobre fondo #000000 opaco. */
   html[data-tema='rojo'] [data-barra-carta-imprimible='true'] {
     background-color: #000000;
     background-image: none;
@@ -1924,6 +1926,7 @@ html[data-tema='rojo'] [data-visor-ocular-svg] {
     box-shadow: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+    will-change: transform;
   }
 
   html[data-tema='rojo'] [data-carta-estelar-contenedor='true'] {
