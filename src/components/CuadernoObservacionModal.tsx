@@ -66,6 +66,7 @@ import {
 } from '../utils/filtrosCuaderno';
 import { MAX_BYTES_CSV_IMPORTACION } from '../utils/importarCuadernoCsv';
 import { MaratonMessierPanel } from './MaratonMessierPanel';
+import { PanelAnaliticaCuaderno } from './cuaderno/PanelAnaliticaCuaderno';
 import { ResumenProgresoNgcIcPanel } from './cuaderno/ResumenProgresoNgcIcPanel';
 import { NumeroAnimado } from './ui/NumeroAnimado';
 import {
@@ -74,7 +75,7 @@ import {
 } from './ui/PestanaDeslizante';
 
 type CategoriaRegistro = RegistroObservacion['categoriaAstro'];
-type VistaCuaderno = 'bitacora' | 'maraton';
+type VistaCuaderno = 'bitacora' | 'maraton' | 'analitica';
 type AmbitoEstadisticas = 'total' | 'filtrados';
 
 interface AvisoImportacionCsv {
@@ -774,8 +775,47 @@ export function CuadernoObservacionModal({
         icono: <Trophy className="w-3.5 h-3.5" aria-hidden="true" />,
         insignia: `${totalMessierUnicos}/110`,
       },
+      {
+        id: 'analitica',
+        etiqueta: 'Analítica',
+        icono: <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />,
+        insignia: null,
+      },
     ],
     [registros.length, totalMessierUnicos]
+  );
+
+  const manejarCerrarDesdeAnalitica = useCallback(() => {
+    if (!embebido) {
+      onCerrar();
+    }
+  }, [embebido, onCerrar]);
+
+  const manejarFiltrarBitacoraDesdeAnalitica = useCallback((texto: string) => {
+    setCriteriosFiltro({
+      ...FILTROS_CUADERNO_INICIALES,
+      texto: texto.trim(),
+    });
+    setVistaActiva('bitacora');
+  }, []);
+
+  const manejarPrepararRegistroDesdeAnalitica = useCallback(
+    (objetoId: string, nombre: string) => {
+      const opcion = resolverOpcionDesdeCatalogos(objetoId, cuerpos) ?? {
+        id: objetoId,
+        nombre,
+        categoria: objetoId.toUpperCase().startsWith('M')
+          ? ('messier' as const)
+          : ('estrella' as const),
+        subtitulo: nombre,
+      };
+      setAstroElegido(opcion);
+      setConsultaCatalogo('');
+      setSelectorCatalogoAbierto(false);
+      setErrorFormulario(null);
+      setVistaActiva('bitacora');
+    },
+    [cuerpos]
   );
 
   const manejarVerMessierEnBoveda = useCallback(
@@ -1138,7 +1178,7 @@ export function CuadernoObservacionModal({
             onChange={setVistaActiva}
             ariaLabel="Vistas del cuaderno de campo"
             idPanelDestino={idPanelVistaCuaderno}
-            className="w-full sm:w-auto sm:max-w-md"
+            className="w-full sm:w-auto sm:max-w-xl"
           />
         </header>
 
@@ -1149,7 +1189,9 @@ export function CuadernoObservacionModal({
           aria-label={
             vistaActiva === 'maraton'
               ? 'Desafío Maratón Messier'
-              : 'Bitácora de observaciones'
+              : vistaActiva === 'analitica'
+                ? 'Analítica histórica, atlas de constelaciones y sugerencias'
+                : 'Bitácora de observaciones'
           }
           className="modal-desplazable-movil flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-6"
         >
@@ -1157,6 +1199,13 @@ export function CuadernoObservacionModal({
             <MaratonMessierPanel
               onVerEnBoveda={manejarVerMessierEnBoveda}
               onAnotarEnCuaderno={manejarAnotarMessierDesdeMaraton}
+            />
+          ) : vistaActiva === 'analitica' ? (
+            <PanelAnaliticaCuaderno
+              registros={registros}
+              alCerrarModal={manejarCerrarDesdeAnalitica}
+              alFiltrarBitacora={manejarFiltrarBitacoraDesdeAnalitica}
+              alPrepararRegistro={manejarPrepararRegistroDesdeAnalitica}
             />
           ) : (
             <>
