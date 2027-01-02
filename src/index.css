@@ -1914,6 +1914,26 @@ html[data-tema='rojo'] [data-visor-ocular-svg] {
   [data-tema='rojo'] .mapa-calor-celda-seleccionada {
     stroke: #ef4444;
   }
+
+  /* ── Carta Estelar Imprimible: blindaje estricto de Filtro Rojo en pantalla ── */
+  html[data-tema='rojo'] [data-barra-carta-imprimible='true'] {
+    background-color: #000000;
+    background-image: none;
+    border-color: #991b1b;
+    color: #ef4444;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  html[data-tema='rojo'] [data-carta-estelar-contenedor='true'] {
+    background-color: #000000;
+    color: #ef4444;
+  }
+
+  html[data-tema='rojo'] [data-carta-estelar-contenedor='true'] canvas {
+    will-change: transform;
+  }
 }
 
 @keyframes haz-borde-deslizar {
@@ -2549,5 +2569,130 @@ html[data-tema='rojo'] [data-visor-ocular-svg] {
   body[data-imprimiendo-hoja-campo='true'][data-modo-impresion-hoja-campo='tinta_ahorro'] .hoja-campo-mini-curva path,
   body[data-imprimiendo-hoja-campo='true'][data-modo-impresion-hoja-campo='tinta_ahorro'] .hoja-campo-mini-curva line {
     stroke: #000000 !important;
+  }
+
+  /* ── Carta Estelar Imprimible A4 ahorro de tinta (StarChartTab) ── */
+  @page carta-estelar-a4 {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  body[data-imprimiendo-carta='true'] .hoja-impresion-sesion,
+  body[data-imprimiendo-carta='true'] .hoja-campo-overlay,
+  body[data-imprimiendo-carta='true'] .cabecera-seccion-limpia,
+  body[data-imprimiendo-carta='true'] nav,
+  body[data-imprimiendo-carta='true'] .no-imprimir {
+    display: none !important;
+  }
+
+  body[data-imprimiendo-carta='true'] [data-hoja-impresion-carta='true'] {
+    page: carta-estelar-a4;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+    font-family: var(--font-sans);
+    font-size: 9.5pt;
+    line-height: 1.35;
+  }
+
+  body[data-imprimiendo-carta='true'] [data-hoja-impresion-carta='true'] * {
+    color: #000000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  body[data-imprimiendo-carta='true'] .hoja-impresion-carta-contenido {
+    display: flex;
+    flex-direction: column;
+    gap: 8pt;
+    background-color: #ffffff !important;
+  }
+
+  body[data-imprimiendo-carta='true'] .hoja-impresion-carta-cabecera {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 10pt;
+    border-bottom: 1.25pt solid #000000;
+    padding-bottom: 6pt;
+  }
+
+  body[data-imprimiendo-carta='true'] .hoja-impresion-carta-cabecera h1 {
+    font-family: var(--font-display);
+    font-size: 14pt;
+    font-weight: 700;
+    margin: 0;
+  }
+
+  body[data-imprimiendo-carta='true'] .hoja-impresion-carta-subtitulo {
+    font-size: 9pt;
+    margin: 2pt 0 0 0;
+  }
+
+  body[data-imprimiendo-carta='true'] .hoja-impresion-carta-fecha {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-size: 8.5pt;
+  }
+
+  body[data-imprimiendo-carta='true'] .hoja-impresion-carta-metadatos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6pt 10pt;
+    margin: 0;
+    padding: 6pt 8pt;
+    border: 0.75pt solid #334155;
+    background-color: #ffffff !important;
+  }
+
+  body[data-imprimiendo-carta='true'] .hoja-impresion-carta-metadatos dt {
+    font-family: var(--font-mono);
+    font-size: 7.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  body[data-imprimiendo-carta='true'] .hoja-impresion-carta-metadatos dd {
+    margin: 1pt 0 0 0;
+    font-weight: 600;
+    font-size: 9pt;
+  }
+
+  body[data-imprimiendo-carta='true'] .hoja-impresion-carta-figura {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 4pt 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body[data-imprimiendo-carta='true'] .hoja-impresion-carta-imagen {
+    display: block;
+    width: 100%;
+    max-width: 170mm;
+    max-height: 170mm;
+    height: auto;
+    object-fit: contain;
+    background-color: #ffffff !important;
+  }
+
+  body[data-imprimiendo-carta='true'] .hoja-impresion-carta-leyenda {
+    border-top: 0.75pt solid #334155;
+    padding-top: 5pt;
+    font-size: 8pt;
+    line-height: 1.4;
+  }
+
+  body[data-imprimiendo-carta='true'] .hoja-impresion-carta-leyenda p {
+    margin: 2pt 0;
   }
 }
