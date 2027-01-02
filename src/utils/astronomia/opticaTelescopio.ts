@@ -33,8 +33,14 @@ import {
   calcularCalidadCielo,
   normalizarEscalaBortle,
 } from './calidadCielo';
-import { normalizarIdMessier } from './maratonMessier';
-import { normalizarIdNgcIc } from './progresoNgcIc';
+import {
+  formatearEtiquetaTipoMessier,
+  normalizarIdMessier,
+} from './maratonMessier';
+import {
+  formatearEtiquetaTipoNgcIc,
+  normalizarIdNgcIc,
+} from './progresoNgcIc';
 
 const DIAMETRO_ESTRELLA_ARCMIN = 0.05;
 const DIAMETRO_MESSIER_FALLBACK_ARCMIN = 5;
@@ -50,15 +56,6 @@ const NOMBRES_CUERPOS_ES: Readonly<Record<string, string>> = {
   Saturn: 'Saturno',
   Uranus: 'Urano',
   Neptune: 'Neptuno',
-};
-
-const ETIQUETA_TIPO_MESSIER: Readonly<Record<TipoObjetoMessier, string>> = {
-  Galaxia: 'Galaxia',
-  Nebulosa: 'Nebulosa',
-  CumuloGlobular: 'Cúmulo globular',
-  CumuloAbierto: 'Cúmulo abierto',
-  RemanenteSupernova: 'Remanente de supernova',
-  Asterismo: 'Asterismo',
 };
 
 const MAPA_MESSIER_POR_ID: ReadonlyMap<string, ObjetoMessier> = new Map(
@@ -446,17 +443,6 @@ function mapearFormaCuerpo(id: string): FormaAstroVisor {
   return 'planeta';
 }
 
-const ETIQUETA_TIPO_NGC_IC_VISOR: Readonly<Record<TipoObjetoNgcIc, string>> = {
-  galaxia: 'Galaxia',
-  nebulosa_emision: 'Nebulosa de emisión',
-  nebulosa_planetaria: 'Nebulosa planetaria',
-  nebulosa_reflexion: 'Nebulosa de reflexión',
-  remanente_supernova: 'Remanente de supernova',
-  cumulo_abierto: 'Cúmulo abierto',
-  cumulo_globular: 'Cúmulo globular',
-  nebulosa_oscura: 'Nebulosa oscura',
-};
-
 function mapearFormaNgcIc(tipo: TipoObjetoNgcIc): FormaAstroVisor {
   switch (tipo) {
     case 'galaxia':
@@ -485,7 +471,7 @@ function construirObjetivoNgcIc(objeto: ObjetoNgcIcCurado): ObjetivoVisorOptico 
   return {
     id: objeto.id,
     nombre,
-    subtitulo: `${ETIQUETA_TIPO_NGC_IC_VISOR[objeto.tipo]} · ${objeto.tamanoArcmin}`,
+    subtitulo: `${formatearEtiquetaTipoNgcIc(objeto.tipo)} · ${objeto.tamanoArcmin}`,
     diametroArcmin,
     magnitud: Number.isFinite(objeto.magnitud) ? objeto.magnitud : null,
     forma: mapearFormaNgcIc(objeto.tipo),
@@ -500,7 +486,7 @@ function construirObjetivoMessier(objeto: ObjetoMessier): ObjetivoVisorOptico {
   return {
     id: objeto.id,
     nombre,
-    subtitulo: `${ETIQUETA_TIPO_MESSIER[objeto.tipo]} · ${objeto.tamanoArcmin}'`,
+    subtitulo: `${formatearEtiquetaTipoMessier(objeto.tipo)} · ${objeto.tamanoArcmin}'`,
     diametroArcmin,
     magnitud: objeto.magnitud,
     forma: mapearFormaMessier(objeto.tipo),
