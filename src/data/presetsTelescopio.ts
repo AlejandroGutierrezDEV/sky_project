@@ -1,12 +1,19 @@
 import { obtenerUrlFotografiaAstro } from './celestialDetails';
 import { CATALOGO_MESSIER } from './messier110';
+import { CATALOGO_NGC_IC_CURADO } from './ngcIcCurado';
 import type {
   CategoriaObjetivoTelescopio,
   ConfiguracionTelescopio,
   MultiplicadorBarlow,
   ObjetivoReferenciaTelescopio,
   TipoObjetoMessier,
+  TipoObjetoNgcIc,
 } from '../types/astronomy';
+import { normalizarIdMessier } from '../utils/astronomia/maratonMessier';
+import {
+  extraerIdsNgcIcDeTexto,
+  normalizarIdNgcIc,
+} from '../utils/astronomia/progresoNgcIc';
 
 export type { CategoriaObjetivoTelescopio, ObjetivoReferenciaTelescopio };
 
@@ -143,7 +150,7 @@ const OBJETIVOS_SISTEMA_SOLAR_BASE: readonly {
   {
     id: 'Sun',
     nombre: 'Sol',
-    subtitulo: 'Estrella · Requiere filtro solar homologado',
+    subtitulo: 'Estrella · Requiere filtro solar homologado ISO 12312-2',
     magnitud: -26.7,
   },
   {
@@ -214,12 +221,43 @@ const DIAMETRO_RESPALDO_POR_TIPO: Readonly<Record<TipoObjetoMessier, number>> = 
   Asterismo: 10,
 };
 
+const ETIQUETA_TIPO_NGC_IC: Readonly<Record<TipoObjetoNgcIc, string>> = {
+  galaxia: 'Galaxia',
+  nebulosa_emision: 'Nebulosa de emisión',
+  nebulosa_planetaria: 'Nebulosa planetaria',
+  nebulosa_reflexion: 'Nebulosa de reflexión',
+  remanente_supernova: 'Remanente de supernova',
+  cumulo_abierto: 'Cúmulo abierto',
+  cumulo_globular: 'Cúmulo globular',
+  nebulosa_oscura: 'Nebulosa oscura',
+};
+
+/** Respaldos angulares conservadores (arcmin) si algún registro NGC/IC careciera de medida válida. */
+const DIAMETRO_RESPALDO_NGC_IC_POR_TIPO: Readonly<Record<TipoObjetoNgcIc, number>> = {
+  galaxia: 8,
+  nebulosa_emision: 20,
+  nebulosa_planetaria: 2,
+  nebulosa_reflexion: 15,
+  remanente_supernova: 15,
+  cumulo_abierto: 15,
+  cumulo_globular: 10,
+  nebulosa_oscura: 15,
+};
+
 function normalizarCategoriaMessier(
   tipo: TipoObjetoMessier
 ): Exclude<CategoriaObjetivoTelescopio, 'todos' | 'sistema_solar'> {
   if (tipo === 'Galaxia') return 'galaxias';
   if (tipo === 'Nebulosa' || tipo === 'RemanenteSupernova') return 'nebulosas';
   return 'cumulos';
+}
+
+function normalizarCategoriaNgcIc(
+  tipo: TipoObjetoNgcIc
+): Exclude<CategoriaObjetivoTelescopio, 'todos' | 'sistema_solar'> {
+  if (tipo === 'galaxia') return 'galaxias';
+  if (tipo === 'cumulo_abierto' || tipo === 'cumulo_globular') return 'cumulos';
+  return 'nebulosas';
 }
 
 /**
@@ -250,27 +288,53 @@ let cacheCatalogoObjetivos: readonly ObjetivoReferenciaTelescopio[] | null = nul
 
 /**
  * Generador SSOT y memoizado del catálogo completo de objetivos del Simulador de Telescopio:
- * Sistema Solar (Sol, Luna y 7 planetas) + los 110 objetos del catálogo Messier (`messier110.ts`).
+ * Sistema Solar (Sol, Luna y 7 planetas), los 110 objetos Messier (`messier110.ts`)
+ * y el catálogo NGC/IC curado (`ngcIcCurado.ts`) deduplicado respecto a Messier.
  */
 export function obtenerCatalogoObjetivosTelescopio(): readonly ObjetivoReferenciaTelescopio[] {
   if (cacheCatalogoObjetivos) {
     return cacheCatalogoObjetivos;
   }
 
+  const idsVistos = new Set<string>();
+  const idsMessierCanonicos = new Set<string>();
+  const equivalentesNgcMessier = new Set<string>();
+
   const sistemaSolar: ObjetivoReferenciaTelescopio[] = OBJETIVOS_SISTEMA_SOLAR_BASE.map((item) => {
+    idsVistos.add(item.id.toUpperCase());
     const tieneFoto = Boolean(obtenerUrlFotografiaAstro(item.id));
+    const diametroArcmin = DIAMETROS_SISTEMA_SOLAR_ARCMIN[item.id] ?? 1;
+    const tipoObjetoCatalogo =
+      item.id === 'Sun' ? 'estrella' : item.id === 'Moon' ? 'luna' : 'planeta';
     return {
       id: item.id,
       nombre: item.nombre,
       subtitulo: item.subtitulo,
       categoria: 'sistema_solar',
-      diametroArcmin: DIAMETROS_SISTEMA_SOLAR_ARCMIN[item.id] ?? 1,
+      diametroArcmin,
       magnitud: item.magnitud,
       astroId: tieneFoto ? item.id : undefined,
+      origenCatalogo: 'sistema_solar',
+      magnitudAparente: item.magnitud,
+      ejeMayorArcmin: diametroArcmin,
+      tipoObjetoCatalogo,
     };
   });
 
   const messier: ObjetivoReferenciaTelescopio[] = CATALOGO_MESSIER.map((obj) => {
+    idsVistos.add(obj.id.toUpperCase());
+    const idMessierNorm = normalizarIdMessier(obj.id);
+    if (idMessierNorm) {
+      idsMessierCanonicos.add(idMessierNorm);
+    }
+    const idNgcExacto = normalizarIdNgcIc(obj.nombreNGC);
+    if (idNgcExacto) {
+      equivalentesNgcMessier.add(idNgcExacto);
+    }
+    for (const idNgcExtraido of extraerIdsNgcIcDeTexto(obj.nombreNGC)) {
+      equivalentesNgcMessier.add(idNgcExtraido);
+    }
+
     const tieneFoto = Boolean(obtenerUrlFotografiaAstro(obj.id));
     const diametroArcmin = extraerDiametroAngularMessier(obj.tamanoArcmin, obj.tipo);
     const nombre = obj.nombreComun
@@ -284,9 +348,57 @@ export function obtenerCatalogoObjetivosTelescopio(): readonly ObjetivoReferenci
       diametroArcmin,
       magnitud: obj.magnitud,
       astroId: tieneFoto ? obj.id : undefined,
+      origenCatalogo: 'messier',
+      codigoConstelacion: obj.constelacion,
+      magnitudAparente: Number.isFinite(obj.magnitud) ? obj.magnitud : null,
+      ejeMayorArcmin: diametroArcmin,
+      tipoObjetoCatalogo: obj.tipo,
     };
   });
 
-  cacheCatalogoObjetivos = [...sistemaSolar, ...messier];
+  const ngcIc: ObjetivoReferenciaTelescopio[] = [];
+  for (const obj of CATALOGO_NGC_IC_CURADO) {
+    const idClave = obj.id.toUpperCase();
+    if (idsVistos.has(idClave)) continue;
+
+    const posibleMessierId = normalizarIdMessier(obj.id) ?? normalizarIdMessier(obj.designacion);
+    if (posibleMessierId && idsMessierCanonicos.has(posibleMessierId)) continue;
+
+    const idNgcCanonico = normalizarIdNgcIc(obj.designacion) ?? normalizarIdNgcIc(obj.id);
+    if (idNgcCanonico && equivalentesNgcMessier.has(idNgcCanonico)) continue;
+
+    idsVistos.add(idClave);
+
+    const diametroArcmin = extraerEjeMayorArcmin(
+      obj.tamanoArcmin,
+      DIAMETRO_RESPALDO_NGC_IC_POR_TIPO[obj.tipo]
+    );
+    const astroIdFoto = obtenerUrlFotografiaAstro(obj.id)
+      ? obj.id
+      : obtenerUrlFotografiaAstro(obj.designacion)
+        ? obj.designacion
+        : undefined;
+    const magnitudValida = Number.isFinite(obj.magnitud) ? obj.magnitud : null;
+    const nombre = obj.nombreComun
+      ? `${obj.designacion} · ${obj.nombreComun}`
+      : obj.designacion;
+
+    ngcIc.push({
+      id: obj.id,
+      nombre,
+      subtitulo: `${ETIQUETA_TIPO_NGC_IC[obj.tipo]} · ${obj.constelacion} · ${obj.tamanoArcmin}`,
+      categoria: normalizarCategoriaNgcIc(obj.tipo),
+      diametroArcmin,
+      magnitud: magnitudValida ?? undefined,
+      astroId: astroIdFoto,
+      origenCatalogo: 'ngc_ic',
+      codigoConstelacion: obj.constelacion,
+      magnitudAparente: magnitudValida,
+      ejeMayorArcmin: diametroArcmin,
+      tipoObjetoCatalogo: obj.tipo,
+    });
+  }
+
+  cacheCatalogoObjetivos = [...sistemaSolar, ...messier, ...ngcIc];
   return cacheCatalogoObjetivos;
 }

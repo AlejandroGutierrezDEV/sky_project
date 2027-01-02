@@ -1,5 +1,6 @@
 import { CATALOGO_ESTRELLAS } from '../../data/estrellasMag4';
 import { CATALOGO_MESSIER } from '../../data/messier110';
+import { obtenerObjetoNgcIcPorId } from '../../data/ngcIcCurado';
 import {
   CLAVE_CONFIGURACION_TELESCOPIO,
   CONFIGURACION_TELESCOPIO_POR_DEFECTO,
@@ -13,13 +14,27 @@ import type {
   ComparativaOcularResumen,
   ConfiguracionTelescopio,
   CuerpoCeleste,
+  EvaluacionObservabilidadObjeto,
   FormaAstroVisor,
   MetricasOpticas,
   MultiplicadorBarlow,
+  NivelDegradacionVisualOcular,
+  ObjetivoReferenciaTelescopio,
   ObjetivoVisorOptico,
   ObjetoMessier,
+  ObjetoNgcIcCurado,
+  ParametrosVisibilidadOcularSimulada,
+  ResultadoVisibilidadOcularSimulada,
   TipoObjetoMessier,
+  TipoObjetoNgcIc,
 } from '../../types/astronomy';
+import {
+  NELM_BASE_POR_BORTLE,
+  calcularCalidadCielo,
+  normalizarEscalaBortle,
+} from './calidadCielo';
+import { normalizarIdMessier } from './maratonMessier';
+import { normalizarIdNgcIc } from './progresoNgcIc';
 
 const DIAMETRO_ESTRELLA_ARCMIN = 0.05;
 const DIAMETRO_MESSIER_FALLBACK_ARCMIN = 5;
@@ -431,6 +446,52 @@ function mapearFormaCuerpo(id: string): FormaAstroVisor {
   return 'planeta';
 }
 
+const ETIQUETA_TIPO_NGC_IC_VISOR: Readonly<Record<TipoObjetoNgcIc, string>> = {
+  galaxia: 'Galaxia',
+  nebulosa_emision: 'Nebulosa de emisión',
+  nebulosa_planetaria: 'Nebulosa planetaria',
+  nebulosa_reflexion: 'Nebulosa de reflexión',
+  remanente_supernova: 'Remanente de supernova',
+  cumulo_abierto: 'Cúmulo abierto',
+  cumulo_globular: 'Cúmulo globular',
+  nebulosa_oscura: 'Nebulosa oscura',
+};
+
+function mapearFormaNgcIc(tipo: TipoObjetoNgcIc): FormaAstroVisor {
+  switch (tipo) {
+    case 'galaxia':
+      return 'galaxia';
+    case 'cumulo_globular':
+      return 'cumulo_globular';
+    case 'cumulo_abierto':
+      return 'cumulo_abierto';
+    case 'nebulosa_emision':
+    case 'nebulosa_planetaria':
+    case 'nebulosa_reflexion':
+    case 'remanente_supernova':
+    case 'nebulosa_oscura':
+      return 'nebulosa';
+  }
+}
+
+function construirObjetivoNgcIc(objeto: ObjetoNgcIcCurado): ObjetivoVisorOptico {
+  const diametroArcmin = extraerEjeMayorArcmin(
+    objeto.tamanoArcmin,
+    DIAMETRO_MESSIER_FALLBACK_ARCMIN
+  );
+  const nombre = objeto.nombreComun
+    ? `${objeto.designacion} · ${objeto.nombreComun}`
+    : objeto.designacion;
+  return {
+    id: objeto.id,
+    nombre,
+    subtitulo: `${ETIQUETA_TIPO_NGC_IC_VISOR[objeto.tipo]} · ${objeto.tamanoArcmin}`,
+    diametroArcmin,
+    magnitud: Number.isFinite(objeto.magnitud) ? objeto.magnitud : null,
+    forma: mapearFormaNgcIc(objeto.tipo),
+  };
+}
+
 function construirObjetivoMessier(objeto: ObjetoMessier): ObjetivoVisorOptico {
   const diametroArcmin = parsearDiametroMessierArcmin(objeto.tamanoArcmin);
   const nombre = objeto.nombreComun
@@ -516,6 +577,11 @@ export function resolverObjetivoVisor(
   const messierManual = MAPA_MESSIER_POR_ID.get(idManual.toUpperCase());
   if (messierManual) {
     return construirObjetivoMessier(messierManual);
+  }
+
+  const ngcIcManual = obtenerObjetoNgcIcPorId(idManual);
+  if (ngcIcManual) {
+    return construirObjetivoNgcIc(ngcIcManual);
   }
 
   if (idManual in DIAMETROS_SISTEMA_SOLAR_ARCMIN) {
@@ -640,4 +706,328 @@ export function sugerirConsejoOpticoObjetivo(params: {
     return 'Ocular 25 mm para apreciar el color espectral y el campo estelar cercano.';
   }
   return 'Ocular 15–25 mm para enfocar nitidez puntual y estrellas vecinas.';
+}
+
+const ALTITUD_LUNA_REFERENCIA_SIMULADOR_DEG = 35;
+const CONTRASTE_MINIMO_OCULAR = 0.08;
+const DESENFOQUE_MAXIMO_OCULAR_PX = 2.5;
+const AVISO_FILTRO_SOLAR_ISO =
+  'Seguridad solar: usa siempre un filtro solar homologado ISO 12312-2 delante del objetivo';
+const AVISO_PUPILA_PEQUENA =
+  'Pupila < 0,5 mm: pérdida de nitidez por difracción';
+const AVISO_PUPILA_GRANDE =
+  'Pupila > 7 mm: la pupila humana recorta parte de la apertura';
+const AVISO_CIELO_BRILLANTE_EXTENSO =
+  'Cielo muy brillante (Bortle alto / Luna) para este objeto extenso';
+
+const ETIQUETA_NIVEL_DEGRADACION: Readonly<Record<NivelDegradacionVisualOcular, string>> = {
+  optima: 'Contraste visual óptimo',
+  moderada: 'Contraste moderado',
+  severa: 'Contraste muy limitado',
+  no_observable_estimado: 'No observable estimado',
+};
+
+/**
+ * Evalúa en `O(1)` la visibilidad y el contraste visual orientativos dentro del ocular
+ * combinando apertura, pupila de salida, contaminación lumínica (Bortle 1–9), brillo lunar,
+ * magnitud aparente y tamaño angular del objetivo.
+ * Reutiliza `calcularCalidadCielo`, `calcularMagnitudLimiteObservacion` y
+ * `calcularPenalizacionExtensionObjetoMag` como única fuente de verdad.
+ */
+export function evaluarVisibilidadVisualEnOcular(
+  params: ParametrosVisibilidadOcularSimulada
+): ResultadoVisibilidadOcularSimulada {
+  const aperturaSegura =
+    typeof params.aperturaMm === 'number' &&
+    Number.isFinite(params.aperturaMm) &&
+    params.aperturaMm >= 1
+      ? acotarRango(params.aperturaMm, 1, 5000)
+      : CONFIGURACION_TELESCOPIO_POR_DEFECTO.aperturaMm;
+
+  const aumentoSeguro =
+    typeof params.aumento === 'number' &&
+    Number.isFinite(params.aumento) &&
+    params.aumento >= 1
+      ? acotarRango(params.aumento, 1, 5000)
+      : Math.max(1, aperturaSegura / 2);
+
+  const pupilaSegura =
+    typeof params.pupilaSalidaMm === 'number' &&
+    Number.isFinite(params.pupilaSalidaMm) &&
+    params.pupilaSalidaMm > 0
+      ? acotarRango(params.pupilaSalidaMm, 0.1, 20)
+      : acotarRango(aperturaSegura / aumentoSeguro, 0.1, 20);
+
+  const bortleAcotado =
+    typeof params.escalaBortle === 'number' && Number.isFinite(params.escalaBortle)
+      ? Math.round(acotarRango(params.escalaBortle, 1, 9))
+      : 4;
+  const bortleSeguro = normalizarEscalaBortle(bortleAcotado);
+
+  const iluminacionLunar =
+    typeof params.iluminacionLunarPorcentaje === 'number' &&
+    Number.isFinite(params.iluminacionLunarPorcentaje)
+      ? acotarRango(params.iluminacionLunarPorcentaje, 0, 100)
+      : 0;
+
+  const magnitudSegura =
+    typeof params.magnitudAparente === 'number' && Number.isFinite(params.magnitudAparente)
+      ? params.magnitudAparente
+      : null;
+
+  const ejeMayorSeguro =
+    typeof params.ejeMayorArcmin === 'number' &&
+    Number.isFinite(params.ejeMayorArcmin) &&
+    params.ejeMayorArcmin > 0
+      ? params.ejeMayorArcmin
+      : null;
+
+  const tipoObjeto = typeof params.tipoObjeto === 'string' ? params.tipoObjeto.trim() : '';
+
+  const nelmBase = NELM_BASE_POR_BORTLE[bortleSeguro];
+  const calidadConLuna = calcularCalidadCielo(0, bortleSeguro, {
+    iluminacion: iluminacionLunar / 100,
+    altitudGrados: iluminacionLunar > 0 ? ALTITUD_LUNA_REFERENCIA_SIMULADOR_DEG : -20,
+    faseNombre: 'Luna',
+  });
+  const nelmConLuna = Math.min(nelmBase, calidadConLuna.magnitudLimiteVisible);
+  const magnitudLimiteEfectiva = calcularMagnitudLimiteObservacion(aperturaSegura, nelmConLuna);
+
+  const esPupilaPequena = pupilaSegura < PUPILA_SALIDA_MIN_RECOMENDADA_MM;
+  const esPupilaGrande = pupilaSegura > PUPILA_SALIDA_MAX_RECOMENDADA_MM;
+
+  // Caso 1: Sol (cero velo nocturno Bortle/Luna + aviso obligatorio ISO 12312-2)
+  if (params.esSolar === true) {
+    const avisos: string[] = [AVISO_FILTRO_SOLAR_ISO];
+    let nivel: NivelDegradacionVisualOcular = 'optima';
+    let factorContrasteVisual = 1;
+    let desenfoqueOpticoSugeridoPx = 0;
+
+    if (esPupilaPequena) {
+      nivel = 'severa';
+      factorContrasteVisual = 0.78;
+      desenfoqueOpticoSugeridoPx = Number(
+        acotarRango(0.35 + (PUPILA_SALIDA_MIN_RECOMENDADA_MM - pupilaSegura) * 3.0, 0.35, 1.6).toFixed(2)
+      );
+      avisos.push(AVISO_PUPILA_PEQUENA);
+    } else if (esPupilaGrande) {
+      nivel = 'moderada';
+      factorContrasteVisual = 0.88;
+      avisos.push(AVISO_PUPILA_GRANDE);
+    }
+
+    const margenMagnitud =
+      magnitudSegura !== null
+        ? Number((magnitudLimiteEfectiva - magnitudSegura).toFixed(2))
+        : null;
+
+    return {
+      nivel,
+      factorFondoCielo: 0,
+      factorContrasteVisual,
+      opacidadObjetivoSugerida: 1,
+      desenfoqueOpticoSugeridoPx,
+      magnitudLimiteEfectiva,
+      penalizacionExtensionMag: 0,
+      margenMagnitud,
+      etiquetaResumen: ETIQUETA_NIVEL_DEGRADACION[nivel],
+      avisos,
+      esEstimacionOrientativa: true,
+    };
+  }
+
+  // Caso 2: Luna o planeta brillante (impacto mínimo de Bortle/Luna sobre el disco)
+  if (params.esLunaOPlanetaBrillante === true) {
+    const bortleNorm = (bortleSeguro - 1) / 8;
+    const lunaNorm = iluminacionLunar / 100;
+    const factorFondoCielo = Number(
+      acotarRango(bortleNorm * 0.14 + lunaNorm * 0.06, 0, 0.22).toFixed(3)
+    );
+
+    const avisos: string[] = [];
+    let nivel: NivelDegradacionVisualOcular = 'optima';
+    let factorContrasteVisual = 1 - factorFondoCielo * 0.45;
+    let opacidadObjetivoSugerida = 0.98 - factorFondoCielo * 0.2;
+    let desenfoqueOpticoSugeridoPx = 0;
+
+    if (esPupilaPequena) {
+      nivel = 'severa';
+      factorContrasteVisual *= 0.78;
+      opacidadObjetivoSugerida *= 0.88;
+      desenfoqueOpticoSugeridoPx = Number(
+        acotarRango(0.35 + (PUPILA_SALIDA_MIN_RECOMENDADA_MM - pupilaSegura) * 3.0, 0.35, 1.6).toFixed(2)
+      );
+      avisos.push(AVISO_PUPILA_PEQUENA);
+    } else if (esPupilaGrande) {
+      nivel = 'moderada';
+      factorContrasteVisual *= 0.9;
+      avisos.push(AVISO_PUPILA_GRANDE);
+    }
+
+    const margenMagnitud =
+      magnitudSegura !== null
+        ? Number((magnitudLimiteEfectiva - magnitudSegura).toFixed(2))
+        : null;
+
+    return {
+      nivel,
+      factorFondoCielo,
+      factorContrasteVisual: Number(
+        acotarRango(factorContrasteVisual, CONTRASTE_MINIMO_OCULAR, 1).toFixed(3)
+      ),
+      opacidadObjetivoSugerida: Number(
+        acotarRango(opacidadObjetivoSugerida, CONTRASTE_MINIMO_OCULAR, 1).toFixed(3)
+      ),
+      desenfoqueOpticoSugeridoPx,
+      magnitudLimiteEfectiva,
+      penalizacionExtensionMag: 0,
+      margenMagnitud,
+      etiquetaResumen: ETIQUETA_NIVEL_DEGRADACION[nivel],
+      avisos,
+      esEstimacionOrientativa: true,
+    };
+  }
+
+  // Caso 3: Cielo profundo (Messier, NGC/IC y objetos tenues)
+  const penalizacionExtensionMag = calcularPenalizacionExtensionObjetoMag(
+    ejeMayorSeguro,
+    tipoObjeto
+  );
+  const margenMagnitud =
+    magnitudSegura !== null
+      ? Number((magnitudLimiteEfectiva - (magnitudSegura + penalizacionExtensionMag)).toFixed(2))
+      : null;
+
+  const bortleNorm = (bortleSeguro - 1) / 8;
+  const lunaNorm = iluminacionLunar / 100;
+  const veloBase = bortleNorm * 0.62 + lunaNorm * 0.38;
+  const modulacionPupila = 0.45 + 0.55 * acotarRango(pupilaSegura / 5, 0.15, 1.25);
+  const factorFondoCielo = Number(acotarRango(veloBase * modulacionPupila, 0, 1).toFixed(3));
+
+  let nivel: NivelDegradacionVisualOcular;
+  if (margenMagnitud !== null && margenMagnitud < -0.5) {
+    nivel = 'no_observable_estimado';
+  } else if (
+    (margenMagnitud !== null && margenMagnitud < 0.8) ||
+    esPupilaPequena ||
+    factorFondoCielo >= 0.72
+  ) {
+    nivel = 'severa';
+  } else if (
+    (margenMagnitud !== null && margenMagnitud < 2.2) ||
+    esPupilaGrande ||
+    factorFondoCielo >= 0.42
+  ) {
+    nivel = 'moderada';
+  } else {
+    nivel = 'optima';
+  }
+
+  let contrasteBruto = 1 - factorFondoCielo * 0.72;
+  if (margenMagnitud !== null) {
+    if (margenMagnitud < -0.5) {
+      contrasteBruto *= 0.22;
+    } else if (margenMagnitud < 0.8) {
+      contrasteBruto *= 0.52;
+    } else if (margenMagnitud < 2.2) {
+      contrasteBruto *= 0.78;
+    }
+  }
+  if (esPupilaPequena) {
+    contrasteBruto *= 0.72;
+  } else if (esPupilaGrande) {
+    contrasteBruto *= 0.82;
+  }
+
+  const factorContrasteVisual = Number(
+    acotarRango(contrasteBruto, CONTRASTE_MINIMO_OCULAR, 1).toFixed(3)
+  );
+
+  let opacidadBruta = 0.12 + factorContrasteVisual * 0.88;
+  if (nivel === 'no_observable_estimado') {
+    opacidadBruta = Math.min(opacidadBruta, 0.18);
+  } else if (nivel === 'severa') {
+    opacidadBruta = Math.min(opacidadBruta, 0.52);
+  }
+  const opacidadObjetivoSugerida = Number(
+    acotarRango(opacidadBruta, CONTRASTE_MINIMO_OCULAR, 1).toFixed(3)
+  );
+
+  let desenfoqueBruto = 0;
+  if (esPupilaPequena) {
+    desenfoqueBruto += 0.45 + (PUPILA_SALIDA_MIN_RECOMENDADA_MM - pupilaSegura) * 3.0;
+  }
+  if (factorFondoCielo >= 0.42) {
+    desenfoqueBruto += (factorFondoCielo - 0.35) * 1.1;
+  }
+  if (margenMagnitud !== null && margenMagnitud < 0.8) {
+    desenfoqueBruto += margenMagnitud < -0.5 ? 0.85 : 0.4;
+  }
+  const desenfoqueOpticoSugeridoPx = Number(
+    acotarRango(desenfoqueBruto, 0, DESENFOQUE_MAXIMO_OCULAR_PX).toFixed(2)
+  );
+
+  const avisos: string[] = [];
+  if (esPupilaPequena) {
+    avisos.push(AVISO_PUPILA_PEQUENA);
+  } else if (esPupilaGrande) {
+    avisos.push(AVISO_PUPILA_GRANDE);
+  }
+  if (factorFondoCielo >= 0.42 && (penalizacionExtensionMag > 0 || factorFondoCielo >= 0.72)) {
+    avisos.push(AVISO_CIELO_BRILLANTE_EXTENSO);
+  }
+  if (margenMagnitud !== null && margenMagnitud < -0.5) {
+    avisos.push('Por debajo de la magnitud límite estimada para este cielo y apertura');
+  } else if (margenMagnitud !== null && margenMagnitud < 0.8) {
+    avisos.push('Al límite visual orientativo: requiere visión lateral y buena adaptación oscura');
+  }
+
+  return {
+    nivel,
+    factorFondoCielo,
+    factorContrasteVisual,
+    opacidadObjetivoSugerida,
+    desenfoqueOpticoSugeridoPx,
+    magnitudLimiteEfectiva,
+    penalizacionExtensionMag,
+    margenMagnitud,
+    etiquetaResumen: ETIQUETA_NIVEL_DEGRADACION[nivel],
+    avisos,
+    esEstimacionOrientativa: true,
+  };
+}
+
+/**
+ * Cruza un objetivo del Simulador de Telescopio con los mapas de observabilidad real
+ * (`observabilidadReal.ts`) sin recalcular curvas ni acceder a reloj ni `localStorage`.
+ * Devuelve `null` para objetos del Sistema Solar o si el objetivo no está evaluado.
+ */
+export function obtenerEvaluacionObservabilidadDeObjetivo(
+  objetivo: Pick<ObjetivoReferenciaTelescopio, 'id' | 'origenCatalogo'>,
+  evaluacionesMessier: Readonly<Record<string, EvaluacionObservabilidadObjeto>>,
+  evaluacionesNgcIc: Readonly<Record<string, EvaluacionObservabilidadObjeto>>
+): EvaluacionObservabilidadObjeto | null {
+  if (objetivo.origenCatalogo === 'sistema_solar') {
+    return null;
+  }
+
+  if (objetivo.origenCatalogo === 'messier') {
+    const idMessier = normalizarIdMessier(objetivo.id);
+    if (!idMessier) return null;
+    return evaluacionesMessier[idMessier] ?? evaluacionesMessier[objetivo.id] ?? null;
+  }
+
+  if (objetivo.origenCatalogo === 'ngc_ic') {
+    const idNgcIc = normalizarIdNgcIc(objetivo.id);
+    if (!idNgcIc) return null;
+    const idCompacto = idNgcIc.replace(/\s+/g, '');
+    return (
+      evaluacionesNgcIc[idNgcIc] ??
+      evaluacionesNgcIc[idCompacto] ??
+      evaluacionesNgcIc[objetivo.id] ??
+      null
+    );
+  }
+
+  return null;
 }
